@@ -9,6 +9,12 @@ Uso:
     python scripts/eval_intents.py                  # só regras (não usa rede)
     python scripts/eval_intents.py --llm            # regras, LLM e híbrido
     python scripts/eval_intents.py --fail-under 80  # trava o CI abaixo da meta
+    python scripts/eval_intents.py --fail-under-label 75  # e nenhum rótulo abaixo de 75%
+    python scripts/eval_intents.py --file evals/intents_holdout.jsonl
+
+`intents.jsonl` é o conjunto usado para escrever as regras. `intents_holdout.jsonl` foi
+rotulado antes de as regras de `off_topic` existirem e não serve de material para novas
+palavras-chave: é ele que diz se uma regra generaliza ou só decorou o primeiro conjunto.
 
 Sem `--llm` o script não faz nenhuma chamada externa, então roda no CI.
 """
@@ -17,7 +23,7 @@ import argparse
 import asyncio
 import json
 import sys
-from collections import Counter, defaultdict
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -135,19 +141,27 @@ def print_result(result: Result, *, show_confusion: bool) -> None:
         print(f"    [{expected} -> {predicted}] {text!r}")
 
 
-def print_per_label(cases: list[Case], result: Result) -> None:
-    por_rotulo: dict[str, list[int]] = defaultdict(lambda: [0, 0])
-    erros_por_rotulo = Counter(expected for expected, _ in result.confusion.elements())
+def score_per_label(cases: list[Case], result: Result) -> dict[str, tuple[int, int]]:
+    """Acertos e total de cada rótulo."""
+    totais = Counter(case.intent for case in cases)
+    erros = Counter(expected for expected, _ in result.confusion.elements())
+    return {intent: (total - erros[intent], total) for intent, total in sorted(totais.items())}
 
-    for case in cases:
-        por_rotulo[case.intent][1] += 1
 
+def labels_below(scores: dict[str, tuple[int, int]], minimum_pct: float) -> list[str]:
+    """Rótulos abaixo do piso. Existe porque a média esconde um rótulo inteiro errado:
+    `off_topic` ficou em 0/8 com a acurácia total passando na trava de 90%."""
+    return [
+        intent
+        for intent, (acertos, total) in scores.items()
+        if acertos / total * 100 < minimum_pct
+    ]
+
+
+def print_per_label(scores: dict[str, tuple[int, int]]) -> None:
     print("\n  por rótulo:")
-    for intent in sorted(por_rotulo):
-        total = por_rotulo[intent][1]
-        erros = erros_por_rotulo.get(intent, 0)
-        acertos = total - erros
-        marca = " " if erros == 0 else "!"
+    for intent, (acertos, total) in scores.items():
+        marca = " " if acertos == total else "!"
         print(f"   {marca} {intent:>16}  {acertos:>3}/{total:<3}  {acertos / total:6.1%}")
 
 
@@ -161,6 +175,13 @@ def main() -> int:
         metavar="PCT",
         help="sai com 1 se a acurácia das regras ficar abaixo deste valor",
     )
+    parser.add_argument(
+        "--fail-under-label",
+        type=float,
+        default=None,
+        metavar="PCT",
+        help="sai com 1 se qualquer rótulo ficar abaixo deste valor nas regras",
+    )
     parser.add_argument("--file", type=Path, default=EVAL_FILE)
     args = parser.parse_args()
 
@@ -172,7 +193,8 @@ def main() -> int:
     for result in results:
         print_result(result, show_confusion=True)
 
-    print_per_label(cases, results[0])
+    label_scores = score_per_label(cases, results[0])
+    print_per_label(label_scores)
 
     print("\nResumo")
     print("------")
@@ -186,6 +208,15 @@ def main() -> int:
             f"abaixo do mínimo de {args.fail_under:.1f}%"
         )
         return 1
+
+    if args.fail_under_label is not None:
+        abaixo = labels_below(label_scores, args.fail_under_label)
+        if abaixo:
+            print(
+                f"\nFALHOU: rótulo abaixo do mínimo de {args.fail_under_label:.1f}%: "
+                + ", ".join(abaixo)
+            )
+            return 1
 
     return 0
 

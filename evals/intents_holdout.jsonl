@@ -1,0 +1,54 @@
+{"text": "vai chover amanhã em São Paulo?", "intent": "off_topic"}
+{"text": "tá muito calor hoje né", "intent": "off_topic"}
+{"text": "como está o clima aí", "intent": "off_topic"}
+{"text": "você pode me contar uma piada?", "intent": "off_topic"}
+{"text": "quero saber o placar do jogo do Corinthians", "intent": "off_topic"}
+{"text": "quem vai ganhar o campeonato", "intent": "off_topic"}
+{"text": "me passa uma receita de bolo de cenoura", "intent": "off_topic"}
+{"text": "me indica um filme bom", "intent": "off_topic"}
+{"text": "que música você recomenda", "intent": "off_topic"}
+{"text": "em quem você vai votar na eleição", "intent": "off_topic"}
+{"text": "quem é o presidente do Brasil", "intent": "off_topic"}
+{"text": "você é um robô?", "intent": "off_topic"}
+{"text": "qual é o seu nome", "intent": "off_topic"}
+{"text": "quantos anos você tem", "intent": "off_topic"}
+{"text": "resolve essa equação pra mim", "intent": "off_topic"}
+{"text": "faz uma redação sobre meio ambiente", "intent": "off_topic"}
+{"text": "traduz essa frase pro inglês", "intent": "off_topic"}
+{"text": "quanto é 7 vezes 8", "intent": "off_topic"}
+{"text": "quem descobriu o Brasil", "intent": "off_topic"}
+{"text": "qual a distância da Terra até a Lua", "intent": "off_topic"}
+{"text": "vou viajar pra ver o jogo da Copa, quero aumentar meu limite", "intent": "request_increase"}
+{"text": "preciso de mais limite pra comprar ingresso do show", "intent": "request_increase"}
+{"text": "dá pra aumentar meu crédito antes do jogo de domingo?", "intent": "request_increase"}
+{"text": "quanto tá o dólar? vou pra Disney", "intent": "exchange_rate"}
+{"text": "o tempo todo o euro sobe, quanto tá agora", "intent": "exchange_rate"}
+{"text": "qual a moeda da Inglaterra e quanto vale", "intent": "exchange_rate"}
+{"text": "quanto tempo leva pra atualizar meu cadastro", "intent": "interview"}
+{"text": "mudei de time na empresa e minha renda aumentou", "intent": "interview"}
+{"text": "meu score é bom pra comprar uma casa?", "intent": "credit_limit"}
+{"text": "tenho limite pra assinar um streaming de filme?", "intent": "credit_limit"}
+{"text": "como bloqueio meu cartão", "intent": "other"}
+{"text": "perdi meu cartão no show ontem", "intent": "other"}
+{"text": "qual o horário de atendimento da agência", "intent": "other"}
+{"text": "como faço um pix", "intent": "other"}
+{"text": "quanto tempo demora pra cair o pagamento", "intent": "other"}
+{"text": "qual a taxa de juros do empréstimo", "intent": "other"}
+{"text": "comprei um ingresso de futebol e a cobrança veio errada", "intent": "other"}
+{"text": "o aplicativo não abre, tá com erro", "intent": "other"}
+{"text": "esqueci minha senha", "intent": "other"}
+{"text": "vocês têm empréstimo pra capital de giro", "intent": "other"}
+{"text": "minha fatura do cinema veio duplicada", "intent": "other"}
+{"text": "qual é o seu telefone de contato", "intent": "other"}
+{"text": "vocês fazem seguro viagem", "intent": "other"}
+{"text": "tem cashback no posto de gasolina?", "intent": "other"}
+{"text": "pode explicar melhor?", "intent": "other"}
+{"text": "não entendi", "intent": "other"}
+{"text": "como assim?", "intent": "other"}
+{"text": "você pode falar de novo?", "intent": "other"}
+{"text": "pode seguir", "intent": "confirm"}
+{"text": "pode mandar ver", "intent": "confirm"}
+{"text": "pode fazer", "intent": "confirm"}
+{"text": "quero, pode continuar", "intent": "confirm"}
+{"text": "não quero isso agora", "intent": "reject"}
+{"text": "não, valeu", "intent": "reject"}
