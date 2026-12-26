@@ -5,7 +5,7 @@
 [![CI](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Back-end/actions/workflows/ci.yml/badge.svg)](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Back-end/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12-blue)
 ![Cobertura](https://img.shields.io/badge/cobertura-84%25-brightgreen)
-![Testes](https://img.shields.io/badge/testes-292-brightgreen)
+![Testes](https://img.shields.io/badge/testes-312-brightgreen)
 ![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-lightgrey)
 
 Assistente virtual de um banco: autentica o cliente, consulta e altera limite de crédito,
@@ -90,28 +90,21 @@ flowchart TB
 Regras de palavra-chave classificam a intenção primeiro, em 0 ms e sem rede. O modelo só
 é chamado quando elas se abstêm. Isso não é opinião — é medido:
 
-```
-$ python scripts/eval_intents.py
+| Só regras (0 ms, sem rede) | [Desenvolvimento](evals/intents.jsonl) | [Reservado](evals/intents_holdout.jsonl) |
+|---|---|---|
+| Acurácia | 99,0% (101/102) | 83,3% (45/54) |
+| Cobertura | 93,1% (7 abstenções) | 57,4% (23 abstenções) |
 
-Regras (0 ms, sem rede)
-  acurácia:   91.2%  (93/102)
-  cobertura:  87.3%  (abstenções: 13)
+As regras foram escritas olhando o primeiro conjunto. O segundo foi rotulado antes de as regras
+de `off_topic` existirem e só tem caso difícil: perguntas fora do assunto e perguntas de banco que
+parecem fora do assunto. Nenhuma pergunta de banco é recusada como `off_topic`.
 
-  por rótulo:
-     confirm  12/12  100%      goodbye    10/10  100%
-     credit_limit  12/12  100% greeting   10/10  100%
-     exchange_rate 12/12  100% interview  10/10  100%
-     reject   10/10  100%      request_increase 12/12 100%
-   ! off_topic  0/8    0%      other       5/6    83%
-```
+Conhecimento geral ("quem descobriu o Brasil?") fica para o LLM de propósito: nenhuma lista de
+palavras cobre isso sem errar no resto.
 
-**87% das mensagens nunca chegam ao modelo.** O único rótulo que as regras não cobrem é
-`off_topic` — elas se abstêm de propósito, e é exatamente esse resto que justifica o LLM.
-
-O conjunto de avaliação está em [`evals/intents.jsonl`](evals/intents.jsonl) (102 frases
-rotuladas à mão). O CI trava a acurácia em 90%, então uma palavra-chave nova não derruba o
-classificador em silêncio. Essa avaliação encontrou quatro bugs reais na primeira
-execução — entre eles, "boa tarde" sendo interpretado como *aceitar a oferta pendente*.
+O CI trava a acurácia nos dois conjuntos e também um piso por rótulo, porque a média esconde um
+rótulo inteiro errado. A avaliação já encontrou bugs reais: "boa tarde" e "pode repetir?" eram
+lidos como *aceitar a oferta pendente*.
 
 ### O LLM nunca decide um número
 
@@ -274,7 +267,7 @@ individualmente e estão documentados no Swagger.
 ## Testes
 
 ```bash
-pytest                                    # 292 testes, sem nenhuma chamada de LLM
+pytest                                    # 312 testes, sem nenhuma chamada de LLM
 pytest --cov=src --cov-report=html        # cobertura (84%)
 python scripts/eval_intents.py            # acurácia do classificador
 python scripts/eval_intents.py --llm      # compara regras, LLM e híbrido
@@ -374,7 +367,7 @@ As principais; a lista completa e comentada está em [`.env.example`](.env.examp
 
 ```
 ├── app.py                      # Ponto de entrada (uvicorn)
-├── evals/intents.jsonl         # 102 frases rotuladas para avaliar o classificador
+├── evals/                      # frases rotuladas: desenvolvimento (102) e reservado (54)
 ├── scripts/
 │   ├── seed.py                 # Carrega o banco a partir dos CSVs
 │   ├── eval_intents.py         # Acurácia de regras, LLM e híbrido
@@ -396,7 +389,7 @@ As principais; a lista completa e comentada está em [`.env.example`](.env.examp
 │   ├── models/                 # Domínio (dataclasses) e schemas (Pydantic)
 │   ├── utils/                  # CPF, normalização, extratores, formatação, log, erros
 │   └── data/                   # CSVs de seed
-└── tests/                      # 292 testes
+└── tests/                      # 312 testes
 ```
 
 ---

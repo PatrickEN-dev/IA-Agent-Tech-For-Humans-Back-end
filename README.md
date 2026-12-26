@@ -5,7 +5,7 @@
 [![CI](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Back-end/actions/workflows/ci.yml/badge.svg)](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Back-end/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12-blue)
 ![Coverage](https://img.shields.io/badge/coverage-84%25-brightgreen)
-![Tests](https://img.shields.io/badge/tests-292-brightgreen)
+![Tests](https://img.shields.io/badge/tests-312-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
 A chat assistant for a fictional bank. It authenticates customers, checks and raises credit
@@ -61,15 +61,20 @@ flowchart TB
 ### Rules first, LLM second
 
 Keyword rules classify the intent first, with no network call. The model runs only when the
-rules abstain. On a hand-labeled set of 102 messages:
+rules abstain. Measured on two hand-labeled sets:
 
-| Measure | Rules only |
-|---|---|
-| Accuracy | 91.2% (93 of 102) |
-| Coverage | 87.3% (13 abstentions) |
+| Rules only | [Development set](evals/intents.jsonl) | [Held-out set](evals/intents_holdout.jsonl) |
+|---|---|---|
+| Accuracy | 99.0% (101 of 102) | 83.3% (45 of 54) |
+| Coverage | 93.1% (7 abstentions) | 57.4% (23 abstentions) |
 
-So **87% of those messages never reach the model**. CI fails if accuracy drops below 90%, so a new
-keyword can't silently break the classifier. The set is in [`evals/intents.jsonl`](evals/intents.jsonl).
+The rules were written against the first set. The second was labeled before the off-topic rules
+existed and is made of hard cases: off-topic questions, and banking questions that look off-topic.
+None of those banking questions is turned away as off-topic. Open trivia ("who discovered Brazil?")
+is left to the model on purpose, because no keyword list covers general knowledge.
+
+CI fails if accuracy drops on either set, or if any single label falls below its floor, so one
+broken label can't hide in the average.
 
 ### The LLM never decides a number
 
@@ -131,12 +136,12 @@ Without `OPENAI_API_KEY`, everything still works through rules and templates.
 ## Tests
 
 ```bash
-pytest                                    # 292 tests, no LLM calls
+pytest                                    # 312 tests, no LLM calls
 pytest --cov=src --cov-report=html        # coverage
 python scripts/eval_intents.py            # classifier accuracy
 ```
 
-The front-end repository has 23 unit tests (Vitest) and 5 end-to-end tests (Playwright).
+The front-end repository has 24 unit tests (Vitest) and 9 browser tests (Playwright).
 
 ## More documentation
 

@@ -64,10 +64,10 @@ resposta técnica com a reescrita e descarta a reescrita se algum valor sumir ou
 Por isso a tentativa de prompt injection acima não funciona — e isso é testado sem chamar
 LLM nenhum.
 
-**2. As regras resolvem 87% das mensagens, e isso é medido.** `evals/intents.jsonl` tem
-102 frases rotuladas à mão; `scripts/eval_intents.py` mede a acurácia de regras, LLM e
-híbrido. As regras acertam 91,2%, com 9 dos 10 rótulos em 100%. O CI trava esse número em
-90%. Essa avaliação encontrou quatro bugs reais na primeira execução.
+**2. O que as regras resolvem é medido.** `scripts/eval_intents.py` mede a acurácia de regras,
+LLM e híbrido em dois conjuntos rotulados à mão. Só com regras: 99,0% nas 102 frases usadas
+para escrevê-las e 83,3% em 54 frases reservadas, só de casos difíceis. O CI trava os dois e
+um piso por rótulo. Essa avaliação encontrou quatro bugs reais na primeira execução.
 
 **3. Os três desfechos de crédito acontecem de verdade.** "Aprovado" altera o limite
 persistido; existe um estado de análise manual; e cada decisão grava o motivo, junto com o

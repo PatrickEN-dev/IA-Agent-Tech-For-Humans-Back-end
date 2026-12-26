@@ -726,18 +726,26 @@ seja medida e nao estimada. A estimativa envelhece a cada regra nova de classifi
 informais. `scripts/eval_intents.py` mede a acuracia de regras, LLM e hibrido, imprime a
 matriz de confusao, a acuracia por rotulo e as frases que erraram.
 
+`evals/intents_holdout.jsonl` tem 54 frases reservadas, rotuladas antes de as regras de
+`off_topic` existirem. Nao use essas frases como fonte de palavras-chave: e esse conjunto que
+diz se uma regra generaliza ou so decorou o primeiro.
+
 ```
-Regras (0 ms, sem rede)
-  acuracia:   91.2%  (93/102)
-  cobertura:  87.3%  (abstencoes: 13)
+Regras (0 ms, sem rede)   desenvolvimento      reservado
+  acuracia:               99.0%  (101/102)     83.3%  (45/54)
+  cobertura:              93.1%                57.4%
+  off_topic:              87.5%  (7/8)         65.0%  (13/20)
 ```
 
-Nove dos dez rotulos ficam em 100%. O unico que as regras nao cobrem e `off_topic`: elas
-se abstem de proposito, e e esse resto que justifica o LLM na arquitetura hibrida.
+As regras so afirmam `off_topic` quando ha um tema fechado (clima, esporte, escola...) e
+nenhum termo de banco na frase. Na duvida elas se abstem: com LLM a mensagem vai para o
+modelo, sem LLM o cliente ve o menu. Conhecimento geral fica sempre para o LLM.
 
-Sem `--llm` o script nao faz nenhuma chamada externa, entao roda no CI, que trava a
-acuracia em 90%. A primeira execucao encontrou quatro bugs reais de classificacao — o
-mais grave deles, "boa tarde" sendo interpretado como aceitar a oferta pendente.
+Sem `--llm` o script nao faz nenhuma chamada externa, entao roda no CI, que trava a acuracia
+nos dois conjuntos (`--fail-under`) e um piso por rotulo (`--fail-under-label`). O piso existe
+porque `off_topic` ficou em 0/8 com a media passando na trava de 90%. A primeira execucao
+encontrou quatro bugs reais de classificacao — o mais grave deles, "boa tarde" sendo
+interpretado como aceitar a oferta pendente.
 
 ---
 

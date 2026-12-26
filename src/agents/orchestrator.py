@@ -1085,6 +1085,18 @@ class Orchestrator:
                     authenticated=True,
                 )
 
+            if intent == "off_topic":
+                # Assunto de fora nao e resposta: a oferta continua valendo, senao o "sim"
+                # que vem em seguida nao teria mais a que responder.
+                label = INTENT_LABELS.get(target_intent or "", "seguir com isso")
+                return self._build_response(
+                    session_id,
+                    session,
+                    "Com isso eu não consigo ajudar, só com assuntos do banco. "
+                    f"Você quer {label}? Responda sim ou não.",
+                    authenticated=True,
+                )
+
             # Mudou de assunto: descarta a oferta e segue com a nova intencao
             session.pending_redirect = None
 

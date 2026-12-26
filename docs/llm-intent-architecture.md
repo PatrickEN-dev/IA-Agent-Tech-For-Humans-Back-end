@@ -33,7 +33,7 @@ tudo e as regras eram apenas fallback por substring.
 | `request_increase` | Solicitar aumento | "quero aumentar meu limite" |
 | `exchange_rate` | Cotacao de moedas | "cotacao do dolar", "euro em reais", "USD" |
 | `interview` | Atualizar perfil | "atualizar meus dados", "melhorar meu score" |
-| `off_topic` | Assunto nao bancario (so via LLM) | "quem descobriu o brasil" |
+| `off_topic` | Assunto nao bancario: temas fechados por regra, conhecimento geral via LLM | "me conta uma piada", "quem descobriu o brasil" |
 | `other` | Nao classificado (LLM) | - |
 
 `classify_intent` retorna `None` quando nem regras nem LLM classificam; o orquestrador mostra o menu.

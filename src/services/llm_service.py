@@ -229,6 +229,167 @@ GREETING_PHRASES = [
     "alo",
 ]
 
+# Assuntos que nenhum banco atende, agrupados por tema. A lista e de TEMAS, nao de frases:
+# pergunta aberta ("quem descobriu o brasil?") continua sem rotulo e fica para o LLM,
+# porque nenhum vocabulario fechado cobre conhecimento geral sem errar no resto.
+#
+# Ficaram de fora de proposito palavras que tambem sao de banco: "receita" (renda,
+# Receita Federal), "time" (equipe do trabalho), "capital" (de giro), "tempo" (prazo).
+OFF_TOPIC_TERMS: dict[str, list[str]] = {
+    "clima": [
+        "previsao do tempo",
+        "clima",
+        "chuva",
+        "chover",
+        "chovendo",
+        "calor",
+        "nublado",
+        "temperatura",
+    ],
+    "esporte": [
+        "futebol",
+        "basquete",
+        "volei",
+        "jogo",
+        "placar",
+        "campeonato",
+        "torcedor",
+    ],
+    "entretenimento": [
+        "piada",
+        "poema",
+        "poesia",
+        "filme",
+        "novela",
+        "musica",
+        "cinema",
+        "horoscopo",
+        "signo",
+        "fofoca",
+    ],
+    "escola": [
+        "dever de casa",
+        "licao de casa",
+        "trabalho da escola",
+        "trabalho de escola",
+        "redacao",
+        "equacao",
+        "matematica",
+        "traduzir",
+        "traducao",
+    ],
+    "politica": [
+        "eleicao",
+        "eleicoes",
+        "politica",
+        "politico",
+        "presidente",
+        "votar",
+    ],
+}
+
+# "voce e humano?", "vc e um robo?": curiosidade sobre o assistente, nao sobre a conta.
+ASSISTANT_IDENTITY_PATTERN = re.compile(
+    r"(?<!\w)(voce|vc)\s+e\s+(um\s+|uma\s+)?"
+    r"(humano|humana|pessoa|robo|bot|maquina|ia|real|de verdade)(?!\w)"
+)
+
+# Servicos bancarios que este assistente nao atende, mas que sao assunto de banco. Um
+# deles na frase veta `off_topic`: responder "so falo de banco" a quem perdeu o cartao
+# no cinema e pior do que mostrar o menu.
+BANKING_CONTEXT_TERMS = [
+    "agencia",
+    "anuidade",
+    "assaltado",
+    "assaltada",
+    "assalto",
+    "aplicativo",
+    "app",
+    "atendente",
+    "atendimento",
+    "banco",
+    "boleto",
+    "cartao",
+    "cartoes",
+    "cashback",
+    "cobranca",
+    "comprar",
+    "comprei",
+    "compra",
+    "cpf",
+    "debito",
+    "deposito",
+    "dinheiro",
+    "divida",
+    "emprestimo",
+    "estorno",
+    "extrato",
+    "fatura",
+    "financiamento",
+    "fraude",
+    "furtado",
+    "furtaram",
+    "furto",
+    "gerente",
+    "golpe",
+    "investimento",
+    "juros",
+    "pagamento",
+    "pagar",
+    "paguei",
+    "parcela",
+    "pix",
+    "poupanca",
+    "roubado",
+    "roubada",
+    "roubaram",
+    "roubo",
+    "sacar",
+    "saque",
+    "seguro",
+    "senha",
+    "tarifa",
+    "taxa",
+    "transferencia",
+    "transferir",
+]
+
+# "conta" e substantivo ("minha conta") e verbo ("me conta uma piada"). So o
+# substantivo e assunto de banco, entao ele precisa de um vizinho que o denuncie.
+ACCOUNT_NOUN_PATTERN = re.compile(
+    r"(?<!\w)((minha|sua|na|da|abrir|fechar|abrir uma|numero da)\s+contas?"
+    r"|contas?\s+(corrente|digital|salario|poupanca|conjunta))(?!\w)"
+)
+
+# "sou professor de matematica", "trabalho com musica": o cliente fala de si, e profissao
+# importa para o credito.
+SELF_DESCRIPTION_PATTERN = re.compile(
+    r"^(eu\s+)?(sou|trabalho\s+(com|como|de|em|na|no|para))(?!\w)"
+)
+
+# Pede algo, mas nao responde a oferta. Vem antes de confirmar/recusar porque carrega as
+# mesmas palavras: "PODE repetir?" e "QUERO falar com uma pessoa" viravam aceite, e "NAO
+# entendi" virava recusa.
+NOT_AN_ANSWER_PHRASES = [
+    "nao entendi",
+    "nao compreendi",
+    "como assim",
+    "repetir",
+    "repete",
+    "explicar",
+    "explica",
+    "esclarecer",
+    "reformular",
+    "falar de novo",
+    "dizer de novo",
+    "falar com",
+    "me atender",
+]
+
+# "nao quero, tenho jogo agora", "bom dia, que calor": a resposta ja veio inteira antes da
+# virgula; o resto e so comentario.
+LEADING_ANSWERS = {*CONFIRM_PHRASES, *REJECT_PHRASES, *GREETING_PHRASES, "obrigado", "obrigada"}
+
 # Respostas curtas que sozinhas significam "nao" mas seriam ambiguas dentro de uma frase
 STANDALONE_REJECT = {"no", "n", "nn", "nao", "não"}
 
@@ -606,8 +767,16 @@ class LLMService:
 
             return None
 
+        if contains_any(normalized, NOT_AN_ANSWER_PHRASES):
+            return None
+
         if contains_any(normalized, GOODBYE_PHRASES):
             return "goodbye"
+
+        # Antes de confirmar/recusar pelo mesmo motivo da saudacao: "voce PODE me contar
+        # uma piada?" e "QUERO saber o placar" aceitavam a oferta de credito pendente.
+        if self._is_off_topic(message, normalized):
+            return "off_topic"
 
         # Saudacao antes de confirmar/recusar: "boa tarde" casa com "boa" da lista de
         # confirmacao, e tratar um cumprimento como aceite faz o cliente aceitar uma
@@ -629,6 +798,26 @@ class LLMService:
             return None
 
         return None
+
+    @staticmethod
+    def _is_off_topic(message: str, normalized: str) -> bool:
+        """So afirma quando ha um tema de fora E nenhum sinal de banco.
+
+        Na duvida, abstem-se: com LLM a mensagem vai para o modelo, sem LLM o cliente ve
+        o menu. Um falso `off_topic` seria pior, porque nega atendimento a quem precisa.
+        """
+        first_clause, *rest = re.split(r"[,.;!]", normalize_text(message), maxsplit=1)
+        if rest and first_clause.strip() in LEADING_ANSWERS:
+            return False
+        if SELF_DESCRIPTION_PATTERN.match(normalized):
+            return False
+        if contains_any(normalized, BANKING_CONTEXT_TERMS):
+            return False
+        if ACCOUNT_NOUN_PATTERN.search(normalized):
+            return False
+        if ASSISTANT_IDENTITY_PATTERN.search(normalized):
+            return True
+        return any(contains_any(normalized, terms) for terms in OFF_TOPIC_TERMS.values())
 
     async def _classify_with_langchain(self, message: str) -> IntentType | None:
         cache_key = normalize_text(message)[:80]
