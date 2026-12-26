@@ -300,6 +300,9 @@ ASSISTANT_IDENTITY_PATTERN = re.compile(
 BANKING_CONTEXT_TERMS = [
     "agencia",
     "anuidade",
+    "assaltado",
+    "assaltada",
+    "assalto",
     "aplicativo",
     "app",
     "atendente",
@@ -323,7 +326,12 @@ BANKING_CONTEXT_TERMS = [
     "extrato",
     "fatura",
     "financiamento",
+    "fraude",
+    "furtado",
+    "furtaram",
+    "furto",
     "gerente",
+    "golpe",
     "investimento",
     "juros",
     "pagamento",
@@ -332,6 +340,10 @@ BANKING_CONTEXT_TERMS = [
     "parcela",
     "pix",
     "poupanca",
+    "roubado",
+    "roubada",
+    "roubaram",
+    "roubo",
     "sacar",
     "saque",
     "seguro",
@@ -349,9 +361,16 @@ ACCOUNT_NOUN_PATTERN = re.compile(
     r"|contas?\s+(corrente|digital|salario|poupanca|conjunta))(?!\w)"
 )
 
-# Pedido de esclarecimento. Vem antes de confirmar/recusar porque carrega as mesmas
-# palavras: "PODE repetir?" virava aceite da oferta e "NAO entendi" virava recusa.
-CLARIFICATION_PHRASES = [
+# "sou professor de matematica", "trabalho com musica": o cliente fala de si, e profissao
+# importa para o credito.
+SELF_DESCRIPTION_PATTERN = re.compile(
+    r"^(eu\s+)?(sou|trabalho\s+(com|como|de|em|na|no|para))(?!\w)"
+)
+
+# Pede algo, mas nao responde a oferta. Vem antes de confirmar/recusar porque carrega as
+# mesmas palavras: "PODE repetir?" e "QUERO falar com uma pessoa" viravam aceite, e "NAO
+# entendi" virava recusa.
+NOT_AN_ANSWER_PHRASES = [
     "nao entendi",
     "nao compreendi",
     "como assim",
@@ -363,10 +382,13 @@ CLARIFICATION_PHRASES = [
     "reformular",
     "falar de novo",
     "dizer de novo",
+    "falar com",
+    "me atender",
 ]
 
-# "nao, vou ver o jogo": a resposta ja veio antes da virgula; o resto e so comentario.
-LEADING_ANSWER_PATTERN = re.compile(r"^\s*(sim|nao|ok|claro|quero)\s*[,.;!]")
+# "nao quero, tenho jogo agora", "bom dia, que calor": a resposta ja veio inteira antes da
+# virgula; o resto e so comentario.
+LEADING_ANSWERS = {*CONFIRM_PHRASES, *REJECT_PHRASES, *GREETING_PHRASES, "obrigado", "obrigada"}
 
 # Respostas curtas que sozinhas significam "nao" mas seriam ambiguas dentro de uma frase
 STANDALONE_REJECT = {"no", "n", "nn", "nao", "não"}
@@ -745,7 +767,7 @@ class LLMService:
 
             return None
 
-        if contains_any(normalized, CLARIFICATION_PHRASES):
+        if contains_any(normalized, NOT_AN_ANSWER_PHRASES):
             return None
 
         if contains_any(normalized, GOODBYE_PHRASES):
@@ -784,7 +806,10 @@ class LLMService:
         Na duvida, abstem-se: com LLM a mensagem vai para o modelo, sem LLM o cliente ve
         o menu. Um falso `off_topic` seria pior, porque nega atendimento a quem precisa.
         """
-        if LEADING_ANSWER_PATTERN.match(normalize_text(message)):
+        first_clause, *rest = re.split(r"[,.;!]", normalize_text(message), maxsplit=1)
+        if rest and first_clause.strip() in LEADING_ANSWERS:
+            return False
+        if SELF_DESCRIPTION_PATTERN.match(normalized):
             return False
         if contains_any(normalized, BANKING_CONTEXT_TERMS):
             return False

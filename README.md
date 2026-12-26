@@ -5,7 +5,7 @@
 [![CI](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Back-end/actions/workflows/ci.yml/badge.svg)](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Back-end/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12-blue)
 ![Coverage](https://img.shields.io/badge/coverage-84%25-brightgreen)
-![Tests](https://img.shields.io/badge/tests-304-brightgreen)
+![Tests](https://img.shields.io/badge/tests-312-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
 A chat assistant for a fictional bank. It authenticates customers, checks and raises credit
@@ -136,7 +136,7 @@ Without `OPENAI_API_KEY`, everything still works through rules and templates.
 ## Tests
 
 ```bash
-pytest                                    # 304 tests, no LLM calls
+pytest                                    # 312 tests, no LLM calls
 pytest --cov=src --cov-report=html        # coverage
 python scripts/eval_intents.py            # classifier accuracy
 ```

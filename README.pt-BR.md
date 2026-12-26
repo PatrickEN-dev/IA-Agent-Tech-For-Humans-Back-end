@@ -5,7 +5,7 @@
 [![CI](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Back-end/actions/workflows/ci.yml/badge.svg)](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Back-end/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12-blue)
 ![Cobertura](https://img.shields.io/badge/cobertura-84%25-brightgreen)
-![Testes](https://img.shields.io/badge/testes-304-brightgreen)
+![Testes](https://img.shields.io/badge/testes-312-brightgreen)
 ![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-lightgrey)
 
 Assistente virtual de um banco: autentica o cliente, consulta e altera limite de crédito,
@@ -267,7 +267,7 @@ individualmente e estão documentados no Swagger.
 ## Testes
 
 ```bash
-pytest                                    # 304 testes, sem nenhuma chamada de LLM
+pytest                                    # 312 testes, sem nenhuma chamada de LLM
 pytest --cov=src --cov-report=html        # cobertura (84%)
 python scripts/eval_intents.py            # acurácia do classificador
 python scripts/eval_intents.py --llm      # compara regras, LLM e híbrido
@@ -389,7 +389,7 @@ As principais; a lista completa e comentada está em [`.env.example`](.env.examp
 │   ├── models/                 # Domínio (dataclasses) e schemas (Pydantic)
 │   ├── utils/                  # CPF, normalização, extratores, formatação, log, erros
 │   └── data/                   # CSVs de seed
-└── tests/                      # 304 testes
+└── tests/                      # 312 testes
 ```
 
 ---

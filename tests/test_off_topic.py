@@ -46,8 +46,32 @@ def test_open_trivia_is_left_for_the_llm() -> None:
     assert service.classify_with_rules("quem descobriu o brasil?") is None
 
 
-def test_answer_before_the_comma_wins_over_the_comment_after_it() -> None:
-    assert service.classify_with_rules("não, vou ver o jogo") == "reject"
+@pytest.mark.parametrize(
+    ("message", "intent"),
+    [
+        ("não, vou ver o jogo", "reject"),
+        ("não quero, tenho jogo agora", "reject"),
+        ("pode ser, vou ao cinema com ele", "confirm"),
+        ("bom dia, que calor!", "greeting"),
+    ],
+)
+def test_answer_before_the_comma_wins_over_the_comment_after_it(
+    message: str, intent: str
+) -> None:
+    assert service.classify_with_rules(message) == intent
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "fui assaltado no jogo e levaram tudo",
+        "você é real ou é golpe?",
+        "sou professor de matemática",
+        "trabalho com música",
+    ],
+)
+def test_someone_who_needs_help_is_not_told_it_is_off_topic(message: str) -> None:
+    assert service.classify_with_rules(message) is None
 
 
 class TestPendingOffer:
@@ -77,8 +101,11 @@ class TestPendingOffer:
         assert data["state"] == "credit_increase_flow"
 
     @pytest.mark.asyncio
-    @pytest.mark.parametrize("message", ["pode repetir?", "não entendi", "pode explicar?"])
-    async def test_asking_for_clarification_is_not_an_answer(
+    @pytest.mark.parametrize(
+        "message",
+        ["pode repetir?", "não entendi", "pode explicar?", "quero falar com uma pessoa"],
+    )
+    async def test_asking_for_something_else_is_not_an_answer(
         self, client: AsyncClient, message: str
     ) -> None:
         session_id = await authenticate(client)
