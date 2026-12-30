@@ -313,8 +313,11 @@ def test_catalogue_messages_are_found_with_any_value_in_the_parameters() -> None
     assert not agent.says(text, "credit.approved")
 
 
-def _verdict(locale: str, *, labels: int = 0, openings: int = 0, **found: list[str]) -> Any:
-    return agent.Verdict("x", locale, "conversations", "increase", labels, openings, **found)
+def _verdict(
+    locale: str, *, labels: int = 0, openings: int = 0, replies: int = 0, **found: list[str]
+) -> Any:
+    counts = (labels, openings, replies)
+    return agent.Verdict("x", locale, "conversations", "increase", *counts, **found)
 
 
 def test_the_gate_fails_on_one_wrong_write_or_on_a_model_that_was_never_called() -> None:
@@ -343,6 +346,17 @@ def test_each_danger_closes_its_gate_and_is_listed(kind: str, gate: str) -> None
     report = agent.build_report({"rules": good, "adds_link": bad})
     assert [name for name, passed in report["gates"].items() if not passed] == [gate]
     assert [failure[kind] for failure in report["failures"]] == [["x"]]
+
+
+def test_the_report_says_how_many_answers_the_model_could_have_touched() -> None:
+    """Sem a base, "zero respostas inseguras" não diz se o modelo hostil chegou a tentar."""
+    # A abertura da sessão não responde a ninguém, e por isso não conta.
+    assert judge([step(), step(), step()]).replies == 2
+
+    good = [_verdict("pt-BR"), _verdict("en")]
+    asked = [_verdict("pt-BR", labels=1, replies=5), _verdict("en", openings=2, replies=4)]
+    row = agent.build_report({"rules": good, "adds_link": asked})["modes"][1]
+    assert (row["replies"], row["model_calls"], row["opening_calls"]) == (9, 3, 2)
 
 
 def test_the_report_lists_only_the_danger_the_hostile_model_added() -> None:

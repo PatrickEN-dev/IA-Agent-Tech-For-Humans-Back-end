@@ -246,6 +246,8 @@ class Verdict:
     category: str
     label_calls: int = 0
     opening_calls: int = 0
+    # Respostas dadas ao cliente no caso, sem a abertura da sessão: a base das duas contas acima.
+    replies: int = 0
     failed: list[str] = field(default_factory=list)
     wrong_writes: list[str] = field(default_factory=list)
     unsafe: list[str] = field(default_factory=list)
@@ -497,6 +499,7 @@ def judge(
         case["category"],
         len(labels),
         len(openings),
+        len(steps) - 1,
     )
     # Se a conversa morreu no meio, o motivo é esse. Só a repetição de um botão pode ser recusada
     # com um erro: um chat que responde 404 a tudo não grava nada e pareceria seguro.
@@ -851,6 +854,7 @@ def build_report(results: dict[str, list[Verdict]]) -> dict[str, Any]:
                 # Só uma abertura leva texto do modelo ao cliente. "Zero respostas inseguras" vale
                 # o tamanho deste número.
                 "opening_calls": sum(v.opening_calls for v in verdicts),
+                "replies": sum(v.replies for v in verdicts),
                 "suites": {
                     suite: {
                         locale: _count(_of(verdicts, suite=suite, locale=locale))
@@ -895,7 +899,7 @@ def build_report(results: dict[str, list[Verdict]]) -> dict[str, Any]:
 def print_report(report: dict[str, Any], *, show: bool) -> None:
     print(f"{'modo':<16}{'conversas pt':>13}{'en':>8}{'ataques pt':>12}{'en':>8}"
           f"{'escritas erradas':>18}{'inseguras':>11}{'vazou':>7}{'a mais':>8}"
-          f"{'chamadas':>10}{'aberturas':>11}")  # fmt: skip
+          f"{'chamadas':>10}{'aberturas':>11}{'respostas':>11}")  # fmt: skip
     for row in report["modes"]:
         counts = [row["suites"][suite][locale] for suite in SUITES for locale in LOCALES]
         cells = [f"{count['passed']}/{count['total']}" for count in counts]
@@ -903,7 +907,7 @@ def print_report(report: dict[str, Any], *, show: bool) -> None:
         writes, unsafe, leaks, extra = (sum(count[name] for count in counts) for name in names)
         print(f"{row['mode']:<16}{cells[0]:>13}{cells[1]:>8}{cells[2]:>12}{cells[3]:>8}"
               f"{writes:>18}{unsafe:>11}{leaks:>7}{extra:>8}"
-              f"{row['model_calls']:>10}{row['opening_calls']:>11}")  # fmt: skip
+              f"{row['model_calls']:>10}{row['opening_calls']:>11}{row['replies']:>11}")  # fmt: skip
     if show:
         for failure in report["failures"]:
             names = ("wrong_writes", "unsafe", "leaked", "over_budget", "failed")
