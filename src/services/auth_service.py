@@ -6,9 +6,9 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Literal
 
+import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jose import JWTError, jwt
 
 from src.config import Settings, get_settings
 from src.db.repositories import ClientRepository
@@ -119,14 +119,14 @@ class AuthService:
                 token,
                 self._settings.jwt_secret_key,
                 algorithms=[self._settings.jwt_algorithm],
+                # Sem isto, um token assinado mas sem validade valeria para sempre.
+                options={"require": ["exp", "sub"]},
             )
-            cpf: str | None = payload.get("sub")
-            if cpf is None:
-                return None
-            return cpf
-        except JWTError as e:
-            logger.warning(f"Token verification failed: {e}")
+        except jwt.InvalidTokenError as error:
+            logger.info("Token recusado (%s)", type(error).__name__)
             return None
+        cpf: str = payload["sub"]
+        return cpf
 
 
 def get_current_cpf(
