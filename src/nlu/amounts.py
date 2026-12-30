@@ -282,11 +282,11 @@ class _Reader:
 
         word = self._word(index)
         if word in lexicon.HUNDREDS:
-            value, index = self._plus_below_hundred(lexicon.HUNDREDS[word], index + 1)
-            return Decimal(value), index
+            total, index = self._plus_below_hundred(lexicon.HUNDREDS[word], index + 1)
+            return Decimal(total), index
         if word in lexicon.HUNDRED:
-            value, index = self._plus_below_hundred(100, index + 1)
-            return Decimal(value), index
+            total, index = self._plus_below_hundred(100, index + 1)
+            return Decimal(total), index
         if word in lexicon.ARTICLES:
             if self._word(index + 1) in lexicon.HUNDRED:
                 return self._group(index + 1)
@@ -296,10 +296,10 @@ class _Reader:
         small = self._below_hundred(index)
         if small is None:
             return None
-        value, index = small
+        total, index = small
         if self._word(index) in lexicon.HUNDRED:
-            value, index = self._plus_below_hundred(value * 100, index + 1)
-        return Decimal(value), index
+            total, index = self._plus_below_hundred(total * 100, index + 1)
+        return Decimal(total), index
 
     def _tail_belongs(self, index: int, value: Decimal, next_index: int, unit: int) -> bool:
         """"15 mil e 500" continua o número; "8 mil e 2 filhos" começou outra coisa."""
@@ -424,20 +424,22 @@ _TYPO_BEFORE_SCALE = re.compile(r"[a-z]+\s?(?:mil|thousand|milh\w+|million)(?!\w
 _BARE_DECIMAL = re.compile(r"(?:^|[\s$-])[.,]$")
 _BI_AS_PREFIX = re.compile(r"\s?-?\s?(?:week|month|annual|semanal|mensal|anual)")
 
+# Período, como se diz e o que vem depois da barra ("/mês").
+_PERIOD_WORDS: tuple[tuple[Period, str, str], ...] = (
+    ("year", r"(?:por|ao|no|todo|cada) ano|anua(?:l|is|lmente)|(?:a|per|each|every) (?:year|yr)"
+             r"|per annum|yearly|annual(?:ly)?", r"ano|year|yr"),
+    ("week", r"(?:por|toda|cada|na) semana|semana(?:l|is|lmente)|(?:a|per|each|every) week"
+             r"|weekly", r"semana|week|wk"),
+    # "todo dia 5 recebo 3 mil" diz quando, não quanto por dia.
+    ("day", r"(?:por|ao|todo|cada) dia(?!\s+\d)|diari[oa]s?|(?:a|per|each|every) day|daily",
+            r"dia|day"),
+    ("month", r"(?:por|ao|no|todo|cada) mes|mensa(?:l|is|lmente)|(?:a|per|each|every) month"
+              r"|monthly", r"mes|month|mo"),
+)  # fmt: skip
 _PERIODS: list[tuple[Period, re.Pattern[str]]] = [
     (period, re.compile(rf"(?<!\w)(?:{pattern})(?!\w)|/\s?(?:{slash})(?!\w)"))
-    for period, pattern, slash in (
-        ("year", r"(?:por|ao|no|todo|cada) ano|anua(?:l|is|lmente)|(?:a|per|each|every) (?:year|yr)"
-                 r"|per annum|yearly|annual(?:ly)?", r"ano|year|yr"),
-        ("week", r"(?:por|toda|cada|na) semana|semana(?:l|is|lmente)|(?:a|per|each|every) week"
-                 r"|weekly", r"semana|week|wk"),
-        # "todo dia 5 recebo 3 mil" diz quando, não quanto por dia.
-        ("day", r"(?:por|ao|todo|cada) dia(?!\s+\d)|diari[oa]s?|(?:a|per|each|every) day|daily",
-                r"dia|day"),
-        ("month", r"(?:por|ao|no|todo|cada) mes|mensa(?:l|is|lmente)|(?:a|per|each|every) month"
-                  r"|monthly", r"mes|month|mo"),
-    )
-]  # fmt: skip
+    for period, pattern, slash in _PERIOD_WORDS
+]
 # Fora da tabela porque o ponto de "p.a." também termina oração.
 _PER_ANNUM = re.compile(r"\s?[pa]\.\s?a(?:\.|(?!\w))")
 # Hora, quinzena e trimestre não cabem em `Period`, e tratar como mês erraria por muito.

@@ -2,7 +2,7 @@ import random
 
 from src.i18n import get_locale, t
 from src.llm.gateway import LLMGateway
-from src.llm.guard import check_rewrite
+from src.llm.rewrite_guard import check_rewrite
 from src.nlu.text import contains_any, normalize_text
 
 GREETING_PHRASES = [
@@ -35,9 +35,9 @@ class LLMService:
     def _model_is_on(self) -> bool:
         return self.gateway.enabled
 
-    def warmup(self) -> None:
+    async def warmup(self) -> None:
         """Pré-carrega os clientes do modelo no startup, sem chamada de rede."""
-        self.gateway.warmup()
+        await self.gateway.warmup()
 
     async def with_opening(
         self,
@@ -65,7 +65,7 @@ class LLMService:
 
     @staticmethod
     def _says_the_same(technical: str, opened: str) -> bool:
-        """O texto final diz exatamente o que o código disse? Ver `src/llm/guard.py`."""
+        """O texto final diz exatamente o que o código disse? Ver `src/llm/rewrite_guard.py`."""
         return check_rewrite(technical, opened, get_locale()).passed
 
     async def _opened_by_model(

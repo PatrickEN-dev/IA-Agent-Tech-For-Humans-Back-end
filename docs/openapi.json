@@ -461,6 +461,7 @@
     "/api/credit/request_increase": {
       "post": {
         "summary": "Request Limit Increase",
+        "description": "Diz o que o pedido daria. Com `confirm: true`, decide e grava.",
         "operationId": "request_limit_increase_api_credit_request_increase_post",
         "requestBody": {
           "content": {
@@ -504,12 +505,13 @@
     "/api/interview/submit": {
       "post": {
         "summary": "Submit Interview",
+        "description": "Diz o que as respostas fariam com o score. Com `confirm: true`, recalcula e grava.",
         "operationId": "submit_interview_api_interview_submit_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/InterviewRequest"
+                "$ref": "#/components/schemas/InterviewSubmission"
               }
             }
           },
@@ -1200,6 +1202,7 @@
       },
       "get": {
         "summary": "Read Agent Access",
+        "description": "A tela pergunta isto em toda conversa. Um 404 apareceria como erro no console do navegador.",
         "operationId": "read_agent_access_api_agent_access_get",
         "parameters": [
           {
@@ -1229,6 +1232,9 @@
                 }
               }
             }
+          },
+          "204": {
+            "description": "The MCP server is switched off, so there is nothing to offer"
           },
           "422": {
             "description": "Validation Error",
@@ -3142,6 +3148,15 @@
             "type": "string",
             "title": "Cpf"
           },
+          "status": {
+            "type": "string",
+            "enum": [
+              "needs_confirmation",
+              "scored",
+              "recorded_only"
+            ],
+            "title": "Status"
+          },
           "previous_score": {
             "type": "integer",
             "title": "Previous Score"
@@ -3187,13 +3202,21 @@
             "title": "Next Interview At"
           },
           "protocol": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Protocol"
           }
         },
         "type": "object",
         "required": [
           "cpf",
+          "status",
           "previous_score",
           "new_score",
           "interview_score",
@@ -3203,10 +3226,89 @@
           "recommendation",
           "redirect_to",
           "scored",
-          "next_interview_at",
-          "protocol"
+          "next_interview_at"
         ],
         "title": "InterviewResponse"
+      },
+      "InterviewSubmission": {
+        "properties": {
+          "renda_mensal": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d{0,2}0*$"
+              }
+            ],
+            "title": "Renda Mensal"
+          },
+          "tipo_emprego": {
+            "type": "string",
+            "enum": [
+              "CLT",
+              "FORMAL",
+              "PUBLICO",
+              "APOSENTADO",
+              "AUTONOMO",
+              "MEI",
+              "DESEMPREGADO"
+            ],
+            "title": "Tipo Emprego"
+          },
+          "despesas": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d{0,2}0*$"
+              }
+            ],
+            "title": "Despesas"
+          },
+          "num_dependentes": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Num Dependentes"
+          },
+          "tem_dividas": {
+            "type": "boolean",
+            "title": "Tem Dividas"
+          },
+          "confirm": {
+            "type": "boolean",
+            "title": "Confirm",
+            "description": "Sem `true`, a rota responde o que aconteceria e não grava nada.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "renda_mensal",
+          "tipo_emprego",
+          "despesas",
+          "num_dependentes",
+          "tem_dividas"
+        ],
+        "title": "InterviewSubmission",
+        "examples": [
+          {
+            "confirm": true,
+            "despesas": 3000,
+            "num_dependentes": 1,
+            "renda_mensal": 8000,
+            "tem_dividas": false,
+            "tipo_emprego": "CLT"
+          }
+        ]
       },
       "InterviewView": {
         "properties": {
@@ -3290,13 +3392,47 @@
               }
             ],
             "title": "New Limit"
+          },
+          "confirm": {
+            "type": "boolean",
+            "title": "Confirm",
+            "description": "Sem `true`, a rota responde o que aconteceria e não grava nada.",
+            "default": false
+          },
+          "seen_limit": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d{0,2}0*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen Limit",
+            "description": "O `current_limit` que a prévia mostrou. Se o limite mudou desde então, a confirmação volta 409 e nada é gravado."
           }
         },
         "type": "object",
         "required": [
           "new_limit"
         ],
-        "title": "LimitIncreaseRequest"
+        "title": "LimitIncreaseRequest",
+        "examples": [
+          {
+            "new_limit": 12000
+          },
+          {
+            "confirm": true,
+            "new_limit": 12000,
+            "seen_limit": 8000
+          }
+        ]
       },
       "LimitIncreaseResponse": {
         "properties": {
@@ -3309,14 +3445,39 @@
             "title": "Requested Limit"
           },
           "status": {
-            "type": "string",
-            "enum": [
-              "approved",
-              "already_covered",
-              "pending_review",
-              "denied"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "approved",
+                  "already_covered",
+                  "pending_review",
+                  "denied"
+                ]
+              },
+              {
+                "type": "string",
+                "const": "needs_confirmation"
+              }
             ],
             "title": "Status"
+          },
+          "expected_outcome": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "approved",
+                  "already_covered",
+                  "pending_review",
+                  "denied"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Outcome"
           },
           "current_limit": {
             "type": "number",
@@ -3347,7 +3508,14 @@
             "title": "Interview Message"
           },
           "protocol": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Protocol"
           },
           "counter_offer": {
@@ -3369,8 +3537,7 @@
           "status",
           "current_limit",
           "max_limit_for_score",
-          "message",
-          "protocol"
+          "message"
         ],
         "title": "LimitIncreaseResponse"
       },
@@ -3409,10 +3576,28 @@
             "format": "date-time",
             "title": "Created At"
           },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "pt-BR",
+              "en"
+            ],
+            "title": "Locale"
+          },
           "decision": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/DecisionView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "insight": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InsightView"
               },
               {
                 "type": "null"
@@ -3435,7 +3620,8 @@
           "id",
           "role",
           "content",
-          "created_at"
+          "created_at",
+          "locale"
         ],
         "title": "MessageView"
       },

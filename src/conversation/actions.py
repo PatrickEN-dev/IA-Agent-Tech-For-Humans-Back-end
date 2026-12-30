@@ -70,6 +70,20 @@ class ProposedAction:
     profile: FinancialProfile | None = None
 
     @property
+    def limits(self) -> tuple[Decimal, Decimal]:
+        """O limite de hoje e o proposto, em uma proposta que muda o limite."""
+        if self.current is None or self.proposed is None:
+            raise ValueError(f"Uma proposta de {self.type} não tem valores de limite")
+        return self.current, self.proposed
+
+    @property
+    def answers(self) -> FinancialProfile:
+        """As respostas da entrevista, em uma proposta de perfil."""
+        if self.profile is None:
+            raise ValueError(f"Uma proposta de {self.type} não tem respostas de entrevista")
+        return self.profile
+
+    @property
     def expired(self) -> bool:
         return clock.now_utc() >= self.expires_at
 
@@ -211,7 +225,7 @@ class ActionDesk:
     async def _execute(self, action: ProposedAction) -> Settled:
         if action.type == "profile_update":
             interview = await self._decisions.apply_interview(
-                action.cpf, action.profile, idempotency_key=action.id, origin=action.origin
+                action.cpf, action.answers, idempotency_key=action.id, origin=action.origin
             )
             return Settled(action, interview)
         apply = (
@@ -219,12 +233,13 @@ class ActionDesk:
             if action.type == "limit_increase"
             else self._decisions.apply_decrease
         )
+        current, proposed = action.limits
         decision = await apply(
             action.cpf,
-            action.proposed,
+            proposed,
             idempotency_key=action.id,
             origin=action.origin,
-            expected_limit=action.current,
+            expected_limit=current,
         )
         return Settled(action, decision)
 
@@ -247,10 +262,11 @@ def describe_action(action: ProposedAction) -> str:
         return t("action.summary.profile_update", answers=describe_profile(action.profile))
     # Quem confirma isto não ganha um aumento, e sim um pedido na fila de uma pessoa.
     review = action.expected_outcome == "pending_review"
+    current, proposed = action.limits
     return t(
         "action.summary.limit_increase_review" if review else f"action.summary.{action.type}",
-        current=format_brl(action.current),
-        proposed=format_brl(action.proposed),
+        current=format_brl(current),
+        proposed=format_brl(proposed),
     )
 
 

@@ -348,7 +348,7 @@ async def test_conta_nova_nasce_com_espaco_para_aumento(client: AsyncClient) -> 
     aumento = await client.post(
         "/credit/request_increase",
         headers={"Authorization": f"Bearer {token}"},
-        json={"new_limit": data["max_limit_for_score"]},
+        json={"new_limit": data["max_limit_for_score"], "confirm": True},
     )
     assert aumento.status_code == 200
     assert aumento.json()["status"] == "approved"

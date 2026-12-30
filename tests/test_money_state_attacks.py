@@ -302,7 +302,7 @@ async def test_the_chat_token_ends_with_the_conversation(
         await talk.say(ending)
 
     raised = await raw_client.post(
-        "/credit/request_increase", json={"new_limit": 12000}, headers=bearer
+        "/credit/request_increase", json={"new_limit": 12000, "confirm": True}, headers=bearer
     )
     profile = {
         "renda_mensal": 20000,
@@ -310,6 +310,7 @@ async def test_the_chat_token_ends_with_the_conversation(
         "despesas": 1000,
         "num_dependentes": 0,
         "tem_dividas": False,
+        "confirm": True,
     }
     scored = await raw_client.post("/interview/submit", json=profile, headers=bearer)
     assert (raised.status_code, scored.status_code) == (401, 401)

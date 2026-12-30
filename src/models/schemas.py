@@ -1,7 +1,7 @@
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StrictBool
 
 from src.i18n import Locale
 from src.models.money import Money, MoneyOrZero, MoneyOut
@@ -50,21 +50,51 @@ class CreditLimitResponse(BaseModel):
     interview_can_help: bool
 
 
+# So o `true` do JSON confirma. O Pydantic leria "yes", "on" e 1 como sim, e um sim que muda
+# credito nao pode sair de uma conversao.
+Confirmation = Annotated[
+    StrictBool,
+    Field(
+        description="Sem `true`, a rota responde o que aconteceria e não grava nada.",
+    ),
+]
+
+
 class LimitIncreaseRequest(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {"new_limit": 12000},
+                {"new_limit": 12000, "confirm": True, "seen_limit": 8000},
+            ]
+        }
+    )
+
     new_limit: Money
+    confirm: Confirmation = False
+    seen_limit: MoneyOrZero | None = Field(
+        default=None,
+        description=(
+            "O `current_limit` que a prévia mostrou. Se o limite mudou desde então, a confirmação "
+            "volta 409 e nada é gravado."
+        ),
+    )
 
 
 class LimitIncreaseResponse(BaseModel):
     cpf: str
     requested_limit: MoneyOut
-    status: RequestOutcome
-    # Limite depois da decisao: muda quando o pedido e aprovado.
+    # `needs_confirmation`: nada foi gravado, e `expected_outcome` diz o que o sim daria.
+    status: RequestOutcome | Literal["needs_confirmation"]
+    expected_outcome: RequestOutcome | None = None
+    # Limite depois da decisao: muda quando o pedido e aprovado. Na previa, o de agora.
     current_limit: MoneyOut
     max_limit_for_score: MoneyOut
     message: str
     offer_interview: bool = False
     interview_message: str | None = None
-    protocol: str
+    # So existe depois de gravar.
+    protocol: str | None = None
     # Em uma recusa, o maior valor que seria aprovado na hora.
     counter_offer: MoneyOut | None = None
 
@@ -77,8 +107,29 @@ class InterviewRequest(BaseModel):
     tem_dividas: bool
 
 
+class InterviewSubmission(InterviewRequest):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "renda_mensal": 8000,
+                    "tipo_emprego": "CLT",
+                    "despesas": 3000,
+                    "num_dependentes": 1,
+                    "tem_dividas": False,
+                    "confirm": True,
+                }
+            ]
+        }
+    )
+
+    confirm: Confirmation = False
+
+
 class InterviewResponse(BaseModel):
     cpf: str
+    # `needs_confirmation`: nada foi gravado, e os numeros abaixo sao os que o sim daria.
+    status: Literal["needs_confirmation", "scored", "recorded_only"]
     previous_score: int
     new_score: int
     # Score que a entrevista sozinha produziu, antes de ser combinado com o historico.
@@ -92,7 +143,8 @@ class InterviewResponse(BaseModel):
     # Falso quando a entrevista ficou registrada sem contar, dentro do intervalo de 30 dias.
     scored: bool
     next_interview_at: datetime
-    protocol: str
+    # So existe depois de gravar.
+    protocol: str | None = None
 
 
 class ExchangeRateResponse(BaseModel):

@@ -205,6 +205,14 @@ def question_about_offer(text: str, intent: str | None) -> str | None:
     return next(asked, None)
 
 
+# "$4,500", sem o R e sem o US. Aqui o cifrão é lido como real, e quem pensa em dólar precisa saber.
+_BARE_DOLLAR_SIGN = re.compile(r"(?<![A-Za-z])\$ ?\d|\d ?\$(?!\w)")
+
+
+def reads_dollars_as_reais(text: str) -> bool:
+    return _BARE_DOLLAR_SIGN.search(text) is not None
+
+
 def fields_named(text: str) -> tuple[FieldName, ...]:
     said = clean(text)
     return tuple(name for name, pattern in _NAMED.items() if pattern.search(said))

@@ -35,20 +35,8 @@ ignore = [
 "src/api/*_routes.py" = ["B008"]
 
 [tool.mypy]
-# Só o que já passa limpo, para o CI travar o ganho em vez de listar uma dívida: a borda HTTP, a
-# política de crédito, os textos e a observabilidade. Para incluir um pacote, basta pô-lo aqui.
-files = [
-    "src/api",
-    "src/config.py",
-    "src/i18n",
-    "src/models",
-    "src/observability",
-    "src/policy",
-    "src/services/auth_service.py",
-    "src/services/rate_limit.py",
-    "src/services/visitor.py",
-    "src/utils",
-]
+# O código inteiro, sem exceção por arquivo. Os testes ficam de fora: eles forçam valores errados.
+files = ["scripts", "src"]
 follow_imports = "silent"
 ignore_missing_imports = true
 

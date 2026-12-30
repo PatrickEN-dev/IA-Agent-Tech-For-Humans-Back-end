@@ -169,12 +169,18 @@ class LangChainProvider:
 
     def _client(self) -> Any:
         if self._chat is None:
+            # `Any` porque os dois aceitam estes nomes como apelido, e os tipos deles não contam isso.
+            chat: Any
             if self.name == "openai":
-                from langchain_openai import ChatOpenAI as Chat
+                from langchain_openai import ChatOpenAI
+
+                chat = ChatOpenAI
             else:
-                from langchain_anthropic import ChatAnthropic as Chat
+                from langchain_anthropic import ChatAnthropic
+
+                chat = ChatAnthropic
             spec = MODELS.get(self.model)
-            self._chat = Chat(
+            self._chat = chat(
                 model=self.model,
                 api_key=self._api_key,
                 max_tokens=MAX_OUTPUT_TOKENS,
@@ -204,7 +210,7 @@ class LangChainProvider:
 
 def build_providers(settings: Settings) -> list[Provider]:
     """Provedores com chave configurada, o preferido primeiro."""
-    if not settings.use_langchain:
+    if not settings.llm_enabled:
         return []
     available = {
         "openai": (settings.openai_api_key, settings.llm_model),

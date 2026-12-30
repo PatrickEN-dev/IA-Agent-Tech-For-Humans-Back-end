@@ -13,6 +13,7 @@ async def test_submit_interview_success(client: AsyncClient, valid_token: str) -
             "despesas": 3000.0,
             "num_dependentes": 2,
             "tem_dividas": False,
+            "confirm": True,
         },
     )
     assert response.status_code == 200
@@ -37,6 +38,7 @@ async def test_submit_interview_high_income(
             "despesas": 4000.0,
             "num_dependentes": 0,
             "tem_dividas": False,
+            "confirm": True,
         },
     )
     assert response.status_code == 200
@@ -60,6 +62,7 @@ async def test_submit_interview_with_debts(
             "despesas": 4000.0,
             "num_dependentes": 3,
             "tem_dividas": True,
+            "confirm": True,
         },
     )
     assert response.status_code == 200
@@ -80,6 +83,7 @@ async def test_submit_interview_unemployed(
             "despesas": 800.0,
             "num_dependentes": 0,
             "tem_dividas": False,
+            "confirm": True,
         },
     )
     assert response.status_code == 200
@@ -100,6 +104,7 @@ async def test_submit_interview_invalid_employment_type(
             "despesas": 2000.0,
             "num_dependentes": 0,
             "tem_dividas": False,
+            "confirm": True,
         },
     )
     assert response.status_code == 422
@@ -115,6 +120,7 @@ async def test_submit_interview_unauthorized(client: AsyncClient) -> None:
             "despesas": 2000.0,
             "num_dependentes": 0,
             "tem_dividas": False,
+            "confirm": True,
         },
     )
     assert response.status_code == 401
@@ -133,6 +139,7 @@ async def test_submit_interview_negative_values(
             "despesas": 2000.0,
             "num_dependentes": 0,
             "tem_dividas": False,
+            "confirm": True,
         },
     )
     assert response.status_code == 422

@@ -20,7 +20,7 @@ seconds.
 
 ## Consequences
 
-- A turn can wait for the model, so the wait has a ceiling. `LLM_TURN_DEADLINE_SECONDS` (3 seconds in
+- A turn can wait for the model, so the wait has a ceiling. `LLM_TURN_DEADLINE_SECONDS` (4 seconds in
   [`src/config.py`](../../src/config.py)) covers all model calls of one turn, and then the answer goes
   out without the opening (`test_provedor_pendurado_custa_no_maximo_o_prazo_do_turno` in
   [`tests/test_llm_gateway.py`](../../tests/test_llm_gateway.py)).

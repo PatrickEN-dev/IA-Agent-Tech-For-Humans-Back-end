@@ -68,9 +68,11 @@ _PROPOSE = ToolAnnotations(
 
 def _caller(context: Context[Any, Any] | None) -> Caller:
     """Quem o `TokenGate` deixou passar nesta requisição."""
-    if context is None:
+    request = context.request_context.request if context else None
+    if request is None:
         raise RuntimeError("Ferramenta chamada fora de uma requisicao HTTP")
-    return context.request_context.request.state.caller
+    caller: Caller = request.state.caller
+    return caller
 
 
 class CustomerTools:
@@ -228,6 +230,14 @@ def _exact(value: float) -> Decimal:
 
 
 def _proposal_view(action: ProposedAction) -> ProposalView:
+    # Uma recusa nunca vira cartão: o `AgentAccessService` já a respondeu com o motivo.
+    if (
+        action.current is None
+        or action.proposed is None
+        or action.expected_outcome is None
+        or action.expected_outcome == "denied"
+    ):
+        raise RuntimeError("Proposta sem valor ou ja recusada")
     return ProposalView(
         current_limit=action.current,
         proposed_limit=action.proposed,

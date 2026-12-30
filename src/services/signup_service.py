@@ -16,7 +16,7 @@ from decimal import Decimal
 
 from src.config import get_settings
 from src.db.repositories import ClientAlreadyExists, ClientRepository
-from src.i18n import t
+from src.i18n import get_locale, t
 from src.models.domain import Client
 from src.models.money import round_money
 from src.policy.credit_policy import CREDIT_POLICY
@@ -39,7 +39,7 @@ class SignupError(Exception):
 
     def __init__(self, code: str, message: str | None = None, **params: object) -> None:
         self.code = code
-        self.message = message or t(f"signup_error.{code}", **params)
+        self.message = message or t(f"signup_error.{code}", get_locale(), **params)
         super().__init__(self.message)
 
 

@@ -21,19 +21,18 @@ from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 
 from src.config import get_settings
-from src.db.models import Base, LimitRequestModel, ScoreEventModel
+from src.db.models import Base, LimitRequestModel, ScoreEventModel, ScoreLimitModel
 from src.db.repositories import (
     ClientAlreadyExists,
     ClientRepository,
     DecisionRepository,
     SandboxRepository,
-    ScoreLimitRepository,
 )
 from src.db.schema import upgrade
 from src.db.seed import seed_database
 from src.db.session import dispose_engine, get_engine, session_scope
 from src.db.unit_of_work import CreditUnit, StaleClient
-from src.policy.credit_policy import CREDIT_POLICY
+from src.policy.credit_policy import CREDIT_POLICY, ScoreBand
 from src.services.decision_service import DecisionService
 from src.services.review_service import ReviewService
 from src.services.sandbox_service import SandboxService, sandbox_key
@@ -197,7 +196,10 @@ async def test_duplicate_customer_is_a_named_error() -> None:
 
 
 async def test_bands_in_the_database_are_the_policy() -> None:
-    assert await ScoreLimitRepository().read_all() == CREDIT_POLICY.bands
+    async with session_scope() as session:
+        rows = await session.scalars(select(ScoreLimitModel).order_by(ScoreLimitModel.score_min))
+        stored = tuple(ScoreBand(row.score_min, row.score_max, row.limite) for row in rows)
+    assert stored == CREDIT_POLICY.bands
 
 
 # ---------------------------------------------------------------- concorrência

@@ -204,6 +204,37 @@ class TestMetrica:
         await say(client, session_id, "queria resolver um negócio")
         assert (await root_client.get("/health")).json()["llm_turns_total"] == 1
 
+    @pytest.mark.parametrize(
+        ("language", "message", "why"),
+        [
+            ("pt-BR", "me explica como se eu tivesse 5 anos", "tem número"),
+            ("en", "pretend I am 5 and explain", "has a number"),
+        ],
+    )
+    async def test_o_passo_a_passo_diz_por_que_o_modelo_nao_leu(
+        self, client: AsyncClient, install: Install, language: str, message: str, why: str
+    ) -> None:
+        """Frase com número nunca sai daqui. O trace dizia "não foi preciso" debaixo de um "não entendi"."""
+        provider = install(FakeProvider())
+        session_id = await sign_in(client, language)
+        provider.prompts.clear()
+        body = {"session_id": session_id, "message": message}
+        answer = await client.post("/unified/chat", json=body, headers={"Accept-Language": language})
+        steps = [step for step in answer.json()["trace"]["steps"] if step["kind"] == "llm"]
+        assert [step["status"] for step in steps] == ["skipped"] and why in steps[0]["detail"]
+        assert provider.prompts == []
+
+    @pytest.mark.parametrize(("language", "message"), [("pt-BR", "obrigado"), ("en", "thank you")])
+    async def test_um_agradecimento_nao_gasta_modelo(
+        self, client: AsyncClient, install: Install, language: str, message: str
+    ) -> None:
+        """Com o modelo de verdade saía "Obrigado pela mensagem. Por nada, Camila!"."""
+        provider = install(FakeProvider())
+        session_id = await sign_in(client, language)
+        provider.prompts.clear()
+        await say(client, session_id, message, language)
+        assert provider.prompts == []
+
     async def test_health_diz_que_o_modelo_parou(
         self, root_client: AsyncClient, install: Install
     ) -> None:

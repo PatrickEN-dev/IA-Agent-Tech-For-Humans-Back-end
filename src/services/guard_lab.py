@@ -39,7 +39,7 @@ class Scenario:
             "ceiling": CREDIT_POLICY.ceiling_for(self.score),
         }
         money = {name: format_brl(value) for name, value in params.items()}
-        return t(f"credit.{self.message}", protocol=_SAMPLE_PROTOCOL, **money)
+        return t(f"credit.{self.message}", get_locale(), protocol=_SAMPLE_PROTOCOL, **money)
 
 
 # Na recusa, o limite já está no teto. Com folga, o chat também diz até quanto aprova na hora, e

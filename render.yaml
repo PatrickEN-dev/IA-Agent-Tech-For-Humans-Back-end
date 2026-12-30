@@ -42,7 +42,7 @@ services:
       - key: MCP_ENABLED
         value: "false"
 
-      - key: USE_LANGCHAIN
+      - key: LLM_ENABLED
         value: "true"
       - key: LLM_PROVIDER
         value: openai
@@ -58,8 +58,9 @@ services:
       - key: ANTHROPIC_API_KEY
         sync: false
 
-      # O mesmo valor nas variáveis do projeto na Vercel (docs/RUNBOOK.md). `sync: false`: o
-      # Render pede na criação e nunca o mostra aqui. Vazio, todos dividem a mesma cota.
+      # O mesmo valor nas variáveis do projeto na Vercel (docs/RUNBOOK.md). Vazio, todos dividem a
+      # mesma cota. `sync: false`: o Render só pergunta ao criar o serviço. Em um que já existe,
+      # a variável entra pelo painel, e nada aqui avisa que ela falta.
       - key: PROXY_SECRET
         sync: false
       - key: RATE_LIMIT_ENABLED

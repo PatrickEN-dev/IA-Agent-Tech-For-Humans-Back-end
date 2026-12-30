@@ -54,7 +54,7 @@ write_test_data()
 
 # Sorteado por execução: um segredo escrito aqui seria mais um segredo público.
 os.environ["JWT_SECRET_KEY"] = secrets.token_urlsafe(48)
-os.environ["USE_LANGCHAIN"] = "false"
+os.environ["LLM_ENABLED"] = "false"
 os.environ["DATA_DIR"] = str(TEST_DATA_DIR)
 os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{TEST_DB_PATH.as_posix()}"
 # Sem isso a suite inteira leva 429 na segunda dezena de testes.

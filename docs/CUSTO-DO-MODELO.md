@@ -29,6 +29,13 @@ memória e recomeça quando o processo reinicia, então ele limita um descuido, 
 Cada chamada reserva o seu máximo antes de sair e acerta a diferença na volta. Uma chamada que estourou o tempo
 continua contada, porque o provedor pode ter cobrado por ela. Uma que voltou com erro é devolvida.
 
+## Quanto custa medir um modelo
+
+Medir um modelo de verdade ([como](MODELO.md#o-que-falta-medir)) são cerca de 1.700 chamadas. Com os preços acima e a
+estimativa por cima que o gateway usa para reservar tokens, as frases custam no máximo US$ 0,30. É uma conta, e não
+um gasto observado. Quem garante o limite é `--max-usd`: cada chamada reserva o seu máximo antes de sair, e a que
+passaria do teto não é feita.
+
 ## O que a primeira versão fazia
 
 Ela chamava o modelo para ler a intenção e outra vez para reescrever a resposta, e economizava encurtando o

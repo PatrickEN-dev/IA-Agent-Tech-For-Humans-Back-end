@@ -8,6 +8,7 @@ dele: recebe um `Turn`, devolve uma `Reply`.
 import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
+from decimal import Decimal
 from functools import cached_property
 
 from src.conversation.actions import (
@@ -123,6 +124,8 @@ class Reply:
     understood: bool = True
     # Cumprimento, agradecimento, despedida ou menu: as únicas respostas que o modelo pode abrir.
     warm: bool = False
+    # O valor em reais de que a resposta fala. "Quanto é isso em dólar?", logo depois, é sobre ele.
+    amount: Decimal | None = None
 
     @classmethod
     def ask(cls, text: str, state: State) -> "Reply":
@@ -201,6 +204,14 @@ class Flow(ABC):
 
     def answer_about_offer(self, turn: Turn) -> str | None:
         """Uma dúvida sobre o que a oferta deste fluxo abre: "demora?", "isso me prejudica?"."""
+        return None
+
+    async def aside(self, turn: Turn) -> str | None:
+        """A resposta a uma pergunta com assunto claro, que não aceita nem recusa o que está aberto.
+
+        "Essa é a resposta final?", com uma oferta na tela, recebia "é só responder sim ou não". O
+        motor diz este texto e volta à oferta ou ao cartão, que ficam exatamente como estavam.
+        """
         return None
 
     async def declined(self, turn: Turn) -> Reply:

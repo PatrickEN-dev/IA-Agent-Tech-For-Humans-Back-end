@@ -42,7 +42,7 @@ Fora de um fluxo a sessão está em `authenticated`, ou em `goodbye` depois da d
 | Momento | Quem | Por quê |
 |---|---|---|
 | CPF, data, valor, moeda, sim ou não | `src/nlu` | Sem rede, e a mesma frase dá sempre a mesma leitura |
-| Intenção de uma frase clara | `src/nlu/rules.py` | Sem rede. Na dúvida, abstém |
+| Intenção de uma frase clara | `src/nlu/rules.py` decide, com um passo por arquivo em `src/nlu/intent` | Sem rede. Na dúvida, abstém |
 | Intenção que as regras não leram | modelo, pelo `LLMGateway` | Só depois do login e fora de um fluxo |
 | Limite, score, aprovação | `src/policy` e `src/services` | O modelo não decide nem escreve um número |
 | Frase de abertura em agradecimento, despedida e menu | modelo, conferido pelo guarda | O resto do texto é do código, letra por letra. Uma mensagem que já usou o modelo para a intenção não usa de novo |
@@ -70,6 +70,11 @@ assunto, a conversa oferece voltar, uma vez. Cada resposta termina com uma pergu
 duas no ar o "sim" abriria a errada: o convite do outro assunto dá lugar à volta, e um cartão aberto
 adia a volta para depois dele.
 
+Uma pergunta com assunto claro não aceita nem recusa o que está aberto. "Por que só isso?", "essa é a resposta
+final?" e "resume o que eu fiz hoje" são reconhecidas em `questions.py` e respondidas em `flows/situation.py`, com os
+números gravados. A conversa fiada tem uma linha em `small_talk.py`. Depois da resposta, a mesma oferta ou o mesmo
+cartão volta, sem mudar.
+
 "Voltar" refaz a pergunta anterior. "Cancelar" sai do fluxo sem gravar. Depois de duas respostas não
 entendidas, a ajuda lembra que dá para cancelar.
 
@@ -96,6 +101,7 @@ conversa segue com as regras e os textos prontos.
 
 - `tests/test_conversation_across_flows.py`: trocar de assunto, de idioma, recarregar, disputar, sair
   e voltar
+- `tests/test_questions_in_the_middle.py`: perguntas feitas com uma oferta, um cartão ou a entrevista aberta
 - `tests/test_chat_contract.py`: o que as telas esperam em cada resposta
 - `tests/test_engine.py` e `tests/test_actions.py`: comandos, sessão, reenvio, propostas
 - um arquivo `test_*_flow.py` por fluxo

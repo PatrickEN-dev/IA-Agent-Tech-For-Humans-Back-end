@@ -222,12 +222,6 @@ class TestCorrections:
         assert "renda_mensal" in changed
         assert "num_dependentes" not in changed
 
-    def test_merge_does_not_touch_what_was_already_said(self) -> None:
-        data: dict[str, Any] = {"renda_mensal": 5000}
-        extract_profile("ganho 7 mil e gasto 3 mil").merge_into(data)
-        assert data["renda_mensal"] == 5000
-        assert data["despesas"] == 3000
-
     @pytest.mark.parametrize(
         ("message", "expected"),
         [

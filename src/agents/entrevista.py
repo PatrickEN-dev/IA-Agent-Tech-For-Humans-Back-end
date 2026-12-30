@@ -1,11 +1,12 @@
 import logging
 
+from src.conversation.actions import describe_profile
 from src.i18n import t
 from src.models.domain import Origin
-from src.models.schemas import InterviewRequest, InterviewResponse
+from src.models.schemas import InterviewResponse, InterviewSubmission
 from src.policy.credit_policy import CREDIT_POLICY, FinancialProfile
 from src.policy.explanation import Reason, describe_score_change
-from src.services.decision_service import DecisionService, InterviewResult
+from src.services.decision_service import DecisionService, InterviewPreview, InterviewResult
 from src.utils import clock
 from src.utils.cpf import mask_cpf
 from src.utils.formatting import format_brl, format_date
@@ -27,30 +28,29 @@ class InterviewAgent:
     async def submit(
         self,
         cpf: str,
-        request: InterviewRequest,
+        request: InterviewSubmission,
         *,
         idempotency_key: str | None = None,
         origin: Origin = "chat",
     ) -> InterviewResponse:
-        profile = FinancialProfile(**request.model_dump())
+        """Recalcula o score confirmado. Sem a confirmação, diz o que ela daria e não grava nada."""
+        profile = FinancialProfile(**request.model_dump(exclude={"confirm"}))
+        if not request.confirm:
+            return self._preview(cpf, await self._decisions.preview_interview(cpf, profile))
+
         result = await self._decisions.apply_interview(
             cpf, profile, idempotency_key=idempotency_key, origin=origin
         )
         decision = result.decision
         logger.info("Entrevista concluida para %s (scored=%s)", mask_cpf(cpf), result.scored)
 
-        points = CREDIT_POLICY.interview_points(profile)
         return InterviewResponse(
             cpf=cpf,
+            status="scored" if result.scored else "recorded_only",
             previous_score=decision.score_before,
             new_score=decision.score_after,
-            interview_score=points.total,
-            score_factors={
-                "renda_vs_despesas": round(float(points.income), 1),
-                "tipo_de_emprego": points.employment,
-                "dependentes": points.dependents,
-                "dividas": points.debts,
-            },
+            interview_score=CREDIT_POLICY.interview_points(profile).total,
+            score_factors=_factors(profile),
             current_limit=decision.limit_after,
             max_limit_for_score=decision.ceiling,
             recommendation=describe_interview(result),
@@ -59,6 +59,45 @@ class InterviewAgent:
             next_interview_at=result.next_interview_at,
             protocol=decision.protocol,
         )
+
+    @staticmethod
+    def _preview(cpf: str, preview: InterviewPreview) -> InterviewResponse:
+        return InterviewResponse(
+            cpf=cpf,
+            status="needs_confirmation",
+            previous_score=preview.client.score,
+            new_score=preview.new_score,
+            interview_score=preview.interview_score,
+            score_factors=_factors(preview.profile),
+            current_limit=preview.client.limite_atual,
+            max_limit_for_score=preview.ceiling,
+            recommendation=describe_preview(preview),
+            redirect_to="/interview/submit",
+            scored=preview.scored,
+            next_interview_at=preview.next_interview_at,
+        )
+
+
+def _factors(profile: FinancialProfile) -> dict[str, float]:
+    points = CREDIT_POLICY.interview_points(profile)
+    return {
+        "renda_vs_despesas": round(float(points.income), 1),
+        "tipo_de_emprego": points.employment,
+        "dependentes": points.dependents,
+        "dividas": points.debts,
+    }
+
+
+def describe_preview(preview: InterviewPreview) -> str:
+    """O que a confirmação faria: o mesmo resumo do cartão do chat, ou por que não conta hoje."""
+    if not preview.scored:
+        next_date = format_date(clock.to_br_date(preview.next_interview_at))
+        return t("interview.intro_cooldown", date=next_date)
+    summary = t("action.summary.profile_update", answers=describe_profile(preview.profile))
+    # O mesmo aviso que viria depois de gravar: antes do sim ele ainda serve para corrigir a resposta.
+    warns = preview.ceiling > preview.client.limite_atual
+    warnings = [Reason(flag).text for flag in preview.flags] if warns else []
+    return "\n\n".join([summary, *warnings])
 
 
 def describe_interview(result: InterviewResult) -> str:

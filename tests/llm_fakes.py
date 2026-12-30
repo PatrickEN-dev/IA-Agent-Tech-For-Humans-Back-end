@@ -58,7 +58,7 @@ class FakeProvider:
 
 
 def llm_settings(**overrides: Any) -> Settings:
-    return Settings(_env_file=None, use_langchain=True, **overrides)
+    return Settings(_env_file=None, llm_enabled=True, **overrides)
 
 
 def fake_gateway(*providers: FakeProvider, clock: Any = None, **overrides: Any) -> LLMGateway:

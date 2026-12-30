@@ -18,6 +18,7 @@ from src.models.chat_schemas import (
     OfferView,
     ProposedActionView,
     SessionSnapshot,
+    TraceView,
 )
 from src.models.credit_schemas import DecisionView
 from src.models.schemas import RedirectAction
@@ -57,26 +58,30 @@ class Responder:
             text = f"{t(session.notice)}\n\n{text}"
             session.notice = None
 
-        insight = reply.insight
+        found = reply.insight
         # Quem entrou já pedindo alguma coisa recebe só a resposta dela, sem um convite por cima.
         busy = reply.action or reply.decision or session.offer
-        if insight is None and signed_in_now and session.cpf and not busy:
-            insight = await self._insights.for_customer(session.cpf)
+        if found is None and signed_in_now and session.cpf and not busy:
+            found = await self._insights.for_customer(session.cpf)
+        # Fica na mensagem: sem isto, a dica embaixo da resposta sumia depois de um F5.
+        insight = (
+            InsightView(code=found.code, message=found.message, action=found.action)
+            if found
+            else None
+        )
 
         decision = DecisionView.of(reply.decision) if reply.decision else None
         trace = self._close_trace(turn, decision)
-        message = session.add_message("assistant", text, decision=decision, trace=trace)
+        message = session.add_message(
+            "assistant", text, decision=decision, insight=insight, trace=trace
+        )
         token, session.new_token = session.new_token, None
         return ChatResponse(
             **self._signals(session),
             message=text,
             message_id=message.id,
             decision=decision,
-            insight=(
-                InsightView(code=insight.code, message=insight.message, action=insight.action)
-                if insight
-                else None
-            ),
+            insight=insight,
             trace=trace,
             token=token,
             redirect_suggestion=self._legacy_offer(session.offer),
@@ -91,7 +96,9 @@ class Responder:
                     role=message.role,
                     content=message.content,
                     created_at=message.created_at,
+                    locale=message.locale,
                     decision=message.decision,
+                    insight=message.insight,
                     trace=message.trace,
                 )
                 for message in session.messages
@@ -126,6 +133,7 @@ class Responder:
             offer, text = resume, _without_closing_question(text)
         session.offer = offer
         session.action_in_focus = reply.action is not None
+        session.amount = reply.amount
         session.expects = reply.expects or (
             "yes_no" if offer or reply.action else EXPECTED_ANSWER.get(session.state)
         )
@@ -197,7 +205,7 @@ class Responder:
         )
 
     @staticmethod
-    def _close_trace(turn: Turn | None, decision: DecisionView | None) -> dict | None:
+    def _close_trace(turn: Turn | None, decision: DecisionView | None) -> TraceView | None:
         trace = current_trace()
         if trace is None:
             return None
@@ -211,7 +219,8 @@ class Responder:
         _explain_silence(trace, identity=turn is not None and not turn.began_signed_in)
         trace.close()
         settings = get_settings()
-        return trace.to_dict() if settings.demo_mode and settings.trace_public else None
+        shown = settings.demo_mode and settings.trace_public
+        return TraceView.model_validate(trace.to_dict()) if shown else None
 
 
 def _without_closing_question(text: str) -> str:

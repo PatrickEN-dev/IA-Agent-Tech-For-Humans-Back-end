@@ -107,6 +107,18 @@ def _checked_profile(profile: FinancialProfile, policy: CreditPolicy) -> Financi
     return replace(profile, renda_mensal=income, despesas=expenses, tipo_emprego=employment)
 
 
+def requested_amount(decision: Decision) -> Decimal:
+    """O valor de um pedido de limite. Só a entrevista não tem um, e ela não é um pedido."""
+    assert decision.requested is not None
+    return decision.requested
+
+
+def base_score_of(client: Client) -> int:
+    """O score de partida. É opcional só no construtor: `Client` o preenche ao nascer."""
+    assert client.base_score is not None
+    return client.base_score
+
+
 @dataclass(frozen=True)
 class DecisionResult:
     decision: Decision
@@ -120,15 +132,6 @@ class InterviewResult:
     scored: bool
     next_interview_at: datetime
     status: ResultStatus = "created"
-
-
-@dataclass(frozen=True)
-class IncreasePreview:
-    """O que a política responderia agora. É o que o cartão de confirmação mostra."""
-
-    limit_before: Decimal
-    requested: Decimal
-    evaluation: Evaluation
 
 
 @dataclass(frozen=True)
@@ -147,6 +150,36 @@ class CreditStanding:
     # As últimas respostas, tenham elas contado para o score ou não.
     latest_profile: FinancialProfile | None
     open_review: Decision | None
+
+
+@dataclass(frozen=True)
+class IncreasePreview:
+    """O que a política responderia agora. É o que o cartão de confirmação mostra."""
+
+    limit_before: Decimal
+    requested: Decimal
+    evaluation: Evaluation
+    # A mesma leitura que deu a resposta, para quem ainda precisa oferecer algo a partir dela.
+    standing: CreditStanding
+
+
+@dataclass(frozen=True)
+class InterviewPreview:
+    """O que estas respostas fazem com o score de agora.
+
+    Sai da mesma conta que `apply_interview` grava: uma prévia calculada à parte acabaria
+    prometendo um score que a confirmação não dá.
+    """
+
+    client: Client
+    profile: FinancialProfile
+    # Falso dentro do intervalo de 30 dias: as respostas ficam registradas, e o score não muda.
+    scored: bool
+    interview_score: int
+    new_score: int
+    ceiling: Decimal
+    flags: tuple[str, ...]
+    next_interview_at: datetime
 
 
 @dataclass(frozen=True)
@@ -208,7 +241,7 @@ class DecisionService:
             available_from = self._next_interview(current)
             helps = self._policy.interview_can_raise(
                 score=client.score,
-                base_score=client.base_score,
+                base_score=base_score_of(client),
                 current_limit=client.limite_atual,
             )
             return CreditStanding(
@@ -240,7 +273,18 @@ class DecisionService:
             limit_before=client.limite_atual,
             requested=requested,
             evaluation=self._evaluate(client, requested, standing.declaration),
+            standing=standing,
         )
+
+    async def preview_interview(self, cpf: str, profile: FinancialProfile) -> InterviewPreview:
+        """O score que a confirmação daria, sem gravar."""
+        profile = _checked_profile(profile, self._policy)
+
+        async def read(unit: CreditUnit) -> InterviewPreview:
+            client = await self._require_client(unit, cpf, for_update=False)
+            return self._assess(client, _in_force(await unit.score_events(cpf)), profile)
+
+        return await run_credit_unit(read)
 
     async def simulate(
         self,
@@ -257,7 +301,7 @@ class DecisionService:
         client = standing.client
         return simulate(
             client.score,
-            client.base_score,
+            base_score_of(client),
             client.limite_atual,
             requested,
             profile,
@@ -316,7 +360,7 @@ class DecisionService:
                 key=idempotency_key,
             )
             await unit.save_client(client, limit=new_limit)
-            if approved and waiting is not None and waiting.requested <= new_limit:
+            if approved and waiting is not None and requested_amount(waiting) <= new_limit:
                 # O teto subiu enquanto o pedido esperava. Se ele ficasse aberto, seguraria a
                 # única vaga da fila por um valor que o cliente já tem.
                 await unit.move_decision(waiting, close_review(waiting, "SUPERSEDED_BY_INCREASE"))
@@ -392,18 +436,8 @@ class DecisionService:
 
             client = await self._require_client(unit, cpf)
             current = _in_force(await unit.score_events(cpf))
-            scored = self._next_interview(current) is None
-
-            points = self._policy.interview_points(profile)
-            new_score = (
-                self._policy.blend(client.base_score, points.total) if scored else client.score
-            )
-            previous_income = current.event.profile.renda_mensal if current else None
-            flags = self._policy.declaration_flags(profile, previous_income)
-            if not scored and self._policy.undercuts(
-                score=client.score, base_score=client.base_score, profile=profile
-            ):
-                flags = (*flags, FLAG_LATEST_LOWER)
+            assessed = self._assess(client, current, profile)
+            scored, new_score, flags = assessed.scored, assessed.new_score, assessed.flags
 
             await unit.save_client(client, score=new_score)
             event = await unit.add_score_event(
@@ -414,7 +448,7 @@ class DecisionService:
                     origem="entrevista",
                     criado_em=clock.now_utc(),
                     profile=profile,
-                    interview_score=points.total,
+                    interview_score=assessed.interview_score,
                     scored=scored,
                     flags=flags,
                 )
@@ -423,7 +457,7 @@ class DecisionService:
                 outcome="scored" if scored else "recorded_only",
                 rule_id=RULE_INTERVIEW_SCORED if scored else RULE_INTERVIEW_COOLDOWN,
                 reason_codes=("INTERVIEW_SCORED" if scored else "INTERVIEW_COOLDOWN", *flags),
-                ceiling=self._policy.ceiling_for(new_score),
+                ceiling=assessed.ceiling,
             )
             decision = self._decision(
                 client,
@@ -486,6 +520,32 @@ class DecisionService:
             policy=self._policy,
         )
 
+    def _assess(
+        self, client: Client, current: _InForce | None, profile: FinancialProfile
+    ) -> InterviewPreview:
+        """O que uma entrevista vale agora. A prévia mostra, e `apply_interview` grava."""
+        waits_until = self._next_interview(current)
+        scored = waits_until is None
+
+        points, base = self._policy.interview_points(profile), base_score_of(client)
+        new_score = self._policy.blend(base, points.total) if scored else client.score
+        previous_income = current.event.profile.renda_mensal if current else None
+        flags = self._policy.declaration_flags(profile, previous_income)
+        if not scored and self._policy.undercuts(
+            score=client.score, base_score=base, profile=profile
+        ):
+            flags = (*flags, FLAG_LATEST_LOWER)
+        return InterviewPreview(
+            client=client,
+            profile=profile,
+            scored=scored,
+            interview_score=points.total,
+            new_score=new_score,
+            ceiling=self._policy.ceiling_for(new_score),
+            flags=flags,
+            next_interview_at=waits_until or clock.now_utc() + self._policy.interview_cooldown,
+        )
+
     def _next_interview(self, current: _InForce | None) -> datetime | None:
         """Quando a próxima entrevista volta a contar, ou `None` se já conta hoje."""
         if current is None:
@@ -527,7 +587,7 @@ class DecisionService:
             limit_after=limit_after,
             score_before=client.score,
             score_after=client.score,
-            base_score=client.base_score,
+            base_score=base_score_of(client),
             ceiling=evaluation.ceiling,
             policy_version=self._policy.version,
             rule_id=evaluation.rule_id,

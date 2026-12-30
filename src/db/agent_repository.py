@@ -27,7 +27,7 @@ def _to_access(row: AgentTokenModel) -> AgentAccess:
 
 
 def _to_call(row: AgentCallModel) -> AgentCall:
-    return AgentCall(row.tool, row.created_at, row.outcome)  # type: ignore[arg-type]
+    return AgentCall(row.tool, row.created_at, row.outcome)
 
 
 class AgentAccessRepository:

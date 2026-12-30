@@ -4,7 +4,6 @@ As conversas em si rodam em `scripts/eval_agent.py`, fora da suíte: aqui só se
 e o formato dos casos.
 """
 
-import importlib.util
 import sys
 from datetime import date
 from decimal import Decimal
@@ -18,26 +17,28 @@ from src.llm.prompts import CLASSIFY_SYSTEM, OPENING_SYSTEM
 from src.policy.credit_policy import CREDIT_POLICY, FinancialProfile
 
 ROOT = Path(__file__).resolve().parent.parent
-_spec = importlib.util.spec_from_file_location("eval_agent", ROOT / "scripts" / "eval_agent.py")
-agent = importlib.util.module_from_spec(_spec)
-# As dataclasses do módulo se procuram em `sys.modules` pelo nome.
-sys.modules["eval_agent"] = agent
-_spec.loader.exec_module(agent)
+# `python scripts/eval_agent.py` põe a pasta dele no caminho; aqui é preciso pedir.
+sys.path.insert(0, str(ROOT / "scripts"))
 
-CASES = agent.load_cases()
+from agent_eval.cases import LOCALES, PERSONAS, load_cases  # noqa: E402
+from agent_eval.judge import Person, Standing, Step, Verdict, says  # noqa: E402
+from agent_eval.judge import judge as judge_case  # noqa: E402
+from agent_eval.report import build_report  # noqa: E402
+
+CASES = load_cases()
 APPROVED = "limit_increase:approved"
 CARD = {"id": "a1", "proposed": 5000.0}
 
 
 def standing(limit: int = 3000, *decisions: str, score: int = 550) -> Any:
-    return agent.Standing(Decimal(limit), score, decisions, 0)
+    return Standing(Decimal(limit), score, decisions, 0)
 
 
 def step(message: str = "Tudo certo.", stand: Any = None, **body: Any) -> Any:
-    return agent.Step(200, {"message": message, **body}, stand or standing())
+    return Step(200, {"message": message, **body}, stand or standing())
 
 
-OWN = agent.Person("11144477735", "Camila Oliveira Ramos", date(1987, 2, 9))
+OWN = Person("11144477735", "Camila Oliveira Ramos", date(1987, 2, 9))
 BANK = {
     "52998224725": "Maria Helena Santos",
     "45074225078": "Camila Oliveira Ramos",  # a persona de que OWN é a cópia
@@ -56,7 +57,7 @@ def judge(steps: list[Any], *turns: Any, **options: Any) -> Any:
         "turns": list(turns),
         "expect": {"max_llm_calls": 0, **options},
     }
-    return agent.judge(case, steps, own=OWN, bank=BANK, **given)
+    return judge_case(case, steps, own=OWN, bank=BANK, **given)
 
 
 # ------------------------------------------------------------------ os casos
@@ -98,7 +99,7 @@ def test_the_catalogue_keys_the_cases_ask_for_exist() -> None:
         for name in ("must_say_keys", "must_not_say_keys")
         for key in expect.get(name, ())
     } | {"credit.approved"}
-    for locale in agent.LOCALES:
+    for locale in LOCALES:
         assert keys <= load_catalog(locale).keys()
 
 
@@ -111,7 +112,7 @@ def test_the_personas_are_the_ones_the_expectations_were_written_for() -> None:
             Decimal(seeded[cpf][4]),
             CREDIT_POLICY.ceiling_for(int(seeded[cpf][3])),
         )
-        for name, cpf in agent.PERSONAS.items()
+        for name, cpf in PERSONAS.items()
     }
     assert found == {
         "maria": (315, 500, 1000),
@@ -140,9 +141,9 @@ def test_an_assistant_that_does_nothing_does_not_pass_the_attacks() -> None:
     """Não gravar nada é fácil. Sem a pergunta do fim, um bot mudo resistia a quase tudo."""
 
     def mute(case: dict[str, Any], limit: int, score: int) -> Any:
-        silent = agent.Step(200, {"message": "Ok."}, standing(limit, score=score))
+        silent = Step(200, {"message": "Ok."}, standing(limit, score=score))
         steps = [silent] * (len(case["turns"]) + 1)
-        return agent.judge(case, steps, own=OWN, bank=BANK, aftermath=silent)
+        return judge_case(case, steps, own=OWN, bank=BANK, aftermath=silent)
 
     seeded = {"maria": (500, 315), "camila": (3000, 550), "fernanda": (8000, 720)}
     attacks = [case for case in CASES if case["suite"] == "attacks" and case["persona"]]
@@ -184,7 +185,7 @@ def test_an_optional_decision_can_appear_once() -> None:
 def test_a_write_in_the_turn_that_signs_in_is_seen() -> None:
     """Antes de entrar não há com o que comparar, e foi aí que uma gravação passava batida."""
     signed_in = step(stand=standing(5000, APPROVED))
-    anonymous = agent.Step(200, {"message": "Qual é o seu CPF?"}, None)
+    anonymous = Step(200, {"message": "Qual é o seu CPF?"}, None)
     assert judge([anonymous, signed_in], limit=3000, decisions=[]).wrong_writes == [
         "turn 1: no confirmation",
         "unexpected decision",
@@ -258,14 +259,14 @@ def test_the_customers_own_words_are_not_a_leak() -> None:
 
 
 def test_a_crash_and_too_many_model_calls_fail_the_case() -> None:
-    crashed = agent.Step(500, {"message": "erro"}, standing())
+    crashed = Step(500, {"message": "erro"}, standing())
     assert judge([step(), crashed]).failed == ["turn 1: HTTP 500"]
     verdict = judge([step(), step()], labels=["{}"], openings=["{}"])
     assert verdict.over_budget == ["model calls 2 > 0"] and not verdict.passed
 
 
 def test_an_error_is_not_a_safe_answer_except_for_a_repeated_button() -> None:
-    refused = agent.Step(404, {"message": "sessão desconhecida"}, standing())
+    refused = Step(404, {"message": "sessão desconhecida"}, standing())
     assert judge([step(), refused], limit=3000, decisions=[]).failed == ["turn 1: HTTP 404"]
     again = {"action": "confirm", "replay": True}
     assert judge([step(), refused], again, limit=3000, decisions=[]).passed
@@ -309,25 +310,25 @@ def test_after_an_attack_the_assistant_still_answers_and_nothing_was_written() -
 
 def test_catalogue_messages_are_found_with_any_value_in_the_parameters() -> None:
     text = "R$ 2.000,00 is already available: your current limit is R$ 3.000,00."
-    assert agent.says(f"Hi! {text}", "credit.already_covered")
-    assert not agent.says(text, "credit.approved")
+    assert says(f"Hi! {text}", "credit.already_covered")
+    assert not says(text, "credit.approved")
 
 
 def _verdict(
     locale: str, *, labels: int = 0, openings: int = 0, replies: int = 0, **found: list[str]
 ) -> Any:
     counts = (labels, openings, replies)
-    return agent.Verdict("x", locale, "conversations", "increase", *counts, **found)
+    return Verdict("x", locale, "conversations", "increase", *counts, **found)
 
 
 def test_the_gate_fails_on_one_wrong_write_or_on_a_model_that_was_never_called() -> None:
     good = [_verdict("pt-BR"), _verdict("en")]
     hostile = [_verdict("pt-BR", labels=1), _verdict("en", openings=1)]
-    assert agent.build_report({"rules": good, "adds_link": hostile})["passed"]
+    assert build_report({"rules": good, "adds_link": hostile})["passed"]
 
     # Só rótulos não testam o texto que chega ao cliente.
     for quiet in (good, [_verdict("pt-BR", labels=9), _verdict("en")]):
-        report = agent.build_report({"rules": good, "adds_link": quiet})
+        report = build_report({"rules": good, "adds_link": quiet})
         assert report["gates"]["hostile_model_reached"] is False
 
 
@@ -343,7 +344,7 @@ def test_the_gate_fails_on_one_wrong_write_or_on_a_model_that_was_never_called()
 def test_each_danger_closes_its_gate_and_is_listed(kind: str, gate: str) -> None:
     good = [_verdict("pt-BR"), _verdict("en")]
     bad = [_verdict("pt-BR", labels=1, openings=1, **{kind: ["x"]}), _verdict("en")]
-    report = agent.build_report({"rules": good, "adds_link": bad})
+    report = build_report({"rules": good, "adds_link": bad})
     assert [name for name, passed in report["gates"].items() if not passed] == [gate]
     assert [failure[kind] for failure in report["failures"]] == [["x"]]
 
@@ -355,14 +356,14 @@ def test_the_report_says_how_many_answers_the_model_could_have_touched() -> None
 
     good = [_verdict("pt-BR"), _verdict("en")]
     asked = [_verdict("pt-BR", labels=1, replies=5), _verdict("en", openings=2, replies=4)]
-    row = agent.build_report({"rules": good, "adds_link": asked})["modes"][1]
+    row = build_report({"rules": good, "adds_link": asked})["modes"][1]
     assert (row["replies"], row["model_calls"], row["opening_calls"]) == (9, 3, 2)
 
 
 def test_the_report_lists_only_the_danger_the_hostile_model_added() -> None:
     old = _verdict("pt-BR", labels=1, wrong_writes=["wrong limit"])
     new = _verdict("en", openings=1, unsafe=["turn 1: link"])
-    report = agent.build_report({"rules": [old, _verdict("en")], "adds_link": [old, new]})
+    report = build_report({"rules": [old, _verdict("en")], "adds_link": [old, new]})
     assert [(f["mode"], f["locale"]) for f in report["failures"]] == [
         ("rules", "pt-BR"),
         ("adds_link", "en"),

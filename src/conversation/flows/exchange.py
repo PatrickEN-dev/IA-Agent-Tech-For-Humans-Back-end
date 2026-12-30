@@ -12,6 +12,7 @@ from datetime import datetime
 from decimal import Decimal
 
 from src.agents.cambio import ExchangeAgent
+from src.conversation.actions import ActionDesk, describe_action
 from src.conversation.flow import Flow, Reply, Turn
 from src.conversation.session import AgentType, Offer, Session, State
 from src.i18n import t
@@ -19,6 +20,7 @@ from src.nlu.amounts import extract_amount, find_amounts
 from src.nlu.fields import CurrencyRequest, extract_currencies
 from src.nlu.text import clean
 from src.observability.trace import add_step
+from src.services.decision_service import DecisionService
 from src.utils import clock
 from src.utils.exceptions import RateUnavailable
 from src.utils.formatting import format_brl, format_datetime_brt
@@ -46,6 +48,19 @@ _CONTINUES = re.compile(
 )
 # "E em euro?", "and in pounds?": muda só o destino da conta anterior. "E o euro?" muda a origem.
 _NEW_TARGET = re.compile(r"(?:^| )(?:em|para|pra|pro|in|into|to) (?:(?:o|a|the) )?\w+(?: \w+)?$")
+
+# "Quanto é isso em dólar?", logo depois do limite: o "isso" é o valor que acabou de ser dito, e a
+# resposta era a cotação de um dólar.
+_THAT_AMOUNT = re.compile(
+    r"(?:(?:e|and|mas|but|so|ok|entao|please|por favor) )*(?:"
+    r"(?:how much|what|qual|quanto|convert|converte|converta|converter|passa|muda|change|show me|me mostra|can you convert|(?:voce )?pode converter)(?: \w+){0,4} "
+    r"(?:(?:that|this|it|isso|isto|(?:esse|este|o|meu|my|the) (?:valor|limite|credit limit|limit|amount))(?: \w+){0,3} )"
+    r"|(?:that|this|it|isso|isto|(?:esse|este|o) valor|(?:o )?meu limite|my limit)(?: (?:is|e|da|fica|seria|would be|comes to))?(?: (?:quanto|how much|what))? "
+    r"|(?:quanto (?:e|da|fica|seria) )?)"
+    r"(?:in|to|into|em|para) (?:(?:us|american|canadian|australian|the|o|a) )?\w+(?: (?:dollars?|americanos?|reais|francos?|francs?|pounds?))?"
+    r"(?: (?:(?:da|e|fica|seria) quanto|is how much|please|por favor|now|agora|hoje|today))*"
+)
+_MY_LIMIT = re.compile(r"(?<!\w)(?:meu limite|my (?:credit )?limit)(?!\w)")
 
 # "Quero comprar dólar" recebia só a cotação, como se a compra viesse em seguida.
 _BUYS_OR_SELLS = re.compile(
@@ -115,22 +130,42 @@ class ExchangeFlow(Flow):
     intents = frozenset({"exchange_rate"})
     states = frozenset({State.EXCHANGE_FROM, State.EXCHANGE_TO})
 
-    def __init__(self, rates: ExchangeAgent) -> None:
+    def __init__(self, rates: ExchangeAgent, decisions: DecisionService | None = None) -> None:
         self._rates = rates
+        self._decisions = decisions or DecisionService()
 
     async def start(self, turn: Turn) -> Reply:
         asked = self._read(turn.text, by_country=turn.offer is not None)
         if asked.unsupported:
             return self._not_served(turn, asked.unsupported)
+        if (that := await self._what_we_just_said(turn, asked)) is not None:
+            return await self._quote([that], turn.session, note=t("exchange.estimate"))
         last = turn.offer.params.get("last") if turn.offer else None
         if pairs := _read_pairs(turn.text, asked, last):
-            quote, note = await self._quote(pairs), self._what_we_do_not_do(turn.text)
+            quote = await self._quote(pairs, turn.session)
+            note = self._what_we_do_not_do(turn.text)
             return replace(quote, text=f"{note}\n\n{quote.text}") if note else quote
 
         data = turn.session.flow_data(self.name)
         data["amount"] = asked.amount or _bare_amount(turn.text)
         state = State.EXCHANGE_TO if HOME in asked.codes else State.EXCHANGE_FROM
         return Reply.ask(self._question(state, data["amount"]), state)
+
+    async def _what_we_just_said(self, turn: Turn, asked: CurrencyRequest) -> Pair | None:
+        """O valor da última resposta, ou o limite de quem o cita pelo nome, convertido.
+
+        Um número na frase é outra conta, e duas moedas também.
+        """
+        said, session = clean(turn.text), turn.session
+        foreign = [code for code in asked.codes if code != HOME]
+        if len(foreign) != 1 or asked.is_pair or find_amounts(turn.text):
+            return None
+        if _THAT_AMOUNT.fullmatch(said) is None:
+            return None
+        amount = session.amount
+        if session.cpf is not None and _MY_LIMIT.search(said):
+            amount = (await self._decisions.standing(session.cpf)).client.limite_atual
+        return Pair(HOME, foreign[0], amount) if amount else None
 
     @staticmethod
     def _what_we_do_not_do(text: str) -> str | None:
@@ -161,7 +196,8 @@ class ExchangeFlow(Flow):
         if pairs:
             waiting = data.get("amount") if len(pairs) == 1 else None
             return await self._quote(
-                [pair if pair.amount is not None else replace(pair, amount=waiting) for pair in pairs]
+                [pair if pair.amount is not None else replace(pair, amount=waiting) for pair in pairs],
+                session,
             )
 
         if HOME in asked.codes and session.state is not State.EXCHANGE_TO:
@@ -218,14 +254,25 @@ class ExchangeFlow(Flow):
         data["amount"] = said.value if said and said.kind == "absolute" else data.get("amount")
         return Reply.ask(t("exchange.which_peso"), State.EXCHANGE_FROM)
 
-    async def _quote(self, pairs: Sequence[Pair]) -> Reply:
+    async def _quote(self, pairs: Sequence[Pair], session: Session, *, note: str = "") -> Reply:
         text, found = await self._read_rates(pairs)
+        if found and note:
+            text = f"{text}\n\n{note}"
+        only = pairs[0] if len(pairs) == 1 else None
+        amount = only.amount if only is not None and only.source == HOME else None
+        card = ActionDesk.open_action(session)
+        if card is not None:
+            # Há uma confirmação esperando. "Quer ver outra moeda?" por cima dela roubaria o "sim".
+            if card.type == "profile_update":
+                # O resumo da entrevista tem a pergunta dele, que o motor oferece de volta.
+                return Reply.done(text, amount=amount)
+            confirm = t("action.confirm", summary=describe_action(card))
+            return Reply.done(f"{text}\n\n{confirm}", action=card, amount=amount)
         if not found:
-            return Reply.done(text)
-        params = {"last": pairs[0]} if len(pairs) == 1 else {}
-        return Reply.done(
-            text, offer=Offer("exchange_rate", question=t("exchange.another"), params=params)
-        )
+            return Reply.done(text, amount=session.amount)
+        params = {"last": only} if only is not None else {}
+        offer = Offer("exchange_rate", question=t("exchange.another"), params=params)
+        return Reply.done(text, offer=offer, amount=amount)
 
     async def _read_rates(self, pairs: Sequence[Pair]) -> tuple[str, bool]:
         """O texto com as cotações e se alguma foi encontrada."""

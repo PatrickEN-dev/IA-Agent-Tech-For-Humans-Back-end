@@ -238,7 +238,7 @@ class TestOrdem:
         assert [provider.name for provider in build_providers(settings)] == expected
 
     def test_desligado_ignora_as_chaves(self) -> None:
-        settings = Settings(_env_file=None, use_langchain=False, openai_api_key="a")
+        settings = Settings(_env_file=None, llm_enabled=False, openai_api_key="a")
         assert build_providers(settings) == []
 
 

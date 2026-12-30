@@ -16,13 +16,14 @@ from src.config import get_settings
 from src.db.models import Base
 
 
-def _configure(**options: object) -> None:
-    context.configure(target_metadata=Base.metadata, compare_type=True, **options)
-
-
 def _run(connection: Connection) -> None:
-    # `render_as_batch`: o SQLite não altera coluna no lugar, só recriando a tabela.
-    _configure(connection=connection, render_as_batch=connection.dialect.name == "sqlite")
+    context.configure(
+        connection=connection,
+        target_metadata=Base.metadata,
+        compare_type=True,
+        # O SQLite não altera coluna no lugar, só recriando a tabela.
+        render_as_batch=connection.dialect.name == "sqlite",
+    )
     with context.begin_transaction():
         context.run_migrations()
 
@@ -37,7 +38,12 @@ async def _run_from_settings() -> None:
 def _run_offline() -> None:
     """Só imprime o SQL (`alembic upgrade head --sql`), sem conectar em nada."""
     dialect = make_url(get_settings().database_url).get_backend_name()
-    _configure(dialect_name=dialect, literal_binds=True)
+    context.configure(
+        dialect_name=dialect,
+        target_metadata=Base.metadata,
+        compare_type=True,
+        literal_binds=True,
+    )
     with context.begin_transaction():
         context.run_migrations()
 

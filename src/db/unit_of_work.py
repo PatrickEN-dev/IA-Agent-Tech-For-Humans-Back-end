@@ -18,7 +18,7 @@ from dataclasses import replace
 from decimal import Decimal
 from typing import TypeVar
 
-from sqlalchemy import select, update
+from sqlalchemy import ColumnElement, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -26,6 +26,7 @@ from src.db.models import ClientModel, LimitRequestModel, ScoreEventModel
 from src.db.repositories import (
     fetch_decisions,
     fetch_score_events,
+    rows_changed,
     to_client,
     to_score_event,
 )
@@ -75,7 +76,7 @@ class CreditUnit:
     async def open_review(self, cpf: str) -> Decision | None:
         return await self._one(cpf, LimitRequestModel.status_pedido == "pending_review")
 
-    async def _one(self, cpf: str, *where) -> Decision | None:  # type: ignore[no-untyped-def]
+    async def _one(self, cpf: str, *where: ColumnElement[bool]) -> Decision | None:
         owner = LimitRequestModel.cpf_cliente == strip_cpf(cpf)
         found = await fetch_decisions(self._session, owner, *where, limit=1)
         return found[0] if found else None
@@ -106,7 +107,7 @@ class CreditUnit:
             )
             .execution_options(synchronize_session=False)
         )
-        if result.rowcount != 1:  # type: ignore[attr-defined]
+        if rows_changed(result) != 1:
             raise StaleClient(mask_cpf(client.cpf))
         return changed
 
@@ -188,7 +189,7 @@ class CreditUnit:
             )
             .execution_options(synchronize_session=False)
         )
-        if result.rowcount != 1:  # type: ignore[attr-defined]
+        if rows_changed(result) != 1:
             raise StaleClient(mask_cpf(before.cpf))
 
 

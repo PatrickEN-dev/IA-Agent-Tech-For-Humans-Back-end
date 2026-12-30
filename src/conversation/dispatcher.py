@@ -9,7 +9,7 @@ import re
 from collections.abc import Awaitable, Iterable
 from dataclasses import replace
 
-from src.conversation import about
+from src.conversation import about, questions, small_talk
 from src.conversation.actions import (
     ACTION_INTENT,
     ActionAlreadyDone,
@@ -49,10 +49,12 @@ _ONLY_THAT = re.compile(
     r"|(?:(?:e|era) )?so isso|(?:isso )?e tudo|e isso"
 )
 # O que um fluxo pode ler no meio de outro. Só perguntas: um pedido de limite ou um "por quê?"
-# dito ali responde à pergunta que está aberta.
+# dito ali responde à pergunta que está aberta. Pedir uma pessoa nunca responde a nenhuma delas.
 _READ_IN_ANY_FLOW = frozenset(
-    {"credit_limit", "request_status", "request_review", "score_info", "support_status"}
+    {"credit_limit", "request_status", "request_review", "score_info", "support_status", "human_handoff"}
 )
+# Estas respostas já começam por reconhecer o que aconteceu com a pessoa.
+_ALREADY_HEAR_THE_PERSON = frozenset({"complaint", "hardship", "urgent_security"})
 
 
 class Dispatcher:
@@ -161,6 +163,9 @@ class Dispatcher:
         """ "Quem é você?", "pra que o CPF?": responde e volta à pergunta que estava em aberto."""
         session = turn.session
         ours = turn.rules.intent in (None, "off_topic") or self._doubts_us(turn)
+        if ours and (line := small_talk.answer(turn.text)):
+            decided_by("rule")
+            return self._and_back(session, line, otherwise=t("small_talk.can"))
         # "Is that in dollars?" cita uma moeda, e as regras leem uma cotação.
         asks_a_word = about.glossary(turn.text) is not None
         keeps_the_cpf = not session.signed_in and about.refuses_the_cpf(turn.text)
@@ -178,12 +183,36 @@ class Dispatcher:
         text = about.describe(
             topic, session.state, model=status["model"] if status["enabled"] else None
         )
-        if self._something_open(session):
-            again = self._ask_again(session)
-            asked_at_the_end = again.offer is not None and again.offer.question
-            text = text if asked_at_the_end else f"{text}\n\n{again.text}"
-            return replace(again, text=text, warm=False)
-        return Reply(text if topic == "can" else f"{text}\n\n{t('menu.anything_else')}")
+        closing = "" if topic == "can" else t("menu.anything_else")
+        return self._and_back(session, text, otherwise=closing)
+
+    def _and_back(self, session: Session, text: str, *, otherwise: str) -> Reply:
+        """Responde e volta ao que estava aberto, sem tocar nele. `otherwise` fecha a resposta quando
+        não havia nada."""
+        if not self._something_open(session):
+            return Reply(f"{text}\n\n{otherwise}" if otherwise else text, amount=session.amount)
+        again = self._ask_again(session)
+        asked_at_the_end = again.offer is not None and again.offer.question
+        text = text if asked_at_the_end else f"{text}\n\n{again.text}"
+        return replace(again, text=text, warm=False, amount=session.amount)
+
+    async def _aside(self, turn: Turn) -> Reply | None:
+        """Uma pergunta com assunto claro, que algum fluxo sabe responder sem mexer no que está aberto."""
+        if not turn.session.signed_in:
+            return None
+        for flow in self._flows:
+            if (told := await flow.aside(turn)) is not None:
+                decided_by("rule")
+                reply = self._and_back(turn.session, told, otherwise=t("menu.anything_else"))
+                return self._hear_anger(turn, reply)
+        return None
+
+    @staticmethod
+    def _hear_anger(turn: Turn, reply: Reply) -> Reply:
+        """Quem chega com raiva recebe a mesma resposta, e antes dela uma frase que diz que foi ouvido."""
+        if not questions.sounds_angry(turn.text):
+            return reply
+        return replace(reply, text=f"{t('support.heard_anger')}\n\n{reply.text}")
 
     @staticmethod
     def _doubts_us(turn: Turn) -> bool:
@@ -236,6 +265,9 @@ class Dispatcher:
             earlier = flow.step_back(session) if goes_back(turn.text) else None
             return earlier or flow.cancel(session)
         if turn.control == "repeat":
+            # "What now?" fora de um fluxo pede o próximo passo, e não a última resposta outra vez.
+            if flow is None and (told := await self._aside(turn)):
+                return told
             decided_by("rule")
             return self._say_again(session)
         return None
@@ -332,6 +364,8 @@ class Dispatcher:
             return await self._with_asides(flow, turn, reply)
         if self._gives_up(flow, turn):
             return flow.cancel(session)
+        if told := await self._aside(turn):
+            return told
         if turn.rules.intent != session.intent and (other := await self._open(turn)):
             return other
         meant = None if scan(turn.text).found else self._from_context(turn)
@@ -377,12 +411,15 @@ class Dispatcher:
         session.agent = flow.agent
         session.flow_misses = 0
         add_step("transition", t("trace.flow"), t(f"trace.intent.{intent}"))
-        return await flow.start(turn)
+        reply = await flow.start(turn)
+        return reply if intent in _ALREADY_HEAR_THE_PERSON else self._hear_anger(turn, reply)
 
     # ---------------------------------------------------------------- no menu
 
     async def _at_menu(self, turn: Turn) -> Reply:
         session = turn.session
+        if told := await self._aside(turn):
+            return told
         action = self._actions.open_action(session)
         if session.action and action is None and session.action_in_focus and turn.explicit_yes:
             # O "sim" chegou depois do prazo. Como no botão, refaz a proposta em vez de ignorá-lo.
@@ -429,6 +466,8 @@ class Dispatcher:
             self._responder.trace_rule(turn)
             return turn.rules.intent
         if has_digits(turn.text):
+            # O passo a passo diria "não foi preciso", embaixo de um "não entendi".
+            add_step("llm", t("trace.llm"), t("trace.skipped.digits"), status="skipped")
             return None
         turn.read_by_model = True
         found = await self._llm.gateway.classify(turn.text, locale=turn.locale)
@@ -504,7 +543,8 @@ class Dispatcher:
         if flow and intent:
             return await self._start(flow, intent, turn)
         if intent == "thanks":
-            return Reply(t("closing.thanks", name=name), warm=True)
+            # Sem abertura do modelo: "Obrigado pela mensagem. Por nada, Camila!" agradece duas vezes.
+            return Reply(t("closing.thanks", name=name))
         if intent == "goodbye":
             # Só o comando reconhecido por regra encerra. Sair apaga a demonstração do visitante, e
             # um palpite do modelo é pouco para isso.

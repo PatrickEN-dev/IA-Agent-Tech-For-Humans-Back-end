@@ -50,7 +50,7 @@ from src.utils.rate_window import RateWindow
 logger = logging.getLogger(__name__)
 
 SkipReason = Literal[
-    "disabled", "budget_spent", "rate_limited", "breaker_open", "deadline", "identity", "greeted", "facts"
+    "disabled", "loading", "budget_spent", "rate_limited", "breaker_open", "deadline", "identity", "greeted", "facts"
 ]
 RewriteStatus = Literal["rewritten", "rejected", "unavailable", "skipped", "disabled"]
 
@@ -160,6 +160,7 @@ class LLMGateway:
             list(providers) if providers is not None else build_providers(self._settings)
         )
         self._budget = budget or DailyBudget(self._settings.llm_daily_token_budget)
+        self._loading = False
         # Uma janela só, para todos os visitantes. O orçamento do dia não impede que uma rajada o
         # gaste em minutos, e com ele iriam as chamadas de todo mundo até a meia-noite.
         self._calls = RateWindow(self._settings.llm_calls_per_minute, 60, clock=clock)
@@ -185,6 +186,8 @@ class LLMGateway:
     def _blocked_by(self) -> SkipReason | None:
         if not self._providers:
             return "disabled"
+        if self._loading:
+            return "loading"
         if self._budget.exhausted:
             return "budget_spent"
         if self._calls.wait() > 0:
@@ -222,8 +225,20 @@ class LLMGateway:
             "prompt_version": PROMPT_VERSION,
         }
 
-    def warmup(self) -> None:
-        """Paga no boot o import do adaptador (1 a 3 s), e não no primeiro cliente."""
+    async def warmup(self) -> None:
+        """Carrega o adaptador fora do caminho dos clientes, que até lá são atendidos por regras.
+
+        No plano gratuito do Render esse import leva uns 16 s. Feito antes de abrir a porta, ele
+        era metade da espera de quem acordava o servidor. Feito na primeira mensagem, pararia o
+        laço de eventos para todos.
+        """
+        self._loading = bool(self._providers)
+        try:
+            await asyncio.to_thread(self._load_clients)
+        finally:
+            self._loading = False
+
+    def _load_clients(self) -> None:
         for provider in self._providers:
             try:
                 provider.warmup()

@@ -10,7 +10,7 @@ from src.conversation.session import Offer
 from src.i18n import t
 from src.models.domain import Decision
 from src.policy.credit_policy import CREDIT_POLICY
-from src.services.decision_service import CreditStanding
+from src.services.decision_service import CreditStanding, requested_amount
 from src.services.insights import is_stretched
 from src.utils import clock
 from src.utils.formatting import format_brl, format_date
@@ -46,7 +46,7 @@ def review_offer(decision: Decision, standing: CreditStanding) -> Offer | None:
         not decision.can_request_review
         or standing.open_review is not None
         or not client.limite_atual
-        < decision.requested
+        < requested_amount(decision)
         <= CREDIT_POLICY.analyst_authority(client.score)
     ):
         return None
@@ -59,7 +59,7 @@ def review_offer(decision: Decision, standing: CreditStanding) -> Offer | None:
 
 def withdraw_offer(waiting: Decision) -> Offer:
     """Desistir de um pedido em análise. Encerra o caso, então pergunta antes."""
-    question = t("decision.offer_withdraw", requested=format_brl(waiting.requested))
+    question = t("decision.offer_withdraw", requested=format_brl(requested_amount(waiting)))
     return Offer("withdraw_request", question=question, params={"protocol": waiting.protocol})
 
 
@@ -71,7 +71,7 @@ def describe_waiting(waiting: Decision, limit: Decimal) -> str:
     """
     return t(
         "decision.waiting",
-        requested=format_brl(waiting.requested),
+        requested=format_brl(requested_amount(waiting)),
         date=format_date(clock.to_br_date(waiting.created_at)),
         protocol=waiting.protocol,
         limit=format_brl(limit),

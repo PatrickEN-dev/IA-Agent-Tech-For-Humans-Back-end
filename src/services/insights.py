@@ -15,7 +15,12 @@ from datetime import datetime, timedelta
 from src.i18n import t
 from src.models.domain import Decision
 from src.policy.credit_policy import CREDIT_POLICY, CreditPolicy, FinancialProfile
-from src.services.decision_service import CreditStanding, DecisionService
+from src.services.decision_service import (
+    CreditStanding,
+    DecisionService,
+    base_score_of,
+    requested_amount,
+)
 from src.utils import clock
 from src.utils.formatting import format_brl
 
@@ -56,7 +61,7 @@ def pick_insight(
             t(
                 f"insight.review_{'approved' if answered.outcome == 'approved' else 'rejected'}",
                 protocol=answered.protocol,
-                requested=format_brl(answered.requested),
+                requested=format_brl(requested_amount(answered)),
             ),
             "explain_decision",
         )
@@ -66,7 +71,7 @@ def pick_insight(
         message = t(
             "insight.review_open",
             protocol=waiting.protocol,
-            requested=format_brl(waiting.requested),
+            requested=format_brl(requested_amount(waiting)),
         )
         return Insight("REVIEW_OPEN", message, "request_status")
 
@@ -100,7 +105,7 @@ def pick_insight(
         return Insight("ROOM_TO_GROW", message, "request_increase")
 
     if standing.interview_can_help:
-        best = policy.best_interview_score(client.base_score)
+        best = policy.best_interview_score(base_score_of(client))
         message = t(
             "insight.interview_may_help",
             ceiling=format_brl(standing.ceiling),
