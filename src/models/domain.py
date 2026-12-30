@@ -88,6 +88,17 @@ class AgentCall:
 
 
 @dataclass(frozen=True)
+class AgentAccessRecord:
+    """Um acesso dado, valendo ou não, e o que ele fez. É para o cliente ler, então não leva o token."""
+
+    granted_at: datetime
+    expires_at: datetime
+    revoked_at: datetime | None
+    max_amount: Decimal
+    calls: list[AgentCall]
+
+
+@dataclass(frozen=True)
 class Decision:
     """O registro de uma decisão de crédito, com tudo o que é preciso para explicá-la depois."""
 
@@ -166,8 +177,9 @@ class ScoreEvent:
 
 @dataclass(frozen=True)
 class AccountData:
-    """O cadastro, as entrevistas e as decisões de um cliente."""
+    """O cadastro, as entrevistas, as decisões e os assistentes de fora de um cliente."""
 
     client: Client
     interviews: list[ScoreEvent]
     decisions: list[Decision]
+    agent_accesses: list[AgentAccessRecord]

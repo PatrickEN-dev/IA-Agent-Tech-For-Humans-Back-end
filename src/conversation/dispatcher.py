@@ -16,6 +16,7 @@ from src.conversation.actions import (
     ActionGone,
     ProposedAction,
     describe_action,
+    describe_decision,
 )
 from src.conversation.flow import Flow, Reply, Turn
 from src.conversation.responses import Responder
@@ -55,6 +56,7 @@ class Dispatcher:
 
     async def safely(self, session: Session, work: Awaitable[Reply]) -> Reply:
         """Uma regra de negócio vira resposta; um erro inesperado não derruba a conversa."""
+        known = tuple(session.settled)
         try:
             return await work
         except ClientNotFoundError as exc:
@@ -65,7 +67,21 @@ class Dispatcher:
             return self._home(session, exc.message)
         except Exception:
             logger.exception("Erro inesperado no turno (estado=%s)", session.state.value)
-            return self._home(session, t("session.technical_error"))
+            told = await self._tell_what_was_written(session, known)
+            return told or self._home(session, t("session.technical_error"))
+
+    async def _tell_what_was_written(self, session: Session, known: tuple[str, ...]) -> Reply | None:
+        """O turno falhou depois de gravar. "Tente de novo" esconderia que o limite já mudou."""
+        written = next((action_id for action_id in session.settled if action_id not in known), None)
+        if written is None:
+            return None
+        try:
+            decision = (await self._actions.confirm(session, written)).decision
+        except Exception:
+            logger.exception("Decisao gravada, e nem a releitura dela funcionou")
+            return None
+        text = f"{describe_decision(decision)}\n\n{t('menu.anything_else')}"
+        return self._home(session, text, decision=decision)
 
     @staticmethod
     def _home(session: Session, text: str, **signals: object) -> Reply:
@@ -209,6 +225,9 @@ class Dispatcher:
     async def _at_menu(self, turn: Turn) -> Reply:
         session = turn.session
         action = self._actions.open_action(session)
+        if session.action and action is None and session.action_in_focus and turn.explicit_yes:
+            # O "sim" chegou depois do prazo. Como no botão, refaz a proposta em vez de ignorá-lo.
+            return await self.confirm(turn, session.action.id)
         if action and session.action_in_focus:
             owner = self._by_action[action.type]
             if turn.rules.intent in (None, "reject") and owner.accepts(turn):
@@ -325,6 +344,9 @@ class Dispatcher:
         flow = self._by_action.get(result.action.type)
         if flow is None:
             raise RuntimeError(f"Nenhum fluxo conta o resultado de {result.action.type}")
+        # O botão pode ser clicado no meio da entrevista. Sem a pausa as respostas sumiam, e a
+        # seguinte ("60 mil", de renda) era lida como outro pedido de limite.
+        self._pause(session, unless=flow)
         session.agent = flow.agent
         return await flow.settled(turn, result)
 

@@ -39,6 +39,16 @@ _HUMAN = lexicon.alternatives(f"{lexicon.HUMAN_REQUEST_PT}|{lexicon.HUMAN_REQUES
 _MY_JOB = lexicon.alternatives(lexicon.HUMAN_IS_MY_JOB)
 _SOFT_NEGATION = lexicon.alternatives(r"nao quero|nao preciso|do not want|do not need")
 
+# "Sim, eu confirmo", "yes, send it": o sujeito e o objeto não mudam o que foi aceito.
+_PLAIN_YES = re.compile(
+    rf"{_YES_UNIT}(?: {_YES_UNIT})*|eu (?:confirmo|quero|aceito|autorizo|concordo)"
+    r"|(?:quero|confirmo) isso|(?:pode )?(?:faz|fazer|faca) isso|vai|vai la|agora(?: mesmo)?"
+    r"|i (?:want|confirm|accept|approve) (?:it|this|that)|send it|now|right now"
+    r"|(?:it is )?all good|everything (?:is|looks) (?:right|correct|good|fine)"
+)
+# "I think so" ainda está pensando.
+_HEDGE = re.compile(r"acho que sim|i think so")
+
 # "Voltar" abandona o que está em curso, a não ser onde existe uma pergunta anterior.
 _GO_BACK = _whole(
     r"(?:quero |pode |posso |vamos )?voltar?"
@@ -113,6 +123,29 @@ def _takes_it_back(clause: str) -> bool:
     """O "não" foi reflexo: "não, está certo", "no, that's right". "Não, por favor" recusa."""
     polite = clause in lexicon.SOFT_YES or clause in ("por favor", "please")
     return _match_clause(clause) == "yes" and not polite
+
+
+def is_plain_yes(text: str, *, repeating: re.Pattern[str] | None = None) -> bool:
+    """O "sim" e mais nada: cada oração confirma ou é cortesia.
+
+    `control` lê "sim, espera" e "yes, on one condition" como sim, e para abrir um fluxo basta. Para
+    gravar não: o que vem depois muda o que foi aceito, e uma lista de ressalvas nunca fica pronta.
+    Esta é a lista do que pode acompanhar o sim. `repeating` acrescenta o que o cliente pode repetir
+    da própria pergunta ("sim, pode aumentar").
+    """
+    if control(text) != "yes":
+        return False
+    if len(clean(text).split()) <= 1:
+        return True
+    return all(
+        _COURTESY.fullmatch(clause)
+        or any(
+            (_PLAIN_YES.fullmatch(form) and not _HEDGE.fullmatch(form))
+            or (repeating is not None and repeating.fullmatch(form))
+            for form in _forms(clause)
+        )
+        for clause in clauses(text)
+    )
 
 
 def goes_back(text: str) -> bool:

@@ -310,6 +310,19 @@ _OWNED_OR_PAST = lexicon.alternatives(
     r"tenho|tinha|era|eram|foi|estava|gastei|usei|paguei|devo|devendo|ganho|recebo|ganhei|caiu"
     r"|sobra|sobrou|i have|i had|had|has|was|were|used to|spent|used|owe|earn|make"
 )
+_THEM = (
+    rf"(?:{lexicon.OTHER_PEOPLE}|{lexicon.DEPENDENT_NOUNS}|vizinh[oa]|colegas?|cunhad[oa]|net[oa]"
+    r"|neighbou?r|colleague|coworker|cousin|uncle|aunt|nephew|niece|grand(?:son|daughter|ma|pa))"
+)
+# "O limite do meu filho" e "my wife's limit", que `clean` deixa como "my wife limit": o "meu" é do
+# filho, e o limite é dele.
+_THEIR_LIMIT = re.compile(
+    r"(?<!\w)(?:limites? (?:de credito )?del[ea]s?"
+    r"|limite?s? (?:de credito )?(?:d[aeo]s?|para(?: [oa]s?)?|for|of) (?:(?:meus?|minhas?|my|the) )?"
+    rf"(?:{_THEM}|cpf|him|her|them)"
+    rf"|(?:{_THEM}|his|her|their) (?:credit |card )?limits?)(?!\w)"
+)
+_MY_LIMIT = re.compile(r"(?<!\w)(?:meu|my) (?:credit |card )?limite?(?!\w)")
 # "Quero sacar 9 mil do limite": o valor é do saque, não do limite.
 _SPENDING = lexicon.alternatives(
     r"sacar|gastar|usar|transferir|parcelar|pagar|comprar|financiar"
@@ -514,11 +527,11 @@ def _someone_elses(clause: str, position: int) -> bool:
 
 
 def is_for_someone_else(text: str) -> bool:
-    """O valor citado é o limite de outra pessoa ("my wife wants to raise hers to 9000")."""
+    """O limite, ou o valor citado, é de outra pessoa ("my wife wants to raise hers to 9000")."""
     return any(
-        _someone_elses(clause, found[0].start)
+        (_THEIR_LIMIT.search(clause) is not None and _MY_LIMIT.search(clause) is None)
+        or ((found := scan(clause).found) and _someone_elses(clause, found[0].start))
         for clause in clauses(text)
-        if (found := scan(clause).found)
     )
 
 

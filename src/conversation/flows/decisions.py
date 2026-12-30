@@ -6,6 +6,7 @@ sessão ou no outro idioma, tem a mesma resposta.
 
 import re
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 
 from src.conversation.actions import ActionDesk
 from src.conversation.flow import OneTurnFlow, Reply, Turn
@@ -181,9 +182,16 @@ class DecisionFlow(OneTurnFlow):
         return _closing(_describe_last(last) if last else t("decision.no_request"), None)
 
     async def _withdraw(self, turn: Turn) -> Reply:
-        """Só chega aqui o "sim" à pergunta. Um palpite do modelo não encerra um pedido."""
-        if turn.offer is None or turn.control != "yes":
+        """Só um "sim" à pergunta encerra o pedido. Um palpite do modelo ou um "sim, espera" não."""
+        if turn.offer is None:
             return await self._status(turn)
+        if not turn.plain_yes:
+            standing = await self._decisions.standing(turn.session.cpf)
+            if standing.open_review is None:
+                return await self._status(turn)
+            return _closing(
+                describe_waiting(standing.open_review), withdraw_offer(standing.open_review)
+            )
         closed = await self._reviews.withdraw(turn.session.cpf, turn.offer.params["protocol"])
         text = t(
             "decision.withdrawn",
@@ -204,8 +212,14 @@ class DecisionFlow(OneTurnFlow):
             return _closing(describe_waiting(standing.open_review), None)
 
         reason = None
-        if turn.offer and turn.offer.intent == "request_review" and turn.control == "yes":
-            protocol = turn.offer.params["protocol"]
+        offer = turn.offer if turn.offer and turn.offer.intent == "request_review" else None
+        if offer and turn.plain_yes:
+            protocol = offer.params["protocol"]
+        elif offer and not _REVIEW.search(clean(turn.text)):
+            # Nem um "sim" claro nem o pedido com as próprias palavras: quem leu um aceite aqui foi o
+            # modelo, ou o cliente pôs uma condição. Pergunta de novo.
+            denied = await self._decisions.get_decision(cpf, offer.params["protocol"])
+            return _closing(_headline(denied), replace(offer, question=t("decision.offer_review")))
         else:
             # Quem pede com as próprias palavras já disse por quê. O analista lê a frase.
             reason = turn.text[:MAX_REASON_LENGTH]

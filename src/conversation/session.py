@@ -16,6 +16,7 @@ import asyncio
 import re
 import secrets
 import time
+import weakref
 from collections import OrderedDict
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
@@ -90,6 +91,9 @@ EXPECTED_ANSWER: dict[State, Expects] = {
 
 # Quantas respostas ficam guardadas para devolver a um reenvio.
 _ANSWERS_KEPT = 20
+# O id do envio, que o cliente escolhe, ou a ação e a escolha de um botão. São tipos diferentes para
+# uma mensagem não ocupar o lugar da resposta de um botão que ainda não foi clicado.
+AnswerKey = str | tuple[str, bool]
 _CPF_IN_TEXT = re.compile(r"(?<!\d)\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?!\d)")
 _MASK_TAG = re.compile(r"\[[A-Z]+_\d+\]")
 _HIDDEN = "•••"
@@ -161,8 +165,10 @@ class Session:
     # A tela mostra "Seus dados" e "Reiniciar" por aqui. `None` também é um cliente do seed usado
     # fora da demonstração: esses dados não são do visitante.
     account: VisitorAccount | None = None
-    # Só a resposta do turno que fez o login leva o token.
+    # Só a resposta do turno que fez o login leva o token. O id dele fica: quando a sessão esquece o
+    # cliente, o token deixa de valer.
     new_token: str | None = None
+    token_id: str | None = None
     auth_attempts: int = 0
     locked: bool = False
 
@@ -184,7 +190,7 @@ class Session:
     notice: str | None = None
 
     messages: list[Message] = field(default_factory=list)
-    answers: "OrderedDict[str, ChatResponse]" = field(default_factory=OrderedDict, repr=False)
+    answers: "OrderedDict[AnswerKey, ChatResponse]" = field(default_factory=OrderedDict, repr=False)
     private_texts: tuple[str, ...] = field(default=(), repr=False)
 
     @property
@@ -248,7 +254,7 @@ class Session:
             content = content.replace(private, _HIDDEN)
         return _CPF_IN_TEXT.sub(_HIDDEN, content)
 
-    def remember_answer(self, key: str | None, response: "ChatResponse") -> None:
+    def remember_answer(self, key: AnswerKey | None, response: "ChatResponse") -> None:
         """Guarda a resposta pela chave do envio, para um reenvio receber a mesma."""
         if key is None:
             return
@@ -296,12 +302,14 @@ class Session:
 class _Retired:
     """O que sobra de um id que deixou de valer. Não abre a sessão.
 
-    O idioma, para o aviso de expiração sair na língua do cliente, e as respostas já dadas: o
-    login troca o id, e o reenvio da mensagem que fez o login ainda chega com o antigo.
+    O idioma, para o aviso de expiração sair na língua do cliente, e a sessão que seguiu com outro
+    id: o reenvio da mensagem que fez o login ainda chega com o antigo. A referência é fraca porque
+    as respostas dela acabam com ela. Guardadas aqui, devolviam o nome, o token e o id novo do
+    cliente a um reenvio feito depois de a sessão vencer.
     """
 
     locale: Locale
-    answers: Mapping[str, "ChatResponse"] = field(default_factory=dict)
+    became: "weakref.ref[Session] | None" = None
 
 
 class SessionStore:
@@ -347,7 +355,7 @@ class SessionStore:
     def rotate(self, session: Session) -> None:
         """Troca o id da sessão. O antigo deixa de valer na hora."""
         self._sessions.pop(session.id, None)
-        self._retire(session.id, _Retired(session.locale, session.answers))
+        self._retire(session.id, _Retired(session.locale, weakref.ref(session)))
         session.id = secrets.token_urlsafe(32)
         self._sessions[session.id] = session
 
@@ -369,9 +377,8 @@ class SessionStore:
         """
         if session_id is None or key is None:
             return None
-        session = self.get(session_id)
-        known = session.answers if session else self._answers_of_retired(session_id)
-        return known.get(key)
+        session = self.get(session_id) or self._successor(session_id)
+        return session.answers.get(key) if session else None
 
     def last_locale(self, session_id: str | None) -> Locale | None:
         """O idioma da sessão que este id abria, mesmo que ela já tenha vencido."""
@@ -380,9 +387,11 @@ class SessionStore:
         known = self._sessions.get(session_id) or self._retired.get(session_id)
         return known.locale if known else None
 
-    def _answers_of_retired(self, session_id: str) -> Mapping[str, "ChatResponse"]:
+    def _successor(self, session_id: str) -> Session | None:
+        """A sessão, ainda viva, que tinha este id antes do login."""
         retired = self._retired.get(session_id)
-        return retired.answers if retired else {}
+        session = retired.became() if retired and retired.became else None
+        return self.get(session.id) if session else None
 
     def _retire(self, session_id: str, record: _Retired) -> None:
         self._retired[session_id] = record

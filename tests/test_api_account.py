@@ -41,7 +41,14 @@ async def test_export_has_everything_the_bank_keeps(client: AsyncClient) -> None
     await review_service.request_review(visitor.cpf, protocol, "Vendi um carro")
 
     body = (await client.get("/me/data", headers=visitor.speaking("en"))).json()
-    assert body.keys() == {"exported_at", "profile", "interviews", "decisions"}
+    assert body.keys() == {
+        "exported_at",
+        "profile",
+        "interviews",
+        "decisions",
+        "assistant_access",
+    }
+    assert body["assistant_access"] == []
     profile = body["profile"]
     assert (profile["kind"], profile["name"], profile["city"]) == (
         "signup",

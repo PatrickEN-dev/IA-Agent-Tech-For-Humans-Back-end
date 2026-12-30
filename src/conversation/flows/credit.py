@@ -60,7 +60,27 @@ _FACT_AFTER = re.compile(
     r" ?(?:de (?:renda|salario|aluguel|dividas?|parcelas?)|(?:in|of) (?:rent|debts?|income|salary)"
     r"|(?:e|seria|is|would be) (?:muito|demais|too|a lot))(?!\w)"
 )
+# Imagina, reclama ou conta: "se você aumentar para 9 mil eu cancelo", "I heard you raise limits to
+# 9000". "Se puder, aumenta" e "if you can raise it" pedem, e por isso o verbo vem logo depois de quem
+# o faria. Um valor acima do teto vira recusa registrada sem passar pelo cartão, então ler isto como
+# pedido deixava no histórico uma negativa que ninguém pediu.
+_NOT_ASKING = re.compile(
+    r"(?<!\w)(?:"
+    r"(?:se|caso|if|when|quando) (?:voces?|o banco|eles|me|you|they|the bank) (?:me )?"
+    rf"(?:(?:{lexicon.RAISE_VERBS}|{lexicon.CHANGE_VERBS})|aument\w+|sub\w+|der(?:em)?|give|raised?)"
+    r"|you people|(?:do|does) (?:people|customers|clients|most)|keeps? (?:trying|offering|asking)"
+    r"|voces (?:vivem|ficam|so sabem)|nao aguento|(?:tired|sick) of|cansad[oa] de"
+    r"|vizinh[oa]|colegas?|neighbou?r|coworker|colleague"
+    r"|i (?:heard|read)|ouvi (?:dizer|falar)|(?:me )?(?:disseram|contaram)"
+    r"|imagin\w+|suppose|e se|what if|se eu pedi\w+|if i (?:ask|asked|requested)"
+    r"|(?:ontem|yesterday)(?: \w+){0,3} (?:pedi|asked|requested)"
+    r"|(?:pedi|asked|requested)(?: \w+){0,5} (?:ontem|yesterday|(?:mes|ano) passado|semana passada"
+    r"|last (?:week|month|year)))(?!\w)"
+)
 _ASKS = lexicon.alternatives(f"{lexicon.WISH_VERBS}|{lexicon.RAISE_VERBS}|{lexicon.LOWER_VERBS}")
+_LOWERS = lexicon.alternatives(lexicon.LOWER_VERBS)
+# "Volta para 8 mil" não diz se sobe ou desce: quem diz é o limite de hoje.
+_BACK_TO = lexicon.alternatives(r"volt(?:a|e|ar)|(?:put|bring|go|get|set|move)(?: \w+){0,3} back")
 _MAXIMUM = re.compile(
     r"(?<!\w)(?:maximo|teto|o maior (?:valor|limite)|o que (?:der|voce puder)"
     r"|max|maximum|highest|the ceiling|as (?:much|high) as)(?!\w)"
@@ -106,10 +126,35 @@ def asks_for_something(text: str) -> bool:
         is_question(text)
         or is_negated(text)
         or is_for_someone_else(text)
+        or _NOT_ASKING.search(clean(text))
         # O "2026" de um protocolo não é um valor.
         or find_protocol(text)
         or _only_states_facts(text)
     )
+
+
+def _asks_less(text: str, amount: Decimal, current: Decimal) -> bool:
+    """ "Reduz para 3 mil", "2 mil a menos" e "volta para o que era" descem o limite."""
+    if amount < current and _BACK_TO.search(clean(text)):
+        return True
+    return any(
+        any(item.amount.kind != "absolute" and item.amount.value < 0 for item in found)
+        or _LOWERS.search(clause)
+        for clause in clauses(text)
+        if (found := scan(clause).found)
+    )
+
+
+def _answers_what_was_paused(turn: Turn) -> bool:
+    """ "60 mil", e mais nada, logo depois de "quer voltar para a entrevista?".
+
+    Deve ser a renda que faltava. Lido como pedido, virava uma recusa registrada.
+    """
+    paused, offer = turn.session.paused, turn.session.offer
+    if paused is None or offer is None or offer.intent != paused.intent:
+        return False
+    said = clean(turn.text)
+    return any(clean(item.amount.text) == said for item in scan(turn.text).found)
 
 
 def _only_states_facts(text: str) -> bool:
@@ -249,7 +294,7 @@ class CreditFlow(Flow):
         return Reply.done(t("menu.cancelled", flow=label, menu=t("menu.list")))
 
     def accepts(self, turn: Turn) -> bool:
-        if not asks_for_something(turn.text):
+        if not asks_for_something(turn.text) or _answers_what_was_paused(turn):
             return False
         said = [item.amount for item in scan(turn.text).found]
         return self._wants_the_most(turn) or any(
@@ -357,6 +402,11 @@ class CreditFlow(Flow):
 
     async def _raise(self, turn: Turn, amount: Decimal, standing: CreditStanding) -> Reply:
         session = turn.session
+        if _asks_less(turn.text, amount, standing.client.limite_atual):
+            # O assunto aberto era um aumento, e a frase pede o contrário. Sem isto, "reduz para 3
+            # mil" ficava registrado como mais um pedido de aumento.
+            session.intent = "decrease_limit"
+            return await self._lower(turn, amount, standing)
         self._drop_old_proposal(session)
         preview = await self._decisions.preview_increase(session.cpf, amount)
         evaluation = preview.evaluation

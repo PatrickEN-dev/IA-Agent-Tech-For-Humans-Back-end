@@ -100,7 +100,7 @@ class ConversationEngine:
         self, session_id: str, action_id: str, *, confirm: bool, ui_locale: Locale | None = None
     ) -> ChatResponse:
         """O botão do cartão. O mesmo clique repetido recebe a mesma resposta."""
-        key = f"action:{action_id}:{confirm}"
+        key = (action_id, confirm)
         async with self._locked(session_id) as known:
             session = known or self._new_session(session_id, ui_locale)
             if key in session.answers:

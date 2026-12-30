@@ -11,6 +11,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
 
 from src.config import Settings, get_settings
+from src.conversation.session import session_store
 from src.db.repositories import ClientRepository
 from src.models.domain import Client
 from src.services.auth_attempts import AuthAttemptTracker, auth_attempt_tracker
@@ -97,7 +98,8 @@ class AuthService:
         logger.info("Credencial recusada para %s (restam %s)", mask_cpf(cpf), remaining)
         return CredentialCheck("wrong_birthdate" if client else "unknown_cpf", remaining)
 
-    def create_token(self, cpf: str) -> str:
+    def create_token(self, cpf: str, *, token_id: str | None = None) -> str:
+        """`token_id` amarra o token à conversa que o guarda: quem sai dela sai dele também."""
         expires = datetime.now(UTC) + timedelta(
             minutes=self._settings.jwt_expiration_minutes
         )
@@ -106,6 +108,8 @@ class AuthService:
             "exp": expires,
             "iat": datetime.now(UTC),
         }
+        if token_id is not None:
+            payload["jti"] = token_id
         return jwt.encode(
             payload,
             self._settings.jwt_secret_key,
@@ -120,12 +124,23 @@ class AuthService:
                 algorithms=[self._settings.jwt_algorithm],
             )
             cpf: str | None = payload.get("sub")
-            if cpf is None:
+            if cpf is None or not _conversation_goes_on(cpf, payload.get("jti")):
                 return None
             return cpf
         except JWTError as e:
             logger.warning(f"Token verification failed: {e}")
             return None
+
+
+def _conversation_goes_on(cpf: str, token_id: str | None) -> bool:
+    """O token do chat vale enquanto o cliente estiver identificado na conversa que o recebeu.
+
+    Sem isto, "tchau" e "encerrar" deixavam por mais quinze minutos uma credencial que ainda mudava o
+    limite. O token de `/triage/authenticate` não nasce de conversa nenhuma e só tem o prazo dele.
+    """
+    if token_id is None:
+        return True
+    return any(each.token_id == token_id for each in session_store.of_customer(cpf))
 
 
 def get_current_cpf(
