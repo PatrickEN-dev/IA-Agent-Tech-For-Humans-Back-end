@@ -37,6 +37,7 @@ def standing(score: int, limit: Decimal, profile=None, base: int | None = None) 
         ),
         next_interview_at=None,
         declaration=declaration,
+        latest_profile=profile,
         open_review=None,
     )
 
@@ -88,3 +89,29 @@ async def test_review_is_followed_from_open_to_answered(monkeypatch) -> None:
     travel_to(monkeypatch, NOW + timedelta(days=8))
     later = await insights.for_customer(client.cpf)
     assert later.code == "LIMIT_ABOVE_CEILING"
+
+
+async def test_debt_declared_during_the_cooldown_still_counts_here() -> None:
+    """A segunda entrevista não muda o score, mas ele ouviu "dá para pedir mais" mesmo assim."""
+    client = await make_client(score=700, limit="2000")
+    await decisions.apply_interview(client.cpf, answers())
+    assert (await insights.for_customer(client.cpf)).code == "ROOM_TO_GROW"
+    await decisions.apply_interview(client.cpf, answers(dividas=True))
+    # Nem convite, nem a promessa de 80 pontos: esta dívida não pesou no score de hoje.
+    assert await insights.for_customer(client.cpf) is None
+
+
+async def test_spending_more_than_earning_is_not_answered_with_credit() -> None:
+    client = await make_client(score=700, limit="2000")
+    await decisions.apply_interview(client.cpf, answers("3000", despesas="3000.01"))
+    assert await insights.for_customer(client.cpf) is None
+
+
+async def test_promised_points_for_clearing_debts_are_exact() -> None:
+    client = await make_client(score=700, limit="2000")
+    owing = answers(dividas=True)
+    await decisions.apply_interview(client.cpf, owing)
+    with use_locale("en"):
+        insight = await insights.for_customer(client.cpf)
+    gain = CREDIT_POLICY.score_after(700, answers()) - CREDIT_POLICY.score_after(700, owing)
+    assert insight.code == "CLEAR_DEBTS_FIRST" and f"{gain} points" in insight.message

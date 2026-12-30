@@ -4,8 +4,9 @@ O banco desta demonstração não tem extrato nem compras, então não existe "v
 mais". O que existe é score, limite, pedidos e o que foi declarado, e cada aviso sai de uma
 conta sobre isso.
 
-Quem declarou dívida em aberto nunca recebe convite para mais crédito. Sugerir limite maior a
-quem já está devendo é bom para a meta do banco e ruim para o cliente.
+Quem declarou dívida em aberto, ou gasta mais do que ganha, nunca recebe convite para mais
+crédito. Sugerir limite maior a quem já está apertado é bom para a meta do banco e ruim para o
+cliente.
 """
 
 from dataclasses import dataclass
@@ -13,7 +14,7 @@ from datetime import datetime, timedelta
 
 from src.i18n import t
 from src.models.domain import Decision
-from src.policy.credit_policy import CREDIT_POLICY, CreditPolicy
+from src.policy.credit_policy import CREDIT_POLICY, CreditPolicy, FinancialProfile
 from src.services.decision_service import CreditStanding, DecisionService
 from src.utils import clock
 from src.utils.formatting import format_brl
@@ -28,6 +29,12 @@ class Insight:
     message: str
     # Intenção que o front pode oferecer como botão, com os nomes do classificador.
     action: str | None = None
+
+
+def _is_stretched(profile: FinancialProfile | None) -> bool:
+    return profile is not None and (
+        profile.tem_dividas or profile.despesas > profile.renda_mensal
+    )
 
 
 def pick_insight(
@@ -71,11 +78,17 @@ def pick_insight(
         )
         return Insight("LIMIT_ABOVE_CEILING", message, "score_info")
 
-    profile = standing.declaration.profile if standing.declaration else None
-    if profile is not None and profile.tem_dividas:
+    counted = standing.declaration.profile if standing.declaration else None
+    latest = standing.latest_profile
+    if counted and latest and counted.tem_dividas and latest.tem_dividas:
+        # Só vale prometer estes pontos se a dívida pesou no score de hoje.
         swing = policy.debt_free_points - policy.in_debt_points
         points = policy.interview_weight * swing // 10
         return Insight("CLEAR_DEBTS_FIRST", t("insight.clear_debts_first", points=points))
+    if _is_stretched(counted) or _is_stretched(latest):
+        # Uma entrevista dentro dos 30 dias não muda o score, mas o que ela contou é verdade:
+        # quem acabou de declarar uma dívida não pode ouvir que dá para pedir mais.
+        return None
 
     if standing.best_offer is not None:
         message = t(
