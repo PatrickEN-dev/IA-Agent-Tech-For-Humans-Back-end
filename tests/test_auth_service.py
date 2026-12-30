@@ -134,6 +134,13 @@ async def test_database_failure_does_not_cost_the_customer_an_attempt(
     assert (await auth.verify_credentials(cpf, RIGHT)).ok
 
 
+async def test_garbage_from_one_caller_does_not_lock_garbage_from_another(auth) -> None:
+    for _ in range(3):
+        await auth.verify_credentials("aaaaaaaaaaa", WRONG)
+    assert (await auth.verify_credentials("aaaaaaaaaaa", WRONG)).status == "locked"
+    assert (await auth.verify_credentials("bbbbbbbbbbb", WRONG)).status == "invalid_cpf"
+
+
 def test_asking_never_creates_a_record() -> None:
     """Consultar CPFs ao acaso fazia o dicionário crescer sem limite."""
     tracker = AuthAttemptTracker()

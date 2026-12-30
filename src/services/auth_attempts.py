@@ -23,7 +23,9 @@ logger = logging.getLogger(__name__)
 
 
 def _key(cpf: str, visitor: str | None) -> str:
-    digits = strip_cpf(cpf)
+    # Um texto sem dígito nenhum é a própria chave. Com a chave vazia, três pedidos com lixo
+    # trancavam qualquer outro pedido com lixo.
+    digits = strip_cpf(cpf) or cpf
     return digits if visitor is None else f"{digits}@{visitor}"
 
 
