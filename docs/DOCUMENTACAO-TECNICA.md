@@ -580,7 +580,8 @@ IA-Agent-Tech-For-Humans-Back-end/
 │   ├── config.py            # Settings
 │   │
 │   ├── api/
-│   │   └── routes.py        # Endpoints
+│   │   ├── services.py      # Uma instancia de cada servico
+│   │   └── *_routes.py      # Endpoints, um arquivo por assunto
 │   │
 │   ├── agents/
 │   │   ├── orchestrator.py  # Orquestrador
