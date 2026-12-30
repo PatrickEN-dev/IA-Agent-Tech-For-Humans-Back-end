@@ -56,6 +56,12 @@ _REVIEW = re.compile(
 )
 _WHY = re.compile(r"(?<!\w)(?:por ?que|pq|motivo|why|reason)(?!\w)")
 _PROGRESS = re.compile(r"(?<!\w)(?:status|andamento|situacao|resposta|novidade|news|update)(?!\w)")
+# "Como está meu pedido?" não traz nenhuma das palavras acima, e "e o meu pedido?" nem verbo tem.
+_HOW_IS_IT = re.compile(
+    r"(?:^e|(?<!\w)(?:como|onde|a quantas) (?:esta|ta|anda|vai|ficou|andam|estao)(?: indo)?"
+    r"|(?<!\w)(?:how|where) (?:is|are)|(?<!\w)(?:how|what) about) "
+    r"(?:(?:o|a|os|as) )?(?:meus?|minhas?|my) (?:pedidos?|solicitac(?:ao|oes)|requests?)(?!\w)"
+)
 _WITHDRAW = re.compile(r"(?<!\w)(?:cancel\w*|desist\w*|retir\w+|withdraw\w*|drop|take back)(?!\w)")
 _SCORE = re.compile(r"(?<!\w)(?:scores?|pontuacao|entrevista|interview)(?!\w)")
 _DENIAL = re.compile(
@@ -103,6 +109,8 @@ class DecisionFlow(OneTurnFlow):
         session = turn.session
         if turn.rules.intent not in (None, "reject"):
             return None
+        if _HOW_IS_IT.search(said):
+            return "request_status"
         if (find_protocol(turn.text) or "").startswith("BA"):
             return "request_status" if _PROGRESS.search(said) else "explain_decision"
         if session.action_in_focus or session.intent not in _AFTER_A_DECISION:
