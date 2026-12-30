@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 import httpx
 
 from src.config import get_settings
+from src.i18n import t
 from src.models.schemas import ExchangeRateResponse
 from src.utils.formatting import format_rate
 
@@ -122,10 +123,10 @@ class ExchangeAgent:
     def _format_message(
         self, from_currency: str, to_currency: str, rate: float, source: str
     ) -> str:
-        if source == "live":
-            source_text = "(cotação em tempo real)"
-        elif source == "cached":
-            source_text = "(cotação recente)"
-        else:
-            source_text = "(cotação indicativa)"
-        return f"1 {from_currency} = {format_rate(rate)} {to_currency} {source_text}"
+        return t(
+            "exchange.rate",
+            from_currency=from_currency,
+            to_currency=to_currency,
+            rate=format_rate(rate),
+            source=t(f"exchange.source_{source}"),
+        )

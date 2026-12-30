@@ -18,6 +18,7 @@ from src.api.routes import (
 from src.config import get_settings
 from src.db.seed import seed_database
 from src.db.session import dispose_engine
+from src.i18n import negotiate_locale, t, use_locale
 from src.models.schemas import HealthResponse
 from src.services.rate_limit import limiter
 from src.services.telemetry import telemetry
@@ -91,7 +92,8 @@ async def request_id_middleware(request: Request, call_next):  # type: ignore[no
     request_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:12]
     token = request_id_var.set(request_id)
     try:
-        response = await call_next(request)
+        with use_locale(negotiate_locale(request.headers.get("Accept-Language"))):
+            response = await call_next(request)
     finally:
         request_id_var.reset(token)
     response.headers["X-Request-ID"] = request_id
@@ -104,10 +106,7 @@ async def rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONRe
     return JSONResponse(
         status_code=429,
         content={
-            "detail": (
-                "Muitas requisições em pouco tempo. Aguarde alguns segundos e tente "
-                "novamente."
-            )
+            "detail": t("api.rate_limited", negotiate_locale(request.headers.get("Accept-Language")))
         },
     )
 
@@ -118,7 +117,11 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
     logger.exception("Unhandled error on %s %s", request.method, request.url.path)
     return JSONResponse(
         status_code=500,
-        content={"detail": "Erro interno. Tente novamente em instantes."},
+        content={
+            "detail": t(
+                "api.internal_error", negotiate_locale(request.headers.get("Accept-Language"))
+            )
+        },
     )
 
 

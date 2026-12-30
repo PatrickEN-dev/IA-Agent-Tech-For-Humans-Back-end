@@ -15,6 +15,7 @@ from datetime import date
 
 from src.config import get_settings
 from src.db.repositories import ClientRepository
+from src.i18n import t
 from src.models.domain import Client
 from src.services.address_service import AddressService
 from src.services.cpf_provider import CpfVerificationProvider, MockCpfProvider
@@ -29,10 +30,10 @@ MAX_CPF_GENERATION_TRIES = 50
 class SignupError(Exception):
     """Falha de regra de negócio no cadastro, com mensagem pronta para o cliente."""
 
-    def __init__(self, message: str, *, code: str = "invalid") -> None:
-        super().__init__(message)
-        self.message = message
+    def __init__(self, code: str, message: str | None = None, **params: object) -> None:
         self.code = code
+        self.message = message or t(f"signup_error.{code}", **params)
+        super().__init__(self.message)
 
 
 @dataclass
@@ -69,44 +70,31 @@ class SignupService:
             candidate = generate_valid_cpf(10_000 + base + offset)
             if not await self._clients.exists(candidate):
                 return candidate
-        raise SignupError(
-            "Não consegui gerar um CPF livre agora. Tente novamente em instantes.",
-            code="cpf_generation_failed",
-        )
+        raise SignupError("cpf_generation_failed")
 
     @staticmethod
     def _validate_age(birthdate: date, min_age_years: int) -> None:
         today = date.today()
         if birthdate > today:
-            raise SignupError(
-                "A data de nascimento não pode estar no futuro.", code="birthdate_future"
-            )
+            raise SignupError("birthdate_future")
 
         age = today.year - birthdate.year - (
             (today.month, today.day) < (birthdate.month, birthdate.day)
         )
         if age < min_age_years:
-            raise SignupError(
-                f"É preciso ter pelo menos {min_age_years} anos para abrir conta.",
-                code="underage",
-            )
+            raise SignupError("underage", years=min_age_years)
         if age > 120:
-            raise SignupError(
-                "Essa data de nascimento não parece correta. Confere o ano?",
-                code="birthdate_implausible",
-            )
+            raise SignupError("birthdate_implausible")
 
     @staticmethod
     def validate_name(nome: str) -> str:
         cleaned = " ".join((nome or "").split())
         if len(cleaned) < 3:
-            raise SignupError("Me diga seu nome completo, por favor.", code="name_too_short")
+            raise SignupError("name_too_short")
         if len(cleaned.split()) < 2:
-            raise SignupError(
-                "Preciso do nome e do sobrenome para abrir a conta.", code="name_incomplete"
-            )
+            raise SignupError("name_incomplete")
         if len(cleaned) > 120:
-            raise SignupError("Esse nome é longo demais.", code="name_too_long")
+            raise SignupError("name_too_long")
         return cleaned
 
     async def register(
@@ -119,7 +107,7 @@ class SignupService:
         cep: str | None = None,
     ) -> SignupResult:
         if not self._settings.signup_enabled:
-            raise SignupError("O cadastro não está disponível.", code="disabled")
+            raise SignupError("disabled")
 
         nome = self.validate_name(nome)
         self._validate_age(data_nascimento, self._settings.signup_min_age_years)
@@ -129,25 +117,14 @@ class SignupService:
         normalized_cpf = strip_cpf(cpf) if cpf else await self.suggest_cpf()
 
         if not is_valid_cpf(normalized_cpf):
-            raise SignupError(
-                "Esse número não é um CPF válido — os dígitos verificadores não batem.",
-                code="cpf_invalid",
-            )
+            raise SignupError("cpf_invalid")
 
         verification = await self._cpf_provider.verify(normalized_cpf)
         if not verification.can_register:
-            raise SignupError(
-                verification.message
-                or "Não foi possível usar esse CPF para abrir conta agora.",
-                code="cpf_rejected",
-            )
+            raise SignupError("cpf_rejected", verification.message)
 
         if await self._clients.exists(normalized_cpf):
-            raise SignupError(
-                "Já existe uma conta com esse CPF. Se for sua, é só entrar com o CPF e "
-                "a data de nascimento.",
-                code="cpf_taken",
-            )
+            raise SignupError("cpf_taken")
 
         address = await self._addresses.lookup(cep) if cep else None
 

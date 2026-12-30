@@ -2,6 +2,7 @@ import logging
 from datetime import UTC, datetime
 
 from src.db.repositories import ClientRepository, LimitRequestRepository
+from src.i18n import t
 from src.models.domain import LimitRequest
 from src.models.schemas import (
     CreditLimitResponse,
@@ -98,11 +99,7 @@ class CreditAgent:
         offer_interview = evaluation.decision == "denied"
         interview_message = None
         if offer_interview:
-            interview_message = (
-                "Quer fazer uma entrevista financeira rápida? Com renda, despesas e "
-                "vínculo de trabalho atualizados, posso reavaliar seu score e seu limite "
-                "na hora."
-            )
+            interview_message = t("credit.offer_interview")
 
         return LimitIncreaseResponse(
             cpf=cpf,
@@ -119,26 +116,13 @@ class CreditAgent:
     def _build_message(
         *, decision: str, requested: float, previous_limit: float, ceiling: float
     ) -> str:
-        if decision == "approved":
-            if requested <= previous_limit:
-                return (
-                    f"O valor de {format_brl(requested)} já está disponível: seu limite "
-                    f"atual é de {format_brl(previous_limit)}."
-                )
-            return (
-                f"Aprovado! Seu limite passou de {format_brl(previous_limit)} para "
-                f"{format_brl(requested)}, já valendo a partir de agora."
-            )
-
-        if decision == "pending_analysis":
-            return (
-                f"Seu pedido de {format_brl(requested)} ficou acima do limite que aprovo "
-                f"automaticamente ({format_brl(ceiling)}), mas seu score permite análise "
-                "manual. Encaminhei para o time de crédito e a resposta sai em até 2 dias "
-                f"úteis. Seu limite segue em {format_brl(previous_limit)} até lá."
-            )
-
-        return (
-            f"Não consigo aprovar {format_brl(requested)} agora. Com o seu score atual, o "
-            f"teto é {format_brl(ceiling)} e seu limite é {format_brl(previous_limit)}."
+        if decision == "approved" and requested <= previous_limit:
+            key = "credit.already_covered"
+        else:
+            key = f"credit.{decision}"
+        return t(
+            key,
+            requested=format_brl(requested),
+            limit=format_brl(previous_limit),
+            ceiling=format_brl(ceiling),
         )

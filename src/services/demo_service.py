@@ -10,6 +10,7 @@ import logging
 
 from src.config import get_settings
 from src.db.repositories import ClientRepository
+from src.i18n import t
 from src.models.domain import Client
 from src.models.schemas import DemoPersona
 from src.services.score_service import ScoreService
@@ -18,26 +19,24 @@ from src.utils.formatting import format_brl
 
 logger = logging.getLogger(__name__)
 
-DEMO_NOTICE = (
-    "Ambiente de demonstração com dados fictícios. Não use seu CPF real: "
-    "escolha um cliente de demonstração ou crie uma conta de teste."
-)
-
 
 def _profile_line(client: Client, ceiling: float) -> str:
     """Uma linha dizendo o que esse perfil demonstra na prática."""
     if client.score < 400:
-        desfecho = "pedidos de aumento acima do teto são negados e levam à entrevista"
+        outcome = "outcome_low"
     elif client.score < 600:
-        desfecho = "aumentos modestos passam; os grandes são negados"
+        outcome = "outcome_medium"
     elif client.score < 800:
-        desfecho = "aumentos até 1,5x o teto vão para análise manual"
+        outcome = "outcome_good"
     else:
-        desfecho = "quase tudo é aprovado na hora"
+        outcome = "outcome_top"
 
-    return (
-        f"Score {client.score} · limite {format_brl(client.limite_atual)} · "
-        f"teto {format_brl(ceiling)} — {desfecho}"
+    return t(
+        "demo.profile",
+        score=client.score,
+        limit=format_brl(client.limite_atual),
+        ceiling=format_brl(ceiling),
+        outcome=t(f"demo.{outcome}"),
     )
 
 

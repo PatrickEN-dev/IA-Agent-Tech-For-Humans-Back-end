@@ -10,6 +10,7 @@ from src.agents.credito import CreditAgent
 from src.agents.entrevista import InterviewAgent
 from src.config import get_settings
 from src.db.repositories import ClientRepository
+from src.i18n import plural, t
 from src.models.domain import Client
 from src.models.schemas import (
     InterviewRequest,
@@ -20,11 +21,11 @@ from src.models.schemas import (
 )
 from src.services.auth_attempts import AuthAttemptTracker, auth_attempt_tracker
 from src.services.auth_service import AuthService
-from src.services.llm_service import BANKING_INTENTS, LLMService
+from src.services.llm_service import BANKING_INTENTS, GREETING_PHRASES, LLMService
 from src.services.signup_service import SignupError, SignupService
 from src.services.telemetry import telemetry
 from src.utils.cpf import format_cpf, is_valid_cpf, mask_cpf
-from src.utils.formatting import format_brl, format_datetime_brt
+from src.utils.formatting import format_brl, format_date, format_datetime_brt
 from src.utils.profile_extractor import extract_profile
 from src.utils.text_normalizer import (
     contains_any,
@@ -45,7 +46,6 @@ MAX_CUSTOMER_AGE_YEARS = 120
 # Depois de tantas respostas nao compreendidas seguidas dentro de um fluxo,
 # lembramos o cliente de que ele pode sair com "cancelar".
 FLOW_MISSES_BEFORE_HINT = 2
-CANCEL_HINT = 'Se preferir, é só dizer "cancelar" para voltar ao menu.'
 
 MENU_ACTIONS = [
     "consultar_limite",
@@ -54,26 +54,6 @@ MENU_ACTIONS = [
     "atualizar_perfil",
 ]
 CANCEL_ACTION = "cancelar"
-
-SESSION_EXPIRED_NOTICE = (
-    "Sua sessão anterior expirou por inatividade, então vamos recomeçar por segurança."
-)
-TECHNICAL_ERROR_MESSAGE = (
-    "Tive um problema técnico ao processar sua solicitação. Pode tentar de novo em "
-    "instantes? Se preferir, posso ajudar com outra coisa."
-)
-
-MENU_TEXT = (
-    "- Consultar limite de crédito\n"
-    "- Solicitar aumento de limite\n"
-    "- Cotação de moedas\n"
-    "- Atualizar perfil financeiro"
-)
-
-MENU_INLINE = (
-    "Posso te ajudar com: consultar seu limite de crédito, solicitar aumento de limite, "
-    "verificar cotação de moedas ou atualizar seu perfil financeiro. O que você prefere?"
-)
 
 # Palavras que, no meio de um fluxo (entrevista, aumento, câmbio), significam "quero parar"
 CANCEL_PHRASES = [
@@ -97,13 +77,6 @@ NEGATION_PHRASES = ["nao", "agora nao", "depois", "nunca", "nem", "dispenso"]
 
 # "nao quero aumento", "nao preciso de entrevista": pedido negado logo no inicio da frase
 NEGATED_REQUEST_PATTERN = re.compile(r"^(nao|nem)\s+(quero|preciso|desejo|gostaria|vou querer)(?!\w)")
-
-INTENT_LABELS = {
-    "credit_limit": "consultar seu limite",
-    "request_increase": "solicitar o aumento de limite",
-    "exchange_rate": "ver a cotação",
-    "interview": "atualizar seu perfil financeiro",
-}
 
 REDIRECT_TARGET_INTENT = {
     "credit_increase": "request_increase",
@@ -217,38 +190,31 @@ SKIP_PHRASES = ["pular", "pula", "nao quero", "prefiro nao", "deixa", "sem cep",
 # Ordem em que a entrevista pergunta o que ainda falta. Dirigir o fluxo por campo (e não
 # por estado fixo) é o que permite pular perguntas já respondidas na frase de abertura.
 INTERVIEW_QUESTIONS: list[tuple[str, OrchestratorState, str]] = [
-    ("renda_mensal", OrchestratorState.INTERVIEW_INCOME, "Qual é a sua renda mensal?"),
-    (
-        "tipo_emprego",
-        OrchestratorState.INTERVIEW_EMPLOYMENT,
-        "Qual seu tipo de trabalho? CLT, autônomo, MEI, servidor público ou desempregado?",
-    ),
-    (
-        "despesas",
-        OrchestratorState.INTERVIEW_EXPENSES,
-        "Qual o total das suas despesas mensais?",
-    ),
-    (
-        "num_dependentes",
-        OrchestratorState.INTERVIEW_DEPENDENTS,
-        "Quantos dependentes você tem?",
-    ),
-    (
-        "tem_dividas",
-        OrchestratorState.INTERVIEW_DEBTS,
-        "Você tem alguma dívida em aberto? (sim/não)",
-    ),
+    ("renda_mensal", OrchestratorState.INTERVIEW_INCOME, "interview.ask_income"),
+    ("tipo_emprego", OrchestratorState.INTERVIEW_EMPLOYMENT, "interview.ask_employment"),
+    ("despesas", OrchestratorState.INTERVIEW_EXPENSES, "interview.ask_expenses"),
+    ("num_dependentes", OrchestratorState.INTERVIEW_DEPENDENTS, "interview.ask_dependents"),
+    ("tem_dividas", OrchestratorState.INTERVIEW_DEBTS, "interview.ask_debts"),
 ]
 
-# Rótulos legíveis do tipo de vínculo, usados no resumo de confirmação.
-EMPREGO_LABEL = {
-    "CLT": "CLT",
-    "FORMAL": "vínculo formal",
-    "PUBLICO": "servidor público",
-    "AUTONOMO": "autônomo",
-    "MEI": "MEI",
-    "DESEMPREGADO": "sem vínculo no momento",
+# O que repetir quando o cliente manda uma mensagem vazia no meio de uma etapa.
+STATE_PROMPTS: dict[OrchestratorState, str] = {
+    OrchestratorState.COLLECTING_CPF: "auth.ask_cpf",
+    OrchestratorState.COLLECTING_BIRTHDATE: "auth.ask_birthdate",
+    OrchestratorState.CREDIT_INCREASE_FLOW: "credit.ask_value",
+    OrchestratorState.INTERVIEW_CONFIRM: "interview.confirm_short",
+    OrchestratorState.EXCHANGE_FROM: "exchange.ask_from_list",
+    OrchestratorState.EXCHANGE_TO: "exchange.ask_to",
+    **{state: question for _, state, question in INTERVIEW_QUESTIONS},
 }
+
+
+def menu() -> str:
+    return t("menu.list")
+
+
+def intent_label(intent: str | None) -> str:
+    return t(f"intent_label.{intent if intent in BANKING_INTENTS else 'fallback'}")
 
 
 class OrchestratorSession:
@@ -354,7 +320,7 @@ class Orchestrator:
         session_id = requested_id or str(uuid.uuid4())
         session = self._get_session(session_id)
         if requested_id:
-            session.pending_notice = SESSION_EXPIRED_NOTICE
+            session.pending_notice = t("session.expired")
         return session_id, session
 
     def _restart_session(self, session_id: str) -> OrchestratorSession:
@@ -384,14 +350,7 @@ class Orchestrator:
         session = self._get_session(session_id)
         session.state = OrchestratorState.COLLECTING_CPF
 
-        welcome_message = (
-            "Olá! Bem-vindo ao Banco Ágil!\n\n"
-            "Sou seu assistente virtual e posso ajudar com:\n"
-            f"{MENU_TEXT}\n\n"
-            "Para começar, preciso validar sua identidade.\n"
-            "Qual é o seu CPF?"
-        )
-
+        welcome_message = t("session.welcome", menu=menu())
         return self._build_response(session_id, session, welcome_message)
 
     async def process_message(self, request: UnifiedChatRequest) -> UnifiedChatResponse:
@@ -425,8 +384,7 @@ class Orchestrator:
             return self._build_response(
                 session_id,
                 session,
-                "Este atendimento foi encerrado por segurança após várias tentativas de "
-                "autenticação. Inicie uma nova conversa para tentar novamente.",
+                t("session.locked"),
             )
 
         if session.state == OrchestratorState.GOODBYE:
@@ -439,8 +397,7 @@ class Orchestrator:
             return self._build_response(
                 session_id,
                 session,
-                "Sua mensagem ficou longa demais para eu processar. Pode resumir em "
-                "poucas palavras o que você precisa?",
+                t("session.message_too_long"),
                 authenticated=bool(session.token),
             )
 
@@ -461,7 +418,7 @@ class Orchestrator:
             return self._build_response(
                 session_id,
                 session,
-                TECHNICAL_ERROR_MESSAGE,
+                t("session.technical_error"),
                 authenticated=bool(session.token),
             )
 
@@ -501,34 +458,12 @@ class Orchestrator:
 
         session.reset_flow()
         return self._build_response(
-            session_id, session, f"Desculpe, não entendi. {MENU_INLINE}", authenticated=True
+            session_id, session, t("menu.not_understood", inline=t("menu.inline")), authenticated=True
         )
 
     def _current_prompt(self, session: OrchestratorSession) -> str:
-        state = session.state
-        if state == OrchestratorState.COLLECTING_CPF:
-            return "Para começar, me informe seu CPF (11 dígitos)."
-        if state == OrchestratorState.COLLECTING_BIRTHDATE:
-            return "Agora preciso da sua data de nascimento (DD/MM/AAAA)."
-        if state == OrchestratorState.CREDIT_INCREASE_FLOW:
-            return "Qual valor você gostaria de ter como novo limite?"
-        if state == OrchestratorState.INTERVIEW_INCOME:
-            return "Qual é a sua renda mensal?"
-        if state == OrchestratorState.INTERVIEW_EMPLOYMENT:
-            return "Qual seu tipo de trabalho? CLT, autônomo, MEI, servidor público ou desempregado?"
-        if state == OrchestratorState.INTERVIEW_EXPENSES:
-            return "Qual o total das suas despesas mensais?"
-        if state == OrchestratorState.INTERVIEW_DEPENDENTS:
-            return "Quantos dependentes você tem?"
-        if state == OrchestratorState.INTERVIEW_DEBTS:
-            return "Você tem alguma dívida em aberto? (sim/não)"
-        if state == OrchestratorState.INTERVIEW_CONFIRM:
-            return "Posso atualizar seu perfil com essas informações? (sim/não)"
-        if state == OrchestratorState.EXCHANGE_FROM:
-            return "Qual moeda você quer converter? (USD, EUR, GBP, JPY, ARS)"
-        if state == OrchestratorState.EXCHANGE_TO:
-            return "Converter para qual moeda?"
-        return f"Como posso ajudar?\n{MENU_TEXT}"
+        prompt = STATE_PROMPTS.get(session.state)
+        return t(prompt) if prompt else t("menu.how_can_i_help", menu=menu())
 
     # ---------------------------------------------------------------- auth flow
 
@@ -575,29 +510,15 @@ class Orchestrator:
         return False
 
     def _not_found_message(self) -> str:
-        base = "Não encontrei esse CPF na nossa base."
-        if self._settings.demo_mode and self._settings.signup_enabled:
-            return (
-                f"{base} Este é um ambiente de demonstração, então ele não teria mesmo os "
-                "seus dados reais. Você pode entrar como um cliente de demonstração ou "
-                'criar uma conta de teste agora — é só dizer "criar conta".'
-            )
-        return f"{base} Verifique os números e tente novamente."
+        demo = self._settings.demo_mode and self._settings.signup_enabled
+        return t("auth.cpf_not_found_demo" if demo else "auth.cpf_not_found")
 
     def _locked_response(self, session_id: str, session: OrchestratorSession) -> UnifiedChatResponse:
-        message = (
-            f"Por segurança, encerrei este atendimento após "
-            f"{self._settings.max_auth_attempts} tentativas de autenticação sem sucesso."
+        message = t("auth.locked_now", attempts=self._settings.max_auth_attempts)
+        # Bloqueio sem saída é um beco: o visitante fecha a aba e vai embora.
+        message += t(
+            "auth.locked_now_demo" if self._settings.demo_mode else "auth.locked_now_retry"
         )
-        if self._settings.demo_mode:
-            # Bloqueio sem saída é um beco: o visitante fecha a aba e vai embora.
-            message += (
-                "\n\nComo este é um ambiente de demonstração, você pode continuar de duas "
-                "formas: entrar como um cliente de demonstração ou criar uma conta de teste. "
-                "Basta iniciar um novo atendimento."
-            )
-        else:
-            message += " Se precisar, inicie uma nova conversa."
         return self._build_response(session_id, session, message)
 
     async def _handle_cpf_collection(
@@ -617,9 +538,8 @@ class Orchestrator:
                 return await self._build_humanized_response(
                     session_id,
                     session,
-                    technical_message=(
-                        f"Claro! Para {INTENT_LABELS[intent]}, primeiro preciso confirmar "
-                        "sua identidade. Qual é o seu CPF?"
+                    technical_message=t(
+                        "auth.ask_cpf_for_intent", intent=intent_label(intent)
                     ),
                     user_message=message,
                 )
@@ -628,7 +548,7 @@ class Orchestrator:
                 return await self._build_humanized_response(
                     session_id,
                     session,
-                    technical_message="Olá! Para começar, me informe seu CPF.",
+                    technical_message=t("auth.ask_cpf_greeting"),
                     user_message=message,
                 )
 
@@ -641,14 +561,16 @@ class Orchestrator:
                 return self._build_response(
                     session_id,
                     session,
-                    f"Encontrei só {digits} dígito{'s' if digits > 1 else ''}, mas o CPF tem "
-                    f"{CPF_LENGTH} dígitos. Pode conferir e enviar de novo?",
+                    plural("auth.cpf_incomplete", digits, expected=CPF_LENGTH),
                 )
 
+            greeted = contains_any(normalize_text(message), GREETING_PHRASES)
             return await self._build_humanized_response(
                 session_id,
                 session,
-                technical_message="CPF inválido. Informe os 11 dígitos do seu CPF.",
+                technical_message=t(
+                    "auth.cpf_missing_after_greeting" if greeted else "auth.cpf_missing_friendly"
+                ),
                 user_message=message,
             )
 
@@ -660,10 +582,7 @@ class Orchestrator:
             return await self._build_humanized_response(
                 session_id,
                 session,
-                technical_message=(
-                    "Esse número não é um CPF válido — os dígitos verificadores não batem. "
-                    "Pode conferir e enviar de novo?"
-                ),
+                technical_message=t("auth.cpf_check_digits"),
                 user_message=message,
             )
 
@@ -685,7 +604,7 @@ class Orchestrator:
         return await self._build_humanized_response(
             session_id,
             session,
-            technical_message="CPF validado! Agora, qual é a sua data de nascimento?",
+            technical_message=t("auth.cpf_ok"),
             user_message=message,
         )
 
@@ -706,9 +625,8 @@ class Orchestrator:
                 return await self._build_humanized_response(
                     session_id,
                     session,
-                    technical_message=(
-                        f"Anotado! Para {INTENT_LABELS[intent]}, só falta confirmar sua "
-                        "data de nascimento (DD/MM/AAAA)."
+                    technical_message=t(
+                        "auth.ask_birthdate_for_intent", intent=intent_label(intent)
                     ),
                     user_message=message,
                 )
@@ -717,7 +635,7 @@ class Orchestrator:
                 return await self._build_humanized_response(
                     session_id,
                     session,
-                    technical_message="Olá! Para continuar, me informe sua data de nascimento (DD/MM/AAAA).",
+                    technical_message=t("auth.ask_birthdate_greeting"),
                     user_message=message,
                 )
 
@@ -727,7 +645,7 @@ class Orchestrator:
             return await self._build_humanized_response(
                 session_id,
                 session,
-                technical_message="Formato inválido. Use DD/MM/AAAA.",
+                technical_message=t("auth.birthdate_format_friendly"),
                 user_message=message,
             )
 
@@ -740,7 +658,7 @@ class Orchestrator:
             return await self._build_humanized_response(
                 session_id,
                 session,
-                technical_message="Data inválida. Verifique e tente novamente.",
+                technical_message=t("auth.birthdate_format_friendly"),
                 user_message=message,
             )
 
@@ -752,8 +670,7 @@ class Orchestrator:
             return self._build_response(
                 session_id,
                 session,
-                f"A data {birthdate.strftime('%d/%m/%Y')} não parece uma data de nascimento "
-                "válida. Confere o ano e me envia de novo no formato DD/MM/AAAA?",
+                t("auth.birthdate_implausible", date=format_date(birthdate)),
             )
 
         client = await self._clients.get_by_cpf(session.cpf)
@@ -765,7 +682,7 @@ class Orchestrator:
             return await self._build_humanized_response(
                 session_id,
                 session,
-                technical_message="Data de nascimento incorreta. Tente novamente.",
+                technical_message=t("auth.birthdate_wrong_friendly"),
                 user_message=message,
             )
 
@@ -799,7 +716,7 @@ class Orchestrator:
         session.auth_attempts = 0
         session.locked = False
 
-        greeting = greeting or f"Autenticado com sucesso! Olá, {client.nome}!"
+        greeting = greeting or t("auth.success", name=client.nome)
 
         if session.pending_intent:
             intent = session.pending_intent
@@ -810,7 +727,7 @@ class Orchestrator:
                 session_id, session, intent, original_message, prefix=greeting
             )
 
-        technical_message = f"{greeting}\n\nComo posso ajudar?\n{MENU_TEXT}"
+        technical_message = f"{greeting}\n\n{t('menu.how_can_i_help', menu=menu())}"
 
         if user_message is None:
             # Login por persona ou cadastro: não há frase do usuário para humanizar,
@@ -876,9 +793,7 @@ class Orchestrator:
         return self._build_response(
             session_id,
             session,
-            f"{prefix}Vamos abrir sua conta de demonstração — leva menos de um minuto.\n\n"
-            "Como você quer ser chamado? Me diga um nome e um sobrenome.\n"
-            "(Dados fictícios, por favor: este ambiente é só para testes.)",
+            f"{prefix}{t('signup.start')}",
         )
 
     def _cancel_signup(
@@ -889,8 +804,7 @@ class Orchestrator:
         return self._build_response(
             session_id,
             session,
-            "Sem problema, cancelei o cadastro. Se quiser entrar com uma conta existente, "
-            "me informe o CPF.",
+            t("signup.cancelled"),
         )
 
     async def _handle_signup_flow(
@@ -911,8 +825,7 @@ class Orchestrator:
             return self._build_response(
                 session_id,
                 session,
-                f"Prazer, {data['nome'].split()[0]}! Qual é a sua data de nascimento? "
-                "(DD/MM/AAAA)",
+                t("signup.ask_birthdate", name=data["nome"].split()[0]),
             )
 
         if state == OrchestratorState.SIGNUP_BIRTHDATE:
@@ -921,7 +834,7 @@ class Orchestrator:
                 return self._build_response(
                     session_id,
                     session,
-                    "Não consegui ler a data. Use o formato DD/MM/AAAA, por exemplo 15/05/1990.",
+                    t("signup.birthdate_unreadable"),
                 )
             try:
                 day, month, year = parts
@@ -930,15 +843,14 @@ class Orchestrator:
                 return self._build_response(
                     session_id,
                     session,
-                    "Essa data não existe no calendário. Pode conferir e enviar de novo?",
+                    t("signup.birthdate_nonexistent"),
                 )
             data["data_nascimento"] = birthdate.isoformat()
             session.state = OrchestratorState.SIGNUP_CPF
             return self._build_response(
                 session_id,
                 session,
-                "Agora o CPF da conta de teste. Você pode digitar um CPF válido qualquer "
-                'ou dizer "gera um pra mim" que eu crio um número válido para você.',
+                t("signup.ask_cpf"),
             )
 
         if state == OrchestratorState.SIGNUP_CPF:
@@ -950,8 +862,7 @@ class Orchestrator:
                     return self._build_response(
                         session_id,
                         session,
-                        "Não encontrei 11 dígitos aí. Envie o CPF ou diga "
-                        '"gera um pra mim".',
+                        t("signup.cpf_not_found_in_text"),
                     )
                 try:
                     cpf = await self._signup_service.suggest_cpf()
@@ -962,8 +873,7 @@ class Orchestrator:
                 return self._build_response(
                     session_id,
                     session,
-                    "Esse número não passa na validação de dígitos verificadores. Envie "
-                    'outro ou diga "gera um pra mim".',
+                    t("signup.cpf_check_digits"),
                 )
 
             data["cpf"] = cpf
@@ -971,9 +881,7 @@ class Orchestrator:
             return self._build_response(
                 session_id,
                 session,
-                f"Anotado: {format_cpf(cpf)}.\n\n"
-                "Por último, qual o seu CEP? Uso só para preencher cidade e estado — "
-                'pode dizer "pular" se preferir.',
+                t("signup.ask_cep", cpf=format_cpf(cpf)),
             )
 
         if state == OrchestratorState.SIGNUP_CEP:
@@ -983,7 +891,7 @@ class Orchestrator:
 
         session.state = OrchestratorState.SIGNUP_NAME
         return self._build_response(
-            session_id, session, "Vamos recomeçar o cadastro. Qual é o seu nome completo?"
+            session_id, session, t("signup.restart")
         )
 
     async def _finish_signup(
@@ -1011,21 +919,21 @@ class Orchestrator:
             return self._build_response(
                 session_id,
                 session,
-                f"{exc.message}\n\nVamos tentar de novo: qual é o seu nome completo?",
+                t("signup.retry", error=exc.message),
             )
 
         client = result.client
         session.collected_data = {}
 
-        local = f" em {result.address_label}" if result.address_label else ""
-        greeting = (
-            f"Conta criada, {client.first_name}!{local and ' Bem-vindo' + local + '.'}\n\n"
-            f"CPF: {format_cpf(client.cpf)}\n"
-            f"Nascimento: {date.fromisoformat(client.data_nascimento).strftime('%d/%m/%Y')}\n"
-            f"Score inicial: {client.score}\n"
-            f"Limite: {format_brl(client.limite_atual)} "
-            f"(teto do seu score: {format_brl(result.max_limit_for_score)})\n\n"
-            "Guarde o CPF e a data: é com eles que você entra de novo."
+        greeting = t(
+            "signup.created_with_place" if result.address_label else "signup.created",
+            name=client.first_name,
+            place=result.address_label,
+            cpf=format_cpf(client.cpf),
+            birthdate=format_date(date.fromisoformat(client.data_nascimento)),
+            score=client.score,
+            limit=format_brl(client.limite_atual),
+            ceiling=format_brl(result.max_limit_for_score),
         )
 
         return await self._complete_authentication(
@@ -1070,30 +978,27 @@ class Orchestrator:
                 return await self._build_humanized_response(
                     session_id,
                     session,
-                    technical_message=f"Tudo bem! Posso ajudar com mais alguma coisa?\n{MENU_TEXT}",
+                    technical_message=t("menu.all_good", menu=menu()),
                     user_message=message,
                     authenticated=True,
                 )
 
             if intent is None:
                 # Nao entendemos; mantem a oferta em pe e pergunta de novo
-                label = INTENT_LABELS.get(target_intent or "", "seguir com isso")
                 return self._build_response(
                     session_id,
                     session,
-                    f"Não entendi bem. Você quer {label}? Responda sim ou não.",
+                    t("offer.yes_or_no", intent=intent_label(target_intent)),
                     authenticated=True,
                 )
 
             if intent == "off_topic":
                 # Assunto de fora nao e resposta: a oferta continua valendo, senao o "sim"
                 # que vem em seguida nao teria mais a que responder.
-                label = INTENT_LABELS.get(target_intent or "", "seguir com isso")
                 return self._build_response(
                     session_id,
                     session,
-                    "Com isso eu não consigo ajudar, só com assuntos do banco. "
-                    f"Você quer {label}? Responda sim ou não.",
+                    t("offer.off_topic", intent=intent_label(target_intent)),
                     authenticated=True,
                 )
 
@@ -1105,7 +1010,7 @@ class Orchestrator:
             return await self._build_humanized_response(
                 session_id,
                 session,
-                technical_message=f"Tudo bem! Posso ajudar com mais alguma coisa?\n{MENU_TEXT}",
+                technical_message=t("menu.all_good", menu=menu()),
                 user_message=message,
                 authenticated=True,
             )
@@ -1138,11 +1043,11 @@ class Orchestrator:
             return await self._start_exchange(session_id, session, message, prefix_text)
 
         if intent == "greeting":
-            name = f", {session.first_name}" if session.first_name else ""
+            hello = "session.hello_named" if session.first_name else "session.hello"
             return await self._build_humanized_response(
                 session_id,
                 session,
-                technical_message=f"{prefix_text}Olá{name}! Como posso ajudar?\n{MENU_TEXT}",
+                technical_message=prefix_text + t(hello, name=session.first_name, menu=menu()),
                 user_message=message,
                 authenticated=True,
             )
@@ -1151,13 +1056,12 @@ class Orchestrator:
             return self._build_response(
                 session_id,
                 session,
-                f"{prefix_text}Sou o assistente virtual do Banco Ágil e só consigo ajudar com "
-                f"assuntos do banco. Posso te ajudar com:\n{MENU_TEXT}",
+                prefix_text + t("menu.off_topic", menu=menu()),
                 authenticated=True,
             )
 
         return self._build_response(
-            session_id, session, f"{prefix_text}{MENU_INLINE}", authenticated=True
+            session_id, session, prefix_text + t("menu.inline"), authenticated=True
         )
 
     # ---------------------------------------------------------------- credit
@@ -1169,12 +1073,8 @@ class Orchestrator:
         Oferecer "quer aumentar?" para quem já está no teto é a forma mais rápida de
         levar o cliente a um "não" logo em seguida.
         """
-        if result.current_limit < result.max_limit_for_score:
-            return "Deseja solicitar aumento de limite?"
-        return (
-            "Seu limite já está no teto do seu score. Se quiser subir além disso, posso "
-            "atualizar seu perfil financeiro e reavaliar o score. Vamos?"
-        )
+        below_ceiling = result.current_limit < result.max_limit_for_score
+        return t("credit.hint_increase" if below_ceiling else "credit.hint_interview")
 
     async def _show_limit(
         self, session_id: str, session: OrchestratorSession, prefix: str = ""
@@ -1182,14 +1082,14 @@ class Orchestrator:
         session.current_agent = AgentType.CREDIT
         result = await self._credit_agent.get_limit(session.cpf)
 
-        response_message = (
-            f"{prefix}"
-            f"Seu limite atual: {format_brl(result.current_limit)}\n"
-            f"Score: {result.score}\n"
-            # Rótulo curto de propósito: o front monta a tabela de "Rótulo: valor" só
-            # até três palavras, para não transformar frases inteiras em linha de tabela.
-            f"Teto do score: {format_brl(result.max_limit_for_score)}\n\n"
-            + self._increase_hint(result)
+        # Rótulos curtos no catálogo de propósito: o front monta a tabela de "Rótulo: valor"
+        # só até três palavras, para não transformar frases inteiras em linha de tabela.
+        response_message = prefix + t(
+            "credit.limit",
+            limit=format_brl(result.current_limit),
+            score=result.score,
+            ceiling=format_brl(result.max_limit_for_score),
+            hint=self._increase_hint(result),
         )
 
         redirect = RedirectAction(
@@ -1218,8 +1118,7 @@ class Orchestrator:
         return self._build_response(
             session_id,
             session,
-            f"{prefix}Vou te ajudar a solicitar um aumento no seu limite de crédito. "
-            "Qual valor você gostaria de ter como novo limite?",
+            prefix + t("credit.ask_value_intro"),
             authenticated=True,
         )
 
@@ -1242,7 +1141,7 @@ class Orchestrator:
             session.pending_redirect = redirect
             response_message += f"\n\n{result.interview_message}"
         else:
-            response_message += "\n\nPosso ajudar com mais alguma coisa?"
+            response_message += f"\n\n{t('menu.anything_else')}"
 
         session.reset_flow()
         return self._build_response(
@@ -1254,13 +1153,13 @@ class Orchestrator:
     ) -> UnifiedChatResponse:
         if session.state != OrchestratorState.CREDIT_INCREASE_FLOW:
             session.reset_flow()
-            return self._build_response(session_id, session, MENU_INLINE, authenticated=True)
+            return self._build_response(session_id, session, t("menu.inline"), authenticated=True)
 
         value, help_message = self._parser.parse_limit_value(message)
 
         if value is None:
             escape = await self._handle_flow_escape(
-                session_id, session, message, flow_label="a solicitação de aumento"
+                session_id, session, message, flow="increase"
             )
             if escape is not None:
                 return escape
@@ -1289,14 +1188,11 @@ class Orchestrator:
         draft = extract_profile(message)
         draft.merge_into(session.collected_data)
 
-        abertura = (
-            f"{prefix}Ótimo! Vou te ajudar a atualizar seu perfil financeiro. Com essas "
-            "informações, podemos avaliar melhores opções de crédito para você."
-        )
+        abertura = prefix + t("interview.intro")
 
         aproveitado = self._describe_collected(session.collected_data)
         if aproveitado:
-            abertura += f"\n\nJá anotei: {aproveitado}."
+            abertura += f"\n\n{t('interview.already_noted', facts=aproveitado)}"
 
         return self._ask_next_interview_field(session_id, session, prefix=f"{abertura}\n\n")
 
@@ -1305,22 +1201,27 @@ class Orchestrator:
         """Lista em uma frase o que já foi entendido, para o cliente poder corrigir."""
         partes = []
         if data.get("renda_mensal") is not None:
-            partes.append(f"renda de {format_brl(data['renda_mensal'])}")
+            partes.append(t("interview.fact_income", value=format_brl(data["renda_mensal"])))
         if data.get("tipo_emprego"):
-            partes.append(EMPREGO_LABEL.get(data["tipo_emprego"], data["tipo_emprego"]))
+            partes.append(t(f"employment.{data['tipo_emprego']}"))
         if data.get("despesas") is not None:
-            partes.append(f"despesas de {format_brl(data['despesas'])}")
+            partes.append(t("interview.fact_expenses", value=format_brl(data["despesas"])))
         if data.get("num_dependentes") is not None:
             n = data["num_dependentes"]
-            partes.append("nenhum dependente" if n == 0 else f"{n} dependente{'s' if n > 1 else ''}")
+            partes.append(
+                plural("interview.fact_dependents", n)
+                if n
+                else t("interview.fact_no_dependents")
+            )
         if data.get("tem_dividas") is not None:
-            partes.append("com dívidas em aberto" if data["tem_dividas"] else "sem dívidas")
+            with_debts = data["tem_dividas"]
+            partes.append(
+                t("interview.fact_with_debts" if with_debts else "interview.fact_without_debts")
+            )
 
-        if not partes:
-            return ""
-        if len(partes) == 1:
-            return partes[0]
-        return ", ".join(partes[:-1]) + " e " + partes[-1]
+        if len(partes) < 2:
+            return "".join(partes)
+        return ", ".join(partes[:-1]) + t("interview.and") + partes[-1]
 
     def _ask_next_interview_field(
         self, session_id: str, session: OrchestratorSession, prefix: str = ""
@@ -1332,28 +1233,26 @@ class Orchestrator:
             if data.get(field_name) is None:
                 session.state = state
                 return self._build_response(
-                    session_id, session, f"{prefix}{pergunta}", authenticated=True
+                    session_id, session, prefix + t(pergunta), authenticated=True
                 )
 
         session.state = OrchestratorState.INTERVIEW_CONFIRM
         return self._build_response(
             session_id,
             session,
-            f"{prefix}Confere se está tudo certo:\n\n"
-            f"{self._summarize_profile(data)}\n\n"
-            "Posso atualizar seu perfil com essas informações? (sim/não)",
+            prefix + t("interview.confirm", summary=self._summarize_profile(data)),
             authenticated=True,
         )
 
     @staticmethod
     def _summarize_profile(data: dict) -> str:
-        n = data.get("num_dependentes", 0)
-        return (
-            f"Renda mensal: {format_brl(data['renda_mensal'])}\n"
-            f"Tipo de trabalho: {EMPREGO_LABEL.get(data['tipo_emprego'], data['tipo_emprego'])}\n"
-            f"Despesas mensais: {format_brl(data['despesas'])}\n"
-            f"Dependentes: {n}\n"
-            f"Dívidas em aberto: {'sim' if data['tem_dividas'] else 'não'}"
+        return t(
+            "interview.summary",
+            income=format_brl(data["renda_mensal"]),
+            employment=t(f"employment.{data['tipo_emprego']}"),
+            expenses=format_brl(data["despesas"]),
+            dependents=data.get("num_dependentes", 0),
+            debts=t("interview.yes" if data["tem_dividas"] else "interview.no"),
         )
 
     async def _handle_interview_flow(
@@ -1364,7 +1263,7 @@ class Orchestrator:
 
         async def not_understood(help_message: str) -> UnifiedChatResponse:
             escape = await self._handle_flow_escape(
-                session_id, session, message, flow_label="a entrevista"
+                session_id, session, message, flow="interview"
             )
             if escape is not None:
                 return escape
@@ -1380,15 +1279,14 @@ class Orchestrator:
                 return self._ask_next_interview_field(
                     session_id,
                     session,
-                    prefix="Sem problema, vamos refazer.\n\n",
+                    prefix=f"{t('interview.restart')}\n\n",
                 )
 
             if resposta is not True:
                 return self._build_response(
                     session_id,
                     session,
-                    "Só preciso de um sim ou não para gravar. Confere:\n\n"
-                    f"{self._summarize_profile(data)}",
+                    t("interview.confirm_retry", summary=self._summarize_profile(data)),
                     authenticated=True,
                 )
 
@@ -1431,7 +1329,7 @@ class Orchestrator:
 
         session.state = OrchestratorState.INTERVIEW_INCOME
         return self._build_response(
-            session_id, session, "Vamos continuar. Qual sua renda mensal?", authenticated=True
+            session_id, session, t("interview.resume"), authenticated=True
         )
 
     def _absorb_and_continue(
@@ -1473,12 +1371,13 @@ class Orchestrator:
         return self._build_response(
             session_id,
             session,
-            "Entrevista concluída!\n\n"
-            f"Score anterior: {result.previous_score}\n"
-            f"Novo score: {result.new_score}\n"
-            f"{self._describe_score_change(result.previous_score, result.new_score)}\n\n"
-            f"{result.recommendation}\n\n"
-            "Deseja consultar seu novo limite de crédito?",
+            t(
+                "interview.done",
+                previous=result.previous_score,
+                new=result.new_score,
+                change=self._describe_score_change(result.previous_score, result.new_score),
+                recommendation=result.recommendation,
+            ),
             authenticated=True,
             redirect=redirect,
         )
@@ -1505,7 +1404,7 @@ class Orchestrator:
             return self._build_response(
                 session_id,
                 session,
-                f"{prefix}Converter BRL (Real) para qual moeda? USD, EUR, GBP, JPY ou ARS.",
+                prefix + t("exchange.ask_to_from_brl"),
                 authenticated=True,
             )
 
@@ -1513,7 +1412,7 @@ class Orchestrator:
         return self._build_response(
             session_id,
             session,
-            f"{prefix}Qual moeda você quer converter? (USD, EUR, GBP, etc.)",
+            prefix + t("exchange.ask_from"),
             authenticated=True,
         )
 
@@ -1527,10 +1426,10 @@ class Orchestrator:
     ) -> UnifiedChatResponse:
         result = await self._exchange_agent.get_rate(from_currency, to_currency)
 
-        response_message = (
-            f"{prefix}{result.message}\n"
-            f"Atualizado em: {format_datetime_brt(result.timestamp)} (Brasília)\n\n"
-            "Quer a cotação de outra moeda ou posso ajudar com mais alguma coisa?"
+        response_message = prefix + t(
+            "exchange.answer",
+            rate=result.message,
+            timestamp=format_datetime_brt(result.timestamp),
         )
 
         session.reset_flow()
@@ -1543,17 +1442,15 @@ class Orchestrator:
 
         if not codes:
             escape = await self._handle_flow_escape(
-                session_id, session, message, flow_label="a consulta de câmbio"
+                session_id, session, message, flow="exchange"
             )
             if escape is not None:
                 return escape
-            options = (
-                "BRL, USD, EUR, GBP, JPY ou ARS"
-                if session.state == OrchestratorState.EXCHANGE_TO
-                else "USD, EUR, GBP, JPY ou ARS"
-            )
+            with_brl = session.state == OrchestratorState.EXCHANGE_TO
             return self._flow_help_response(
-                session_id, session, f"Moeda não reconhecida. Use: {options}."
+                session_id,
+                session,
+                t("exchange.unknown_currency_with_brl" if with_brl else "exchange.unknown_currency"),
             )
 
         if session.state == OrchestratorState.EXCHANGE_TO:
@@ -1573,7 +1470,7 @@ class Orchestrator:
             return self._build_response(
                 session_id,
                 session,
-                "Converter BRL (Real) para qual moeda? USD, EUR, GBP, JPY ou ARS.",
+                t("exchange.ask_to_from_brl"),
                 authenticated=True,
             )
 
@@ -1587,20 +1484,17 @@ class Orchestrator:
         """Resposta de ajuda dentro de um fluxo; apos alguns erros seguidos, lembra do 'cancelar'."""
         session.flow_misses += 1
         if session.flow_misses >= FLOW_MISSES_BEFORE_HINT:
-            help_message = f"{help_message}\n\n{CANCEL_HINT}"
+            help_message = f"{help_message}\n\n{t('menu.cancel_hint')}"
         return self._build_response(session_id, session, help_message, authenticated=True)
 
     @staticmethod
     def _describe_score_change(previous: int, current: int) -> str:
         delta = current - previous
         if delta > 0:
-            return f"Seu score subiu {delta} pontos com as informações atualizadas."
+            return t("interview.score_up", delta=delta)
         if delta < 0:
-            return (
-                f"Seu score caiu {-delta} pontos: o novo cálculo pesa renda, despesas, "
-                "dependentes e dívidas informados agora."
-            )
-        return "Seu score se manteve o mesmo."
+            return t("interview.score_down", delta=-delta)
+        return t("interview.score_same")
 
     def _flow_intent(self, state: OrchestratorState) -> str | None:
         if state in CREDIT_STATES:
@@ -1616,7 +1510,7 @@ class Orchestrator:
         session_id: str,
         session: OrchestratorSession,
         message: str,
-        flow_label: str,
+        flow: str,
     ) -> UnifiedChatResponse | None:
         """Permite sair de um fluxo de coleta sem ficar preso em "não entendi o valor".
 
@@ -1631,7 +1525,7 @@ class Orchestrator:
             return self._build_response(
                 session_id,
                 session,
-                f"Sem problemas, cancelei {flow_label}. Posso ajudar com mais alguma coisa?\n{MENU_TEXT}",
+                t("menu.cancelled", flow=t(f"flow_label.{flow}"), menu=menu()),
                 authenticated=True,
             )
 
@@ -1664,9 +1558,11 @@ class Orchestrator:
             return self._build_response(
                 session_id,
                 session,
-                f"Seu novo limite: {format_brl(result.current_limit)}\n"
-                f"Score: {result.score}\n\n"
-                "Posso ajudar com mais alguma coisa?",
+                t(
+                    "credit.new_limit",
+                    limit=format_brl(result.current_limit),
+                    score=result.score,
+                ),
                 authenticated=True,
             )
 
@@ -1684,21 +1580,21 @@ class Orchestrator:
             return self._build_response(
                 session_id,
                 session,
-                "Qual valor você gostaria de ter como novo limite?",
+                t("credit.ask_value"),
                 authenticated=True,
             )
 
-        return self._build_response(session_id, session, MENU_INLINE, authenticated=True)
+        return self._build_response(session_id, session, t("menu.inline"), authenticated=True)
 
     async def _say_goodbye(
         self, session_id: str, session: OrchestratorSession, message: str
     ) -> UnifiedChatResponse:
         session.state = OrchestratorState.GOODBYE
-        name = f", {session.first_name}" if session.first_name else ""
+        key = "session.goodbye_named" if session.first_name else "session.goodbye"
         return await self._build_humanized_response(
             session_id,
             session,
-            technical_message=f"Obrigado por usar o Banco Ágil{name}! Até logo.",
+            technical_message=t(key, name=session.first_name),
             user_message=message,
             authenticated=bool(session.token),
         )

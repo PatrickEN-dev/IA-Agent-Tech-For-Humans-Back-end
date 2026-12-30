@@ -1,11 +1,13 @@
 import asyncio
 import logging
+import random
 import re
 import time
 from collections import OrderedDict
 from typing import Literal
 
 from src.config import get_settings
+from src.i18n import t
 from src.utils.text_normalizer import (
     contains_any,
     contains_word,
@@ -470,12 +472,12 @@ class NaturalLanguageParser:
             if value < 0:
                 return (
                     None,
-                    "O valor da renda não pode ser negativo. Qual é sua renda mensal?",
+                    t("parser.income_negative"),
                 )
             if value > 1_000_000:
                 return (
                     None,
-                    "Esse valor parece muito alto. Poderia confirmar sua renda mensal?",
+                    t("parser.income_too_high"),
                 )
             return value, ""
 
@@ -486,12 +488,12 @@ class NaturalLanguageParser:
         ):
             return (
                 None,
-                "Tudo bem! Pode ser um valor aproximado. Quanto você recebe por mês? Ex: 3 mil, 5k, ou 8000.",
+                t("parser.income_unsure"),
             )
 
         return (
             None,
-            "Não consegui identificar o valor. Informe sua renda, ex: 5000, 5k, ou cinco mil.",
+            t("parser.income_missing"),
         )
 
     @staticmethod
@@ -499,11 +501,11 @@ class NaturalLanguageParser:
         value = extract_monetary_value(text)
         if value is not None:
             if value < 0:
-                return None, "O valor das despesas não pode ser negativo."
+                return None, t("parser.expenses_negative")
             if value > 500_000:
                 return (
                     None,
-                    "Esse valor parece muito alto. Poderia confirmar suas despesas mensais?",
+                    t("parser.expenses_too_high"),
                 )
             return value, ""
 
@@ -513,12 +515,12 @@ class NaturalLanguageParser:
         ):
             return (
                 None,
-                "Entendo. Tente pensar no total aproximado (aluguel, contas, alimentação, etc). Qual seria?",
+                t("parser.expenses_unsure"),
             )
 
         return (
             None,
-            "Não consegui identificar o valor das despesas. Qual o total aproximado? Ex: 2000, 2k.",
+            t("parser.expenses_missing"),
         )
 
     @staticmethod
@@ -531,12 +533,12 @@ class NaturalLanguageParser:
         if any(p in normalized for p in ["nao sei", "nao tenho certeza", "como assim"]):
             return (
                 None,
-                "Opções: CLT (carteira assinada), Servidor Público, Autônomo/Freelancer, MEI, ou Desempregado. Qual é a sua?",
+                t("parser.employment_options"),
             )
 
         return (
             None,
-            "Qual seu tipo de trabalho? CLT, autônomo, MEI, servidor público ou desempregado?",
+            t("parser.employment_missing"),
         )
 
     @staticmethod
@@ -544,9 +546,9 @@ class NaturalLanguageParser:
         value = extract_integer(text)
         if value is not None:
             if value < 0:
-                return None, "O número de dependentes não pode ser negativo."
+                return None, t("parser.dependents_negative")
             if value > 20:
-                return None, "Esse número parece muito alto. Poderia confirmar?"
+                return None, t("parser.dependents_too_high")
             return value, ""
 
         normalized = normalize_text(text)
@@ -556,12 +558,12 @@ class NaturalLanguageParser:
         ):
             return (
                 None,
-                "Dependentes são pessoas que dependem financeiramente de você (filhos, cônjuge, pais). Quantos você tem?",
+                t("parser.dependents_explained"),
             )
 
         return (
             None,
-            "Quantas pessoas dependem financeiramente de você? Se nenhuma, diga 'zero'.",
+            t("parser.dependents_missing"),
         )
 
     @staticmethod
@@ -576,22 +578,22 @@ class NaturalLanguageParser:
         ):
             return (
                 None,
-                "Considere dívidas como: cartão atrasado, empréstimos, nome sujo. Você tem alguma? Sim ou não.",
+                t("parser.debts_explained"),
             )
 
-        return None, "Você tem alguma dívida em aberto? Responda sim ou não."
+        return None, t("parser.debts_missing")
 
     @staticmethod
     def parse_limit_value(text: str) -> tuple[float | None, str]:
         value = extract_monetary_value(text)
         if value is not None:
             if value <= 0:
-                return None, "O valor do limite deve ser maior que zero."
+                return None, t("parser.limit_not_positive")
             if value > 1_000_000:
-                return None, "Esse valor está fora da faixa permitida."
+                return None, t("parser.limit_out_of_range")
             return value, ""
 
-        return None, "Qual valor de limite deseja? Ex: 10000, 10k, ou dez mil."
+        return None, t("parser.limit_missing")
 
     @staticmethod
     def parse_currency(text: str) -> tuple[str | None, str]:
@@ -601,7 +603,7 @@ class NaturalLanguageParser:
 
         return (
             None,
-            "Informe a moeda: USD (dólar), EUR (euro), GBP (libra), JPY (iene), ou ARS (peso argentino).",
+            t("parser.currency_missing"),
         )
 
 
@@ -864,58 +866,6 @@ class LLMService:
             logger.warning(f"Intent classification failed: {e}")
             return None
 
-    # --------------------------------------------------------------- generation
-
-    async def generate_response(self, prompt: str) -> str:
-        if self._should_use_langchain():
-            response = await self._generate_with_langchain(prompt)
-            if response:
-                return response
-
-        return self._generate_fallback_response(prompt)
-
-    async def _generate_with_langchain(self, prompt: str) -> str | None:
-        try:
-            from langchain_core.messages import HumanMessage, SystemMessage
-
-            timeout = self._settings.llm_humanize_timeout_seconds
-            llm = self._get_llm(
-                max_tokens=120, temperature=self._settings.llm_temperature, timeout=timeout
-            )
-            result = await asyncio.wait_for(
-                llm.ainvoke(
-                    [
-                        SystemMessage(
-                            content="Você é o atendente virtual do Banco Ágil. Responda em português, de forma clara e amigável, em até 2 frases."
-                        ),
-                        HumanMessage(content=prompt),
-                    ]
-                ),
-                timeout=timeout + 0.5,
-            )
-            response = result.content if hasattr(result, "content") else str(result)
-            return response.strip()
-
-        except Exception as e:
-            logger.warning(f"Response generation failed: {e}")
-            return None
-
-    def _generate_fallback_response(self, prompt: str) -> str:
-        prompt_lower = prompt.lower()
-
-        if "cpf" in prompt_lower:
-            return "Informe seu CPF (11 dígitos)."
-        elif "data" in prompt_lower and "nascimento" in prompt_lower:
-            return "Sua data de nascimento?"
-        elif "limite" in prompt_lower:
-            return "Consultando limite..."
-        elif "aumento" in prompt_lower:
-            return "Qual valor de aumento deseja?"
-        elif "cambio" in prompt_lower or "cotacao" in prompt_lower:
-            return "Qual moeda consultar?"
-        else:
-            return "Como posso ajudar? Limite, aumento, câmbio ou perfil?"
-
     # ------------------------------------------------------------- humanization
 
     async def humanize_response(
@@ -1021,41 +971,15 @@ class LLMService:
     def _humanize_fallback(
         self, user_message: str, technical_response: str, user_name: str | None
     ) -> str:
-        """Humanização por template quando o LLM não está disponível."""
-        user_normalized = normalize_text(user_message)
-        has_greeting = contains_any(user_normalized, GREETING_PHRASES)
+        """Humanização por template quando o LLM não está disponível.
 
-        first_name = user_name.split()[0] if user_name else None
-        name_part = f", {first_name}" if first_name else ""
-        greeting_response = ""
+        Só acrescenta um cumprimento quando o cliente cumprimentou. As versões mais
+        gentis das mensagens de erro chegam prontas do catálogo: procurar trechos em
+        português dentro da resposta pararia de funcionar no segundo idioma.
+        """
+        if not contains_any(normalize_text(user_message), GREETING_PHRASES):
+            return technical_response
 
-        if has_greeting:
-            import random
-
-            greetings = [
-                f"Olá{name_part}! Tudo bem? ",
-                f"Oi{name_part}! Como vai? ",
-                f"Olá{name_part}! Que bom ter você aqui! ",
-            ]
-            greeting_response = random.choice(greetings)
-
-        technical_lower = technical_response.lower()
-
-        if "cpf inválido" in technical_lower:
-            if has_greeting:
-                return f"{greeting_response}Para eu poder te ajudar, preciso primeiro confirmar seus dados. Poderia me informar seu CPF, por favor?"
-            return "Não consegui identificar um CPF válido. São 11 dígitos, pode me passar?"
-
-        if "formato inválido" in technical_lower or "data inválida" in technical_lower:
-            return "Hmm, não consegui entender a data. Pode me passar no formato dia/mês/ano? Por exemplo: 15/05/1990"
-
-        if "não encontrado" in technical_lower:
-            return "Hmm, CPF não encontrado na nossa base. Pode verificar se digitou certinho?"
-
-        if "incorreta" in technical_lower:
-            return "Ops, a data de nascimento está incorreta em relação aos nossos registros. Quer tentar de novo?"
-
-        if has_greeting:
-            return f"{greeting_response}{technical_response}"
-
-        return technical_response
+        name = f", {user_name.split()[0]}" if user_name else ""
+        greeting = t(f"greeting_prefix.{random.choice('abc')}", name=name)
+        return f"{greeting}{technical_response}"

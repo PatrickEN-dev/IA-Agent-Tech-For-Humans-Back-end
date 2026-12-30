@@ -1,6 +1,7 @@
 import logging
 
 from src.db.repositories import ClientRepository
+from src.i18n import t
 from src.models.schemas import InterviewRequest, InterviewResponse
 from src.services.score_service import ScoreService
 from src.utils.cpf import mask_cpf
@@ -97,21 +98,15 @@ class InterviewAgent:
         explanation: str,
     ) -> str:
         delta = final_score - previous_score
+        head_key = "head_up" if delta > 0 else "head_down" if delta < 0 else "head_same"
+        head = t(f"interview.{head_key}", previous=previous_score, new=final_score)
 
-        if delta > 0:
-            head = f"Seu score subiu de {previous_score} para {final_score}."
-        elif delta < 0:
-            head = f"Seu score foi ajustado de {previous_score} para {final_score}."
-        else:
-            head = f"Seu score permaneceu em {final_score}."
-
-        if new_limit > previous_limit:
-            limit_line = (
-                f" Com isso, seu limite passou de {format_brl(previous_limit)} para "
-                f"{format_brl(new_limit)}."
-            )
-        else:
-            limit_line = f" Seu limite segue em {format_brl(new_limit)}."
+        limit_key = "limit_up" if new_limit > previous_limit else "limit_same"
+        limit_line = t(
+            f"interview.{limit_key}",
+            previous=format_brl(previous_limit),
+            new=format_brl(new_limit),
+        )
 
         tail = f" {explanation}" if explanation else ""
         return f"{head}{limit_line}{tail}"

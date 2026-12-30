@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from src.db.repositories import ScoreLimitRepository
+from src.i18n import t
 
 logger = logging.getLogger(__name__)
 
@@ -52,15 +53,6 @@ PESO_DIVIDAS: dict[bool, int] = {
 # respondia bem uma vez só.
 PESO_SCORE_ATUAL = 0.6
 PESO_SCORE_ENTREVISTA = 0.4
-
-EMPREGO_LABEL = {
-    "CLT": "vínculo CLT",
-    "FORMAL": "vínculo formal",
-    "PUBLICO": "servidor público",
-    "AUTONOMO": "trabalho autônomo",
-    "MEI": "MEI",
-    "DESEMPREGADO": "sem vínculo empregatício no momento",
-}
 
 
 @dataclass
@@ -191,16 +183,15 @@ class ScoreService:
     @staticmethod
     def explain_factors(breakdown: ScoreBreakdown, tipo_emprego: str) -> str:
         """Frase curta dizendo o que mais pesou, para a resposta do chat."""
-        labels = {
-            "renda_vs_despesas": "a relação entre sua renda e suas despesas",
-            "tipo_de_emprego": f"seu {EMPREGO_LABEL.get(tipo_emprego.upper(), 'vínculo de trabalho')}",
-            "dependentes": "o número de dependentes",
-            "dividas": "suas dívidas em aberto",
-        }
-        partes = []
-        for nome, valor in breakdown.principais_fatores(2):
-            sinal = "contribuiu" if valor >= 0 else "pesou contra"
-            partes.append(f"{labels.get(nome, nome)} {sinal}")
+        def label(nome: str) -> str:
+            if nome == "tipo_de_emprego":
+                return t(f"factor.tipo_de_emprego.{tipo_emprego.upper()}")
+            return t(f"factor.{nome}")
+
+        partes = [
+            t("factor.helped" if valor >= 0 else "factor.hurt", factor=label(nome))
+            for nome, valor in breakdown.principais_fatores(2)
+        ]
         if not partes:
             return ""
-        return "O que mais influenciou: " + " e ".join(partes) + "."
+        return t("factor.most_important", factors=t("interview.and").join(partes))

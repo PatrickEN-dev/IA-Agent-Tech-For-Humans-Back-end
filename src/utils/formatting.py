@@ -1,22 +1,40 @@
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta, timezone
+
+from src.i18n.catalog import Locale
+from src.i18n.context import get_locale
 
 # Brasil nao tem horario de verao desde 2019: offset fixo evita depender de tzdata no Windows.
 BRAZIL_TZ = timezone(timedelta(hours=-3), name="BRT")
 
 
-def _to_brazilian_separators(text: str) -> str:
+def _localize_separators(text: str, locale: Locale | None) -> str:
+    """Python escreve 15,000.00. Em portugues os dois separadores trocam de papel."""
+    if (locale or get_locale()) == "en":
+        return text
     return text.replace(",", "@").replace(".", ",").replace("@", ".")
 
 
-def format_brl(value: float) -> str:
-    """Formata valores no padrao brasileiro: R$ 15.000,00."""
-    return f"R$ {_to_brazilian_separators(f'{value:,.2f}')}"
+def format_brl(value: float, locale: Locale | None = None) -> str:
+    """Valor em reais no formato do idioma do turno: R$ 15.000,00 ou R$ 15,000.00.
+
+    A moeda continua sendo o real nos dois idiomas; so os separadores mudam.
+    """
+    return f"R$ {_localize_separators(f'{value:,.2f}', locale)}"
 
 
-def format_rate(rate: float) -> str:
+def format_rate(rate: float, locale: Locale | None = None) -> str:
     """Taxa de cambio legivel: 5,15 para taxas >= 1, quatro casas para fracoes (0,0360)."""
     text = f"{rate:,.2f}" if rate >= 1 else f"{rate:.4f}"
-    return _to_brazilian_separators(text)
+    return _localize_separators(text, locale)
+
+
+def format_date(value: date) -> str:
+    """DD/MM/AAAA nos dois idiomas.
+
+    O ingles nao vira MM/DD de proposito: o cliente digita a data nesse mesmo formato no
+    campo ao lado, e 05/06 com dois significados na mesma tela e pior que o estranhamento.
+    """
+    return value.strftime("%d/%m/%Y")
 
 
 def format_datetime_brt(moment: datetime) -> str:
