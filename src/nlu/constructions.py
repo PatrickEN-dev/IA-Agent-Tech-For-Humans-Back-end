@@ -20,6 +20,7 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from src.nlu import framing
 from src.nlu.lexicon import alternatives
 
 
@@ -50,7 +51,8 @@ _BALANCE = rf"{LIMIT}|credito(?! (?:{_NOT_A_CARD_CREDIT}))|credit(?! cards?| sco
 OTHER_LIMIT = alternatives(
     r"(?:speed|age|time|weight|word|character|size|data|baggage|luggage|alcohol) limits?"
     r"|limites? (?:de |da |do )?(?:velocidade|idade|tempo|peso|caracteres|bagagem|alcool|dados)"
-    r"|(?:no|without|off|sem|city) limits?|limite da (?:paciencia|razao)"
+    r"|(?:no|without|off|sem|city) limits?|limite (?:da (?:minha )?|do )(?:paciencia|razao|possivel)|sky is the limit"
+    r"|limites? de (?:memoria|armazenamento|pontos|pessoas|vagas|palavras|tamanho)|limits? (?:of|on|for|to) (?:the )?(?:number of )?(?:characters?|words|people|patience|storage|memory|file size|my patience)"
 )
 
 # ------------------------------------------------------------------ consulta
@@ -60,7 +62,7 @@ _SEE = (
     r"ver|veja|olhar|consultar|consulta|consulte|mostrar|mostra|mostre|checar|checa|verificar|verifica|verifique"
     r"|conferir|confere|informar|informa|informe|me (?:diz|diga|fala|fale|passa|passe|lembra|lembre|manda|mande|da|de)"
     r"|(?:dizer|falar|lembrar) (?:qual|quanto)|puxar|puxa|puxe|acessar|visualizar|descobrir"
-    r"|see|show|check|view|(?:tell|remind|give|send) me|look up|look at|find out|pull up|verify|display"
+    r"|see(?! (?:the point|why|no))|show|check|view|(?:tell|remind|give|send) me|look up|look at|find out|pull up|verify|display"
 )
 # "Eu sei meu limite" conta; "quero saber" e "let me know" perguntam.
 _LEARN = (
@@ -175,6 +177,8 @@ def asks_the_limit(said: Sequence[Said]) -> tuple[str, ...]:
     """As palavras que mostram uma consulta de limite, ou nada."""
     for clause in said:
         if clause.ignored or OTHER_LIMIT.search(clause.text) or _OTHER_ACCOUNT.search(clause.text):
+            continue
+        if framing.doubts_wanting(clause.text):
             continue
         subject = _LIMIT_SAID.search(clause.text)
         if subject:
@@ -564,7 +568,8 @@ def asks_about_my_data(said: Sequence[Said]) -> tuple[str, ...]:
 # ------------------------------------------------------------------ perfil
 
 _UPDATE = (
-    r"atualiz\w+|corrig\w+|corrij\w+|mudar|mude|mudo|muda|alterar|altera|altere|refazer|refaz|refacam|refaca|editar|informar|incluir"
+    # Sem o passado: "já atualizei minha renda" conta o que foi feito.
+    r"atualiz(?:ar|a|o|e|em|ando|acao)|corrig(?:ir|e|em|indo)|corrij\w+|mudar|mude|mudo|muda|alterar|altera|altere|refazer|refaz|refacam|refaca|editar|informar|incluir"
     r"|adicionar|adiciona|add|include|passar|reavaliar|reassess|declarar|avisar|aviso|contar isso|tell you|let you know|updat(?:e|ing)|correct|fix|change|changing|edit|redo|revise|modify|actuali[sz]e|report|declare|retake|re do"
 )
 _ABOUT_ME = (
@@ -608,10 +613,16 @@ def wants_to_update_the_contact(said: Sequence[Said]) -> tuple[str, ...]:
     return (update.group(), contact.group()) if contact and update else ()
 
 
+def _is_hearsay(clause: str) -> bool:
+    """ "Se eu mudar de emprego", "dizem que é bom atualizar o cadastro"."""
+    news = _UPDATE_WORD.search(clause) or _ABOUT_ME_WORD.search(clause)
+    return news is not None and framing.is_told_or_supposed(clause, news.start())
+
+
 def wants_to_update_the_profile(said: Sequence[Said]) -> tuple[str, ...]:
     """Mudar a renda ou o trabalho que o banco tem. Contar a novidade só vale com o pedido junto:
     "perdi o emprego" sozinho pode ser só um desabafo."""
-    whole = " . ".join(clause.text for clause in said if not clause.ignored)
+    whole = " . ".join(clause.text for clause in said if not clause.ignored and not _is_hearsay(clause.text))
     if _CONTACT.search(whole):
         return ()
     for pattern in (_UPDATE_NEAR, *_WRONG_NEAR):

@@ -50,12 +50,14 @@ def test_open_trivia_is_left_for_the_llm() -> None:
     [
         ("não, vou ver o jogo", "reject"),
         ("não quero, tenho jogo agora", "reject"),
-        ("pode ser, vou ao cinema com ele", "confirm"),
+        # `confirm` pode gravar. Um "sim" com outro assunto tem a mesma forma da ironia ("claro, e a
+        # terra é plana"), e perguntar de novo custa menos.
+        ("pode ser, vou ao cinema com ele", None),
         ("bom dia, que calor!", "greeting"),
     ],
 )
 def test_answer_before_the_comma_wins_over_the_comment_after_it(
-    message: str, intent: str
+    message: str, intent: str | None
 ) -> None:
     assert classify(message).intent == intent
 

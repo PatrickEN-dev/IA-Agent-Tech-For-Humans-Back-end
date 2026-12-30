@@ -22,10 +22,10 @@ import re
 from dataclasses import dataclass, field
 from typing import Literal
 
-from src.nlu import constructions, lexicon
+from src.nlu import constructions, framing, lexicon
 from src.nlu.amounts import find_amounts, scan
 from src.nlu.constructions import ALREADY_ASKED, OTHER_LIMIT, Said
-from src.nlu.control import control, is_soft_yes
+from src.nlu.control import control, is_plain_yes, is_soft_yes
 from src.nlu.fields import about_someone_else, extract_currencies
 from src.nlu.text import clauses, clean, fold, marked_clauses
 
@@ -73,6 +73,8 @@ _REFUSABLE = frozenset(
     {"request_increase", "decrease_limit", "interview", "exchange_rate", "credit_limit"}
 )
 _CHANGES_THE_LIMIT = frozenset({"request_increase", "decrease_limit"})
+# O que muda algo do cliente. Só vale quando é ele quem pede, agora e para si.
+_CHANGES_SOMETHING = _CHANGES_THE_LIMIT | {"interview"}
 # "Meu cartão não foi roubado" tranquiliza. Só a negação colada ao fato conta: "não sei se
 # perdi meu cartão" continua urgente, porque aqui o erro caro é não atender.
 _LOSS_DENIED = re.compile(
@@ -104,6 +106,9 @@ class _Cue:
     # Pede uma ação sem o verbo do pedido ("quero mais folga no cartão"). É fácil dizer o mesmo
     # recusando ou perguntando, então qualquer negação ou pergunta em volta cala a pista.
     strict: bool = False
+    # Não nomeia o limite ("sobe para 6 mil"): antes do verbo só cabe quem pede. Em "o aluguel vai
+    # subir para 1800" quem sobe é o aluguel.
+    nameless: bool = False
 
 
 def _cue(
@@ -113,11 +118,12 @@ def _cue(
     gap: int = 3,
     when: Literal["asks", "tells"] | None = None,
     strict: bool = False,
+    nameless: bool = False,
 ) -> _Cue:
     """Partes na ordem, com até `gap` palavras quaisquer entre elas."""
     between = rf"(?: \w+){{0,{gap}}} "
     body = between.join(f"({part})" for part in parts)
-    return _Cue(intent, weight, re.compile(rf"(?<!\w){body}(?!\w)"), when, strict)
+    return _Cue(intent, weight, re.compile(rf"(?<!\w){body}(?!\w)"), when, strict, nameless)
 
 
 _LIMIT = r"limites?|limits?"
@@ -132,8 +138,11 @@ _LOWER = lexicon.LOWER_VERBS
 # "Extend" também se diz de prazo, então só pede com a pista estrita. Recusar e pedir com
 # educação valem para ele do mesmo jeito.
 _ANY_RAISE = rf"{_RAISE}|extend|extending"
-_WHY = r"por que|porque|pq|qual (?:o )?motivo|motivo|razao|com base em (?:que|qual)|why|reason"
-_WHY_EN = r"why|how come|on what (?:grounds|basis)|what made you"
+# "Why would I need a higher limit" e "why lower my limit" duvidam da ideia; não perguntam de decisão
+# nenhuma.
+_JUST_WHY = rf"why(?! (?:(?:would|should|do) i (?:need|want)|{_RAISE}|{_LOWER})(?!\w))"
+_WHY = rf"por que|porque|pq|qual (?:o )?motivo|motivo|razao|com base em (?:que|qual)|{_JUST_WHY}|reason"
+_WHY_EN = rf"{_JUST_WHY}|how come|on what (?:grounds|basis)|what made you"
 _REFUSED_EN = (
     r"denied|deny|rejected|reject|refused|refuse|declined|decline|approved|approve|decision"
     r"|turn(?:ed)? (?:(?:me|it|this|that|us) )?down"
@@ -192,7 +201,7 @@ _CUES_PT = [
     _cue("request_increase", 3, _LIMIT_OR_CREDIT, r"nao (?:esta )?(?:da|dando|basta|bastando|chega|chegando|cobre|cobrindo|e suficiente|e o suficiente)(?! (?:para|pra) (?:ver|acessar|consultar|achar))", gap=1),
     _cue("request_increase", 3, r"elevacao|ampliacao|majoracao|acrescimo|incremento|expansao|subida|aumentada|aumentinho|esticada|reajuste|upgrade", r"d[eo]|no|na|em", _LIMIT_OR_CREDIT, gap=1),
     # "Aumenta pra 3500": sem o nome do limite, mas com o valor aonde chegar.
-    _cue("request_increase", 3, rf"(?:{_RAISE})", r"(?:ai |isso |ele |it |logo |para mim )?(?:para|ate|to) (?:uns |r )?(?:" + _VALUE + ")", gap=0, strict=True),
+    _cue("request_increase", 3, rf"(?:{_RAISE})", r"(?:ai |isso |ele |it |logo |para mim )?(?:para|ate|to) (?:uns |r )?(?:" + _VALUE + ")", gap=0, strict=True, nameless=True),
     _cue("request_increase", 3, r"(?:da|dar|de|deem) (?:um|uma) \w+ (?:n[oe]|nesse|neste|em)", _LIMIT, gap=1, strict=True),
     _cue("request_increase", 2, r"(?:quero|pedir|solicitar|fazer|preciso de|queria|gostaria de) (?:um |de |outro )?aumento"),
     _cue("request_increase", 1, r"aumento|aumentar|aumenta|ampliar|elevar"),
@@ -205,13 +214,14 @@ _CUES_PT = [
     _cue("decrease_limit", 3, r"volta|voltar|volte|retornar", _LIMIT, gap=2),
     _cue("decrease_limit", 3, r"reducao|diminuicao|corte|rebaixamento", r"d[eo]|no|em", _LIMIT_OR_CREDIT, gap=1),
     _cue("decrease_limit", 3, _LOWER, _CARD, r"(?:para|to|ate) (?:r )?(?:" + _VALUE + ")", gap=2, strict=True),
-    _cue("decrease_limit", 3, rf"(?:{_LOWER}) (?:ele |isso |it |this |that )?(?:para|to|ate|down to|back to) (?:uns |r )?(?:{_VALUE})", strict=True),
+    _cue("decrease_limit", 3, rf"(?:{_LOWER}) (?:ele |isso |it |this |that )?(?:para|to|ate|down to|back to) (?:uns |r )?(?:{_VALUE})", strict=True, nameless=True),
     _cue("decrease_limit", 3, _LIMIT_OR_CREDIT, r"(?:mais|maior|mais alto) (?:do )?que (?:o que )?(?:eu )?(?:preciso|uso|quero|gasto|necessario)", gap=2),
     _cue("decrease_limit", 5, r"(?:volta|volte|volta[r]?|deixa|deixe|bota|coloca|poe)", r"(?:como|ao que|o que|no que) (?:era|estava)|(?:ao|para o) (?:valor )?(?:anterior|antigo|original)", gap=2, strict=True),
     _cue("decrease_limit", 3, _LIMIT_OR_CREDIT, r"menor|mais baixo|alto demais", gap=1),
     _cue("decrease_limit", 3, r"menor|menos", _LIMIT, gap=0),
     _cue("decrease_limit", 3, r"devolve|devolva|devolvam|quero|queria|restaura|restaurar|volta|traz", _LIMIT, r"antigo|anterior|original|de antes|que eu tinha", gap=2, strict=True),
     _cue("decrease_limit", 3, r"tira|tirar|tire|remove|remover|desconta", rf"(?:{_VALUE})(?: reais)?", r"d[oe]", _LIMIT, gap=1, strict=True),
+    _cue("decrease_limit", 3, r"tira|tirar|tire|remove|remover|take|knock", r"um pouco|um tanto|uma parte|a bit|some", r"d[oe]|off|from|out of", _LIMIT, gap=1, strict=True),
     _cue("decrease_limit", 4, r"cancela|cancelar|cancele|desfaz|desfazer|desfaca|reverter|reverte|tira|tirar|tirem|retira|retirar|remove|remover", r"aumento", gap=2),
     _cue("decrease_limit", 5, r"nao (?:preciso|quero|uso|gasto) (?:de |d?esse |d?este |um |mais |ter ){0,3}(?:limite|credito) (?:todo|tao (?:alto|grande)|(?:alto|grande) assim|desse tamanho|alto|exagerado)"),
     _cue("decrease_limit", 5, r"nao (?:preciso|quero|uso|gasto) (?:de )?(?:tanto|tudo isso|todo esse)", _LIMIT_OR_CREDIT, gap=1),
@@ -221,7 +231,8 @@ _CUES_PT = [
     _cue("interview", 4, r"aumentar|aumenta|subir|melhorar|melhora|elevar|recuperar", _SCORE, gap=3),
     _cue("interview", 3, r"atualizar|atualiza|mudar|alterar|refazer|informar|corrigir|editar",
          r"perfil|cadastro|renda|salario|dados|informacoes", gap=3),
-    _cue("interview", 3, r"renda|salario", r"aumentou|mudou|subiu|cresceu|diminuiu|caiu|melhorou|dobrou", gap=2),
+    # O salário mínimo é do país, não do cliente.
+    _cue("interview", 3, r"renda|salario(?! minimo)", r"aumentou|mudou|subiu|cresceu|diminuiu|caiu|melhorou|dobrou", gap=2),
     _cue("interview", 3, r"virei|agora sou|agora estou|consegui|arrumei", r"servidora?|concursad[oa]|registrad[oa]|efetiv\w+|clt|carteira assinada", gap=3),
     _cue("interview", 3, r"reavaliar|reavalia|reavaliem|reassess|re evaluate|reevaluate", r"me|minha|meu|perfil|my|profile", gap=1),
     _cue("interview", 3, r"passei (?:em |n)(?:um |o )?concurso|quitei (?:as |todas as |minhas |todas as minhas |todas )?dividas"),
@@ -230,7 +241,8 @@ _CUES_PT = [
     # O aumento de salário é notícia sobre a renda, não pedido de limite.
     _cue("interview", 3, r"(?:ganhei|recebi|tive|consegui) (?:um |uma )?(?:aumento|promocao|reajuste)", r"salario|salarial|trabalho|emprego|servico|empresa|firma", gap=2),
     _cue("interview", 3, r"(?:ganho|ganhando|recebo|recebendo) (?:bem |muito )?mais (?:agora|que antes|do que)", when="tells"),
-    _cue("interview", 2, r"entrevista|questionario|recadastro"),
+    # A de emprego e a da televisão também são entrevistas.
+    _cue("interview", 2, r"(?<!depois da )(?<!antes da )entrevista(?! (?:de (?:emprego|trabalho|estagio)|d[oa]|com|para)(?!\w))|questionario|recadastro"),
     _cue("interview", 1, r"perfil|cadastro|renda|dados financeiros|informacoes financeiras"),
     # Câmbio
     _cue("exchange_rate", 1, r"cambio|moedas?|cotacao|cotacoes|converter|conversao"),
@@ -382,8 +394,8 @@ _CUES_EN = [
     _cue("interview", 3, r"(?:changed|switched) (?:my )?(?:jobs?|careers?|employers?)"),
     _cue("interview", 3, r"(?:i|we) (?:am |are |now )?(?:earn|earning|make|making) (?:\w+ )?more (?:now|than before|these days)", when="tells"),
     _cue("interview", 3, r"update|updating|change|edit|correct|redo", r"profile|income|salary|details|information|info|job|employment", gap=3),
-    _cue("interview", 3, r"income|salary|wages?|earnings|pay|paycheck|expenses", r"(?:went|has gone|goes) (?:up|down)|changed|increased|decreased|dropped|is higher|is lower", gap=1),
-    _cue("interview", 2, r"interview|questionnaire"),
+    _cue("interview", 3, r"income|salary|(?<!minimum )wages?|earnings|pay|paycheck|expenses", r"(?:went|has gone|goes) (?:up|down)|changed|increased|decreased|dropped|is higher|is lower", gap=1),
+    _cue("interview", 2, r"(?<!job )(?<!after the )(?<!before the )interview(?! (?:with|at|for|on)(?!\w))|questionnaire"),
     _cue("interview", 3, r"answer|responder|refazer|redo|retake", r"(?:the |your |as |those )?(?:questions|perguntas)", gap=1),
     _cue("interview", 1, r"profile|income"),
     _cue("exchange_rate", 2, r"exchange rates?|currency|currencies|conversion rate"),
@@ -392,7 +404,8 @@ _CUES_EN = [
     _cue("explain_decision", 4, _WHY_EN, _LIMIT, gap=6),
     _cue("explain_decision", 4, _WHY_EN, r"drop|dropped|go down|went down|lowered|reduced|decreased|fall|cut", gap=5),
     _cue("explain_decision", 4, r"who (?:changed|raised|increased|lowered|touched|messed with|set|put|did)", rf"{_LIMIT}|that|this", gap=2),
-    _cue("explain_decision", 4, r"(?:you|they|bank) (?:just |already )?(?:raised|increased|lowered|reduced|decreased|cut|dropped|changed)", _LIMIT, gap=2),
+    # "Can you cut my limit?" pede; "you cut my limit" conta.
+    _cue("explain_decision", 4, r"(?<!can )(?<!could )(?<!will )(?<!would )(?:you|they|bank) (?:just |already )?(?:raised|increased|lowered|reduced|decreased|cut|dropped|changed)", _LIMIT, gap=2),
     _cue("explain_decision", 4, _LIMIT, r"(?:was|got|has been|have been) (?:raised|increased|lowered|reduced|decreased|cut|dropped|changed)", gap=0),
     _cue("explain_decision", 4, r"(?:never|did not) (?:ask|asked|request|requested|authorize|authorized)", rf"increase|raise|{_LIMIT}", gap=4),
     _cue("explain_decision", 4, r"explain|understand", r"decision|denial|rejection|refusal|outcome", gap=3),
@@ -477,7 +490,7 @@ _ANY_NEGATION = lexicon.alternatives(
 _REFUSAL = re.compile(
     r"(?<!\w)(?:"
     r"(?<!quem )(?:nao|nem|nunca|jamais) (?:\w+ ){0,1}?(?:quero|queria|preciso|precisa(?! ser)|desejo|gostaria"
-    r"|pretendo|vou querer|e para|era para|mexe|mexa|muda|mude|altera|altere)"
+    rf"|pretendo|vou querer|vou (?:{_ANY_RAISE}|{_LOWER}|atualizar|mudar|alterar|refazer|pedir|fazer)|e para|era para|mexe|mexa|muda|mude|altera|altere)"
     rf"|(?:nao|nem|nunca|jamais) (?:(?:me|o|a|meu|mais) ){{0,2}}(?:{_ANY_RAISE}|{_LOWER})"
     r"|(?:do not|not|never|does not|will not|would not) (?:\w+ ){0,1}?"
     r"(?:want|wanna|need|wish|like|interested|plan|going|touch|change)"
@@ -490,7 +503,7 @@ _REFUSAL = re.compile(
     rf" (?:{_ANY_RAISE}|{_LOWER}|aumento|increase)"
     r"|no need for (?:\w+ ){0,2}?(?:limit|increase|raise|credit)"
     # Recusas sem "não": "parem de aumentar", "stop raising", "no need to raise".
-    r"|de jeito nenhum|de forma alguma|no way"
+    r"|de jeito nenhum|de forma alguma|no way|ultima coisa que (?:eu )?(?:quero|preciso)|last thing (?:that )?i (?:want|need)"
     r"|(?:nem (?:pense|pensem|pensar|venha|venham)(?: em)?|nada de|sem|evit(?:a|e|em|ar)"
     rf"|(?:para|pare|parem|parar) de) (?:\w+ ){{0,1}}?(?:{_ANY_RAISE}|{_LOWER})"
     rf"|(?:stop|quit|avoid|without|refuse to|no need to|no reason to|rather not) (?:\w+ ){{0,2}}?(?:{_ANY_RAISE}|{_LOWER})"
@@ -563,13 +576,16 @@ _SPENDING = lexicon.alternatives(
     r"|withdraw|spend|use|transfer|pay|buy"
 )
 _PEOPLE = (
-    rf"{lexicon.OTHER_PEOPLE}|filh[oa]|vizinh[oa]|cunhad[oa]|net[oa]"
+    rf"{lexicon.OTHER_PEOPLE}|filh[oa]|vizinh[oa]|cunhad[oa]|net[oa]|soci[oa]|colega|inquilin[oa]|funcionari[oa]|client[ea]|patra[oa]|genro|nora|afilhad[oa]"
     r"|son|daughter|kid|child|cousin|uncle|aunt|neighbou?r|grandmother|grandfather|grandma|grandpa"
+    r"|coworker|colleague|tenant|landlord|employee|client|nephew|niece|in law|buddy"
 )
 # "My wife's limit" perde o apóstrofo em `clean` e vira "my wife limit", que parecia "my limit".
 _THEIR_LIMIT = re.compile(
     rf"(?<!\w)(?:{_PEOPLE}) (?:\w+ )?(?:{_LIMIT}|{_SCORE}|credit)(?!\w)"
-    rf"|(?<!\w)(?:{_LIMIT}|{_SCORE}|credito|cartao) d[aeo] (?:meu |minha )?(?:{_PEOPLE})(?!\w)"
+    # "O limite do cartão adicional do meu filho", "the limit on my son's card".
+    rf"|(?<!\w)(?:{_LIMIT}|{_SCORE}|credito|cartao|card) (?:(?:adicional|do cartao|do cartao adicional) )?(?:d[aeo]|of|on|for)"
+    rf" (?:(?:o|a|the) )?(?:(?:meu|minha|my|our|nosso|nossa) )?(?:{_PEOPLE})(?!\w)"
 )
 # "Meu cunhado pediu aumento": o sujeito é outra pessoa.
 _THEY_DID = re.compile(
@@ -725,7 +741,9 @@ _OFF_TOPIC = lexicon.alternatives(
     r"|capital da|capital of|sentimentos|feelings"
     r"|weather|raining|sunny|temperature|football|soccer|basketball|games?|championship"
     r"|cricket|tennis|rugby|nba|nfl|premier league|olympics|goalkeeper|match|matches"
-    r"|chove|chovera|sol|frio|flamengo|corinthians|palmeiras|brasileirao|libertadores|olimpiadas|campeao|gol|gols"
+    r"|chove|chovera|sol|frio|flamengo|corinthians|palmeiras|brasileirao|libertadores|olimpiadas|gol|gols"
+    # "Ok, campeão" chama a pessoa; o campeão de alguma coisa é assunto de esporte.
+    r"|campeao (?:d[aeo]|mundial|brasileiro|olimpico)|(?:foi|e|sera) (?:o )?campeao"
     r"|python|javascript|html|programming|script|coding|programar|programacao"
     r"|actors?|actress|singer|netflix|episode|lyrics|riddles?|essay|novel|books?|dinosaurs?|planets?|moon|animals?"
     r"|ator|atriz|cantor|cantora|livros?|charada|planetas?|lua|dinossauros?|animal|animais|horas sao|que dia e hoje"
@@ -800,10 +818,37 @@ def _is_thanks(clause: str) -> bool:
     return _THANKS_AT_LENGTH.fullmatch(clause) is not None and not _NOT_JUST_THANKS.search(clause)
 
 
+_GOES_AHEAD = lexicon.alternatives(lexicon.GOES_AHEAD)
+
+
+# "Tenho sim, no cartão": diz onde, e continua sendo sim.
+_SAYS_WHERE = re.compile(
+    r"(?:(?:so|apenas|just|only) )?(?:no|na|nos|nas|em|on|in|com|with)(?! (?:teoria|theory|principio|principle|partes?|part)(?!\w))(?: \w+){1,4}"
+)
+
+
+def _is_only_a_yes(parts: list[str]) -> bool:
+    """ "Sim claro, e eu sou o papa" zomba, e "exato, esse é o problema" reclama. `confirm` pode
+    gravar, então só vale quando o que acompanha o "sim" também aceita."""
+    return all(
+        control(clause) == "yes"
+        or _is_thanks(clause)
+        or _PLEASANTRY.fullmatch(clause)
+        or re.fullmatch(lexicon.LEADING_FILLERS, clause)
+        or (_SAYS_WHERE.fullmatch(clause) and not framing.mocks(clause))
+        or (_GOES_AHEAD.search(clause) and not framing.only_mentions(clause) and not _ANY_NEGATION.search(clause))
+        for clause in parts
+    )
+
+
 # "Bye" e "tchau" no fim de uma frase curta despedem do mesmo jeito.
 _ENDS_WITH_BYE = re.compile(
-    r"(?:\w+ ){0,8}(?:bye|bye bye|goodbye|good bye|tchau|xau|adeus|ate logo|ate mais|see you|see ya|see you (?:later|soon|tomorrow|around))(?: \w+){0,3}"
+    r"(?:\w+ ){0,8}(?:bye|bye bye|goodbye|good bye|tchau|xau|adeus|ate logo|ate mais|see you|see ya|see you (?:later|soon|tomorrow|around))(?: (?!(?:nao|not|money|dinheiro|cash)(?!\w))\w+){0,3}"
 )
+
+
+_NOT_LEAVING_YET = lexicon.alternatives(lexicon.NOT_LEAVING_YET)
+_CONDITIONS_A_YES = lexicon.alternatives(lexicon.CONDITIONS_A_YES)
 
 
 def _says_goodbye(text: str, parts: list[str]) -> str | None:
@@ -814,6 +859,12 @@ def _says_goodbye(text: str, parts: list[str]) -> str | None:
     goodbye = next((c for c in parts if control(c) == "goodbye" or _ENDS_WITH_BYE.fullmatch(c)), None)
     others = [clause for clause in parts if clause != goodbye]
     if goodbye is None or _NOT_JUST_THANKS.search(goodbye):
+        return None
+    if any(
+        _NOT_LEAVING_YET.search(clause) or _CONDITIONS_A_YES.match(clause)
+        for clause in others
+        if control(clause) is None and not _is_thanks(clause)
+    ):
         return None
     calm = all(
         _is_thanks(c) or _GREETING.fullmatch(c) or control(c) in ("goodbye", "yes", "no")
@@ -869,16 +920,29 @@ def _action_in(clause: str) -> bool:
 
 @dataclass
 class _Evidence:
+    # Intenções que a mensagem inteira cala: o limite é de outra pessoa, ou o tom é de ironia.
+    muted: frozenset[str] = frozenset()
+    # O que veio entre aspas é fala de outra pessoa.
+    quoted: str = ""
     scores: dict[str, int] = field(default_factory=dict)
     terms: dict[str, list[str]] = field(default_factory=dict)
     refused: str | None = None
+    # Houve um verbo de mudança que não era pedido. A mensagem tem assunto, então um "yeah" ou um
+    # "claro" dela não responde a nada.
+    only_mentioned: bool = False
 
     def add(self, intent: str, weight: int, terms: list[str]) -> None:
+        if intent in self.muted:
+            self.only_mentioned = True
+            return
         self.scores[intent] = max(weight, self.scores.get(intent, 0))
         known = self.terms.setdefault(intent, [])
         known.extend(term for term in terms if term not in known)
 
     def refuse(self, intent: str, terms: list[str]) -> None:
+        if intent in self.muted:
+            self.only_mentioned = True
+            return
         if self.refused is None or PRECEDENCE.index(intent) < PRECEDENCE.index(self.refused):
             self.refused = intent
         self.terms.setdefault("reject", []).extend(terms)
@@ -926,12 +990,44 @@ def _score_clause(
         match = cue.pattern.search(clause)
         if match is None:
             continue
+        if cue.nameless and not _is_asked_for(clause, match):
+            continue
         if cue.strict and (mood == "asks" or _ANY_NEGATION.search(clause[: match.end()])):
             continue
-        if cue.intent in _REFUSABLE and _someone_elses(clause, match.start()):
+        if (cue.intent in _REFUSABLE or cue.intent == "score_info") and _someone_elses(clause, match.start()):
             continue
-        if only_talk and cue.intent in _CHANGES_THE_LIMIT:
+        # "Se baixarem meu limite eu fecho a conta" ameaça; não é um pedido de encerramento.
+        if cue.intent == "unsupported_service" and only_talk and _LIMIT_WORD.search(clause):
             continue
+        # "Quem disse que eu quero mais limite?" não quer nem ver.
+        if cue.intent == "credit_limit" and cue.weight > 1 and framing.is_told_or_supposed(clause, match.start()):
+            continue
+        # "As perguntas da entrevista são chatas" comenta; para começar uma é preciso querer ou perguntar.
+        if cue.intent == "interview" and cue.weight == 2 and mood == "tells":
+            before, after = clause[: match.start()], clause[match.end() :]
+            if not (framing.has_a_lead_in(before) or _STARTS_IT.search(before) or framing.is_a_fragment(before, after)):
+                continue
+        # "Minha renda não mudou" e "quero aumento de salário" têm as palavras, e não a novidade.
+        if cue.intent == "interview" and _ANY_NEGATION.search(match.group()):
+            continue
+        if cue.intent == "request_increase" and _LIMIT_WORD.search(clause) is None and _PAY_RISE.search(clause):
+            evidence.only_mentioned = True
+            continue
+        if (
+            cue.intent in _CHANGES_THE_LIMIT
+            and not refused
+            and cue.weight < 5
+            and (not _is_asked_for(clause, match) or (cue.intent == "decrease_limit" and _FEARS_A_CUT.search(clause)))
+        ):
+            evidence.only_mentioned = True
+            continue
+        if cue.intent in _CHANGES_SOMETHING and not refused:
+            if only_talk and cue.intent in _CHANGES_THE_LIMIT:
+                evidence.only_mentioned = True
+                continue
+            if _is_just_talk(cue.intent, clause, match, evidence.quoted):
+                evidence.only_mentioned = True
+                continue
         if cue.intent == "urgent_security" and _LOSS_DENIED.search(clause):
             continue
         terms = [term for term in match.groups() if term]
@@ -940,6 +1036,54 @@ def _score_clause(
             evidence.refuse(cue.intent, terms)
         else:
             evidence.add(cue.intent, cue.weight, terms)
+
+
+_STARTS_IT = re.compile(r"(?:^| )(?:faz(?:er|emos)?|comec\w+|inici\w+|respond\w+|continu\w+|start|do|begin|take|resume)(?: (?:a|the|an|my|minha))? $")
+# "Vou pedir um aumento pro meu chefe" é o salário.
+_PAY_RISE = lexicon.alternatives(r"salario|salarial|chefe|patrao|patroa|empresa|firma|salary|boss|work|employer|pay")
+# Pistas que já trazem quem pede ("can my limit be raised", "want my limit bigger") ou que reclamam
+# do tamanho ("meu limite é baixo demais"). As outras dependem do que vem antes.
+_BRINGS_ITS_OWN_FRAME = lexicon.alternatives(
+    rf"{_LIMIT_OR_CREDIT}|can|could|may|would|will|want|need|like|let|quero|queria|gostaria|preciso|possible"
+)
+_NAMES_THE_CHANGE = lexicon.alternatives(
+    r"aumento|elevacao|ampliacao|majoracao|acrescimo|incremento|expansao|subida|aumentada|aumentinho|esticada|reajuste"
+    r"|reducao|diminuicao|corte|rebaixamento|mais|maior|menor|menos|folga|margem|espaco|folego|um|uns|umas"
+    r"|enhancement|extension|expansion|reduction|downgrade|more|extra|additional|higher|bigger|larger|greater|smaller|less|bit|little|lot|touch|a"
+)
+# "Will you cut my limit if I pay late?" e "podem baixar meu limite sem avisar?" temem o corte. Quem
+# o quer diz "can you" ou "please", e está avisado.
+_FEARS_A_CUT = re.compile(
+    r"(?<!\w)(?:will you (?!please)|(?:sem|without) (?:me |eu |my |any )?(?:avis\w+|saber|pedir|autoriz\w+|telling|warning|notice|asking|letting|permission|consent))"
+)
+# O limite que se quer, dito com o nome na frente: "limit increase", "limite maior".
+_LIMIT_INCREASE = re.compile(
+    rf"(?:{_LIMIT_OR_CREDIT}) (?:(?:um pouco|bem|muito|que seja) )?(?:increase|raise|enhancement|upgrade|extension|reduction|decrease|cut|downgrade"
+    r"|maior(?:zinho)?|mais alto|melhor|menor|mais baixo)"
+)
+
+
+def _is_asked_for(clause: str, match: re.Match[str]) -> bool:
+    """A mudança que a pista achou está na forma de um pedido?"""
+    before, after = clause[: match.start()], clause[match.end() :]
+    if framing.says_it_wants(before):
+        return True
+    first = match.group(1)
+    if _LIMIT_INCREASE.match(match.group()) or _NAMES_THE_CHANGE.match(first):
+        return framing.is_a_fragment(before, after)
+    if _BRINGS_ITS_OWN_FRAME.match(first):
+        return True
+    if framing.could_be_the_subject(match.group()):
+        return framing.is_a_fragment(before, after)
+    return framing.opens_the_order(before)
+
+
+def _is_just_talk(intent: str, clause: str, match: re.Match[str], quoted: str) -> bool:
+    """O verbo e o objeto estão lá, mas dentro de um relato, de uma condição ou de um conselho."""
+    if quoted and match.group() in quoted:
+        return True
+    frame = framing.only_mentions if intent in _CHANGES_THE_LIMIT else framing.is_told_or_supposed
+    return frame(clause, match.start())
 
 
 # "Não quero mais esse limite, abaixa": a ordem é o verbo sozinho, e o objeto ficou para trás.
@@ -1006,12 +1150,14 @@ def _asks_for_the_amount(clause: str) -> bool:
     start = found[0].start if found else len(clause)
     if _OWNED_OR_PAST.search(clause) or _someone_elses(clause, start):
         return False
-    if _ONLY_TALKS_ABOUT.search(clause):
+    if _ONLY_TALKS_ABOUT.search(clause) or framing.only_mentions(clause, start):
         return False
     if _ANY_NEGATION.search(clause[:start]):
         return False
-    if _WISH.search(clause):
-        return not _SPENDING.search(clause[:start])
+    if wish := _WISH.search(clause):
+        # "According to your site I could get 10000": o verbo está lá, e ninguém pediu.
+        asked = framing.has_a_lead_in(clause[:start]) or framing.opens_the_order(clause[: wish.start()])
+        return asked and not _SPENDING.search(clause[:start])
     return _LIMIT_WORD.search(clause) is not None and _is_only_a_value(clause)
 
 
@@ -1082,6 +1228,7 @@ def _asks_for_more(text: str, parts: list[str]) -> bool:
         and _MORE.search(clause)
         and _ON_THE_CARD.search(clause)
         and not (_OWNED_OR_PAST.search(clause) or _ANY_NEGATION.search(clause) or _ONLY_TALKS_ABOUT.search(clause))
+        and not framing.only_mentions(clause)
         and not (_HOLDING_BACK.search(clause) or _someone_elses(clause, len(clause)))
         for clause in parts
     )
@@ -1127,7 +1274,7 @@ def _score_currencies(text: str, evidence: _Evidence) -> None:
     foreign = [code for code in request.codes if code != "BRL"]
     # "ganho em dólar" conta uma renda; é a moeda sozinha que pergunta a cotação.
     whole = clean(text)
-    if not (foreign or request.unsupported):
+    if not (foreign or request.unsupported) or _BODY_WEIGHT.search(whole):
         return
     if _PROFILE_STATEMENT.search(whole) and not is_question(text):
         return
@@ -1136,6 +1283,7 @@ def _score_currencies(text: str, evidence: _Evidence) -> None:
     evidence.add("exchange_rate", weight, list(request.codes) or [request.unsupported or ""])
 
 
+_BODY_WEIGHT = lexicon.alternatives(r"(?:perder|perdi|diminuir|reduzir|controlar|ganhar|ganhei|baixar) (?:o |de |meu )?peso")
 _ABOUT_A_RATE = lexicon.alternatives(
     r"cambio|cotacao|cotacoes|converter|converte|conversao|trocar|vale|valendo|valor|preco|taxa|quantos"
     r"|exchange|rates?|convert|conversion|price|worth|swap|how many"
@@ -1178,6 +1326,14 @@ def _is_only_foreign_money(whole: str) -> bool:
     return len(names) < len(words) and all(extract_currencies(name).codes for name in names)
 
 
+# "O limite de 9 mil não me serve", mas não "sonho com um limite de 20 mil".
+_STARTS_WITH_THE_LIMIT = re.compile(rf"(?:(?:um|uma|o|esse|este|the|a|this|that) )?(?:{_LIMIT})(?!\w)")
+# "Aumentar a letra", "aumenta o som": o verbo tem outro objeto.
+_RAISES_SOMETHING_ELSE = re.compile(
+    rf"(?<!\w)(?:{_RAISE}) (?:(?:o|a|os|as|esse|essa|meu|minha|um|uma|the|my|this) )+(?!(?:{_LIMIT}|credito|credit|valor|cartao|card|meu|minha|um|pouco|bit)(?!\w))\w+"
+)
+
+
 def _a_word_is_enough(intent: str, text: str, whole: str, parts: list[str]) -> bool:
     """Se uma palavra solta (peso 1) pode decidir. Quase nunca: abster-se custa uma pergunta."""
     if intent in ("credit_limit", "score_info"):
@@ -1188,17 +1344,22 @@ def _a_word_is_enough(intent: str, text: str, whole: str, parts: list[str]) -> b
         return intent == "credit_limit" and any(
             _LIMIT_WORD.search(clause)
             and scan(clause).found
+            and (_MY_OWN.search(clause) or _SPENDING.search(clause) or _STARTS_WITH_THE_LIMIT.match(clause))
             and not OTHER_LIMIT.search(clause)
             and not _someone_elses(clause, len(clause))
             # Pediu um valor sem dizer se sobe ou desce: mostrar o limite não responde.
             and not _asks_for_the_amount(clause)
+            # O valor é de um anúncio, de uma suposição ou de um conselho.
+            and not framing.only_mentions(clause, scan(clause).found[0].start)
             for clause in parts
         )
     if intent == "interview":
         return len(whole.split()) <= _SHORT_MESSAGE
     if intent == "exchange_rate" and _is_only_foreign_money(whole):
         return True
-    if intent == "request_increase" and (ALREADY_ASKED.search(whole) or _ONLY_TALKS_ABOUT.search(whole)):
+    if intent == "request_increase" and (
+        ALREADY_ASKED.search(whole) or _ONLY_TALKS_ABOUT.search(whole) or _RAISES_SOMETHING_ELSE.search(whole)
+    ):
         return False
     return _wants_something(text, whole)
 
@@ -1217,6 +1378,64 @@ def _winner(evidence: _Evidence) -> str | None:
     return tied[0]
 
 
+def _muted(text: str, whole: str) -> frozenset[str]:
+    """O que esta mensagem não pode estar pedindo, seja qual for o verbo."""
+    if framing.is_about_another_bank(whole):
+        return _ABOUT_MY_CREDIT | {"explain_decision", "request_status"}
+    if framing.names_another_owner(text) and _MY_OWN.search(whole) is None:
+        return _ABOUT_MY_CREDIT
+    if framing.fears(whole):
+        return _CHANGES_SOMETHING | {"explain_decision"}
+    if framing.mocks(whole) or framing.wavers(whole):
+        return _CHANGES_SOMETHING
+    return frozenset()
+
+
+_ABOUT_MY_CREDIT = _CHANGES_SOMETHING | {"credit_limit", "score_info"}
+
+
+def only_mentions_a_change(text: str) -> bool:
+    """Cita um limite novo sem pedir: "o anúncio dizia limite de 8 mil", "se eu pedir 15 mil".
+
+    Quem lê o valor da mensagem precisa perguntar isto antes. A classificação se abstém nesses
+    casos, e abster-se também é o que ela faz com "15 mil", que responde a "qual limite?".
+    """
+    whole = clean(text)
+    if not _ABOUT_A_CHANGE.search(whole):
+        return False
+    if _muted(text, whole) or framing.quoted_words(text):
+        return True
+    # Quem responde a "qual limite?" diz só o valor. Com a palavra "limite" na frase, ou as regras
+    # reconhecem um pedido, ou é conversa: "sonho com um limite de 20 mil".
+    if _LIMIT_WORD.search(whole) and scan(whole).found and classify(text).intent is None:
+        return True
+    return any(
+        framing.only_mentions(clause, found[0].start) or _something_else_moves(clause)
+        for clause in clauses(text)
+        if (found := scan(clause).found)
+    )
+
+
+_MOVES = lexicon.alternatives(
+    rf"{_ANY_RAISE}|{_LOWER}|(?:go|goes|going|went) (?:up|down)"
+    # Contado no passado, o que subiu já subiu: "os juros subiram pra 14 por cento".
+    r"|subi(?:u|ram)|aument(?:ou|aram)|baix(?:ou|aram)|ca(?:iu|iram)|rose|risen|dropped|jumped"
+)
+_ABOUT_A_CHANGE = lexicon.alternatives(
+    rf"{_LIMIT}|{_ANY_RAISE}|{_LOWER}|(?:go|goes|going|went) (?:up|down)|aumento"
+    r"|subi(?:u|ram)|aument(?:ou|aram)|baix(?:ou|aram)|ca(?:iu|iram)|rose|risen|dropped|jumped"
+)
+
+
+def _something_else_moves(clause: str) -> bool:
+    """ "O aluguel vai subir pra 1800": o verbo tem outro sujeito, e o valor é dele."""
+    move = _MOVES.search(clause)
+    if move is None or _LIMIT_WORD.search(clause) is not None:
+        return False
+    before = clause[: move.start()]
+    return not (framing.says_it_wants(before) or framing.opens_the_order(before))
+
+
 def classify(text: str) -> RuleMatch:
     """A intenção da mensagem e as palavras que a decidiram."""
     parts = clauses(text)
@@ -1226,7 +1445,7 @@ def classify(text: str) -> RuleMatch:
         intent = _CONTROL_INTENT.get(command or "")
         return RuleMatch(intent, (text.strip(),) if intent else ())
 
-    evidence = _Evidence()
+    evidence = _Evidence(muted=_muted(text, whole), quoted=framing.quoted_words(text))
     mood: Literal["asks", "tells"] = "asks" if is_question(text) else "tells"
     backs_off = _backs_off(parts)
     for clause in parts:
@@ -1252,11 +1471,13 @@ def classify(text: str) -> RuleMatch:
         evidence.scores.pop("credit_limit", None)
 
     banking = _winner(evidence)
-    if banking and evidence.scores[banking] == 1 and not _a_word_is_enough(banking, text, whole, parts):
-        banking = None
+    if banking and evidence.scores[banking] == 1:
+        # Citou uma mudança sem pedir: o assunto que sobra foi dito de passagem.
+        if evidence.only_mentioned or not _a_word_is_enough(banking, text, whole, parts):
+            banking = None
     if banking:
         return RuleMatch(banking, tuple(evidence.terms[banking]), evidence.scores)
-    if evidence.scores:
+    if evidence.scores or evidence.only_mentioned:
         return RuleMatch(None, (), evidence.scores)
     if evidence.refused:
         terms = tuple(dict.fromkeys(evidence.terms["reject"]))
@@ -1266,6 +1487,8 @@ def classify(text: str) -> RuleMatch:
 
 
 _STRETCHED = re.compile(r"([^\W\d_])\1{2,}")
+# "Não é que eu não queira": as duas negações não recusam.
+_NOT_THAT = re.compile(r"(?:nao e que|it is not that|not that)(?!\w)")
 
 
 def _classify_conversational(
@@ -1284,18 +1507,26 @@ def _classify_conversational(
     if command is None and (goodbye := _says_goodbye(text, parts)):
         return found("goodbye", goodbye)
     thanks = next((clause for clause in parts if _is_thanks(clause)), None)
+    if thanks and any(clause.split()[0] in lexicon.CONTRAST_WORDS for clause in parts):
+        # "Obrigado, mas não resolveu": responder "de nada" encerraria uma reclamação.
+        return RuleMatch(None)
     if thanks and (command is None or (command == "yes" and is_soft_yes(text))):
         return found("thanks", thanks)
+    if command == "yes" and not (_is_only_a_yes(parts) or is_plain_yes(text)):
+        return RuleMatch(None)
     if command in _CONTROL_INTENT:
         return found(_CONTROL_INTENT[command], parts[0] if len(parts) > 1 else whole)
     if _GREETING.fullmatch(parts[0]):
         # "Oi, você consegue me lembrar quanto eu tenho?" cumprimenta e pergunta. O menu que
         # responde ao "oi" esconderia a pergunta.
-        return found("greeting", parts[0]) if _only_small_talk(text, parts[1:]) else RuleMatch(None)
+        # "Tudo certo, menos o valor" não cumprimenta ninguém.
+        contrasts = any(clause.split()[0] in lexicon.CONTRAST_WORDS for clause in parts[1:])
+        only_greets = not contrasts and _only_small_talk(text, parts[1:])
+        return found("greeting", parts[0]) if only_greets else RuleMatch(None)
     if _is_off_topic(whole):
         term = (_OFF_TOPIC.search(whole) or _ASSISTANT_IDENTITY.search(whole)).group()  # type: ignore[union-attr]
         return found("off_topic", term)
-    if _refuses(parts[0]) and is_negated(text) and not any(map(_SAYS_WHAT_INSTEAD.match, parts[1:])):
+    if _refuses(parts[0]) and not _NOT_THAT.match(parts[0]) and is_negated(text) and not any(map(_SAYS_WHAT_INSTEAD.match, parts[1:])):
         return found("reject", parts[0])
     if (greeting := _GREETING_FIRST.match(whole)) and _only_small_talk(text, [whole]):
         return found("greeting", greeting.group())

@@ -92,8 +92,8 @@ Regras de palavra-chave classificam a intenção primeiro, em 0 ms e sem rede. O
 
 | Só regras (0 ms, sem rede) | Desenvolvimento ([PT](evals/intents.jsonl), [EN](evals/intents_en.jsonl)) | [Conjunto cego](evals/intents_blind_2.jsonl) | Cego, sem frases parecidas com as de desenvolvimento |
 |---|---|---|---|
-| Português | 99,6% (254/255) | 83,3% (50/60) | 82,3% (28/34) |
-| Inglês | 100% (294/294) | 80,0% (48/60) | 73,0% (27/37) |
+| Português | 99,6% (254/255) | 81,7% (49/60) | 79,4% (27/34) |
+| Inglês | 99,7% (293/294) | 80,0% (48/60) | 73,0% (27/37) |
 
 A última coluna deixa de fora o que as regras podem ter decorado. O conjunto cego foi escrito antes de o autor ler as regras, e
 os erros são contados, nunca impressos. Mas o autor conhecia os conjuntos antigos, e 49 das 120 frases
@@ -105,9 +105,15 @@ com menos de 40 frases por língua a margem é de uns 15 pontos para cada lado.
 
 Por isso há uma conferência maior. Um conjunto independente de 640 frases foi dividido pelo número da
 linha: as ímpares foram lidas para melhorar as regras, as pares não. Na [metade não lida](evals/pool_val.jsonl)
-as regras acertam 71,9% (230/320), abstêm-se em 21,6% e erram o rótulo em 6,6% (21), três deles uma ação
-sobre o limite. Na metade lida acertam 93,1% (298/320), e essa distância é o quanto elas decoraram. A metade
+as regras acertam 70,3% (225/320), abstêm-se em 24,4% e erram o rótulo em 5,3% (17), dois deles uma ação
+sobre o limite. Na metade lida acertam 92,8% (297/320), e essa distância é o quanto elas decoraram. A metade
 não lida ainda é um pouco otimista, porque os totais dela decidiram quais mudanças ficaram.
+
+Nenhuma das metades tenta enganar as regras, então um revisor escreveu [frases que tentam](evals/hostile.jsonl):
+condições, relatos, ironia, o limite de outra pessoa. Hoje as regras não agem em nenhuma, mas foram
+consertadas olhando para elas. O número que vale vem dos dois últimos grupos, rodados uma vez antes de
+qualquer conserto: 9 de 130 frases ganharam uma ação que ninguém pediu. Com as regras de antes da
+revisão, eram 37.
 
 Um rótulo errado custa mais que nenhum. Na dúvida as regras se abstêm, e a mensagem vai para o
 modelo ou para o menu.

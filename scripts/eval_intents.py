@@ -126,10 +126,12 @@ SUITES: tuple[Suite, ...] = (
     # Um conjunto independente dividido pelo número da linha. As ímpares (`pool_dev`) foram lidas
     # para escrever as regras; das pares (`pool_val`) só se viram os totais. A distância entre
     # as duas é o quanto as regras decoraram, e o piso da validação é o que elas fazem de fato.
-    Suite("pool_dev.jsonl", "pt-BR", "development", floor=93, wrong_ceiling=2),
-    Suite("pool_dev.jsonl", "en", "development", floor=88, wrong_ceiling=3),
-    Suite("pool_val.jsonl", "pt-BR", "validation", floor=69, wrong_ceiling=7.5),
-    Suite("pool_val.jsonl", "en", "validation", floor=70, wrong_ceiling=7.5),
+    # O piso da validação em português desceu de 69 para 68 quando a regra passou a exigir a forma de
+    # um pedido, e os tetos de erro desceram junto: a troca foi de rótulo errado por abstenção.
+    Suite("pool_dev.jsonl", "pt-BR", "development", floor=93, wrong_ceiling=1),
+    Suite("pool_dev.jsonl", "en", "development", floor=88, wrong_ceiling=2),
+    Suite("pool_val.jsonl", "pt-BR", "validation", floor=68, wrong_ceiling=6.5),
+    Suite("pool_val.jsonl", "en", "validation", floor=70, wrong_ceiling=5),
     Suite("intents_blind_2.jsonl", "pt-BR", "holdout", floor=65),
     Suite("intents_blind_2.jsonl", "en", "holdout", floor=66),
 )

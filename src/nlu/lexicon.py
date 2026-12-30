@@ -397,7 +397,8 @@ CANCEL_EN = (
 
 GOODBYE_PT = (
     r"tchau|tchau tchau|xau|adeus|ate logo|ate mais|ate a proxima|ate amanha|ate breve"
-    r"|(?:tchau|ate logo|ate mais) \w+|flw|falou|sair|quero sair|pode sair"
+    # Depois do "tchau" vem uma pessoa. "Tchau não, espera" ficou, e "tchau dinheiro" reclama.
+    r"|(?:tchau|ate logo|ate mais) (?!(?:nao|dinheiro|salario|limite|saldo)(?!\w))\w+|flw|falou|sair|quero sair|pode sair"
     r"|(?:pode |quero |vamos )?(?:encerrar|finalizar|terminar)"
     r"(?: (?:o |a |este |esse |essa |esta )?(?:atendimento|conversa|chat|sessao|papo))?"
     r"|(?:e |era )?so isso|e so isso por hoje|(?:e |era )isso|(?:isso )?e tudo|por hoje e so|nada mais"
@@ -411,7 +412,7 @@ GOODBYE_PT = (
     r"|dou por encerrad[oa](?: \w+){0,4}|(?:um )?(?:abraco|abracos|beijo|beijos|bjs|bjo|abs)"
 )
 GOODBYE_EN = (
-    r"bye|bye bye|goodbye|good bye|bye \w+|see you|see ya|see you (?:later|soon|tomorrow|around)"
+    r"bye|bye bye|goodbye|good bye|bye (?!(?:not|money|cash|salary|limit|savings)(?!\w))\w+|see you|see ya|see you (?:later|soon|tomorrow|around)"
     r"|take care|good night|i am done|we are done|that is all|that is it"
     r"|that (?:will|would) be (?:all|it|everything)(?: from me| for (?:now|today)| i needed)?"
     r"|(?:i )?(?:have to|got to|need to) (?:run|go)|i am off(?: now)?|signing off|farewell|cheerio"
@@ -597,6 +598,23 @@ TRAILING_FILLERS = (
 )
 CONTRAST_WORDS = frozenset(
     {"mas", "porem", "contudo", "exceto", "menos", "but", "except", "however", "though", "although"}
+)
+# O que ainda é aceitar, depois do "sim": repetir o pedido, mandar seguir ou conferir os dados.
+GOES_AHEAD = (
+    f"{WISH_VERBS}|{RAISE_VERBS}|{LOWER_VERBS}|{CHANGE_VERBS}"
+    r"|pode|podem|confirm\w*|continu\w*|segue|seguir|prosseg\w*|proceed|manda|mandar|envia|enviar"
+    r"|faz|faca|fazer|do|send|submit|cert[oa]s?|corret[oa]s?|right|correct|agora mesmo|right now"
+)
+# O que adia ou condiciona o "sim" da oração anterior: "sim, se não tiver custo", "yes, wait".
+CONDITIONS_A_YES = (
+    r"(?:(?:e|and|mas|but|so) )?(?:se|caso|quando|desde que|contanto que|a menos que|a nao ser|depois (?:que|de)|assim que|logo que"
+    r"|antes|espera|pera|perai|calma|um (?:minuto|momento|segundo|instante)|digo"
+    r"|if|when|once|unless|until|after|before|as long as|provided|only if|wait|hold on|hang on|one (?:second|minute|moment)|let me|deixa eu)"
+)
+# "Tchau, espera, tenho mais uma pergunta": quem ainda pergunta ou pede não foi embora.
+NOT_LEAVING_YET = (
+    r"espera|pera|perai|calma|wait|hold on|hang on|duvidas?|perguntas?|questions?|(?:mais uma|outra|one more|another|last) (?:coisa|pergunta|duvida|thing|question)"
+    r"|quero|queria|preciso(?! ir)|gostaria|want|need(?! to (?:go|run|leave))|reclamar|complain|esqueci|forgot|antes|before|ainda|still|qual|quanto|como|what|how"
 )
 
 # ------------------------------------------------------------------ dívidas

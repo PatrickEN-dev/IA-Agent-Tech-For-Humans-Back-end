@@ -35,7 +35,7 @@ from src.i18n import t
 from src.models.money import CENT, MAX_MONEY
 from src.nlu import lexicon
 from src.nlu.amounts import Amount, extract_amount, scan
-from src.nlu.rules import is_for_someone_else, is_negated, is_question
+from src.nlu.rules import is_for_someone_else, is_negated, is_question, only_mentions_a_change
 from src.nlu.text import clauses, clean
 from src.observability.trace import add_step
 from src.policy.credit_policy import RULE_DECLARED_DATA, Evaluation
@@ -74,6 +74,8 @@ _NOT_ASKING = re.compile(
     r"|you people|(?:do|does) (?:people|customers|clients|most)|keeps? (?:trying|offering|asking)"
     r"|voces (?:vivem|ficam|so sabem)|nao aguento|(?:tired|sick) of|cansad[oa] de"
     r"|vizinh[oa]|colegas?|neighbou?r|coworker|colleague"
+    # Dinheiro guardado não é limite: "separa 500 pra mim".
+    r"|(?:put|set)(?: \w+){1,3} aside|sav(?:e|ing) up|(?:separ|guard|poup)(?:a|ar|e|ei)"
     r"|i (?:heard|read)|ouvi (?:dizer|falar)|(?:me )?(?:disseram|contaram)"
     r"|imagin\w+|suppose|e se|what if|se eu pedi\w+|if i (?:ask|asked|requested)"
     r"|(?:ontem|yesterday)(?: \w+){0,3} (?:pedi|asked|requested)"
@@ -174,6 +176,8 @@ def asks_for_something(text: str) -> bool:
         is_question(text)
         or is_negated(text)
         or is_for_someone_else(text)
+        # "O anúncio dizia limite de 8 mil": o valor está ali, e ninguém o pediu.
+        or only_mentions_a_change(text)
         or _NOT_ASKING.search(clean(text))
         # O "2026" de um protocolo não é um valor.
         or find_protocol(text)
