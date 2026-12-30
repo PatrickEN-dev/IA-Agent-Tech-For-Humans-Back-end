@@ -1,10 +1,23 @@
+# Para rodar na sua máquina o mesmo container de produção: docker compose up --build
 services:
   backend:
     build: .
     ports:
       - "8000:8000"
     env_file:
-      - .env
+      # Opcional: sem ele o assistente sobe só com regras, em modo de demonstração.
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: sqlite+aiosqlite:///./data/banco_agil.db
+      DATA_DIR: src/data
     volumes:
-      - ./src/data:/app/src/data
+      # Só o banco. Os CSVs do seed vão dentro da imagem.
+      - data:/app/data
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
+
+volumes:
+  data:
