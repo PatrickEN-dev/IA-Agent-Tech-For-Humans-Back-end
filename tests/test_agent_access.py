@@ -6,11 +6,13 @@ import sys
 import pytest
 from sqlalchemy import text
 
+from src.api.services import agent_access_service
 from src.config import Settings, get_settings
 from src.conversation.session import session_store
 from src.db.session import session_scope
 from src.mcp_server import transport_security
 from src.models.domain import Client
+from src.services.decision_service import DecisionService
 from tests.agent_helpers import (
     MCP_URL,
     access,
@@ -45,6 +47,31 @@ async def answers(token: str | None) -> int:
 # ------------------------------------------------------------------- criar e ver
 
 
+@pytest.mark.parametrize(
+    "score, limit, outcome",
+    [
+        (720, "8000", "approved"),
+        (720, "15000", "pending_review"),
+        (560, "2000", "approved"),
+        (350, "1000", None),
+        (720, "1000000", None),
+    ],
+    ids=["room", "at the ceiling", "below 5000", "no review for this score", "past the review band"],
+)
+async def test_the_suggested_maximum_leaves_room_for_a_request(
+    score: int, limit: str, outcome: str | None
+) -> None:
+    """Com R$ 5.000 para todos, o acesso de quem já tinha R$ 8.000 nascia sem poder pedir nada."""
+    customer = await make_client(score=score, limit=limit)
+    suggested = await agent_access_service.suggested_maximum(customer.cpf)
+    if outcome is None:
+        assert suggested is None
+        return
+    assert suggested is not None and suggested > customer.limite_atual
+    asked = await DecisionService().simulate(customer.cpf, suggested)
+    assert asked.outcome == outcome
+
+
 async def test_the_token_is_shown_once_and_stored_as_a_hash(client: ChatClient) -> None:
     session_id = await authenticate(client)
     created = await grant(client, session_id, 9000)
@@ -66,7 +93,7 @@ async def test_without_an_access_the_screen_can_still_offer_one(client: ChatClie
     session_id = await authenticate(client)
     assert await access(client, session_id) == {
         "url": "http://localhost:8000/mcp", "scopes": ["read", "propose"],
-        "max_amount": None, "expires_at": None, "calls": [],
+        "max_amount": None, "suggested_max": 15000.0, "expires_at": None, "calls": [],
     }  # fmt: skip
 
 

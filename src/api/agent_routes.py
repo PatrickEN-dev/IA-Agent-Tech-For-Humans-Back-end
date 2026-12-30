@@ -23,12 +23,15 @@ def require_mcp_enabled() -> None:
 router = APIRouter(prefix="/agent-access", dependencies=[Depends(require_mcp_enabled)])
 
 
-def _fields(found: AccessStatus | None) -> dict:
-    url = get_settings().mcp_url()
+async def _fields(cpf: str, found: AccessStatus | None) -> dict:
+    fields = {
+        "url": get_settings().mcp_url(),
+        "suggested_max": await agent_access_service.suggested_maximum(cpf),
+    }
     if found is None:
-        return {"url": url}
+        return fields
     return {
-        "url": url,
+        **fields,
         "max_amount": found.access.max_amount,
         "expires_at": found.expires_at,
         "calls": [AgentCallView.model_validate(c, from_attributes=True) for c in found.calls],
@@ -41,12 +44,12 @@ async def create_agent_access(
 ) -> AgentAccessCreated:
     """Um acesso por conversa: criar outro revoga o anterior."""
     token, created = await agent_access_service.grant(session, cpf, payload.max_amount)
-    return AgentAccessCreated(token=token, **_fields(created))
+    return AgentAccessCreated(token=token, **await _fields(cpf, created))
 
 
 @router.get("", response_model=AgentAccessView)
-async def read_agent_access(session: CurrentSession, _cpf: CurrentCustomer) -> AgentAccessView:
-    return AgentAccessView(**_fields(await agent_access_service.status(session)))
+async def read_agent_access(session: CurrentSession, cpf: CurrentCustomer) -> AgentAccessView:
+    return AgentAccessView(**await _fields(cpf, await agent_access_service.status(session)))
 
 
 @router.delete("", status_code=status.HTTP_204_NO_CONTENT)
