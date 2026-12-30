@@ -167,6 +167,12 @@ pytest --cov=src --cov-report=html        # coverage
 python scripts/eval_intents.py            # classifier accuracy
 ```
 
+**The seam with the front end.** The front lives in another repository, so the HTTP contract is a committed
+file: `python scripts/export_openapi.py` writes [`docs/openapi.json`](docs/openapi.json), and
+`tests/test_contract.py` fails when it is stale. The same test replays every scene of the first screen
+([`docs/scenarios.json`](docs/scenarios.json), a copy of the front's file) against the API in both
+languages. The front's CI compares both files with its own copy, so publish this repository first.
+
 The front-end repository has 24 unit tests (Vitest) and 9 browser tests (Playwright).
 
 ## More documentation

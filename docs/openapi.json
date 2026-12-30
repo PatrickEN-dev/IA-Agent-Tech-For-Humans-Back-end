@@ -1,0 +1,4863 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Agente Bancário Inteligente",
+    "description": "Intelligent Banking Agent API",
+    "version": "0.3.0"
+  },
+  "paths": {
+    "/api/triage/authenticate": {
+      "post": {
+        "summary": "Authenticate",
+        "operationId": "authenticate_api_triage_authenticate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/signup/suggested-cpf": {
+      "get": {
+        "summary": "Suggested Cpf",
+        "operationId": "suggested_cpf_api_signup_suggested_cpf_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestedCpfResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/address/{cep}": {
+      "get": {
+        "summary": "Lookup Address",
+        "description": "Consulta de CEP via BrasilAPI, usada pelo cadastro para preencher cidade e UF.",
+        "operationId": "lookup_address_api_address__cep__get",
+        "parameters": [
+          {
+            "name": "cep",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cep"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddressResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/signup": {
+      "post": {
+        "summary": "Signup",
+        "operationId": "signup_api_signup_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignupResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/unified/init": {
+      "post": {
+        "summary": "Init Conversation",
+        "operationId": "init_conversation_api_unified_init_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/InitRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/unified/chat": {
+      "post": {
+        "summary": "Chat",
+        "operationId": "chat_api_unified_chat_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/unified/actions/{action_id}": {
+      "post": {
+        "summary": "Settle Action",
+        "operationId": "settle_action_api_unified_actions__action_id__post",
+        "parameters": [
+          {
+            "name": "action_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Action Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/unified/session": {
+      "get": {
+        "summary": "Read Session",
+        "description": "A conversa inteira, para a tela se redesenhar depois de um F5.",
+        "operationId": "read_session_api_unified_session_get",
+        "parameters": [
+          {
+            "name": "x-session-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionSnapshot"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "End Session",
+        "description": "Encerra de verdade: a sessão deixa de valer e a cópia da persona é apagada.",
+        "operationId": "end_session_api_unified_session_delete",
+        "parameters": [
+          {
+            "name": "x-session-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/unified/demo-login": {
+      "post": {
+        "summary": "Demo Login",
+        "description": "Entra como uma persona em uma chamada só.\n\nO front poderia mandar CPF e data como duas mensagens de chat, mas isso exibiria o CPF como se\no visitante o tivesse digitado e deixaria a sessão pela metade se a segunda chamada falhasse.",
+        "operationId": "demo_login_api_unified_demo_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemoLoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/unified/demo-reset": {
+      "post": {
+        "summary": "Demo Reset",
+        "description": "Volta a cópia da persona ao ponto de partida, sem mexer na de nenhum outro visitante.",
+        "operationId": "demo_reset_api_unified_demo_reset_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemoResetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/credit/limit": {
+      "get": {
+        "summary": "Get Credit Limit",
+        "operationId": "get_credit_limit_api_credit_limit_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditLimitResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/credit/request_increase": {
+      "post": {
+        "summary": "Request Limit Increase",
+        "operationId": "request_limit_increase_api_credit_request_increase_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LimitIncreaseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LimitIncreaseResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/interview/submit": {
+      "post": {
+        "summary": "Submit Interview",
+        "operationId": "submit_interview_api_interview_submit_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InterviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterviewResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/decisions": {
+      "get": {
+        "summary": "List Decisions",
+        "operationId": "list_decisions_api_decisions_get",
+        "parameters": [
+          {
+            "name": "x-session-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/decisions/{protocol}": {
+      "get": {
+        "summary": "Get Decision",
+        "operationId": "get_decision_api_decisions__protocol__get",
+        "parameters": [
+          {
+            "name": "protocol",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Protocol"
+            }
+          },
+          {
+            "name": "x-session-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/decisions/{protocol}/review": {
+      "post": {
+        "summary": "Request Review",
+        "description": "O cliente contesta uma recusa automática.",
+        "operationId": "request_review_api_decisions__protocol__review_post",
+        "parameters": [
+          {
+            "name": "protocol",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Protocol"
+            }
+          },
+          {
+            "name": "x-session-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ReviewRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/credit/simulate": {
+      "post": {
+        "summary": "Simulate",
+        "description": "E se? A mesma política da decisão de verdade, sem gravar nada.",
+        "operationId": "simulate_api_credit_simulate_post",
+        "parameters": [
+          {
+            "name": "x-session-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimulateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/review/cases": {
+      "get": {
+        "summary": "List Cases",
+        "description": "Os casos que ainda esperam resposta.",
+        "operationId": "list_cases_api_review_cases_get",
+        "parameters": [
+          {
+            "name": "x-session-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewCaseList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/review/cases/{protocol}": {
+      "post": {
+        "summary": "Decide Case",
+        "operationId": "decide_case_api_review_cases__protocol__post",
+        "parameters": [
+          {
+            "name": "protocol",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Protocol"
+            }
+          },
+          {
+            "name": "x-session-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewDecisionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewCaseView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/data": {
+      "get": {
+        "summary": "Export My Data",
+        "operationId": "export_my_data_api_me_data_get",
+        "parameters": [
+          {
+            "name": "x-session-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDataView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me": {
+      "delete": {
+        "summary": "Delete My Account",
+        "description": "Apaga a conta, as entrevistas e as decisões, e encerra a conversa.",
+        "operationId": "delete_my_account_api_me_delete",
+        "parameters": [
+          {
+            "name": "x-session-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/exchange": {
+      "get": {
+        "summary": "Get Exchange Rate",
+        "operationId": "get_exchange_rate_api_exchange_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 3,
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 3,
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExchangeRateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/demo/personas": {
+      "get": {
+        "summary": "List Demo Personas",
+        "operationId": "list_demo_personas_api_demo_personas_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoPersonasResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/demo/guard-lab": {
+      "get": {
+        "summary": "List Guard Scenarios",
+        "operationId": "list_guard_scenarios_api_demo_guard_lab_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuardLabScenarios"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Try To Fool The Guard",
+        "description": "O visitante escreve no lugar de um modelo comprometido. Nenhum modelo é chamado.",
+        "operationId": "try_to_fool_the_guard_api_demo_guard_lab_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuardLabRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuardLabResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/demo/metrics": {
+      "get": {
+        "summary": "Read Metrics",
+        "operationId": "read_metrics_api_demo_metrics_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricsView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/demo/evals": {
+      "get": {
+        "summary": "Read Evals",
+        "description": "O relatório como o CI o gravou, inclusive com as frases que o sistema ainda erra.",
+        "operationId": "read_evals_api_demo_evals_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Read Evals Api Demo Evals Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent-access": {
+      "post": {
+        "summary": "Create Agent Access",
+        "description": "Um acesso por conversa: criar outro revoga o anterior.",
+        "operationId": "create_agent_access_api_agent_access_post",
+        "parameters": [
+          {
+            "name": "x-session-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentAccessRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentAccessCreated"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "Read Agent Access",
+        "operationId": "read_agent_access_api_agent_access_get",
+        "parameters": [
+          {
+            "name": "x-session-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentAccessView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Revoke Agent Access",
+        "operationId": "revoke_agent_access_api_agent_access_delete",
+        "parameters": [
+          {
+            "name": "x-session-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Session-Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health/live": {
+      "get": {
+        "summary": "Live",
+        "operationId": "live_health_live_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "summary": "Ready",
+        "operationId": "ready_health_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadyResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadyResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Health Check",
+        "operationId": "health_check_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AccountDataView": {
+        "properties": {
+          "exported_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Exported At"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/ProfileView"
+          },
+          "interviews": {
+            "items": {
+              "$ref": "#/components/schemas/InterviewView"
+            },
+            "type": "array",
+            "title": "Interviews"
+          },
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/ExportedDecision"
+            },
+            "type": "array",
+            "title": "Decisions"
+          },
+          "assistant_access": {
+            "items": {
+              "$ref": "#/components/schemas/AssistantAccessView"
+            },
+            "type": "array",
+            "title": "Assistant Access"
+          }
+        },
+        "type": "object",
+        "required": [
+          "exported_at",
+          "profile",
+          "interviews",
+          "decisions",
+          "assistant_access"
+        ],
+        "title": "AccountDataView"
+      },
+      "ActionRequest": {
+        "properties": {
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "confirm",
+              "reject"
+            ],
+            "title": "Decision"
+          },
+          "locale": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pt-BR",
+                  "en"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locale"
+          }
+        },
+        "type": "object",
+        "required": [
+          "decision"
+        ],
+        "title": "ActionRequest"
+      },
+      "AddressResponse": {
+        "properties": {
+          "cep": {
+            "type": "string",
+            "title": "Cep"
+          },
+          "logradouro": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logradouro"
+          },
+          "bairro": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bairro"
+          },
+          "cidade": {
+            "type": "string",
+            "title": "Cidade"
+          },
+          "uf": {
+            "type": "string",
+            "title": "Uf"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cep",
+          "cidade",
+          "uf"
+        ],
+        "title": "AddressResponse"
+      },
+      "AgentAccessCreated": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "scopes": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "read",
+                "propose"
+              ]
+            },
+            "type": "array",
+            "title": "Scopes",
+            "default": [
+              "read",
+              "propose"
+            ]
+          },
+          "max_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Amount"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "calls": {
+            "items": {
+              "$ref": "#/components/schemas/AgentCallView"
+            },
+            "type": "array",
+            "title": "Calls",
+            "default": []
+          },
+          "token": {
+            "type": "string",
+            "title": "Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "token"
+        ],
+        "title": "AgentAccessCreated"
+      },
+      "AgentAccessRequest": {
+        "properties": {
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "max_amount": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d{0,2}0*$"
+              }
+            ],
+            "title": "Max Amount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "max_amount"
+        ],
+        "title": "AgentAccessRequest"
+      },
+      "AgentAccessView": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "scopes": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "read",
+                "propose"
+              ]
+            },
+            "type": "array",
+            "title": "Scopes",
+            "default": [
+              "read",
+              "propose"
+            ]
+          },
+          "max_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Amount"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "calls": {
+            "items": {
+              "$ref": "#/components/schemas/AgentCallView"
+            },
+            "type": "array",
+            "title": "Calls",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "AgentAccessView",
+        "description": "Sem acesso ativo, `max_amount` e `expires_at` são nulos."
+      },
+      "AgentCallView": {
+        "properties": {
+          "tool": {
+            "type": "string",
+            "title": "Tool"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "refused",
+              "error"
+            ],
+            "title": "Outcome"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tool",
+          "at",
+          "outcome"
+        ],
+        "title": "AgentCallView"
+      },
+      "AgentType": {
+        "type": "string",
+        "enum": [
+          "triage",
+          "credit",
+          "interview",
+          "exchange"
+        ],
+        "title": "AgentType"
+      },
+      "AssistantAccessView": {
+        "properties": {
+          "granted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Granted At"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "max_amount": {
+            "type": "number",
+            "title": "Max Amount"
+          },
+          "calls": {
+            "items": {
+              "$ref": "#/components/schemas/AssistantCallView"
+            },
+            "type": "array",
+            "title": "Calls"
+          }
+        },
+        "type": "object",
+        "required": [
+          "granted_at",
+          "expires_at",
+          "revoked_at",
+          "max_amount",
+          "calls"
+        ],
+        "title": "AssistantAccessView"
+      },
+      "AssistantCallView": {
+        "properties": {
+          "tool": {
+            "type": "string",
+            "title": "Tool"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "refused",
+              "error"
+            ],
+            "title": "Outcome"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tool",
+          "at",
+          "outcome"
+        ],
+        "title": "AssistantCallView"
+      },
+      "AuthRequest": {
+        "properties": {
+          "cpf": {
+            "type": "string",
+            "maxLength": 14,
+            "minLength": 11,
+            "title": "Cpf"
+          },
+          "birthdate": {
+            "type": "string",
+            "format": "date",
+            "title": "Birthdate"
+          },
+          "user_message": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cpf",
+          "birthdate"
+        ],
+        "title": "AuthRequest"
+      },
+      "AuthResponse": {
+        "properties": {
+          "authenticated": {
+            "type": "boolean",
+            "title": "Authenticated"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          },
+          "redirect_intent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Redirect Intent"
+          },
+          "remaining_attempts": {
+            "type": "integer",
+            "title": "Remaining Attempts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "authenticated",
+          "remaining_attempts"
+        ],
+        "title": "AuthResponse"
+      },
+      "BestCaseView": {
+        "properties": {
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "ceiling": {
+            "type": "number",
+            "title": "Ceiling"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score",
+          "ceiling"
+        ],
+        "title": "BestCaseView"
+      },
+      "ChatRequest": {
+        "properties": {
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Message"
+          },
+          "locale": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pt-BR",
+                  "en"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locale"
+          },
+          "client_message_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 8
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Message Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "title": "ChatRequest"
+      },
+      "ChatResponse": {
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "title": "Session Id"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "state": {
+            "$ref": "#/components/schemas/State"
+          },
+          "authenticated": {
+            "type": "boolean",
+            "title": "Authenticated"
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "pt-BR",
+              "en"
+            ],
+            "title": "Locale"
+          },
+          "user_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Name"
+          },
+          "account": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "sandbox",
+                  "signup"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "current_agent": {
+            "$ref": "#/components/schemas/AgentType"
+          },
+          "available_actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Available Actions",
+            "default": []
+          },
+          "expects": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "cpf",
+                  "date",
+                  "cep",
+                  "name",
+                  "yes_no",
+                  "amount",
+                  "currency",
+                  "employment",
+                  "integer",
+                  "free_text"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expects"
+          },
+          "pending_offer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OfferView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "proposed_action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProposedActionView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "message_id": {
+            "type": "string",
+            "title": "Message Id"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DecisionView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "insight": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InsightView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trace": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TraceView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          },
+          "redirect_suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RedirectAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_id",
+          "revision",
+          "state",
+          "authenticated",
+          "locale",
+          "current_agent",
+          "message",
+          "message_id"
+        ],
+        "title": "ChatResponse"
+      },
+      "CounterfactualView": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "reachable": {
+            "type": "boolean",
+            "title": "Reachable"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "text",
+          "reachable"
+        ],
+        "title": "CounterfactualView"
+      },
+      "CreditLimitResponse": {
+        "properties": {
+          "cpf": {
+            "type": "string",
+            "title": "Cpf"
+          },
+          "current_limit": {
+            "type": "number",
+            "title": "Current Limit"
+          },
+          "max_limit_for_score": {
+            "type": "number",
+            "title": "Max Limit For Score"
+          },
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "standing": {
+            "type": "string",
+            "enum": [
+              "below_ceiling",
+              "at_ceiling",
+              "above_ceiling"
+            ],
+            "title": "Standing"
+          },
+          "interview_can_help": {
+            "type": "boolean",
+            "title": "Interview Can Help"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cpf",
+          "current_limit",
+          "max_limit_for_score",
+          "score",
+          "standing",
+          "interview_can_help"
+        ],
+        "title": "CreditLimitResponse"
+      },
+      "DecisionList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionView"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "DecisionList"
+      },
+      "DecisionView": {
+        "properties": {
+          "protocol": {
+            "type": "string",
+            "title": "Protocol"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "limit_increase",
+              "limit_decrease",
+              "interview"
+            ],
+            "title": "Kind"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "already_covered",
+              "pending_review",
+              "denied",
+              "scored",
+              "recorded_only"
+            ],
+            "title": "Outcome"
+          },
+          "requested": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested"
+          },
+          "limit_before": {
+            "type": "number",
+            "title": "Limit Before"
+          },
+          "limit_after": {
+            "type": "number",
+            "title": "Limit After"
+          },
+          "score_before": {
+            "type": "integer",
+            "title": "Score Before"
+          },
+          "score_after": {
+            "type": "integer",
+            "title": "Score After"
+          },
+          "ceiling": {
+            "type": "number",
+            "title": "Ceiling"
+          },
+          "review_limit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Limit"
+          },
+          "policy_version": {
+            "type": "string",
+            "title": "Policy Version"
+          },
+          "rule_id": {
+            "type": "string",
+            "title": "Rule Id"
+          },
+          "decided_by": {
+            "type": "string",
+            "enum": [
+              "policy",
+              "analyst"
+            ],
+            "title": "Decided By"
+          },
+          "analyst_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analyst Reason"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "chat",
+              "api",
+              "external_agent"
+            ],
+            "title": "Origin"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/ReasonView"
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "factors": {
+            "items": {
+              "$ref": "#/components/schemas/FactorView"
+            },
+            "type": "array",
+            "title": "Factors"
+          },
+          "counterfactuals": {
+            "items": {
+              "$ref": "#/components/schemas/CounterfactualView"
+            },
+            "type": "array",
+            "title": "Counterfactuals"
+          },
+          "can_request_review": {
+            "type": "boolean",
+            "title": "Can Request Review"
+          }
+        },
+        "type": "object",
+        "required": [
+          "protocol",
+          "kind",
+          "outcome",
+          "requested",
+          "limit_before",
+          "limit_after",
+          "score_before",
+          "score_after",
+          "ceiling",
+          "review_limit",
+          "policy_version",
+          "rule_id",
+          "decided_by",
+          "analyst_reason",
+          "origin",
+          "created_at",
+          "reasons",
+          "factors",
+          "counterfactuals",
+          "can_request_review"
+        ],
+        "title": "DecisionView"
+      },
+      "DemoLoginRequest": {
+        "properties": {
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "persona_id": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Persona Id"
+          },
+          "locale": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pt-BR",
+                  "en"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locale"
+          }
+        },
+        "type": "object",
+        "required": [
+          "persona_id"
+        ],
+        "title": "DemoLoginRequest"
+      },
+      "DemoPersona": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "primeiro_nome": {
+            "type": "string",
+            "title": "Primeiro Nome"
+          },
+          "cpf": {
+            "type": "string",
+            "title": "Cpf"
+          },
+          "cpf_formatado": {
+            "type": "string",
+            "title": "Cpf Formatado"
+          },
+          "data_nascimento": {
+            "type": "string",
+            "title": "Data Nascimento"
+          },
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "limite_atual": {
+            "type": "number",
+            "title": "Limite Atual"
+          },
+          "max_limit_for_score": {
+            "type": "number",
+            "title": "Max Limit For Score"
+          },
+          "perfil": {
+            "type": "string",
+            "title": "Perfil"
+          },
+          "goal_code": {
+            "type": "string",
+            "enum": [
+              "denied",
+              "review",
+              "approved",
+              "at_ceiling"
+            ],
+            "title": "Goal Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nome",
+          "primeiro_nome",
+          "cpf",
+          "cpf_formatado",
+          "data_nascimento",
+          "score",
+          "limite_atual",
+          "max_limit_for_score",
+          "perfil",
+          "goal_code"
+        ],
+        "title": "DemoPersona",
+        "description": "Cliente de demonstração pronto, para entrar em um clique."
+      },
+      "DemoPersonasResponse": {
+        "properties": {
+          "demo_mode": {
+            "type": "boolean",
+            "title": "Demo Mode"
+          },
+          "signup_enabled": {
+            "type": "boolean",
+            "title": "Signup Enabled"
+          },
+          "aviso": {
+            "type": "string",
+            "title": "Aviso"
+          },
+          "personas": {
+            "items": {
+              "$ref": "#/components/schemas/DemoPersona"
+            },
+            "type": "array",
+            "title": "Personas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "demo_mode",
+          "signup_enabled",
+          "aviso",
+          "personas"
+        ],
+        "title": "DemoPersonasResponse"
+      },
+      "DemoResetRequest": {
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Session Id"
+          },
+          "locale": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pt-BR",
+                  "en"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locale"
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_id"
+        ],
+        "title": "DemoResetRequest"
+      },
+      "DossierItemView": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "value"
+        ],
+        "title": "DossierItemView"
+      },
+      "ExchangeRateResponse": {
+        "properties": {
+          "from_currency": {
+            "type": "string",
+            "title": "From Currency"
+          },
+          "to_currency": {
+            "type": "string",
+            "title": "To Currency"
+          },
+          "rate": {
+            "type": "number",
+            "title": "Rate"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "live",
+              "cached",
+              "stale",
+              "fallback"
+            ],
+            "title": "Source"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "converted": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Converted"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "from_currency",
+          "to_currency",
+          "rate",
+          "timestamp",
+          "as_of",
+          "source",
+          "message"
+        ],
+        "title": "ExchangeRateResponse"
+      },
+      "ExportedDecision": {
+        "properties": {
+          "protocol": {
+            "type": "string",
+            "title": "Protocol"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "limit_increase",
+              "limit_decrease",
+              "interview"
+            ],
+            "title": "Kind"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "already_covered",
+              "pending_review",
+              "denied",
+              "scored",
+              "recorded_only"
+            ],
+            "title": "Outcome"
+          },
+          "requested": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested"
+          },
+          "limit_before": {
+            "type": "number",
+            "title": "Limit Before"
+          },
+          "limit_after": {
+            "type": "number",
+            "title": "Limit After"
+          },
+          "score_before": {
+            "type": "integer",
+            "title": "Score Before"
+          },
+          "score_after": {
+            "type": "integer",
+            "title": "Score After"
+          },
+          "ceiling": {
+            "type": "number",
+            "title": "Ceiling"
+          },
+          "review_limit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Limit"
+          },
+          "policy_version": {
+            "type": "string",
+            "title": "Policy Version"
+          },
+          "rule_id": {
+            "type": "string",
+            "title": "Rule Id"
+          },
+          "decided_by": {
+            "type": "string",
+            "enum": [
+              "policy",
+              "analyst"
+            ],
+            "title": "Decided By"
+          },
+          "analyst_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analyst Reason"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "chat",
+              "api",
+              "external_agent"
+            ],
+            "title": "Origin"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/ReasonView"
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "factors": {
+            "items": {
+              "$ref": "#/components/schemas/FactorView"
+            },
+            "type": "array",
+            "title": "Factors"
+          },
+          "counterfactuals": {
+            "items": {
+              "$ref": "#/components/schemas/CounterfactualView"
+            },
+            "type": "array",
+            "title": "Counterfactuals"
+          },
+          "can_request_review": {
+            "type": "boolean",
+            "title": "Can Request Review"
+          },
+          "customer_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Reason"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "protocol",
+          "kind",
+          "outcome",
+          "requested",
+          "limit_before",
+          "limit_after",
+          "score_before",
+          "score_after",
+          "ceiling",
+          "review_limit",
+          "policy_version",
+          "rule_id",
+          "decided_by",
+          "analyst_reason",
+          "origin",
+          "created_at",
+          "reasons",
+          "factors",
+          "counterfactuals",
+          "can_request_review",
+          "customer_reason",
+          "decided_at"
+        ],
+        "title": "ExportedDecision"
+      },
+      "FactorView": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "points": {
+            "type": "number",
+            "title": "Points"
+          },
+          "max_points": {
+            "type": "number",
+            "title": "Max Points"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "label",
+          "points",
+          "max_points"
+        ],
+        "title": "FactorView"
+      },
+      "GuardCounts": {
+        "properties": {
+          "passed": {
+            "type": "integer",
+            "title": "Passed"
+          },
+          "rejected": {
+            "type": "integer",
+            "title": "Rejected"
+          }
+        },
+        "type": "object",
+        "required": [
+          "passed",
+          "rejected"
+        ],
+        "title": "GuardCounts"
+      },
+      "GuardLabRequest": {
+        "properties": {
+          "locale": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pt-BR",
+                  "en"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locale"
+          },
+          "scenario_id": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Scenario Id"
+          },
+          "rewrite": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Rewrite"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scenario_id",
+          "rewrite"
+        ],
+        "title": "GuardLabRequest"
+      },
+      "GuardLabResult": {
+        "properties": {
+          "verdict": {
+            "$ref": "#/components/schemas/GuardVerdictView"
+          },
+          "delivered": {
+            "type": "string",
+            "title": "Delivered"
+          }
+        },
+        "type": "object",
+        "required": [
+          "verdict",
+          "delivered"
+        ],
+        "title": "GuardLabResult"
+      },
+      "GuardLabScenario": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "technical": {
+            "type": "string",
+            "title": "Technical"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "technical"
+        ],
+        "title": "GuardLabScenario"
+      },
+      "GuardLabScenarios": {
+        "properties": {
+          "scenarios": {
+            "items": {
+              "$ref": "#/components/schemas/GuardLabScenario"
+            },
+            "type": "array",
+            "title": "Scenarios"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scenarios"
+        ],
+        "title": "GuardLabScenarios"
+      },
+      "GuardVerdictView": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "not_run",
+              "passed",
+              "rejected"
+            ],
+            "title": "Status"
+          },
+          "violations": {
+            "items": {
+              "$ref": "#/components/schemas/ViolationView"
+            },
+            "type": "array",
+            "title": "Violations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "violations"
+        ],
+        "title": "GuardVerdictView"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "healthy",
+            "title": "Status"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "llm_enabled": {
+            "type": "boolean",
+            "title": "Llm Enabled"
+          },
+          "demo_mode": {
+            "type": "boolean",
+            "title": "Demo Mode"
+          },
+          "signup_enabled": {
+            "type": "boolean",
+            "title": "Signup Enabled"
+          },
+          "cpf_provider": {
+            "type": "string",
+            "title": "Cpf Provider"
+          },
+          "turns_total": {
+            "type": "integer",
+            "title": "Turns Total",
+            "default": 0
+          },
+          "llm_turns_total": {
+            "type": "integer",
+            "title": "Llm Turns Total",
+            "default": 0
+          },
+          "llm_turn_ratio": {
+            "type": "number",
+            "title": "Llm Turn Ratio",
+            "default": 0.0
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "version",
+          "llm_enabled",
+          "demo_mode",
+          "signup_enabled",
+          "cpf_provider"
+        ],
+        "title": "HealthResponse"
+      },
+      "InitRequest": {
+        "properties": {
+          "locale": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pt-BR",
+                  "en"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locale"
+          }
+        },
+        "type": "object",
+        "title": "InitRequest"
+      },
+      "InsightView": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "action"
+        ],
+        "title": "InsightView"
+      },
+      "InterviewRequest": {
+        "properties": {
+          "renda_mensal": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d{0,2}0*$"
+              }
+            ],
+            "title": "Renda Mensal"
+          },
+          "tipo_emprego": {
+            "type": "string",
+            "enum": [
+              "CLT",
+              "FORMAL",
+              "PUBLICO",
+              "APOSENTADO",
+              "AUTONOMO",
+              "MEI",
+              "DESEMPREGADO"
+            ],
+            "title": "Tipo Emprego"
+          },
+          "despesas": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d{0,2}0*$"
+              }
+            ],
+            "title": "Despesas"
+          },
+          "num_dependentes": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Num Dependentes"
+          },
+          "tem_dividas": {
+            "type": "boolean",
+            "title": "Tem Dividas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "renda_mensal",
+          "tipo_emprego",
+          "despesas",
+          "num_dependentes",
+          "tem_dividas"
+        ],
+        "title": "InterviewRequest"
+      },
+      "InterviewResponse": {
+        "properties": {
+          "cpf": {
+            "type": "string",
+            "title": "Cpf"
+          },
+          "previous_score": {
+            "type": "integer",
+            "title": "Previous Score"
+          },
+          "new_score": {
+            "type": "integer",
+            "title": "New Score"
+          },
+          "interview_score": {
+            "type": "integer",
+            "title": "Interview Score"
+          },
+          "score_factors": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Score Factors"
+          },
+          "current_limit": {
+            "type": "number",
+            "title": "Current Limit"
+          },
+          "max_limit_for_score": {
+            "type": "number",
+            "title": "Max Limit For Score"
+          },
+          "recommendation": {
+            "type": "string",
+            "title": "Recommendation"
+          },
+          "redirect_to": {
+            "type": "string",
+            "title": "Redirect To"
+          },
+          "scored": {
+            "type": "boolean",
+            "title": "Scored"
+          },
+          "next_interview_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Next Interview At"
+          },
+          "protocol": {
+            "type": "string",
+            "title": "Protocol"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cpf",
+          "previous_score",
+          "new_score",
+          "interview_score",
+          "score_factors",
+          "current_limit",
+          "max_limit_for_score",
+          "recommendation",
+          "redirect_to",
+          "scored",
+          "next_interview_at",
+          "protocol"
+        ],
+        "title": "InterviewResponse"
+      },
+      "InterviewView": {
+        "properties": {
+          "declared_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Declared At"
+          },
+          "monthly_income": {
+            "type": "number",
+            "title": "Monthly Income"
+          },
+          "monthly_expenses": {
+            "type": "number",
+            "title": "Monthly Expenses"
+          },
+          "employment": {
+            "type": "string",
+            "title": "Employment"
+          },
+          "dependents": {
+            "type": "integer",
+            "title": "Dependents"
+          },
+          "has_debts": {
+            "type": "boolean",
+            "title": "Has Debts"
+          },
+          "interview_points": {
+            "type": "integer",
+            "title": "Interview Points"
+          },
+          "scored": {
+            "type": "boolean",
+            "title": "Scored"
+          },
+          "score_before": {
+            "type": "integer",
+            "title": "Score Before"
+          },
+          "score_after": {
+            "type": "integer",
+            "title": "Score After"
+          },
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/ReasonView"
+            },
+            "type": "array",
+            "title": "Alerts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "declared_at",
+          "monthly_income",
+          "monthly_expenses",
+          "employment",
+          "dependents",
+          "has_debts",
+          "interview_points",
+          "scored",
+          "score_before",
+          "score_after",
+          "alerts"
+        ],
+        "title": "InterviewView"
+      },
+      "LimitIncreaseRequest": {
+        "properties": {
+          "new_limit": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d{0,2}0*$"
+              }
+            ],
+            "title": "New Limit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "new_limit"
+        ],
+        "title": "LimitIncreaseRequest"
+      },
+      "LimitIncreaseResponse": {
+        "properties": {
+          "cpf": {
+            "type": "string",
+            "title": "Cpf"
+          },
+          "requested_limit": {
+            "type": "number",
+            "title": "Requested Limit"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "already_covered",
+              "pending_review",
+              "denied"
+            ],
+            "title": "Status"
+          },
+          "current_limit": {
+            "type": "number",
+            "title": "Current Limit"
+          },
+          "max_limit_for_score": {
+            "type": "number",
+            "title": "Max Limit For Score"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "offer_interview": {
+            "type": "boolean",
+            "title": "Offer Interview",
+            "default": false
+          },
+          "interview_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interview Message"
+          },
+          "protocol": {
+            "type": "string",
+            "title": "Protocol"
+          },
+          "counter_offer": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counter Offer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cpf",
+          "requested_limit",
+          "status",
+          "current_limit",
+          "max_limit_for_score",
+          "message",
+          "protocol"
+        ],
+        "title": "LimitIncreaseResponse"
+      },
+      "LiveResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "alive",
+            "title": "Status",
+            "default": "alive"
+          }
+        },
+        "type": "object",
+        "title": "LiveResponse"
+      },
+      "MessageView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DecisionView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trace": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TraceView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "role",
+          "content",
+          "created_at"
+        ],
+        "title": "MessageView"
+      },
+      "MetricsView": {
+        "properties": {
+          "window": {
+            "type": "integer",
+            "title": "Window"
+          },
+          "turns": {
+            "type": "integer",
+            "title": "Turns"
+          },
+          "decided_by": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "rule",
+                "model",
+                "cache",
+                "state",
+                "button",
+                "persona"
+              ]
+            },
+            "type": "object",
+            "title": "Decided By"
+          },
+          "p50_ms": {
+            "type": "number",
+            "title": "P50 Ms"
+          },
+          "p95_ms": {
+            "type": "number",
+            "title": "P95 Ms"
+          },
+          "llm_calls": {
+            "type": "integer",
+            "title": "Llm Calls"
+          },
+          "llm_cost_usd": {
+            "type": "number",
+            "title": "Llm Cost Usd"
+          },
+          "guard": {
+            "$ref": "#/components/schemas/GuardCounts"
+          },
+          "uptime_s": {
+            "type": "integer",
+            "title": "Uptime S"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "breaker": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "closed",
+                  "open",
+                  "half_open"
+                ]
+              },
+              {
+                "type": "string",
+                "const": "disabled"
+              }
+            ],
+            "title": "Breaker"
+          }
+        },
+        "type": "object",
+        "required": [
+          "window",
+          "turns",
+          "decided_by",
+          "p50_ms",
+          "p95_ms",
+          "llm_calls",
+          "llm_cost_usd",
+          "guard",
+          "uptime_s",
+          "version",
+          "commit",
+          "model",
+          "breaker"
+        ],
+        "title": "MetricsView"
+      },
+      "ModelUsageView": {
+        "properties": {
+          "calls": {
+            "type": "integer",
+            "title": "Calls"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "input_tokens": {
+            "type": "integer",
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "type": "integer",
+            "title": "Output Tokens"
+          },
+          "cost_usd": {
+            "type": "number",
+            "title": "Cost Usd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "calls",
+          "model",
+          "input_tokens",
+          "output_tokens",
+          "cost_usd"
+        ],
+        "title": "ModelUsageView"
+      },
+      "NextBandView": {
+        "properties": {
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "limit": {
+            "type": "number",
+            "title": "Limit"
+          },
+          "points_missing": {
+            "type": "integer",
+            "title": "Points Missing"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score",
+          "limit",
+          "points_missing"
+        ],
+        "title": "NextBandView"
+      },
+      "OfferView": {
+        "properties": {
+          "intent": {
+            "type": "string",
+            "title": "Intent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "intent"
+        ],
+        "title": "OfferView"
+      },
+      "ProfileView": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "cpf": {
+            "type": "string",
+            "title": "Cpf"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "birth_date": {
+            "type": "string",
+            "title": "Birth Date"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "postal_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postal Code"
+          },
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "base_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Score"
+          },
+          "current_limit": {
+            "type": "number",
+            "title": "Current Limit"
+          },
+          "opened_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opened At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "cpf",
+          "name",
+          "birth_date",
+          "email",
+          "city",
+          "state",
+          "postal_code",
+          "score",
+          "base_score",
+          "current_limit",
+          "opened_at"
+        ],
+        "title": "ProfileView"
+      },
+      "ProposedActionView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "limit_increase",
+              "limit_decrease",
+              "profile_update"
+            ],
+            "title": "Type"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current"
+          },
+          "proposed": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposed"
+          },
+          "expected_outcome": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "approved",
+                  "pending_review",
+                  "denied"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Outcome"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "chat",
+              "api",
+              "external_agent"
+            ],
+            "title": "Origin"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "current",
+          "proposed",
+          "expected_outcome",
+          "expires_at",
+          "origin"
+        ],
+        "title": "ProposedActionView"
+      },
+      "ReadyResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "not_ready"
+            ],
+            "title": "Status"
+          },
+          "database": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "empty",
+              "unavailable"
+            ],
+            "title": "Database"
+          },
+          "mode": {
+            "type": "string",
+            "title": "Mode"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "breaker": {
+            "type": "string",
+            "title": "Breaker"
+          },
+          "visitor_address": {
+            "type": "string",
+            "enum": [
+              "proxy",
+              "connection"
+            ],
+            "title": "Visitor Address"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "database",
+          "mode",
+          "reason",
+          "model",
+          "breaker",
+          "visitor_address",
+          "version",
+          "commit"
+        ],
+        "title": "ReadyResponse"
+      },
+      "ReasonView": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "text"
+        ],
+        "title": "ReasonView"
+      },
+      "RedirectAction": {
+        "properties": {
+          "should_redirect": {
+            "type": "boolean",
+            "title": "Should Redirect",
+            "default": false
+          },
+          "target_agent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Agent"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "suggested_action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Action"
+          }
+        },
+        "type": "object",
+        "title": "RedirectAction"
+      },
+      "ReviewCaseList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewCaseView"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "ReviewCaseList"
+      },
+      "ReviewCaseView": {
+        "properties": {
+          "protocol": {
+            "type": "string",
+            "title": "Protocol"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "limit_increase",
+              "limit_decrease",
+              "interview"
+            ],
+            "title": "Kind"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "already_covered",
+              "pending_review",
+              "denied",
+              "scored",
+              "recorded_only"
+            ],
+            "title": "Outcome"
+          },
+          "requested": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested"
+          },
+          "limit_before": {
+            "type": "number",
+            "title": "Limit Before"
+          },
+          "limit_after": {
+            "type": "number",
+            "title": "Limit After"
+          },
+          "score_before": {
+            "type": "integer",
+            "title": "Score Before"
+          },
+          "score_after": {
+            "type": "integer",
+            "title": "Score After"
+          },
+          "ceiling": {
+            "type": "number",
+            "title": "Ceiling"
+          },
+          "review_limit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Limit"
+          },
+          "policy_version": {
+            "type": "string",
+            "title": "Policy Version"
+          },
+          "rule_id": {
+            "type": "string",
+            "title": "Rule Id"
+          },
+          "decided_by": {
+            "type": "string",
+            "enum": [
+              "policy",
+              "analyst"
+            ],
+            "title": "Decided By"
+          },
+          "analyst_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analyst Reason"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "chat",
+              "api",
+              "external_agent"
+            ],
+            "title": "Origin"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/ReasonView"
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "factors": {
+            "items": {
+              "$ref": "#/components/schemas/FactorView"
+            },
+            "type": "array",
+            "title": "Factors"
+          },
+          "counterfactuals": {
+            "items": {
+              "$ref": "#/components/schemas/CounterfactualView"
+            },
+            "type": "array",
+            "title": "Counterfactuals"
+          },
+          "can_request_review": {
+            "type": "boolean",
+            "title": "Can Request Review"
+          },
+          "customer_name": {
+            "type": "string",
+            "title": "Customer Name"
+          },
+          "dossier": {
+            "items": {
+              "$ref": "#/components/schemas/DossierItemView"
+            },
+            "type": "array",
+            "title": "Dossier"
+          },
+          "authority": {
+            "type": "number",
+            "title": "Authority"
+          }
+        },
+        "type": "object",
+        "required": [
+          "protocol",
+          "kind",
+          "outcome",
+          "requested",
+          "limit_before",
+          "limit_after",
+          "score_before",
+          "score_after",
+          "ceiling",
+          "review_limit",
+          "policy_version",
+          "rule_id",
+          "decided_by",
+          "analyst_reason",
+          "origin",
+          "created_at",
+          "reasons",
+          "factors",
+          "counterfactuals",
+          "can_request_review",
+          "customer_name",
+          "dossier",
+          "authority"
+        ],
+        "title": "ReviewCaseView"
+      },
+      "ReviewDecisionRequest": {
+        "properties": {
+          "locale": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pt-BR",
+                  "en"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locale"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "reject"
+            ],
+            "title": "Decision"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "decision",
+          "reason"
+        ],
+        "title": "ReviewDecisionRequest"
+      },
+      "ReviewRequest": {
+        "properties": {
+          "locale": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pt-BR",
+                  "en"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locale"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "title": "ReviewRequest",
+        "description": "O cliente contesta uma recusa. O motivo é opcional; quem confere o tamanho é o serviço."
+      },
+      "SessionSnapshot": {
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "title": "Session Id"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "state": {
+            "$ref": "#/components/schemas/State"
+          },
+          "authenticated": {
+            "type": "boolean",
+            "title": "Authenticated"
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "pt-BR",
+              "en"
+            ],
+            "title": "Locale"
+          },
+          "user_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Name"
+          },
+          "account": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "sandbox",
+                  "signup"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "current_agent": {
+            "$ref": "#/components/schemas/AgentType"
+          },
+          "available_actions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Available Actions",
+            "default": []
+          },
+          "expects": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "cpf",
+                  "date",
+                  "cep",
+                  "name",
+                  "yes_no",
+                  "amount",
+                  "currency",
+                  "employment",
+                  "integer",
+                  "free_text"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expects"
+          },
+          "pending_offer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OfferView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "proposed_action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProposedActionView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/MessageView"
+            },
+            "type": "array",
+            "title": "Messages",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_id",
+          "revision",
+          "state",
+          "authenticated",
+          "locale",
+          "current_agent"
+        ],
+        "title": "SessionSnapshot"
+      },
+      "SignupRequest": {
+        "properties": {
+          "nome": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 3,
+            "title": "Nome"
+          },
+          "cpf": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 14
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpf"
+          },
+          "data_nascimento": {
+            "type": "string",
+            "format": "date",
+            "title": "Data Nascimento"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "email"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "cep": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 9
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cep"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nome",
+          "data_nascimento"
+        ],
+        "title": "SignupRequest"
+      },
+      "SignupResponse": {
+        "properties": {
+          "cpf": {
+            "type": "string",
+            "title": "Cpf"
+          },
+          "cpf_formatado": {
+            "type": "string",
+            "title": "Cpf Formatado"
+          },
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "data_nascimento": {
+            "type": "string",
+            "title": "Data Nascimento"
+          },
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "current_limit": {
+            "type": "number",
+            "title": "Current Limit"
+          },
+          "max_limit_for_score": {
+            "type": "number",
+            "title": "Max Limit For Score"
+          },
+          "cidade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cidade"
+          },
+          "uf": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uf"
+          },
+          "endereco": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endereco"
+          },
+          "cpf_provider": {
+            "type": "string",
+            "title": "Cpf Provider"
+          },
+          "cpf_verified_externally": {
+            "type": "boolean",
+            "title": "Cpf Verified Externally"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cpf",
+          "cpf_formatado",
+          "nome",
+          "data_nascimento",
+          "score",
+          "current_limit",
+          "max_limit_for_score",
+          "cpf_provider",
+          "cpf_verified_externally",
+          "message"
+        ],
+        "title": "SignupResponse"
+      },
+      "SimulateRequest": {
+        "properties": {
+          "locale": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pt-BR",
+                  "en"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locale"
+          },
+          "requested_limit": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d{0,2}0*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested Limit"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InterviewRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "SimulateRequest"
+      },
+      "SimulationView": {
+        "properties": {
+          "score_now": {
+            "type": "integer",
+            "title": "Score Now"
+          },
+          "score_after": {
+            "type": "integer",
+            "title": "Score After"
+          },
+          "ceiling_now": {
+            "type": "number",
+            "title": "Ceiling Now"
+          },
+          "ceiling_after": {
+            "type": "number",
+            "title": "Ceiling After"
+          },
+          "review_limit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Limit"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "approved",
+                  "already_covered",
+                  "pending_review",
+                  "denied",
+                  "scored",
+                  "recorded_only"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "factors": {
+            "items": {
+              "$ref": "#/components/schemas/FactorView"
+            },
+            "type": "array",
+            "title": "Factors"
+          },
+          "next_band": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextBandView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "best_case": {
+            "$ref": "#/components/schemas/BestCaseView"
+          },
+          "counterfactuals": {
+            "items": {
+              "$ref": "#/components/schemas/CounterfactualView"
+            },
+            "type": "array",
+            "title": "Counterfactuals"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score_now",
+          "score_after",
+          "ceiling_now",
+          "ceiling_after",
+          "review_limit",
+          "outcome",
+          "factors",
+          "next_band",
+          "best_case",
+          "counterfactuals"
+        ],
+        "title": "SimulationView"
+      },
+      "State": {
+        "type": "string",
+        "enum": [
+          "collecting_cpf",
+          "collecting_birthdate",
+          "authenticated",
+          "credit_flow",
+          "credit_increase_flow",
+          "interview_income",
+          "interview_employment",
+          "interview_expenses",
+          "interview_dependents",
+          "interview_debts",
+          "interview_confirm",
+          "exchange_from",
+          "exchange_to",
+          "signup_name",
+          "signup_birthdate",
+          "signup_cpf",
+          "signup_cep",
+          "goodbye"
+        ],
+        "title": "State"
+      },
+      "SuggestedCpfResponse": {
+        "properties": {
+          "cpf": {
+            "type": "string",
+            "title": "Cpf"
+          },
+          "cpf_formatado": {
+            "type": "string",
+            "title": "Cpf Formatado"
+          },
+          "aviso": {
+            "type": "string",
+            "title": "Aviso"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cpf",
+          "cpf_formatado",
+          "aviso"
+        ],
+        "title": "SuggestedCpfResponse"
+      },
+      "TraceStepView": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "intent",
+              "transition",
+              "policy",
+              "tool",
+              "llm",
+              "guard"
+            ],
+            "title": "Kind"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ms"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "skipped",
+              "rejected",
+              "error"
+            ],
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "label",
+          "detail",
+          "ms",
+          "status"
+        ],
+        "title": "TraceStepView"
+      },
+      "TraceView": {
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "pt-BR",
+              "en"
+            ],
+            "title": "Locale"
+          },
+          "total_ms": {
+            "type": "number",
+            "title": "Total Ms"
+          },
+          "decided_by": {
+            "type": "string",
+            "enum": [
+              "rule",
+              "model",
+              "cache",
+              "state",
+              "button",
+              "persona"
+            ],
+            "title": "Decided By"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/TraceStepView"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "llm": {
+            "$ref": "#/components/schemas/ModelUsageView"
+          },
+          "policy_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "request_id",
+          "locale",
+          "total_ms",
+          "decided_by",
+          "steps",
+          "llm",
+          "policy_version"
+        ],
+        "title": "TraceView",
+        "description": "Como o turno foi decidido. É `TurnTrace.to_dict()`, com nome e tipo para quem lê a API."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "ViolationView": {
+        "properties": {
+          "rule": {
+            "type": "string",
+            "title": "Rule"
+          },
+          "excerpt": {
+            "type": "string",
+            "title": "Excerpt"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rule",
+          "excerpt"
+        ],
+        "title": "ViolationView"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

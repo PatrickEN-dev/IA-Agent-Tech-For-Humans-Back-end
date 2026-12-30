@@ -1,9 +1,13 @@
 """O JSON das rotas de demonstração."""
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
+from src.llm.breaker import BreakerState
 from src.llm.guard import GuardStatus, GuardVerdict
 from src.models.schemas import LocalizedRequest
+from src.observability.trace import DecidedBy
 
 
 class GuardLabScenario(BaseModel):
@@ -53,7 +57,7 @@ class MetricsView(BaseModel):
     # Quantos turnos cabem na janela, e quantos dela já aconteceram.
     window: int
     turns: int
-    decided_by: dict[str, int]
+    decided_by: dict[DecidedBy, int]
     p50_ms: float
     p95_ms: float
     llm_calls: int
@@ -63,4 +67,5 @@ class MetricsView(BaseModel):
     version: str
     commit: str | None
     model: str | None
-    breaker: str
+    # "disabled" é não ter provedor nenhum configurado.
+    breaker: BreakerState | Literal["disabled"]

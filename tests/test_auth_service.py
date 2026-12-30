@@ -207,6 +207,20 @@ async def test_cpf_locked_while_the_chat_waits_for_the_birthdate(client, cpf) ->
     assert "está bloqueado" in answer["message"]
 
 
+@pytest.mark.parametrize(
+    ("locale", "expected"),
+    [("pt-BR", "Anotei a sua data de nascimento"), ("en", "date of birth")],
+)
+async def test_a_birthdate_told_before_the_cpf_is_not_half_a_cpf(client, locale, expected) -> None:
+    """Quem repete a data depois do bloqueio lia "Encontrei só 0 dígitos"."""
+    session_id = None
+    for _ in range(2):
+        answer = await say(client, session_id, "01/01/1990", locale)
+        session_id = answer["session_id"]
+        assert expected in answer["message"]
+        assert "11" not in answer["message"]
+
+
 async def test_new_conversations_do_not_give_new_attempts(client, cpf) -> None:
     for guess in ("01/01/1991", "02/01/1991", "03/01/1991"):
         session_id = (await say(client, None, cpf))["session_id"]

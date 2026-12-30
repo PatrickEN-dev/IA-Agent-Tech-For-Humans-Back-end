@@ -1,15 +1,17 @@
 """O formato público da conversa. Os sinais são tipados: nenhum cliente precisa ler o texto."""
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from src.conversation.session import AgentType, Expects, State
 from src.i18n import Locale
 from src.models.credit_schemas import DecisionView
 from src.models.domain import Origin, VisitorAccount
 from src.models.money import MoneyOut
 from src.models.schemas import MAX_MESSAGE_PAYLOAD, RedirectAction
+from src.observability.trace import DecidedBy, StepKind, StepStatus
 
 SessionId = Field(default=None, max_length=64)
 
@@ -63,21 +65,50 @@ class InsightView(BaseModel):
     action: str | None
 
 
+class TraceStepView(BaseModel):
+    kind: StepKind
+    label: str
+    detail: str
+    ms: float | None
+    status: StepStatus
+
+
+class ModelUsageView(BaseModel):
+    calls: int
+    model: str | None
+    input_tokens: int
+    output_tokens: int
+    cost_usd: float
+
+
+class TraceView(BaseModel):
+    """Como o turno foi decidido. É `TurnTrace.to_dict()`, com nome e tipo para quem lê a API."""
+
+    request_id: str
+    locale: Locale
+    total_ms: float
+    decided_by: DecidedBy
+    steps: list[TraceStepView]
+    llm: ModelUsageView
+    policy_version: str | None
+
+
 class SessionSignals(BaseModel):
     """O que vale para a sessão agora. A resposta de um turno e o snapshot dizem o mesmo."""
 
     session_id: str
     revision: int
-    state: str
+    # Os códigos, e não `str`: assim o documento OpenAPI diz ao front todos os valores que existem.
+    state: State
     authenticated: bool
     locale: Locale
     # Primeiro nome do cliente identificado.
     user_name: str | None = None
     # Sem ela, a tela não mostra "Seus dados", "Reiniciar minha demo" nem "Conectar sua IA".
     account: VisitorAccount | None = None
-    current_agent: str
+    current_agent: AgentType
     available_actions: list[str] = []
-    expects: str | None = None
+    expects: Expects | None = None
     pending_offer: OfferView | None = None
     proposed_action: ProposedActionView | None = None
 
@@ -87,7 +118,7 @@ class ChatResponse(SessionSignals):
     message_id: str
     decision: DecisionView | None = None
     insight: InsightView | None = None
-    trace: dict[str, Any] | None = None
+    trace: TraceView | None = None
     # Só no turno que fez o login.
     token: str | None = None
     # Mantido para clientes antigos; os novos usam `pending_offer`.
@@ -100,7 +131,7 @@ class MessageView(BaseModel):
     content: str
     created_at: datetime
     decision: DecisionView | None = None
-    trace: dict[str, Any] | None = None
+    trace: TraceView | None = None
 
 
 class SessionSnapshot(SessionSignals):

@@ -188,11 +188,13 @@ class AuthFlow(Flow):
 
     def _ask_cpf(self, turn: Turn, request: str | None) -> str:
         text, intent = turn.text, turn.rules.intent
-        digits = count_digits(without_identity(text))
+        # Sem a data: os números de "01/01/1990" não são um CPF pela metade.
+        rest = without_identity(text)
+        digits = count_digits(rest)
         if request:
             return t("auth.ask_cpf_for_intent", intent=_label(request))
         # "Sou cliente há 20 anos" tem dois dígitos e nenhuma tentativa de dizer o CPF.
-        tried = digits >= _DIGITS_OF_AN_ATTEMPT or clean(text).replace(" ", "").isdigit()
+        tried = digits >= _DIGITS_OF_AN_ATTEMPT or clean(rest).replace(" ", "").isdigit()
         if tried and digits < CPF_LENGTH:
             return plural("auth.cpf_incomplete", digits, expected=CPF_LENGTH)
         if digits > CPF_LENGTH:
