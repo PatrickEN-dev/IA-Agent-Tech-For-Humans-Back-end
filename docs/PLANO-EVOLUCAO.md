@@ -8,7 +8,7 @@ pena.
 
 | O quê | Por quê | Pronto quando |
 |---|---|---|
-| Um conjunto de frases escrito por quem não conhece o projeto, medido uma vez só | Os conjuntos de hoje foram escritos ou usados por quem mexeu nas regras | O número está no relatório, com o conjunto que ninguém releu |
+| Um conjunto de frases de gente de verdade, medido uma vez só | Os conjuntos de hoje foram escritos por IA ou por quem mexeu nas regras | O número está no relatório, com o conjunto que ninguém releu |
 | O modelo de verdade nas mensagens que sobram das regras | Os testes provam o que um modelo hostil não consegue fazer, não o que um bom consegue | `eval_intents.py --llm` tem um resultado datado, com o nome do modelo |
 | Um assistente de verdade ligado ao servidor MCP | Só o cliente do SDK foi usado até agora | Alguém fez um pedido por um programa de mesa e confirmou no chat |
 

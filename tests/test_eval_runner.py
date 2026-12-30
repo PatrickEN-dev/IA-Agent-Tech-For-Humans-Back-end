@@ -99,7 +99,7 @@ def test_the_published_report_matches_the_code() -> None:
 
 
 def test_holdout_sentences_are_not_in_the_development_sets() -> None:
-    """O `blind_3` foi escrito por quem nunca viu este repositório, e gente diferente escreve "yes",
+    """O `blind_3` foi escrito por quem nunca viu este repositório, e autores diferentes escrevem "yes",
     "tchau" e "whats my score" igual. Ali a coincidência é honesta, e `unseen` já a desconta."""
 
     def texts(names: list[str]) -> set[str]:

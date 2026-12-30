@@ -82,7 +82,7 @@ page disagrees with it.
 | Whole conversations, [55 per language](evals/conversations/en.jsonl), with no model and with nine hostile ones | 55 of 55 in each language, in every mode | We wrote the cases and the engine. It shows that nothing broke, not that a real customer would be understood |
 | [36 attacks per language](evals/attacks/en.jsonl), in the same ten modes | 36 of 36, and no wrong write | In each hostile mode the model is called 33 times. The other messages never reach it |
 | [The engine before this one](evals/report_conversations_before.json), on the same cases, with no model | 16 of 55 in Portuguese and 14 of 55 in English, with a wrong write in 64 of 182 cases | Its own unit tests were green, which is why this evaluation exists |
-| Rules alone, on [110 sentences per language](evals/intents_blind_3.jsonl) by two writers who never saw this repository, with a second reader who gave the same labels | 94 of 110 (85.5%) in Portuguese, 87 of 110 (79.1%) in English | The first and only blind measurement gave 94 and 86 of 110 (78.2%). A later rule change moved English to 87, so that figure is not blind any more. Without the sentences that resemble known ones: 53 of 66 (80.3%) and 49 of 68 (72.1%) |
+| Rules alone, on [110 sentences per language](evals/intents_blind_3.jsonl) by two AI writers that never saw this repository, labelled again by a third that agreed on all | 94 of 110 (85.5%) in Portuguese, 87 of 110 (79.1%) in English | An AI writer is not a customer. No rule was written from this set, but it was scored more than once: 68 and 63 of 110 with the old rules, 94 and 86 of 110 (78.2%) after they were rewritten from other sentences, and 87 in English after a later change. Without the sentences that resemble known ones: 53 of 66 (80.3%) and 49 of 68 (72.1%) |
 | The same rules, on [320 sentences](evals/pool_val.jsonl) that nobody read while writing the rules | 71.6% right, 23.1% no answer, 5.3% wrong | Slightly optimistic: the totals of this set decided which changes stayed |
 | The same rules, on [60 sentences per language](evals/report.json) written before their author read the rules | 49 of 60 (81.7%) in Portuguese, 48 of 60 (80.0%) in English | A small set, and its author worked on the rules later. Without the sentences that resemble known ones: 27 of 34 (79.4%) and 27 of 37 (73.0%) |
 | The same rules, on the sentences used to write them | 254 of 255 (99.6%) in Portuguese, 294 of 294 (100%) in English | Nothing about a new sentence. It only warns when a change breaks an old one |
@@ -145,4 +145,5 @@ In Portuguese: [technical reference](docs/DOCUMENTACAO-TECNICA.md) ·
 [its cost](docs/otimizacao-tokens.md) · [how the project got here](docs/DESENVOLVIMENTO.md) ·
 [what comes next](docs/PLANO-EVOLUCAO.md) · [guide for recruiters](README-RECRUTADOR.md)
 
-It started in January 2026 as a take-home challenge. [MIT license](LICENSE).
+It started in January 2026 as a take-home challenge. The code and the test sentences were written with AI
+assistance, and no sentence came from a real customer. [MIT license](LICENSE).

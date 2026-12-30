@@ -1,9 +1,7 @@
 """Mede a acurácia do entendimento sobre frases rotuladas, em português e em inglês.
 
-Por que isto existe: a arquitetura híbrida afirma que as regras resolvem a maioria das
-mensagens e o LLM só entra no que sobra. Isso é uma afirmação mensurável, e mensurá-la
-é a diferença entre "usei um LLM" e ter engenharia em cima dele. O número que sai daqui
-é o que sustenta o texto do README — e ele é medido, não estimado.
+As regras dizem resolver a maioria das mensagens, e o modelo só entra no que sobra. Aqui se mede
+quanto disso é verdade. Os números do README saem deste script.
 
 Uso:
     python scripts/eval_intents.py                  # um arquivo, só regras (sem rede)
@@ -23,13 +21,12 @@ Três tipos de conjunto, com papéis diferentes:
   As ímpares (`pool_dev.jsonl`) foram lidas para escrever as regras; destas ninguém leu uma
   frase, mas o número delas decidiu quais mudanças ficaram. Por isso ele é um pouco otimista,
   e só um conjunto que não decidiu nada mede de verdade;
-- **reservado** (`intents_blind_2.jsonl` e `intents_blind_3.jsonl`): escrito por quem não tinha lido as regras, nunca
-  usado para escrever uma. É ele que estima o que acontece com uma frase nova. Quando
-  alguém ler os erros dele, ele também vira desenvolvimento e é preciso escrever outro.
-  Dois motivos para o número dele ainda ser otimista: quem o escreveu conhecia os conjuntos
-  antigos e parafraseou várias frases deles, e foi a mesma pessoa que depois mexeu nas
-  regras. `unseen` desconta o primeiro; só um conjunto escrito por outra pessoa desconta o
-  segundo.
+- **reservado** (`intents_blind_2.jsonl` e `intents_blind_3.jsonl`): escrito por quem não tinha lido
+  as regras, nunca usado para escrever uma. É ele que estima o que acontece com uma frase nova.
+  Quando alguém ler os erros dele, ele também vira desenvolvimento e é preciso escrever outro.
+  O número do `blind_2` ainda é otimista: o autor conhecia os conjuntos antigos, parafraseou várias
+  frases deles e depois mexeu nas regras. `unseen` desconta as paráfrases. O `blind_3` veio de dois
+  autores de IA que nunca viram este repositório, então o que falta nele é gente de verdade.
 
 Sem `--llm` o script não faz nenhuma chamada externa, então roda no CI.
 """
@@ -134,9 +131,8 @@ SUITES: tuple[Suite, ...] = (
     Suite("pool_val.jsonl", "en", "validation", floor=70, wrong_ceiling=5),
     Suite("intents_blind_2.jsonl", "pt-BR", "holdout", floor=65),
     Suite("intents_blind_2.jsonl", "en", "holdout", floor=66),
-    # 220 frases de dois escritores que nunca viram este repositório, com um segundo leitor que deu os
-    # mesmos rótulos. A primeira medição, uma só, foi 94/110 (85,5%) em português e 86/110 (78,2%) em
-    # inglês, com 3 e 4 rótulos errados e nenhuma ação errada. As regras de antes acertavam 68 e 63.
+    # As regras antigas (adf6a94) acertavam 68 e 63 de 110. Refeitas a partir de `pool_dev`, sem ninguém
+    # abrir este conjunto, acertaram 94 e 86, com 3 e 4 rótulos errados e nenhuma ação errada.
     Suite("intents_blind_3.jsonl", "pt-BR", "holdout", floor=80, wrong_ceiling=4),
     Suite("intents_blind_3.jsonl", "en", "holdout", floor=74, wrong_ceiling=5),
 )

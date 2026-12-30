@@ -35,10 +35,10 @@ _PROOF_LINK = re.compile(r"\[`(test_\w+)`\]\((tests/\w+\.py)\)")
 _SHARE = re.compile(r"(\d+(?:[.,]\d+)?)\s?%")
 _COUNT = re.compile(r"(?<![\d.,/])(\d+)(?: of | de |/)(\d+)(?![\d.,/]*\d)")
 
-# A primeira medição do `intents_blind_3`, em português e em inglês, com as frases inéditas ao lado. Está no
-# relatório do commit 48024d7. As regras mudaram depois, e só este número foi medido às cegas: ele não
-# acompanha o relatório de hoje, e os documentos continuam a citá-lo.
-FIRST_BLIND = {(94, 110), (86, 110), (53, 66), (48, 68)}
+# As medições anteriores do `intents_blind_3`, em português e em inglês. As regras do commit adf6a94, antes de
+# serem refeitas, acertam 68 e 63 dele. As do 48024d7 acertam 94 e 86, com as frases inéditas ao lado. Não
+# acompanham o relatório de hoje, e os documentos citam as duas: dizer que ele foi medido uma vez só era falso.
+EARLIER_BLIND = {(68, 110), (63, 110), (94, 110), (86, 110), (53, 66), (48, 68)}
 
 # Nomes em maiúsculas que não são configuração nossa nem estão em `src`.
 _FRONT_SETTINGS = {"BACKEND_URL", "NEXT_PUBLIC_"}
@@ -219,7 +219,7 @@ class Measured:
         return sum(cell["wrong_writes"] for cell in cells), sum(cell["total"] for cell in cells)
 
     def counts(self) -> set[tuple[int, int]]:
-        found = {self.wrong_writes_before()} | FIRST_BLIND
+        found = {self.wrong_writes_before()} | EARLIER_BLIND
         for report in (self.now, self.before):
             found |= {(cell["passed"], cell["total"]) for cell in self.cells(report)}
         for suite in self.suites:
@@ -264,8 +264,8 @@ def test_the_first_page_states_the_measured_results(path: Path, measured: Measur
             assert cell["wrong_writes"] == 0
     (calls,) = {mode["model_calls"] for mode in hostile}
     assert f" {calls} {times}" in text
-    # O número de hoje pode subir. O que foi medido às cegas fica escrito ao lado dele.
-    assert f"86 {of} 110" in text
+    # O número de hoje pode subir. Os anteriores do mesmo conjunto ficam escritos ao lado dele.
+    assert f"63 {of} 110" in text and f"86 {of} 110" in text
 
     portuguese_before, english_before, *_ = measured.cells(measured.before)
     for cell in (portuguese_before, english_before):

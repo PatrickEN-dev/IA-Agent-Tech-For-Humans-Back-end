@@ -54,5 +54,6 @@ conversas nasceu daí: ela lê o banco depois de cada caso. O motor antigo, medi
 
 ## Uso de IA no desenvolvimento
 
-O código foi escrito com assistência de IA. O que está nesta documentação foi conferido no código e, onde dá, é
-conferido de novo a cada mudança por [`tests/test_docs.py`](../tests/test_docs.py).
+O código e as frases de teste foram escritos com assistência de IA. O que está nesta documentação foi
+conferido no código e, onde dá, é conferido de novo a cada mudança por
+[`tests/test_docs.py`](../tests/test_docs.py).

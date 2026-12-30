@@ -28,19 +28,18 @@ não concorda com uma recusa pode pedir que uma pessoa olhe.
 
 ## Quanto ele entende
 
-O teste mais honesto usa 110 frases em cada língua, de dois autores que nunca viram este projeto. A tabela conta
-as que ele entendeu sem usar inteligência artificial:
+O teste mais honesto usa 110 frases em cada língua, escritas por duas IAs que nunca viram este projeto. Nenhuma frase
+veio de um cliente de verdade. A tabela conta as que o assistente entendeu sem usar inteligência artificial:
 
 | Frases | Português | Inglês |
 |---|---|---|
-| De quem nunca viu o projeto | 94 de 110 (85,5%) | 87 de 110 (79,1%) |
+| De autores que nunca viram o projeto | 94 de 110 (85,5%) | 87 de 110 (79,1%) |
 | Dessas, as que não se parecem com nenhuma já conhecida | 53 de 66 (80,3%) | 49 de 68 (72,1%) |
 | De um teste menor, de um autor que depois trabalhou nas regras | 49 de 60 (81,7%) | 48 de 60 (80,0%) |
 | Dessas, as que não se parecem com nenhuma já conhecida | 27 de 34 (79,4%) | 27 de 37 (73,0%) |
 
-Na primeira medição, a única feita às cegas, o inglês da primeira linha era 86 de 110 (78,2%). Quando não entende,
-o assistente mostra um menu em vez de adivinhar, e às vezes erra o assunto. Mesmo assim, não muda o limite sem a
-confirmação do cliente.
+Com as regras antigas, a primeira linha era 68 e 63 de 110. Quando não entende, o assistente mostra um menu em vez
+de adivinhar, e às vezes erra o assunto. Mesmo assim, não muda o limite sem a confirmação do cliente.
 
 ## Perguntas para a entrevista
 

@@ -229,18 +229,25 @@ do commit `6f40cc3`.
 | `pool_val.jsonl` | Ninguém leu as frases, só os totais | As duas | 71,6% (229 de 320) | 74 | 17 |
 | `intents_blind_2.jsonl` | Escrito antes de o autor ler as regras | Português | 81,7% (49 de 60) | 10 | 1 |
 | `intents_blind_2.jsonl` | Escrito antes de o autor ler as regras | Inglês | 80,0% (48 de 60) | 10 | 2 |
-| `intents_blind_3.jsonl` | Escrito por quem nunca viu este repositório | Português | 85,5% (94 de 110) | 13 | 3 |
-| `intents_blind_3.jsonl` | Escrito por quem nunca viu este repositório | Inglês | 79,1% (87 de 110) | 19 | 4 |
+| `intents_blind_3.jsonl` | Escrito por IA que nunca viu este repositório | Português | 85,5% (94 de 110) | 13 | 3 |
+| `intents_blind_3.jsonl` | Escrito por IA que nunca viu este repositório | Inglês | 79,1% (87 de 110) | 19 | 4 |
 
 Como ler:
 
 - Os três primeiros só mostram que nada piorou. A distância entre `pool_dev` e `pool_val`, duas metades do
   mesmo conjunto, é o quanto as regras decoraram.
-- `intents_blind_3` é a estimativa mais honesta daqui: são frases de dois autores que nunca viram este repositório,
-  e um segundo leitor deu os mesmos rótulos. A primeira medição, a única às cegas, deu 85,5% (94 de 110) em
-  português e 78,2% (86 de 110) em inglês. Uma mudança posterior nas regras levou o inglês a 87, então esse número
-  não é mais cego. Sem as frases parecidas com as de desenvolvimento, eram 80,3% (53 de 66) e 70,6% (48 de 68) na
-  primeira medição, e hoje são 80,3% (53 de 66) e 72,1% (49 de 68).
+- `intents_blind_3` é a estimativa mais honesta daqui. Dois autores de IA que nunca viram este repositório
+  escreveram as frases, e um terceiro deu os mesmos rótulos. Nenhuma veio de um cliente de verdade. O conjunto foi
+  medido três vezes, sem ninguém escrever regra a partir dele:
+
+  | Regras | Português | Inglês |
+  |---|---|---|
+  | Antes de serem refeitas (commit `adf6a94`) | 61,8% (68 de 110) | 57,3% (63 de 110) |
+  | Refeitas a partir de `pool_dev` (commit `48024d7`) | 85,5% (94 de 110) | 78,2% (86 de 110) |
+  | De hoje | 85,5% (94 de 110) | 79,1% (87 de 110) |
+
+  Sem as frases parecidas com as de desenvolvimento, a segunda medição dá 80,3% (53 de 66) e 70,6% (48 de 68), e a
+  de hoje, 80,3% (53 de 66) e 72,1% (49 de 68).
 - `pool_val` é um pouco otimista: os totais dela decidiram quais mudanças ficaram. Sem as frases parecidas com as
   de desenvolvimento, acerta 63,2% (72 de 114) em português e 72,8% (99 de 136) em inglês. Das 17 erradas, 1 é uma
   ação sobre o limite, e nesse caso quem segura é o cartão de confirmação.
