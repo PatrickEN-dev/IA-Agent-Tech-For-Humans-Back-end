@@ -130,6 +130,14 @@ class Flow(ABC):
         cancela."""
         return None
 
+    def reads(self, turn: Turn) -> str | None:
+        """Uma intenção deste fluxo que as regras gerais não leem, porque depende da conversa.
+
+        "Por quê?" e "o que mudaria isso?" só têm assunto depois de uma decisão, e quem acabou de
+        contá-la sabe do que se trata. Vale mais que as regras: só responda ao que é inequívoco.
+        """
+        return None
+
     def cancel(self, session: Session) -> Reply:
         return Reply.done(
             t("menu.cancelled", flow=t(f"flow_label.{self.name}"), menu=t("menu.list"))
@@ -139,3 +147,13 @@ class Flow(ABC):
         """Conta o resultado de uma ação que o cliente confirmou."""
         text = f"{describe_decision(result.decision)}\n\n{t('menu.anything_else')}"
         return Reply.done(text, decision=result.decision)
+
+
+class OneTurnFlow(Flow):
+    """Responde no mesmo turno e nunca espera: não tem estado para tratar nem pergunta a repetir."""
+
+    async def handle(self, turn: Turn) -> Reply:
+        raise RuntimeError(f"O fluxo {self.name} não tem estados")
+
+    def prompt(self, session: Session) -> Reply:
+        raise RuntimeError(f"O fluxo {self.name} não tem estados")

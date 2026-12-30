@@ -27,12 +27,17 @@
     "exchange_rate": "see the exchange rate",
     "interview": "update your financial profile",
     "fallback": "go ahead with this",
-    "my_data": "delete your data"
+    "my_data": "delete your data",
+    "decrease_limit": "lower your limit",
+    "request_review": "ask for a person to review it",
+    "withdraw_request": "cancel the request under review",
+    "human_handoff": "talk to a person"
   },
   "flow_label": {
     "increase": "the limit increase request",
     "interview": "the interview",
-    "exchange": "the exchange rate lookup"
+    "exchange": "the exchange rate lookup",
+    "decrease": "the limit reduction"
   },
   "auth": {
     "ask_cpf": "To get started, please send me your CPF (11 digits).",
@@ -127,7 +132,28 @@
     "pending_review": "Your request for {requested} needs a person to look at it, because it is above what I can approve on my own. It is now in the credit team's queue under protocol {protocol}. Your limit stays at {limit} until they answer.",
     "pending_review_declared": "{requested} fits within your ceiling, but it depends on what you declared in the interview, so a person will check it. The request is now in the credit team's queue under protocol {protocol}. Your limit stays at {limit} until they answer.",
     "review_already_open": "You already have a request for {requested} under review since {date}, protocol {protocol}. Once a person answers it, we can open another one if you like.",
-    "denied_with_offer": "I can't approve {requested} right now. With your current score, the ceiling is {ceiling} and your limit is {limit}. I can approve up to {offer} right away if you ask for it."
+    "denied_with_offer": "I can't approve {requested} right now. With your current score, the ceiling is {ceiling} and your limit is {limit}. I can approve up to {offer} right away if you ask for it.",
+    "hint_room": "I can approve up to {offer} right away today. Would you like to request an increase?",
+    "hint_review": "Your request for {requested} is under review, protocol {protocol}. Can I help with anything else?",
+    "ask_value_up_to": "Your limit is {limit}, and I can approve up to {offer} right away today. What would you like your new limit to be?",
+    "ask_lower": "Your limit is {limit} today. What would you like to lower it to?",
+    "ask_lower_value": "What would you like to lower your limit to? E.g. 3000 or 3 thousand.",
+    "too_small": "I read that as {amount}. If that is right, write it with \"reais\". If you meant thousands, write the full amount, like 5000 or 5 thousand.",
+    "which_amount": "You mentioned {first} and {second}. Which amount should I use?",
+    "only_yours": "I can only change the limit on your own account. The other person needs to ask from theirs.",
+    "will_approve": "The amount fits within your score ceiling, so it takes effect as soon as you confirm.",
+    "will_review": "The amount is above the {ceiling} I can approve on my own, so a person will review it. Your limit only changes if they approve.",
+    "will_review_declared": "The amount fits within your ceiling, but it depends on what you declared in the interview, so a person will check it. Your limit only changes if they approve.",
+    "offer_amount": "Would you like me to raise your limit to {amount}?",
+    "also_interview": "I can also update your financial profile and reassess your score, which may go up or down.",
+    "also_review": "If you disagree, a person can look at this decision again: just ask for a human review.",
+    "no_room": "Your limit of {limit} is already the highest I can approve right away.",
+    "covered_next": "If you want a higher amount, or a lower limit, just tell me.",
+    "nothing_to_lower": "Your limit is {limit}, which is not higher than {requested}. What would you like to lower it to?",
+    "lower_note": "If you want to raise it again later, that request will be assessed at that time.",
+    "lower_closes_review": "Your request for {requested}, which is under review, will be closed.",
+    "lowered": "Done! Your limit went from {before} to {after}.",
+    "nothing_to_undo": "I couldn't find an increase to undo. Your limit is {limit} today. What would you like to lower it to?"
   },
   "interview": {
     "intro": "Great! I'll help you update your financial profile. With this information, we can look at better credit options for you.",
@@ -267,7 +293,10 @@
       "confirm": "accept the offer",
       "reject": "decline the offer",
       "off_topic": "not about banking",
-      "other": "no clear intent: the model abstained"
+      "other": "no clear intent: the model abstained",
+      "request_review": "ask for a human review",
+      "withdraw_request": "cancel a request under review",
+      "support_status": "check on a support case"
     },
     "guard": "Guard checks the opening line",
     "guard_passed": "Courtesy only: no number, decision, link or request for data",
@@ -294,7 +323,10 @@
     "identity_ok": "CPF and date of birth match",
     "identity_private_copy": "CPF and date of birth match, and this conversation works on its own private copy",
     "identity_refused": "CPF and date of birth don't match",
-    "identity_locked": "CPF locked: the date was not even compared"
+    "identity_locked": "CPF locked: the date was not even compared",
+    "intent_context": "Intent read from what was just said",
+    "policy_preview": "Policy preview, nothing is saved",
+    "decision_record": "Decision record"
   },
   "guard": {
     "rule": {
@@ -485,7 +517,8 @@
     "summary": {
       "limit_increase": "Raise your limit from {current} to {proposed}.",
       "limit_decrease": "Lower your limit from {current} to {proposed}.",
-      "profile_update": "Update your financial profile with the answers you gave me."
+      "profile_update": "Update your financial profile with the answers you gave me.",
+      "limit_increase_review": "Ask the credit team to raise your limit from {current} to {proposed}."
     },
     "result": {
       "approved": "Done! Your limit went from {before} to {after}.",
@@ -514,5 +547,61 @@
     "how_to_erase": "To delete everything, say \"delete my data\".",
     "confirm_erase": "This deletes your account, limit requests and interviews, and ends this conversation. It can't be undone. Shall I delete everything? Please answer yes or no.",
     "erased": "Done. I deleted your account and everything in it. Thanks for stopping by! To start again, just send a message."
+  },
+  "decision": {
+    "headline": {
+      "limit_increase": "Request to raise your limit to {requested}, from {date} (protocol {protocol}): {outcome}.",
+      "limit_decrease": "On {date}, your limit went from {before} to {after} (protocol {protocol}).",
+      "interview": "Interview from {date} (protocol {protocol}): your score was {score_before} and is now {score_after}."
+    },
+    "what_changes": "What would change the answer:",
+    "analyst_reason": "What the person who reviewed it wrote: \"{reason}\"",
+    "none": "There is no decision on record about that. Your limit is {limit}, and the ceiling for your score of {score} is {ceiling}.",
+    "waiting": "Your request for {requested} has been under review since {date}, protocol {protocol}. A person on the credit team hasn't answered yet, and your limit stays at {limit}.",
+    "no_request": "You haven't requested an increase yet.",
+    "nothing_to_withdraw": "You have no open request to cancel.",
+    "offer_withdraw": "Do you really want to cancel the request for {requested}?",
+    "withdrawn": "Done, I cancelled the request for {requested} (protocol {protocol}). Your limit stays at {limit}.",
+    "offer_review": "Would you like a person on the credit team to review this decision?",
+    "review_opened": "Done. A person on the credit team will review the request for {requested}, under protocol {protocol}. Your limit stays at {limit} until they answer.",
+    "nothing_to_review": "You have no denied request that a person could review.",
+    "closed": "closed"
+  },
+  "support": {
+    "urgent": "I'm sorry this happened. Let's deal with it first. Do this now:\n- Block the card in your bank's app.\n- Call your bank's official number and dispute anything you don't recognise.\n- Don't give your password or any code to anyone, even if they say they are from the bank.",
+    "urgent_case": "I opened an urgent case in your name, under protocol {protocol}.",
+    "urgent_case_again": "Your urgent case is already on record, under protocol {protocol}.",
+    "proposal_closed": "I also cancelled the proposal that was open. Nothing changed in your limit.",
+    "demo_urgent": "Please note: Banco Ágil is a demo, and no card is blocked from here. If this really happened, contact your bank now.",
+    "identify": "To open a case in your name, I need to confirm who you are.",
+    "handoff_sign_in": "Of course, I can record your request to talk to a person.",
+    "handoff": "I recorded your request to talk to a person, under protocol {protocol}. Whoever picks it up will get this summary:\n{summary}",
+    "handoff_again": "Your request to talk to a person has been on record since {date}, under protocol {protocol}.",
+    "summary_standing": "- Limit of {limit} and a score of {score}",
+    "summary_decision": "- Latest decision: protocol {protocol}, {outcome}",
+    "demo_handoff": "As this is a demo, there is no agent on duty to answer right now.",
+    "offer_human": "Would you like me to record a request for you to talk to a person?",
+    "score": "Your score is {score}, on a scale from 0 to 1000. It gives you a limit ceiling of {ceiling}.",
+    "score_made_of": "Your history with the bank makes up {history}% of the score. The financial interview makes up {interview}%: income compared with expenses, type of work, dependents and outstanding debt.",
+    "score_factors": "Where your points come from:",
+    "score_factor": "- {label}: {points} out of {max_points}",
+    "score_moves": "Checking your limit or requesting an increase doesn't change your score. Only an interview does, and it can go up or down.",
+    "not_served": "I don't handle {service} here. I can help with your credit limit, score, financial profile and exchange rates.",
+    "service": {
+      "pix": "Pix",
+      "credentials": "passwords, addresses or contact details",
+      "invoice": "card bills",
+      "bill": "bills and payments",
+      "statement": "account statements",
+      "loan": "loans or financing",
+      "insurance": "insurance",
+      "investment": "savings or investments",
+      "card": "cards",
+      "branch": "branches",
+      "transfer": "transfers, withdrawals or deposits",
+      "account": "opening or closing accounts",
+      "other": "that service"
+    },
+    "no_case": "You have no support case on record."
   }
 }

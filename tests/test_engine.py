@@ -325,9 +325,10 @@ async def send(client: AsyncClient, session_id: str, message: str, key: str) -> 
 
 async def test_a_resend_gets_the_same_answer(client: ChatClient) -> None:
     session_id = await authenticate(client)
-    first = await send(client, session_id, "quero aumentar para 12 mil", "chave-0001")
-    again = await send(client, session_id, "quero aumentar para 12 mil", "chave-0001")
-    assert again == first
+    await say(client, session_id, "quero aumentar para 12 mil")
+    first = await send(client, session_id, "sim", "chave-0001")
+    again = await send(client, session_id, "sim", "chave-0001")
+    assert again == first and first["decision"]["outcome"] == "approved"
     assert await count_decisions(customer_cpf(client, session_id)) == 1
     # O id da mensagem do cliente no snapshot é o que ele mandou.
     assert live(client, session_id).messages[-2].id == "chave-0001"

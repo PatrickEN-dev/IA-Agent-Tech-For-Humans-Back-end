@@ -78,6 +78,7 @@ EXPECTED_ANSWER: dict[State, Expects] = {
     State.SIGNUP_BIRTHDATE: "date",
     State.SIGNUP_CPF: "cpf",
     State.SIGNUP_CEP: "cep",
+    State.CREDIT_FLOW: "amount",
     State.CREDIT_INCREASE_FLOW: "amount",
     State.INTERVIEW_INCOME: "amount",
     State.INTERVIEW_EMPLOYMENT: "employment",

@@ -1,23 +1,19 @@
 """Os fluxos que ainda não têm módulo próprio em `src/conversation/flows`.
 
-Crédito e entrevista seguem aqui até serem movidos. O motor da conversa os alcança por
-`src/conversation/legacy.py`; sessão, idioma, comandos e troca de assunto já não são assunto deste
-arquivo.
+Só a entrevista segue aqui até ser movida. O motor da conversa a alcança por
+`src/conversation/legacy.py`.
 """
 
-from src.agents.credito import CreditAgent
 from src.agents.entrevista import InterviewAgent
 from src.conversation.flow import Reply
 from src.conversation.session import Offer, Session, State
 from src.i18n import plural, t
 from src.models.money import round_money
-from src.models.schemas import CreditLimitResponse, InterviewRequest, LimitIncreaseRequest
+from src.models.schemas import InterviewRequest
 from src.services.llm_service import BANKING_INTENTS, LLMService
 from src.utils.formatting import format_brl
 from src.utils.profile_extractor import extract_profile
 from src.utils.text_normalizer import parse_boolean_response
-
-MIN_AUTO_LIMIT_VALUE = 100.0
 
 # Ordem em que a entrevista pergunta o que ainda falta. Dirigir o fluxo por campo (e não
 # por estado fixo) é o que permite pular perguntas já respondidas na frase de abertura.
@@ -31,7 +27,6 @@ INTERVIEW_QUESTIONS: list[tuple[str, State, str]] = [
 
 # O que repetir quando o cliente manda uma mensagem vazia no meio de uma etapa.
 STATE_PROMPTS: dict[State, str] = {
-    State.CREDIT_INCREASE_FLOW: "credit.ask_value",
     State.INTERVIEW_CONFIRM: "interview.confirm_short",
     **{state: question for _, state, question in INTERVIEW_QUESTIONS},
 }
@@ -46,111 +41,23 @@ def intent_label(intent: str | None) -> str:
 
 
 class Orchestrator:
-    """Os dois fluxos ainda não movidos. Cada método público atende uma mensagem de um deles."""
+    """O fluxo ainda não movido."""
 
     def __init__(
         self,
         *,
-        credit_agent: CreditAgent | None = None,
         interview_agent: InterviewAgent | None = None,
         llm_service: LLMService | None = None,
     ):
         self._llm_service = llm_service or LLMService()
         self._parser = self._llm_service.parser
 
-        self._credit_agent = credit_agent or CreditAgent()
         self._interview_agent = interview_agent or InterviewAgent()
 
     # ---------------------------------------------------------------- entradas do adaptador
 
-    async def start_credit(self, session: Session, intent: str, message: str) -> Reply:
-        if intent == "credit_limit":
-            return await self._show_limit(session)
-        return await self._start_increase(session, message)
-
-    def states_a_limit(self, message: str) -> bool:
-        value, _ = self._parser.parse_limit_value(message)
-        return value is not None and value >= MIN_AUTO_LIMIT_VALUE
-
     async def start_interview(self, session: Session, intent: str, message: str) -> Reply:
         return self._start_interview(session, message)
-
-    # ---------------------------------------------------------------- credit
-
-    @staticmethod
-    def _next_step(result: CreditLimitResponse) -> tuple[str, str | None]:
-        """O que dizer depois do limite e o que um "sim" abre, decididos juntos.
-
-        Os dois saíam de lugares diferentes: a frase oferecia a entrevista e o "sim" abria o
-        pedido de aumento. E só se oferece o que pode ajudar: quem já está no topo da tabela só
-        tem a perder com uma entrevista.
-        """
-        if result.standing == "below_ceiling":
-            return t("credit.hint_increase"), "request_increase"
-        above = result.standing == "above_ceiling"
-        if result.interview_can_help:
-            key = "hint_above_interview" if above else "hint_interview"
-            return t(f"credit.{key}"), "interview"
-        return t("credit.hint_above" if above else "credit.hint_top"), None
-
-    async def _show_limit(
-        self, session: Session
-    ) -> Reply:
-        result = await self._credit_agent.get_limit(session.cpf)
-
-        hint, target = self._next_step(result)
-        # Rótulos curtos no catálogo de propósito: o front monta a tabela de "Rótulo: valor"
-        # só até três palavras, para não transformar frases inteiras em linha de tabela.
-        response_message = t(
-            "credit.limit",
-            limit=format_brl(result.current_limit),
-            score=result.score,
-            ceiling=format_brl(result.max_limit_for_score),
-            hint=hint,
-        )
-
-        session.state = State.AUTHENTICATED
-        return Reply(response_message, offer=Offer(target) if target else None)
-
-    async def _start_increase(
-        self, session: Session, message: str
-    ) -> Reply:
-        # "quero aumentar meu limite para 10 mil" -> ja processa, sem perguntar o valor de novo
-        value, _ = self._parser.parse_limit_value(message)
-        if value is not None and value >= MIN_AUTO_LIMIT_VALUE:
-            return await self._process_increase(session, value)
-
-        session.state = State.CREDIT_INCREASE_FLOW
-        return self._build_response(
-            session,
-            t("credit.ask_value_intro"),
-        )
-
-    async def _process_increase(
-        self, session: Session, value: float
-    ) -> Reply:
-        # O parser devolve float; a política só aceita centavos inteiros.
-        request = LimitIncreaseRequest(new_limit=round_money(value))
-        result = await self._credit_agent.request_increase(session.cpf, request)
-
-        offer = Offer("interview") if result.offer_interview else None
-        after = result.interview_message if offer else t("menu.anything_else")
-        session.state = State.AUTHENTICATED
-        return Reply(f"{result.message}\n\n{after}", offer=offer)
-
-    async def handle_credit(
-        self, session: Session, message: str
-    ) -> Reply:
-        if session.state != State.CREDIT_INCREASE_FLOW:
-            session.state = State.AUTHENTICATED
-            return Reply(t("menu.inline"))
-
-        value, help_message = self._parser.parse_limit_value(message)
-
-        if value is None:
-            return Reply.unclear(help_message)
-
-        return await self._process_increase(session, value)
 
     # ---------------------------------------------------------------- interview
 

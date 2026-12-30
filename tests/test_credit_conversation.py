@@ -21,6 +21,7 @@ ENGLISH = {
     "meu limite": "my limit",
     "atualizar perfil": "update my profile",
     "sim": "yes",
+    "não": "no",
 }
 
 
@@ -81,7 +82,10 @@ async def test_yes_opens_what_the_message_offered(client, locale) -> None:
 async def test_request_for_review_gives_a_protocol_and_does_not_pile_up(client, locale) -> None:
     customer = await make_client()
     chat = await signed_in(client, customer, locale)
-    first = await chat.say("quero aumentar meu limite para 20000")
+    asked = await chat.say("quero aumentar meu limite para 20000")
+    assert asked["proposed_action"]["expected_outcome"] == "pending_review"
+    assert await ReviewService().list_cases(customer.cpf) == []
+    first = await chat.say("sim")
     protocol = re.search(r"BA-\d{4}-\w{6}", first["message"])
     assert protocol, first["message"]
     # Nenhuma promessa de prazo que ninguém cumpre.
@@ -100,7 +104,10 @@ async def test_denial_says_what_would_be_approved(client, locale, offer) -> None
     chat = await signed_in(client, customer, locale)
     denied = await chat.say("quero aumentar meu limite para 20000")
     assert offer in denied["message"]
-    await chat.say("quero aumentar meu limite para 1000")
+    # O "sim" abre a proposta do valor que a frase ofereceu, e só o segundo grava.
+    assert (await chat.say("sim"))["proposed_action"]["proposed"] == 1000.0
+    assert (await reload(customer)).limite_atual == 500
+    await chat.say("sim")
     assert (await reload(customer)).limite_atual == 1000
 
 
@@ -150,6 +157,7 @@ async def test_increase_held_for_checking_says_the_real_reason(
     assert done["message"].count("660") == 1
     held = await chat.say("quero aumentar meu limite para 8000")
     assert answered in held["message"]
+    held = await chat.say("sim")
     assert re.search(r"BA-\d{4}-\w{6}", held["message"])
 
 
@@ -180,7 +188,8 @@ async def test_chat_explains_what_stopped_the_request(client, locale, monkeypatc
 
     with monkeypatch.context() as patch, use_locale(locale):
         patch.setattr(DecisionService, "apply_increase", busy)
-        answer = await chat.say("quero aumentar meu limite para 9000")
+        await chat.say("quero aumentar meu limite para 9000")
+        answer = await chat.say("sim")
         assert answer["message"] == ConcurrentUpdate().message
 
         await ClientRepository().delete_visitor(customer.cpf)

@@ -1,0 +1,67 @@
+"""O que dá para oferecer depois de uma resposta de crédito.
+
+Cada oferta leva junto o que o "sim" vai abrir. A frase e o destino nascem na mesma função, porque
+quando saíam de lugares diferentes a mensagem oferecia uma coisa e o "sim" começava outra.
+"""
+
+from src.conversation.session import Offer
+from src.i18n import t
+from src.models.domain import Decision
+from src.policy.credit_policy import CREDIT_POLICY
+from src.services.decision_service import CreditStanding
+from src.utils import clock
+from src.utils.formatting import format_brl, format_date
+
+
+def counter_offer(standing: CreditStanding) -> Offer | None:
+    """O maior valor que passaria agora. O "sim" abre a proposta exatamente dele."""
+    if standing.best_offer is None:
+        return None
+    question = t("credit.offer_amount", amount=format_brl(standing.best_offer))
+    return Offer("request_increase", question=question, params={"amount": standing.best_offer})
+
+
+def interview_offer(standing: CreditStanding) -> Offer | None:
+    """A entrevista, só para quem ela pode ajudar hoje."""
+    if not standing.interview_can_help:
+        return None
+    return Offer("interview", question=t("credit.offer_interview"))
+
+
+def review_offer(decision: Decision, standing: CreditStanding) -> Offer | None:
+    """A revisão de uma pessoa, quando ela teria alçada para mudar a resposta.
+
+    Quem pede a revisão por conta própria sempre consegue. O que não fazemos é sugerir uma espera
+    que só pode terminar em outro "não".
+    """
+    client = standing.client
+    if (
+        not decision.can_request_review
+        or standing.open_review is not None
+        or not client.limite_atual
+        < decision.requested
+        <= CREDIT_POLICY.analyst_authority(client.score)
+    ):
+        return None
+    return Offer(
+        "request_review",
+        question=t("decision.offer_review"),
+        params={"protocol": decision.protocol},
+    )
+
+
+def withdraw_offer(waiting: Decision) -> Offer:
+    """Desistir de um pedido em análise. Encerra o caso, então pergunta antes."""
+    question = t("decision.offer_withdraw", requested=format_brl(waiting.requested))
+    return Offer("withdraw_request", question=question, params={"protocol": waiting.protocol})
+
+
+def describe_waiting(waiting: Decision) -> str:
+    """O andamento de um pedido que uma pessoa ainda não respondeu. Sem prazo: não existe um."""
+    return t(
+        "decision.waiting",
+        requested=format_brl(waiting.requested),
+        date=format_date(clock.to_br_date(waiting.created_at)),
+        protocol=waiting.protocol,
+        limit=format_brl(waiting.limit_after),
+    )

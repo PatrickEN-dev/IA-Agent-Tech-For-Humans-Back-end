@@ -191,3 +191,28 @@ class LimitRequestModel(Base):
             postgresql_where=text("status_pedido = 'pending_review'"),
         ),
     )
+
+
+class SupportCaseModel(Base):
+    """Um pedido para falar com uma pessoa, ou um relato de roubo ou fraude.
+
+    Fica fora de `limit_requests` porque não decide crédito: não tem valor, regra nem resultado.
+    """
+
+    __tablename__ = "support_cases"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    protocol: Mapped[str] = mapped_column(String(20), nullable=False)
+    cpf_cliente: Mapped[str] = mapped_column(
+        String(11), ForeignKey("clients.cpf", ondelete="CASCADE"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    # A decisão de crédito mais recente, para quem atender já saber do que se trata.
+    related_protocol: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("protocol", name="uq_support_cases_protocol"),
+        # Quem repete o pedido recebe o mesmo protocolo, e não uma fila de casos iguais.
+        UniqueConstraint("cpf_cliente", "kind", name="uq_support_cases_kind"),
+    )

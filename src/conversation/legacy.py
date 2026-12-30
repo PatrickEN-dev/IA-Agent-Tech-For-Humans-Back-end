@@ -20,7 +20,6 @@ class LegacyFlow(Flow):
     states: frozenset[State]
     on_message: Callable[[Session, str], Awaitable[Reply]]
     on_start: Callable[[Session, str, str], Awaitable[Reply]] | None = None
-    on_accepts: Callable[[str], bool] = lambda text: False
     agent: AgentType = AgentType.TRIAGE
     intents: frozenset[str] = frozenset()
     action_types: frozenset[ActionType] = frozenset()
@@ -36,9 +35,6 @@ class LegacyFlow(Flow):
     def prompt(self, session: Session) -> Reply:
         return Reply(t(STATE_PROMPTS[session.state]))
 
-    def accepts(self, turn: Turn) -> bool:
-        return self.on_accepts(turn.text)
-
     @staticmethod
     async def _run(session: Session, work: Awaitable[Reply]) -> Reply:
         """O código antigo escreve o estado direto na sessão; o motor espera o estado na `Reply`."""
@@ -49,19 +45,6 @@ class LegacyFlow(Flow):
             return reply
         session.state = before
         return replace(reply, state=reply.state or after)
-
-
-def credit_flow(old: Orchestrator) -> Flow:
-    return LegacyFlow(
-        name="increase",
-        agent=AgentType.CREDIT,
-        intents=frozenset({"credit_limit", "request_increase"}),
-        states=frozenset({State.CREDIT_FLOW, State.CREDIT_INCREASE_FLOW}),
-        on_start=old.start_credit,
-        on_message=old.handle_credit,
-        on_accepts=old.states_a_limit,
-        action_types=frozenset({"limit_increase", "limit_decrease"}),
-    )
 
 
 def interview_flow(old: Orchestrator) -> Flow:

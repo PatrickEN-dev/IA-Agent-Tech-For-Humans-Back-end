@@ -103,7 +103,7 @@ class TestPendingOffer:
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
         "message",
-        ["pode repetir?", "não entendi", "pode explicar?", "quero falar com uma pessoa"],
+        ["pode repetir?", "não entendi", "pode explicar?"],
     )
     async def test_asking_for_something_else_is_not_an_answer(
         self, client: AsyncClient, message: str

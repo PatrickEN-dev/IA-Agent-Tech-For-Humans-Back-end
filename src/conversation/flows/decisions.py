@@ -1,0 +1,315 @@
+"""As decisões já tomadas: por que foi assim, o que mudaria, em que pé está e quem pode rever.
+
+Tudo sai do registro gravado, nunca de memória da conversa: a mesma pergunta feita amanhã, em outra
+sessão ou no outro idioma, tem a mesma resposta.
+"""
+
+import re
+from collections.abc import Callable, Sequence
+
+from src.conversation.actions import ActionDesk
+from src.conversation.flow import OneTurnFlow, Reply, Turn
+from src.conversation.flows.credit_offers import (
+    counter_offer,
+    describe_waiting,
+    interview_offer,
+    review_offer,
+    withdraw_offer,
+)
+from src.conversation.session import AgentType, Offer
+from src.i18n import t
+from src.models.domain import Decision
+from src.nlu.rules import is_negated, is_question
+from src.nlu.text import clean
+from src.observability.trace import add_step
+from src.policy.credit_policy import CLOSED_BY_CUSTOMER
+from src.policy.explanation import describe_score_change, explain
+from src.services.decision_service import CreditStanding, DecisionService, find_protocol
+from src.services.review_service import MAX_REASON_LENGTH, ReviewService
+from src.utils import clock
+from src.utils.formatting import format_brl, format_date
+
+# Só o "por quê?", sem dizer do quê. O assunto é a última resposta.
+_JUST_WHY = re.compile(
+    r"(?:(?:e|mas|and|but|ok|ué|ue|entao|so) )*"
+    r"(?:(?:pode |voce pode |can you |could you )?(?:me )?(?:dizer|explicar|explica|tell me|explain)(?: me)? ?)?"
+    r"(?:(?:o )?por ?que|porque|pq|why|how come|qual (?:foi )?(?:o )?motivo|what is the reason)?"
+    r"(?: (?:nao|not|isso|that|disso|is that|so))?"
+)
+_WHAT_CHANGES = re.compile(
+    r"(?<!\w)(?:o que|oque|what|how)(?: \w+){0,3} (?:mudaria|mudar|muda|mudasse|falta|faltou|change"
+    r"|changes|missing|different)(?!\w)"
+    r"|(?<!\w)(?:o que|como|what|how)(?: \w+){0,5} (?:aprovad[oa]|aprovar|aprovem|aprovacao|approved"
+    r"|approve|approval|get a yes)(?!\w)"
+)
+_REVIEW = re.compile(
+    r"(?<!\w)(?:"
+    r"(?:revisao|reanalise|analise) (?:humana|de uma pessoa|por uma pessoa|da decisao)"
+    r"|(?:uma pessoa|alguem|um humano|um analista|humano)(?: \w+){0,2} (?:revis\w+|reanalis\w+|analis\w+|olh\w+|reve(?:r|ja)?)"
+    r"|(?:revis\w+|reve(?:r|ja)|reanalis\w+|contest\w+|recorrer)(?: \w+){0,3} (?:decisao|recusa|negativa|pedido|resultado)"
+    r"|quero (?:contestar|recorrer)"
+    r"|human (?:review|check)|(?:manual|second) review|second (?:look|opinion)"
+    r"|(?:a |an )?(?:person|human|someone|somebody|analyst)(?: \w+){0,2} (?:review|check|look)\w*"
+    r"|(?:review|appeal|dispute|contest|reconsider)(?: \w+){0,3} (?:decision|denial|refusal|request)"
+    r"|(?:want|like) to (?:appeal|dispute|contest)"
+    r")(?!\w)"
+)
+_WHY = re.compile(r"(?<!\w)(?:por ?que|pq|motivo|why|reason)(?!\w)")
+_PROGRESS = re.compile(r"(?<!\w)(?:status|andamento|situacao|resposta|novidade|news|update)(?!\w)")
+_WITHDRAW = re.compile(r"(?<!\w)(?:cancel\w*|desist\w*|retir\w+|withdraw\w*|drop|take back)(?!\w)")
+_SCORE = re.compile(r"(?<!\w)(?:scores?|pontuacao|entrevista|interview)(?!\w)")
+_DENIAL = re.compile(
+    r"(?<!\w)(?:neg(?:ad|ar|ou|at)\w*|recus\w*|reprov\w*|den(?:y|ied|ial)|reject\w*|refus\w*"
+    r"|declin\w*|turned down|nao aprov\w*|not approve\w*)(?!\w)"
+)
+_CHANGE = re.compile(
+    r"(?<!\w)(?:baix\w+|caiu|diminu\w+|reduz\w*|cort\w+|mud(?:ou|aram)|alter\w+|mexeu|aument(?:ou|aram|ado)"
+    r"|subi\w+|era|quem|drop\w*|lower\w*|cut|chang\w+|raised|increased|decreased|was|who|anymore)(?!\w)"
+)
+_AFTER_A_DECISION = frozenset(
+    {"request_increase", "decrease_limit", "interview", "explain_decision", "request_status",
+     "request_review", "withdraw_request"}
+)  # fmt: skip
+
+
+class DecisionFlow(OneTurnFlow):
+    name = "decision"
+    agent = AgentType.CREDIT
+    intents = frozenset(
+        {"explain_decision", "request_status", "request_review", "withdraw_request"}
+    )
+
+    def __init__(
+        self, decisions: DecisionService, reviews: ReviewService, actions: ActionDesk
+    ) -> None:
+        self._decisions = decisions
+        self._reviews = reviews
+        self._actions = actions
+
+    async def start(self, turn: Turn) -> Reply:
+        if turn.intent == "request_review":
+            return await self._request_review(turn)
+        if turn.intent == "withdraw_request":
+            return await self._withdraw(turn)
+        # "Por que meu pedido foi negado?" cita um pedido e quer o motivo, não o andamento.
+        if turn.intent == "request_status" and not _WHY.search(clean(turn.text)):
+            return await self._status(turn)
+        return await self._explain(turn)
+
+    def reads(self, turn: Turn) -> str | None:
+        said = clean(turn.text)
+        if _REVIEW.search(said) and not is_negated(turn.text):
+            return "request_status" if _PROGRESS.search(said) else "request_review"
+        session = turn.session
+        if turn.rules.intent not in (None, "reject"):
+            return None
+        if (find_protocol(turn.text) or "").startswith("BA"):
+            return "request_status" if _PROGRESS.search(said) else "explain_decision"
+        if session.action_in_focus or session.intent not in _AFTER_A_DECISION:
+            return None
+        if _WHAT_CHANGES.search(said) or (said and _JUST_WHY.fullmatch(said)):
+            return "explain_decision"
+        return None
+
+    # ----------------------------------------------------------------- explicar
+
+    async def _explain(self, turn: Turn) -> Reply:
+        cpf, said = turn.session.cpf, clean(turn.text)
+        standing = await self._decisions.standing(cpf)
+        if protocol := find_protocol(turn.text):
+            decision = await self._decisions.get_decision(cpf, protocol)
+        else:
+            decision = _asked_about(said, await self._decisions.list_decisions(cpf))
+        if decision is None:
+            return self._nothing_on_record(standing)
+
+        add_step("tool", t("trace.decision_record"), decision.protocol)
+        wants_changes = _WHAT_CHANGES.search(said) is not None
+        text = _describe(decision, only_changes=wants_changes)
+        return _closing(text, self._way_forward(decision, standing))
+
+    @staticmethod
+    def _nothing_on_record(standing: CreditStanding) -> Reply:
+        """Sem decisão gravada não há o que explicar. Dizemos isso e o que vale hoje."""
+        text = t(
+            "decision.none",
+            limit=format_brl(standing.client.limite_atual),
+            score=standing.client.score,
+            ceiling=format_brl(standing.ceiling),
+        )
+        return _closing(text, None)
+
+    @staticmethod
+    def _way_forward(decision: Decision, standing: CreditStanding) -> Offer | None:
+        """Quem pediu a explicação de uma recusa já viu a contraproposta: a revisão vem antes."""
+        if decision.kind != "limit_increase" or decision.outcome != "denied":
+            return None
+        return (
+            review_offer(decision, standing) or counter_offer(standing) or interview_offer(standing)
+        )
+
+    # ---------------------------------------------------------------- acompanhar
+
+    async def _status(self, turn: Turn) -> Reply:
+        session = turn.session
+        waiting = (await self._decisions.standing(session.cpf)).open_review
+        wants_out = _WITHDRAW.search(clean(turn.text)) is not None
+        proposal = self._actions.open_action(session)
+        if wants_out and proposal is not None:
+            self._actions.reject(session, proposal.id)
+            return Reply.done(t("action.rejected"))
+        if protocol := find_protocol(turn.text):
+            asked = await self._decisions.get_decision(session.cpf, protocol)
+            if not asked.is_open_review:
+                return _closing(_describe_last(asked), None)
+        if waiting is not None:
+            offer = withdraw_offer(waiting) if wants_out else None
+            return _closing(describe_waiting(waiting), offer)
+        if wants_out:
+            return _closing(t("decision.nothing_to_withdraw"), None)
+
+        decisions = await self._decisions.list_decisions(session.cpf)
+        last = next((item for item in decisions if item.kind == "limit_increase"), None)
+        return _closing(_describe_last(last) if last else t("decision.no_request"), None)
+
+    async def _withdraw(self, turn: Turn) -> Reply:
+        """Só chega aqui o "sim" à pergunta. Um palpite do modelo não encerra um pedido."""
+        if turn.offer is None or turn.control != "yes":
+            return await self._status(turn)
+        closed = await self._reviews.withdraw(turn.session.cpf, turn.offer.params["protocol"])
+        text = t(
+            "decision.withdrawn",
+            requested=format_brl(closed.requested),
+            protocol=closed.protocol,
+            limit=format_brl(closed.limit_after),
+        )
+        # Sem o cartão da decisão: ele mostraria "recusado" para quem desistiu por conta própria.
+        return _closing(text, None)
+
+    # -------------------------------------------------------------------- rever
+
+    async def _request_review(self, turn: Turn) -> Reply:
+        cpf = turn.session.cpf
+        standing = await self._decisions.standing(cpf)
+        if standing.open_review is not None:
+            return _closing(describe_waiting(standing.open_review), None)
+
+        reason = None
+        if turn.offer and turn.offer.intent == "request_review" and turn.control == "yes":
+            protocol = turn.offer.params["protocol"]
+        else:
+            # Quem pede com as próprias palavras já disse por quê. O analista lê a frase.
+            reason = turn.text[:MAX_REASON_LENGTH]
+            protocol = find_protocol(turn.text) or self._last_denied(
+                await self._decisions.list_decisions(cpf), standing
+            )
+            if protocol is not None and is_question(turn.text):
+                # "Uma pessoa pode rever?" pergunta se dá. Dá, e quem decide pedir é o cliente.
+                denied = await self._decisions.get_decision(cpf, protocol)
+                question = t("decision.offer_review")
+                offer = Offer("request_review", question, {"protocol": protocol})
+                return _closing(_headline(denied), offer)
+        if protocol is None:
+            question = t("support.offer_human")
+            return _closing(t("decision.nothing_to_review"), Offer("human_handoff", question))
+        opened = await self._reviews.request_review(cpf, protocol, reason)
+        text = t(
+            "decision.review_opened",
+            requested=format_brl(opened.requested),
+            protocol=opened.protocol,
+            limit=format_brl(standing.client.limite_atual),
+        )
+        return _closing(text, None, decision=opened)
+
+    @staticmethod
+    def _last_denied(decisions: Sequence[Decision], standing: CreditStanding) -> str | None:
+        limit = standing.client.limite_atual
+        return next(
+            (
+                item.protocol
+                for item in decisions
+                if item.can_request_review and item.requested > limit
+            ),
+            None,
+        )
+
+
+# ----------------------------------------------------------------------- escolher
+
+
+def _asked_about(said: str, decisions: Sequence[Decision]) -> Decision | None:
+    """De qual decisão a pergunta fala. A lista vem da mais nova para a mais antiga."""
+
+    def latest(matches: Callable[[Decision], bool]) -> Decision | None:
+        return next((item for item in decisions if matches(item)), None)
+
+    def about_limit(item: Decision) -> bool:
+        return item.kind != "interview"
+
+    if _SCORE.search(said):
+        return latest(lambda item: item.kind == "interview")
+    if _DENIAL.search(said):
+        return latest(
+            lambda item: (
+                item.outcome == "denied" and CLOSED_BY_CUSTOMER.isdisjoint(item.reason_codes)
+            )
+        ) or latest(lambda item: item.is_open_review)
+    if _CHANGE.search(said):
+        changed = latest(lambda item: item.limit_after != item.limit_before)
+        return changed or latest(about_limit)
+    return latest(about_limit)
+
+
+# ----------------------------------------------------------------------- escrever
+
+
+def _describe(decision: Decision, *, only_changes: bool = False) -> str:
+    explanation = explain(decision)
+    parts = [_headline(decision)]
+    changes = [f"- {item.text}" for item in explanation.counterfactuals]
+    if not (only_changes and changes):
+        parts.append("\n".join(f"- {reason.text}" for reason in explanation.reasons))
+        if decision.kind == "interview" and decision.declaration is not None:
+            moved = describe_score_change(
+                decision.score_before, decision.score_after, decision.declaration.profile
+            )
+            parts.append(moved if decision.outcome == "scored" else "")
+        if decision.analyst_reason:
+            parts.append(t("decision.analyst_reason", reason=decision.analyst_reason))
+    if changes:
+        parts.append("\n".join([t("decision.what_changes"), *changes]))
+    return "\n\n".join(part for part in parts if part)
+
+
+def _headline(decision: Decision) -> str:
+    closed = not CLOSED_BY_CUSTOMER.isdisjoint(decision.reason_codes)
+    return t(
+        f"decision.headline.{decision.kind}",
+        requested=format_brl(decision.requested or 0),
+        before=format_brl(decision.limit_before),
+        after=format_brl(decision.limit_after),
+        date=format_date(clock.to_br_date(decision.created_at)),
+        protocol=decision.protocol,
+        outcome=t("decision.closed" if closed else f"trace.outcome.{decision.outcome}"),
+        score_before=decision.score_before,
+        score_after=decision.score_after,
+    )
+
+
+def _describe_last(decision: Decision) -> str:
+    """O fim de um pedido que já não está na fila, com o motivo de quem o encerrou."""
+    text = _headline(decision)
+    closed = next((code for code in decision.reason_codes if code in CLOSED_BY_CUSTOMER), None)
+    if closed is not None:
+        return f"{text} {t(f'policy.reason.{closed}')}"
+    if decision.analyst_reason:
+        return f"{text} {t('decision.analyst_reason', reason=decision.analyst_reason)}"
+    if decision.outcome == "denied":
+        return f"{text} {explain(decision).reasons[0].text}"
+    return text
+
+
+def _closing(text: str, offer: Offer | None, *, decision: Decision | None = None) -> Reply:
+    if offer is not None:
+        return Reply.done(text, offer=offer, decision=decision)
+    return Reply.done(f"{text}\n\n{t('menu.anything_else')}", decision=decision)

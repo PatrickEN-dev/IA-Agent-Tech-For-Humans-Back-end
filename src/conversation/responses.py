@@ -57,7 +57,9 @@ class Responder:
             session.notice = None
 
         insight = reply.insight
-        if insight is None and signed_in_now and session.cpf:
+        # Quem entrou já pedindo alguma coisa recebe só a resposta dela, sem um convite por cima.
+        busy = reply.action or reply.decision or session.offer
+        if insight is None and signed_in_now and session.cpf and not busy:
             insight = await self._insights.for_customer(session.cpf)
 
         decision = DecisionView.of(reply.decision) if reply.decision else None

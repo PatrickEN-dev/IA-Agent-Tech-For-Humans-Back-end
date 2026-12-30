@@ -14,10 +14,13 @@ from src.conversation.dispatcher import Dispatcher
 from src.conversation.engine import ConversationEngine
 from src.conversation.flow import Flow
 from src.conversation.flows.auth import AuthFlow
+from src.conversation.flows.credit import CreditFlow
+from src.conversation.flows.decisions import DecisionFlow
 from src.conversation.flows.exchange import ExchangeFlow
 from src.conversation.flows.my_data import MyDataFlow
 from src.conversation.flows.signup import SignupFlow
-from src.conversation.legacy import credit_flow, interview_flow
+from src.conversation.flows.support import SupportFlow
+from src.conversation.legacy import interview_flow
 from src.conversation.responses import Responder
 from src.conversation.session import session_store
 from src.conversation.sign_in import SignIn
@@ -29,14 +32,18 @@ from src.services.decision_service import DecisionService
 from src.services.demo_service import DemoService
 from src.services.insights import InsightService
 from src.services.llm_service import LLMService
+from src.services.review_service import ReviewService
 from src.services.sandbox_service import SandboxService
 from src.services.signup_service import SignupService
+from src.services.support_service import SupportService
 
 client_repository = ClientRepository()
 
 auth_service = AuthService(client_repository=client_repository)
 llm_service = LLMService()
 decision_service = DecisionService()
+review_service = ReviewService(client_repository)
+support_service = SupportService()
 address_service = AddressService()
 cpf_provider = build_cpf_provider()
 signup_service = SignupService(
@@ -54,7 +61,6 @@ sign_in = SignIn(session_store, sandbox_service, auth_service)
 action_desk = ActionDesk(decision_service)
 
 orchestrator = Orchestrator(
-    credit_agent=credit_agent,
     interview_agent=interview_agent,
     llm_service=llm_service,
 )
@@ -64,7 +70,9 @@ flows: list[Flow] = [
     login,
     SignupFlow(signup_service, sign_in, login),
     MyDataFlow(client_repository, DecisionRepository(), sign_in, login),
-    credit_flow(orchestrator),
+    CreditFlow(decision_service, action_desk),
+    DecisionFlow(decision_service, review_service, action_desk),
+    SupportFlow(support_service, decision_service, action_desk),
     interview_flow(orchestrator),
     ExchangeFlow(exchange_agent),
 ]

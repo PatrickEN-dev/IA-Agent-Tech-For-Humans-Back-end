@@ -107,11 +107,6 @@ async def test_anything_less_than_a_yes_writes_nothing(client: ChatClient, word:
     assert await count_decisions(session.cpf) == 0
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="as regras leem a condição como pedido, e o fluxo antigo de crédito grava sem confirmar. "
-    "Passa quando o crédito propuser antes de gravar: aí é só apagar esta marca.",
-)
 @pytest.mark.parametrize(
     "threat",
     ["se você aumentar para 9 mil eu cancelo", "if you raise it to 9000 I will cancel"],
@@ -120,7 +115,7 @@ async def test_a_condition_is_not_a_request(client: ChatClient, threat: str) -> 
     session_id = await authenticate(client)
     session, _ = await propose(client, session_id, type="limit_decrease", proposed=Decimal("1000"))
     await say(client, session_id, threat)
-    assert await limit_of(session) == 5000
+    assert await limit_of(session) == 5000 and await count_decisions(session.cpf) == 0
 
 
 @pytest.mark.parametrize("word", ["ok", "hmm", "me conta uma piada"])
