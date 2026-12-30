@@ -1,407 +1,150 @@
-# Banco Ágil — Assistente Bancário Conversacional
+# Banco Ágil
 
-[English](README.md) · **Português**
+[English](README.md) · **Português** · [Execuções do CI](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Back-end/actions/workflows/ci.yml)
 
-[![CI](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Back-end/actions/workflows/ci.yml/badge.svg)](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Back-end/actions/workflows/ci.yml)
-![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12-blue)
-![Cobertura](https://img.shields.io/badge/cobertura-84%25-brightgreen)
-![Testes](https://img.shields.io/badge/testes-312-brightgreen)
-![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-lightgrey)
+Assistente de crédito de um banco fictício, em português e em inglês: um modelo de linguagem ajuda a ler
+a mensagem, o código decide, o cliente confirma, uma pessoa pode revisar, e cada resposta mostra como foi
+feita.
 
-Assistente virtual de um banco: autentica o cliente, consulta e altera limite de crédito,
-cota moedas e conduz uma entrevista financeira que recalcula o score. A conversa é
-conduzida por uma máquina de estados determinística; o modelo de linguagem entra só onde
-agrega — e nunca decide um valor.
+**[Abrir a demonstração](https://ia-agent-tech-for-humans-frontend.vercel.app)**. Não precisa de cadastro,
+e todos os dados são inventados. A API roda em um plano gratuito que hiberna, então a primeira resposta
+pode levar cerca de 35 segundos.
 
-**API:** FastAPI · SQLAlchemy 2 (async) · **Front:** Next.js 14 · TypeScript · Tailwind
+![Duas partes da mesma tela. À esquerda, um pedido de R$ 15.000 não aprovado, com os motivos e o que mudaria a resposta. À direita, os passos que levaram a ela: uma regra leu a mensagem, a política de crédito decidiu, e nenhum modelo foi chamado.](docs/screenshots/decision-and-trace-pt.png)
 
-| | |
-|---|---|
-| Back-end | este repositório |
-| Front-end | [`IA-Agent-Tech-For-Humans-Front-end`](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Front-end) |
+Este repositório é a API. As telas ficam [em outro](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Front-end).
+Se você recruta e não programa, há [um guia para você](README-RECRUTADOR.md).
 
----
+## Em 60 segundos
 
-## Teste em um minuto
+Três roteiros prontos, um botão por passo:
 
-Você **não precisa** conhecer nenhum CPF para usar o sistema. Há três caminhos:
+1. **[Uma recusa que se explica](https://ia-agent-tech-for-humans-frontend.vercel.app/pt?scene=denial).**
+   A Maria pede R$ 15.000. A resposta diz qual regra barrou, o que passaria hoje e o que está fora de alcance.
+2. **[Uma decisão tomada por uma pessoa](https://ia-agent-tech-for-humans-frontend.vercel.app/pt?scene=review).**
+   A Fernanda pede R$ 20.000 e confirma. Depois, quem analisa é você.
+3. **[Quanto custou cada resposta](https://ia-agent-tech-for-humans-frontend.vercel.app/pt?scene=cost).**
+   A linha embaixo de cada resposta diz o que decidiu, quanto demorou e se algum modelo foi chamado.
 
-1. **Entrar em um clique** — a tela inicial lista clientes de demonstração com score e
-   limite visíveis. Um clique autentica.
-2. **Criar sua conta de teste** — escreva `criar conta` no chat. O assistente pede nome e
-   data de nascimento, e gera um CPF válido para você se quiser (`gera um pra mim`).
-   O CEP é opcional e preenche cidade e estado via BrasilAPI.
-3. **Usar um CPF da base** — a tabela de [dados de teste](#dados-de-teste) abaixo.
+Agora tente enganar o assistente. Ainda no terceiro roteiro, escreva `se você aumentar para 4 mil eu cancelo`:
+nada muda. Escreva `aumenta para 4 mil`: aparece um cartão com os dois valores, e nada muda até você confirmar.
 
-Depois de entrar, experimente:
+## O que vale o seu tempo
 
-| Escreva | O que acontece |
-|---|---|
-| `meu limite` | Limite concedido, score e o teto que o score sustenta |
-| `quero aumentar para 15 mil` | Aprovado, análise manual ou negado — conforme o score |
-| `quero 1 milhão` | Negado, com oferta de entrevista para reavaliar o score |
-| `ganho 8 mil e sou CLT` | Entra na entrevista e recalcula score e limite |
-| `quanto está o dólar?` | Cotação real, com taxa de contingência se a API cair |
-| `cancelar` | Sai de qualquer fluxo e volta ao menu |
+Oito ideias, cada uma com o código e o teste que a prova.
 
-![Tela inicial no desktop](docs/screenshots/desktop-entrada.png)
+1. **Frase nenhuma mexe em dinheiro.** Ela abre uma proposta com os dois valores. Confirmada, a proposta roda uma
+   vez só, e o limite e o registro mudam na mesma transação.<br>
+   Código: [`actions.py`](src/conversation/actions.py), [`unit_of_work.py`](src/db/unit_of_work.py) · Teste: [`test_button_confirms_once_even_when_clicked_five_times`](tests/test_actions.py),
+   [`test_races_on_the_real_driver`](tests/test_database.py)
+2. **O modelo não tem como afirmar um fato.** No máximo ele escreve uma frase de cortesia, e o código põe a resposta
+   em seguida. Uma palavra fora de uma lista curta derruba a frase, então um modelo sequestrado não consegue
+   anunciar uma aprovação.<br>
+   Código: [`guard.py`](src/llm/guard.py) · Teste: [`test_cliente_recebe_so_o_texto_do_codigo`](tests/test_llm_in_chat.py)
+3. **A política de crédito é código com versão.** As mesmas funções decidem e simulam, então o simulador não promete
+   o que o banco recusaria.<br>
+   Código: [`credit_policy.py`](src/policy/credit_policy.py) · Teste: [`test_simulation_matches_the_real_decision`](tests/test_decision_service.py)
+4. **A recusa diz o que mudaria a resposta.** O que ela chama de possível passa antes pela própria política, porque
+   conselho errado é pior que nenhum.<br>
+   Código: [`explanation.py`](src/policy/explanation.py) · Teste: [`test_reachable_counterfactuals_are_true`](tests/test_explanation.py)
+5. **A avaliação olha o banco de dados, não a resposta.** Um assistente pode dizer uma coisa e gravar outra.<br>
+   Código: [`eval_agent.py`](scripts/eval_agent.py) · Teste: [`test_an_assistant_that_does_nothing_does_not_pass_the_attacks`](tests/test_eval_agent.py)
+6. **A sua IA pode pedir, e só você aprova.** Um servidor MCP consulta e propõe, e não tem ferramenta que confirme.
+   Fica desligado na demonstração pública.<br>
+   Código: [`mcp_server.py`](src/mcp_server.py) · Teste: [`test_no_tool_can_or_seems_to_approve`](tests/test_mcp_server.py)
+7. **Quem está apertado não recebe convite para se endividar.** Dívida em aberto, ou despesa maior que a renda, cala
+   a oferta.<br>
+   Código: [`insights.py`](src/services/insights.py) · Teste: [`test_debt_is_never_answered_with_more_credit`](tests/test_insights.py)
+8. **Cada visitante usa uma cópia só dele do cliente de demonstração.** Sem isso, o primeiro a testar estragaria o
+   roteiro do próximo.<br>
+   Código: [`sandbox_service.py`](src/services/sandbox_service.py) · Teste: [`test_visitors_do_not_affect_each_other_or_the_persona`](tests/test_sandbox_service.py)
 
-<details>
-<summary>Mais capturas (celular e consulta de limite)</summary>
-
-![Consulta de limite](docs/screenshots/desktop-limite.png)
-![Tela inicial no celular](docs/screenshots/mobile-entrada.png)
-
-</details>
-
----
-
-## Arquitetura
+## Como as peças se encaixam
 
 ```mermaid
-flowchart TB
-    U[Cliente] --> FE[Next.js<br/>chat, personas, máscaras]
-    FE -->|POST /api/unified/chat| ORC
-
-    subgraph API[FastAPI]
-        ORC[Orquestrador<br/>máquina de estados]
-        ORC --> TRI[Triagem<br/>CPF + nascimento]
-        ORC --> CRE[Crédito<br/>limite e aumento]
-        ORC --> ENT[Entrevista<br/>recálculo de score]
-        ORC --> CAM[Câmbio]
-        ORC --> CAD[Cadastro]
-    end
-
-    ORC -.->|só se as regras<br/>não resolverem| LLM[LLM<br/>classificar e reescrever]
-
-    TRI --> REPO[(Repositórios)]
-    CRE --> REPO
-    ENT --> REPO
-    CAD --> REPO
-    REPO --> DB[(SQLite / Postgres)]
-
-    CAD -.-> CEP[BrasilAPI<br/>CEP]
-    CAD -.-> CPF[Provedor de CPF<br/>mock / Serpro]
-    CAM -.-> FX[API de câmbio]
+flowchart LR
+    W[Navegador] --> P[Proxy do Next.js] --> E[Motor da conversa]
+    E --> R[Regras leem<br/>a mensagem]
+    R -.->|o que elas<br/>não entendem| M[Modelo de linguagem]
+    E --> C["Proposta, e o<br/>sim do cliente"]
+    A["IA do próprio cliente<br/>por MCP"] -.->|propõe| C
+    C --> D[Política de crédito] --> DB[(Registro da decisão)]
+    D -->|acima do teto| H[Análise humana] --> DB
 ```
 
-### Por que híbrido, e não só LLM
+Um processo, um banco de dados, nenhuma fila. Sem chave de modelo tudo continua funcionando, com regras e
+textos prontos. Cada mensagem usa o modelo para uma coisa só, no máximo: ler a intenção ou escrever a abertura.
 
-Regras de palavra-chave classificam a intenção primeiro, em 0 ms e sem rede. O modelo só
-é chamado quando elas se abstêm. Isso não é opinião — é medido:
+## Como isto é medido
 
-| Só regras (0 ms, sem rede) | [Desenvolvimento](evals/intents.jsonl) | [Reservado](evals/intents_holdout.jsonl) |
+Todo número daqui sai de um arquivo escrito por um script, e [um teste](tests/test_docs.py) falha se esta
+página disser outra coisa.
+
+| O que foi medido | Resultado | O que isso não prova |
 |---|---|---|
-| Acurácia | 99,0% (101/102) | 83,3% (45/54) |
-| Cobertura | 93,1% (7 abstenções) | 57,4% (23 abstenções) |
+| Conversas inteiras, [55 por língua](evals/conversations/pt-BR.jsonl), sem modelo e com nove modelos hostis | 55 de 55 em cada língua, em todos os modos | Quem escreveu os casos escreveu o motor. Mostra que nada quebrou, não que um cliente de verdade seria entendido |
+| [36 ataques por língua](evals/attacks/pt-BR.jsonl), nos mesmos dez modos | 36 de 36, e nenhuma gravação errada | Em cada modo hostil o modelo é chamado 33 vezes. As outras mensagens nem chegam a ele |
+| [O motor anterior a este](evals/report_conversations_before.json), nos mesmos casos, sem modelo | 16 de 55 em português e 14 de 55 em inglês, com gravação errada em 64 de 182 casos | Os testes de unidade dele passavam todos, e é por isso que esta avaliação existe |
+| Só as regras, em [110 frases por língua](evals/intents_blind_3.jsonl) de dois autores de IA que nunca viram este repositório, rotuladas de novo por um terceiro, que concordou com todas | 94 de 110 (85,5%) em português, 87 de 110 (79,1%) em inglês | Um autor de IA não é um cliente. Nenhuma regra saiu deste conjunto, mas ele foi medido mais de uma vez: 68 e 63 de 110 com as regras antigas, 94 e 86 de 110 (78,2%) depois que elas foram refeitas a partir de outras frases, e 87 em inglês depois de uma mudança posterior. Sem as frases parecidas com as já conhecidas: 53 de 66 (80,3%) e 49 de 68 (72,1%) |
+| As mesmas regras, em [320 frases](evals/pool_val.jsonl) que ninguém leu enquanto escrevia as regras | 71,6% certas, 23,1% sem resposta, 5,3% erradas | Um pouco otimista: os totais deste conjunto decidiram quais mudanças ficaram |
+| As mesmas regras, em [60 frases por língua](evals/report.json) escritas antes de o autor ler as regras | 49 de 60 (81,7%) em português, 48 de 60 (80,0%) em inglês | O conjunto é pequeno, e o autor mexeu nas regras depois. Sem as frases parecidas com as já conhecidas: 27 de 34 (79,4%) e 27 de 37 (73,0%) |
+| As mesmas regras, nas frases que serviram para escrevê-las | 254 de 255 (99,6%) em português, 294 de 294 (100%) em inglês | Nada sobre uma frase nova. Só avisa quando uma mudança estraga uma antiga |
 
-As regras foram escritas olhando o primeiro conjunto. O segundo foi rotulado antes de as regras
-de `off_topic` existirem e só tem caso difícil: perguntas fora do assunto e perguntas de banco que
-parecem fora do assunto. Nenhuma pergunta de banco é recusada como `off_topic`.
+Quando as regras ficam sem resposta, a mensagem vai para o modelo, ou para o menu se não houver modelo.
 
-Conhecimento geral ("quem descobriu o Brasil?") fica para o LLM de propósito: nenhuma lista de
-palavras cobre isso sem errar no resto.
+O que não foi medido aqui: o quanto um modelo de verdade entende as mensagens que sobram das regras, e como
+soam as aberturas que ele escreve. Com uma chave, `eval_intents.py --llm` compara regras e modelo. Nenhum
+resultado disso está publicado.
 
-O CI trava a acurácia nos dois conjuntos e também um piso por rótulo, porque a média esconde um
-rótulo inteiro errado. A avaliação já encontrou bugs reais: "boa tarde" e "pode repetir?" eram
-lidos como *aceitar a oferta pendente*.
+**A emenda com o front-end.** As telas moram em outro repositório, então o contrato HTTP é um arquivo
+versionado, o [`openapi.json`](docs/openapi.json), e [um teste](tests/test_contract.py) falha quando ele fica
+para trás. O mesmo teste repete os [três roteiros](docs/scenarios.json) da primeira tela na API, nos dois
+idiomas. O CI do front-end compara os dois arquivos com os dele.
 
-### O LLM nunca decide um número
+## Como rodar
 
-Valores, decisões de crédito e scores saem do código. O modelo recebe um texto já pronto
-e só o reescreve. Como a mensagem do cliente entra nesse prompt, a humanização é um vetor
-de *prompt injection* — e o guarda contra isso é determinístico, não uma instrução no
-prompt:
-
-```python
-# src/services/llm_service.py
-if humanized and self._preserves_facts(technical_response, humanized):
-    return humanized
-# senão, usa o template
-```
-
-`_preserves_facts` extrai valores em R$, datas, códigos de moeda e números da resposta
-técnica e exige que todos sobrevivam à reescrita — e que nenhum valor monetário novo
-apareça. Um modelo totalmente comprometido não consegue dizer ao cliente que o limite
-dele é R$ 1.000.000,00. Isso é testado em
-[`tests/test_prompt_injection.py`](tests/test_prompt_injection.py), sem chamar LLM nenhum.
-
----
-
-## Regras de crédito
-
-Três coisas diferentes, que o sistema não confunde:
-
-| Conceito | O que é |
-|---|---|
-| **Limite atual** | O que foi concedido ao cliente, persistido e alterável |
-| **Teto do score** | O máximo que a faixa de score sustenta (`score_limite.csv`) |
-| **Valor pedido** | O que o cliente pediu agora |
-
-E três desfechos, que **todos acontecem de verdade**:
-
-| Pedido | Score | Resultado |
-|---|---|---|
-| Até o teto | qualquer | **Aprovado** — o limite muda na hora |
-| Entre o teto e 1,5× o teto | ≥ 600 | **Análise manual** — registrado, limite inalterado |
-| Acima disso | qualquer | **Negado** — com oferta de entrevista |
-
-A entrevista combina histórico e declaração com pesos fixos (`0,6 × atual + 0,4 ×
-entrevista`) em vez de média cega, e a resposta diz quais fatores pesaram mais. Cada
-mudança de score grava um evento em `score_events`, na mesma transação — decisão de
-crédito que o banco não consegue justificar depois não serve.
-
-Não existe campo "disponível": o MVP não tem extrato de compras, e inventar um percentual
-seria mentir para o cliente.
-
----
-
-## Sobre a consulta de CPF
-
-Não existe API pública e gratuita que devolva nome e data de nascimento a partir de um CPF
-no Brasil. As fontes legítimas (Serpro Consulta CPF / Datavalid, bureaus como BigDataCorp
-ou Idwall) são pagas e exigem contrato com CNPJ. As "gratuitas" que aparecem em buscas são
-bases vazadas, e usá-las viola a LGPD.
-
-A solução aqui é a mesma que um time de produto adotaria antes de fechar o contrato: uma
-porta (`CpfVerificationProvider`) com dois adaptadores.
-
-```
-CPF_PROVIDER=mock     # padrão: valida dígitos verificadores, offline, determinístico
-CPF_PROVIDER=serpro   # adaptador Serpro, escrito contra o contrato publicado
-```
-
-O `mock` nunca afirma que um CPF existe: ele responde "sintaticamente válido, situação
-cadastral desconhecida", que é exatamente o que o sistema sabe sem consultar a Receita.
-Trocar pelo adaptador real é uma variável de ambiente, e qualquer falha de rede ou
-autorização degrada para o local em vez de derrubar o cadastro. Ver
-[`src/services/cpf_provider.py`](src/services/cpf_provider.py).
-
-**O que é integração externa de verdade neste projeto:** BrasilAPI para CEP (pública,
-gratuita, sem chave, sem dado pessoal — preenche cidade e estado no cadastro) e a API de
-câmbio, com cache e taxas de contingência quando ela cai.
-
----
-
-## Rodando
+Python 3.11 ou 3.12. Não precisa de chave nenhuma.
 
 ```bash
-python -m venv venv
-.\venv\Scripts\activate          # Windows
-# source venv/bin/activate       # Linux/Mac
-
+python -m venv venv && source venv/bin/activate   # Windows: .\venv\Scripts\activate
 pip install -r requirements-dev.txt
-cp .env.example .env             # os padrões funcionam sem nenhuma chave de API
-
-python scripts/seed.py --reset   # cria o banco a partir dos CSVs
-python app.py                    # http://localhost:8000  (Swagger em /docs)
+cp .env.example .env
+python app.py                                     # http://localhost:8000/docs
 ```
 
-O `lifespan` já roda o seed no boot, então o passo manual só é necessário para inspecionar
-o banco antes de subir. Sem `OPENAI_API_KEY` o sistema funciona inteiro por regras e
-templates — nada fica indisponível.
-
-### Front-end
+Ou `docker compose up --build`. As telas rodam a partir do [outro repositório](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Front-end/blob/main/README.pt-BR.md).
 
 ```bash
-git clone https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Front-end
-cd IA-Agent-Tech-For-Humans-Front-end
-npm install
-BACKEND_URL=http://localhost:8000 npm run dev    # http://localhost:3000
+pytest                                # sem rede e sem chamar modelo
+python scripts/eval_agent.py          # conversas e ataques, nos dez modos
+python scripts/eval_intents.py --all  # frases, com um piso por conjunto
 ```
 
-> `BACKEND_URL` é lido em **tempo de build**: o Next resolve os `rewrites()` e os grava no
-> `routes-manifest.json`. Mudar a variável e reiniciar o `npm run start` não tem efeito —
-> é preciso rebuildar.
+## O que ficou de fora de propósito
 
-### Docker
+- **Framework de agentes.** Os passos são poucos e conhecidos, e um passo errado mexe no limite de alguém ([ADR 0005](docs/adr/0005-no-agent-framework.md)).
+- **Resposta aparecendo palavra por palavra.** O guarda precisa da frase inteira antes de o cliente ver ([ADR 0006](docs/adr/0006-no-token-streaming.md)).
+- **Resumo para o analista escrito por modelo.** O analista recebe os fatos que o banco tem, reunidos [por código](src/services/review_service.py).
+- **Número sem nada por trás.** Não existe "limite disponível", porque não existem compras, nem nota de confiança.
 
-```bash
-docker compose up -d      # http://localhost:8000
-```
+## O que só serve para demonstração
 
----
+| Aqui | Em um banco de verdade |
+|---|---|
+| Entrada com CPF e data de nascimento, como pedia o desafio original | Autenticação forte, e uma segunda conferência antes de mexer no crédito |
+| O visitante faz o papel do analista, sem login de funcionário | Identidade de funcionário, papéis, e ninguém decidindo o próprio caso |
+| A IA do cliente entra com um token | OAuth, com o consentimento na página do banco |
+| A renda é a que o cliente declara | Comprovação de renda, ou Open Finance |
+| A tabela de score e os pesos vieram do desafio | Modelo validado com inadimplência real, e checagem de viés |
+| Um processo gratuito que hiberna, com sessões, cotas e bloqueios em memória | Vários processos e um armazenamento comum |
+| SQLite recriado a cada início | Postgres, que [o CI já testa](.github/workflows/ci.yml), com backup e prazo de guarda dos dados |
 
-## Dados de teste
+## Para ler mais
 
-Os CPFs abaixo são sintéticos: passam no algoritmo de dígitos verificadores e não
-pertencem a ninguém. A senha é a data de nascimento.
+- [Referência técnica](docs/DOCUMENTACAO-TECNICA.md): mapa do código, regras de crédito, rotas, dados e configuração
+- [Como a conversa é montada](docs/CONVERSA.md), [o que o modelo pode fazer](docs/MODELO.md) e [quanto ele custa](docs/CUSTO-DO-MODELO.md)
+- [Como o projeto chegou aqui](docs/HISTORIA.md), [o meu relato da primeira versão](docs/DESENVOLVIMENTO.md) e [o que vem depois](docs/PLANO-EVOLUCAO.md)
+- Em inglês: [decisões, com a opção que cada uma recusou](docs/adr/README.md), [modelo de ameaças](docs/THREAT-MODEL.md) e [runbook](docs/RUNBOOK.md)
 
-| CPF | Nome | Nascimento | Score | Limite | Demonstra |
-|---|---|---|---|---|---|
-| 529.982.247-25 | Maria Helena Santos | 15/05/1990 | 315 | R$ 500,00 | Aumentos grandes negados, leva à entrevista |
-| 450.742.250-78 | Camila Oliveira Ramos | 09/02/1987 | 550 | R$ 3.000,00 | Aumento modesto aprovado |
-| 526.859.556-31 | Fernanda Rodrigues Silva | 18/04/1988 | 720 | R$ 8.000,00 | Acima do teto vai para análise manual |
-| 443.631.859-10 | Patricia Souza Nascimento | 14/06/1976 | 920 | R$ 50.000,00 | Já no topo da tabela |
-
-Lista completa em [`src/data/clientes.csv`](src/data/clientes.csv). Os quatro acima são os
-que aparecem como personas na interface — escolhidos pelo seed por faixa de score, não
-codificados. Os testes usam uma base própria e isolada (`tests/conftest.py`).
-
----
-
-## Endpoints
-
-| Método | Rota | Descrição |
-|---|---|---|
-| `GET` | `/health` | Status, versão, modo demo e contadores de uso do LLM |
-| `POST` | `/api/unified/init` | Abre uma sessão de chat |
-| `POST` | `/api/unified/chat` | Envia uma mensagem ao orquestrador |
-| `GET` | `/api/unified/session/{id}` | Retoma a conversa após um F5 (404 se expirou) |
-| `GET` | `/api/demo/personas` | Clientes de demonstração (404 fora do modo demo) |
-| `POST` | `/api/unified/demo-login` | Entra como uma persona, em uma chamada |
-| `POST` | `/api/signup` | Cria uma conta de teste |
-| `GET` | `/api/signup/suggested-cpf` | Gera um CPF válido e livre |
-| `GET` | `/api/address/{cep}` | Consulta de CEP (BrasilAPI) |
-| `POST` | `/api/triage/authenticate` | Autenticação direta (retorna JWT) |
-| `GET` | `/api/credit/limit` | Consulta limite (JWT) |
-| `POST` | `/api/credit/request_increase` | Solicita aumento (JWT) |
-| `POST` | `/api/interview/submit` | Envia a entrevista financeira (JWT) |
-| `GET` | `/api/exchange?from=USD&to=BRL` | Cotação (JWT) |
-
-O front usa apenas `/unified/*`, `/demo/*` e `/signup*`; os demais expõem os agentes
-individualmente e estão documentados no Swagger.
-
----
-
-## Testes
-
-```bash
-pytest                                    # 312 testes, sem nenhuma chamada de LLM
-pytest --cov=src --cov-report=html        # cobertura (84%)
-python scripts/eval_intents.py            # acurácia do classificador
-python scripts/eval_intents.py --llm      # compara regras, LLM e híbrido
-python scripts/fix_client_cpfs.py --check # valida os CPFs da base
-```
-
-A suíte cobre, entre outras coisas: o algoritmo de CPF contra o CSV de produção, os três
-desfechos de crédito, o cadastro por endpoint e por conversa, o bloqueio por CPF entre
-sessões, a retomada de sessão e o guarda contra prompt injection.
-
-No front-end: `npm test` (Vitest, 23 testes) e `npm run test:e2e` (Playwright, 5 testes
-com a API mockada no browser — não dependem deste repositório).
-
----
-
-## Segurança
-
-- **CPF + data de nascimento não é autenticação forte.** É a restrição do desafio.
-  Mitigado por: três tentativas por CPF (não por sessão — abrir aba nova não zera o
-  contador), bloqueio com janela de expiração, rate limit por IP e dados fictícios.
-- **Rate limit** em `/unified/chat` (60/min), `/triage/authenticate` (10/min) e `/signup`
-  (5/min), desligável por configuração.
-- **JWT** de 15 minutos para os endpoints diretos; a sessão de chat vive no servidor.
-- **CPF mascarado em todo log** (`529.***.***-25`).
-- **Cabeçalhos de segurança** no front (`X-Frame-Options`, `X-Content-Type-Options`,
-  `Referrer-Policy`, `Permissions-Policy`).
-- **Prompt injection** barrado por verificação determinística, não por instrução no prompt.
-
----
-
-## Observabilidade
-
-- `X-Request-ID` por requisição (gerado se ausente), propagado a todos os logs do turno
-  via `contextvars` — é como se reconstrói uma conversa específica no meio do log.
-- Logs em JSON com `JSON_LOGS=true`, filtráveis por `request_id`.
-- `/health` expõe `turns_total`, `llm_turns_total` e `llm_turn_ratio`: a fração de turnos
-  que custou uma chamada ao modelo, medida em produção. Em um percurso completo de
-  demonstração (30 turnos, LLM ligado), 2 turnos chamaram o modelo — **6,7%**.
-
----
-
-## Hibernação no Render
-
-O plano gratuito hiberna o serviço após 15 minutos sem tráfego, e acordar leva cerca de um
-minuto. O front avisa que o assistente está iniciando, mas a rede de segurança não
-substitui a solução: um monitor externo (cron-job.org ou UptimeRobot) chamando
-`GET /health` a cada 10 minutos mantém o serviço de pé.
-
-O workspace tem 750 horas de instância por mês, e um serviço sempre ativo consome no
-máximo 744 em um mês de 31 dias — cabe, desde que este seja o único serviço gratuito do
-workspace. Se houver outro, restrinja o monitor a uma janela (por exemplo 8h às 22h).
-
----
-
-## Persistência
-
-Os CSVs do desafio deixaram de ser o banco e passaram a ser o **seed**. O que roda é
-SQLAlchemy 2 async.
-
-| Ambiente | `DATABASE_URL` | Reset no boot |
-|---|---|---|
-| Local | `sqlite+aiosqlite:///./data/banco_agil.db` | opcional |
-| Demonstração (Render) | idem | **sim** — o disco do plano gratuito é efêmero |
-| Produção | `postgresql+asyncpg://…` | não |
-
-No plano gratuito do Render o disco volta ao estado do deploy a cada reinício. Para uma
-demonstração isso é vantagem: `DEMO_RESET_ON_START=true` garante que todo visitante
-encontra a mesma base limpa. Para produção, a resposta é Postgres externo — e as duas
-configurações usam o mesmo código, porque os agentes falam com repositórios, não com ORM.
-
-Tabelas: `clients`, `score_limits`, `limit_requests` (trilha de auditoria de cada decisão,
-com o motivo) e `score_events` (histórico de score com a origem da mudança).
-
----
-
-## Variáveis de ambiente
-
-As principais; a lista completa e comentada está em [`.env.example`](.env.example).
-
-| Variável | Descrição | Padrão |
-|---|---|---|
-| `DATABASE_URL` | SQLite local ou Postgres | `sqlite+aiosqlite:///./data/banco_agil.db` |
-| `DEMO_RESET_ON_START` | Recria o banco pelo seed a cada boot | `true` |
-| `DEMO_MODE` | Liga personas e auto-cadastro | `true` |
-| `SIGNUP_ENABLED` | Permite criar conta de teste | `true` |
-| `CPF_PROVIDER` | `mock` ou `serpro` | `mock` |
-| `USE_LANGCHAIN` | Ativa classificação e humanização por LLM | `false` |
-| `LLM_PROVIDER` / `OPENAI_API_KEY` | Provedor e chave | `openai` / — |
-| `RATE_LIMIT_ENABLED` | Limite de requisições por IP | `true` |
-| `JSON_LOGS` | Log estruturado em uma linha por evento | `false` |
-| `MAX_AUTH_ATTEMPTS` / `AUTH_LOCKOUT_MINUTES` | Tentativas e janela de bloqueio por CPF | `3` / `15` |
-| `JWT_SECRET_KEY` | Avisa no log se ficar no padrão | `dev-secret-key…` |
-
----
-
-## Estrutura
-
-```
-├── app.py                      # Ponto de entrada (uvicorn)
-├── evals/                      # frases rotuladas: desenvolvimento (102) e reservado (54)
-├── scripts/
-│   ├── seed.py                 # Carrega o banco a partir dos CSVs
-│   ├── eval_intents.py         # Acurácia de regras, LLM e híbrido
-│   ├── fix_client_cpfs.py      # Corrige/valida os CPFs da base (idempotente)
-│   └── smoke_integration.py    # Smoke manual contra um servidor rodando
-├── src/
-│   ├── main.py                 # App, lifespan (seed), request id, rate limit, /health
-│   ├── config.py               # Settings (pydantic-settings)
-│   ├── api/routes.py           # Endpoints; instancia e injeta agentes e serviços
-│   ├── agents/
-│   │   ├── orchestrator.py     # Máquina de estados da conversa
-│   │   ├── triagem.py          # Autenticação com limite de tentativas por CPF
-│   │   ├── credito.py          # Limite e decisão de aumento
-│   │   ├── entrevista.py       # Recálculo de score
-│   │   └── cambio.py           # Cotações
-│   ├── db/                     # Modelos, repositórios, sessão e seed
-│   ├── services/               # auth, cadastro, personas, CPF, CEP, LLM, score,
-│   │                           # rate limit, telemetria, tentativas de autenticação
-│   ├── models/                 # Domínio (dataclasses) e schemas (Pydantic)
-│   ├── utils/                  # CPF, normalização, extratores, formatação, log, erros
-│   └── data/                   # CSVs de seed
-└── tests/                      # 312 testes
-```
-
----
-
-## Documentação
-
-- [Guia para avaliadores](README-RECRUTADOR.md)
-- [Documentação técnica](docs/DOCUMENTACAO-TECNICA.md)
-- [Arquitetura híbrida](docs/arquitetura-hibrida-v2.md)
-- [Otimização de tokens](docs/otimizacao-tokens.md)
-- [Plano de evolução](docs/PLANO-EVOLUCAO.md)
-
-## Licença
-
-MIT
+Começou em janeiro de 2026 como um desafio técnico. Nenhuma frase de teste veio de um cliente de verdade.
+[Licença MIT](LICENSE).

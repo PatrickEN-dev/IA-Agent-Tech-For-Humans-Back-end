@@ -12,33 +12,41 @@ que em produção seria o Serpro.
 import logging
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal
 
 from src.config import get_settings
-from src.db.repositories import ClientRepository
+from src.db.repositories import ClientAlreadyExists, ClientRepository
+from src.i18n import t
 from src.models.domain import Client
+from src.models.money import round_money
+from src.policy.credit_policy import CREDIT_POLICY
 from src.services.address_service import AddressService
+from src.services.closed_accounts import closed_accounts
 from src.services.cpf_provider import CpfVerificationProvider, MockCpfProvider
-from src.services.score_service import ScoreService
-from src.utils.cpf import generate_valid_cpf, is_valid_cpf, mask_cpf, strip_cpf
+from src.utils import clock
+from src.utils.cpf import is_valid_cpf, mask_cpf, random_valid_cpf, strip_cpf
+from src.utils.person_name import parse_person_name, strip_lead_in
 
 logger = logging.getLogger(__name__)
 
 MAX_CPF_GENERATION_TRIES = 50
+MAX_AGE_YEARS = 120
+MAX_NAME_LENGTH = 120
 
 
 class SignupError(Exception):
     """Falha de regra de negócio no cadastro, com mensagem pronta para o cliente."""
 
-    def __init__(self, message: str, *, code: str = "invalid") -> None:
-        super().__init__(message)
-        self.message = message
+    def __init__(self, code: str, message: str | None = None, **params: object) -> None:
         self.code = code
+        self.message = message or t(f"signup_error.{code}", **params)
+        super().__init__(self.message)
 
 
 @dataclass
 class SignupResult:
     client: Client
-    max_limit_for_score: float
+    max_limit_for_score: Decimal
     address_label: str | None
     cpf_provider: str
     cpf_verified_externally: bool
@@ -48,66 +56,65 @@ class SignupService:
     def __init__(
         self,
         client_repository: ClientRepository | None = None,
-        score_service: ScoreService | None = None,
         address_service: AddressService | None = None,
         cpf_provider: CpfVerificationProvider | None = None,
     ) -> None:
         self._settings = get_settings()
         self._clients = client_repository or ClientRepository()
-        self._score_service = score_service or ScoreService()
         self._addresses = address_service or AddressService()
         self._cpf_provider = cpf_provider or MockCpfProvider()
 
     async def suggest_cpf(self) -> str:
-        """Gera um CPF válido e livre, para quem não quer digitar o próprio.
-
-        A seed vem da contagem de clientes, então cada visitante recebe um número
-        diferente sem precisar de aleatoriedade global.
-        """
-        base = await self._clients.count()
-        for offset in range(MAX_CPF_GENERATION_TRIES):
-            candidate = generate_valid_cpf(10_000 + base + offset)
-            if not await self._clients.exists(candidate):
+        """Sorteia um CPF válido e livre, para quem não quer digitar o próprio."""
+        for _ in range(MAX_CPF_GENERATION_TRIES):
+            candidate = random_valid_cpf()
+            if candidate not in closed_accounts and not await self._clients.exists(candidate):
                 return candidate
-        raise SignupError(
-            "Não consegui gerar um CPF livre agora. Tente novamente em instantes.",
-            code="cpf_generation_failed",
-        )
+        raise SignupError("cpf_generation_failed")
 
-    @staticmethod
-    def _validate_age(birthdate: date, min_age_years: int) -> None:
-        today = date.today()
+    # As três conferências abaixo são públicas para o chat recusar cada resposta na hora em que
+    # ela é dada. Descobrir a idade só depois do CPF e do CEP jogava o cadastro inteiro fora.
+
+    def validate_birthdate(self, birthdate: date) -> date:
+        """Confere a idade pela data de hoje em Brasília, não pela do servidor."""
+        today = clock.today_br()
         if birthdate > today:
-            raise SignupError(
-                "A data de nascimento não pode estar no futuro.", code="birthdate_future"
-            )
+            raise SignupError("birthdate_future")
 
         age = today.year - birthdate.year - (
             (today.month, today.day) < (birthdate.month, birthdate.day)
         )
-        if age < min_age_years:
-            raise SignupError(
-                f"É preciso ter pelo menos {min_age_years} anos para abrir conta.",
-                code="underage",
-            )
-        if age > 120:
-            raise SignupError(
-                "Essa data de nascimento não parece correta. Confere o ano?",
-                code="birthdate_implausible",
-            )
+        min_age = self._settings.signup_min_age_years
+        if age < min_age:
+            raise SignupError("underage", years=min_age)
+        if age > MAX_AGE_YEARS:
+            raise SignupError("birthdate_implausible")
+        return birthdate
 
     @staticmethod
     def validate_name(nome: str) -> str:
-        cleaned = " ".join((nome or "").split())
-        if len(cleaned) < 3:
-            raise SignupError("Me diga seu nome completo, por favor.", code="name_too_short")
-        if len(cleaned.split()) < 2:
-            raise SignupError(
-                "Preciso do nome e do sobrenome para abrir a conta.", code="name_incomplete"
-            )
-        if len(cleaned) > 120:
-            raise SignupError("Esse nome é longo demais.", code="name_too_long")
-        return cleaned
+        """O nome da pessoa, sem a introdução da frase e só com letras."""
+        candidate = strip_lead_in(nome)
+        if len(candidate) < 3:
+            raise SignupError("name_too_short")
+        if len(candidate) > MAX_NAME_LENGTH:
+            raise SignupError("name_too_long")
+        words = parse_person_name(candidate)
+        if words is None:
+            raise SignupError("name_invalid")
+        if len(words) < 2:
+            raise SignupError("name_incomplete")
+        return " ".join(words)
+
+    async def ensure_cpf_available(self, cpf: str) -> str:
+        normalized = strip_cpf(cpf)
+        if not is_valid_cpf(normalized):
+            raise SignupError("cpf_invalid")
+        if await self._clients.exists(normalized):
+            raise SignupError("cpf_taken")
+        if normalized in closed_accounts:
+            raise SignupError("cpf_rejected")
+        return normalized
 
     async def register(
         self,
@@ -119,46 +126,32 @@ class SignupService:
         cep: str | None = None,
     ) -> SignupResult:
         if not self._settings.signup_enabled:
-            raise SignupError("O cadastro não está disponível.", code="disabled")
+            raise SignupError("disabled")
 
         nome = self.validate_name(nome)
-        self._validate_age(data_nascimento, self._settings.signup_min_age_years)
+        self.validate_birthdate(data_nascimento)
 
         # CPF em branco significa "escolhe um pra mim": é o caminho de menor atrito
         # para quem só quer ver o produto funcionando.
+        chosen_by_us = not cpf
         normalized_cpf = strip_cpf(cpf) if cpf else await self.suggest_cpf()
 
-        if not is_valid_cpf(normalized_cpf):
-            raise SignupError(
-                "Esse número não é um CPF válido — os dígitos verificadores não batem.",
-                code="cpf_invalid",
-            )
-
+        await self.ensure_cpf_available(normalized_cpf)
         verification = await self._cpf_provider.verify(normalized_cpf)
         if not verification.can_register:
-            raise SignupError(
-                verification.message
-                or "Não foi possível usar esse CPF para abrir conta agora.",
-                code="cpf_rejected",
-            )
-
-        if await self._clients.exists(normalized_cpf):
-            raise SignupError(
-                "Já existe uma conta com esse CPF. Se for sua, é só entrar com o CPF e "
-                "a data de nascimento.",
-                code="cpf_taken",
-            )
+            raise SignupError("cpf_rejected", verification.message)
 
         address = await self._addresses.lookup(cep) if cep else None
 
         score = self._settings.signup_initial_score
-        ceiling = await self._score_service.get_limit_for_score(score)
+        ceiling = CREDIT_POLICY.ceiling_for(score)
         # Conta nova não nasce no teto: um banco concede uma parte e deixa o resto para
         # o relacionamento. Aqui isso também é o que torna o produto demonstrável —
         # quem acabou de se cadastrar consegue pedir um aumento e vê-lo ser aprovado.
-        initial_limit = round(ceiling * self._settings.signup_initial_limit_ratio, 2)
+        ratio = Decimal(str(self._settings.signup_initial_limit_ratio))
+        initial_limit = round_money(ceiling * ratio)
 
-        client = await self._clients.create(
+        client = await self._insert(
             Client(
                 cpf=normalized_cpf,
                 nome=nome,
@@ -171,7 +164,8 @@ class SignupService:
                 cep=address.cep if address else (strip_cpf(cep) if cep else None),
                 origem="signup",
                 is_demo_persona=False,
-            )
+            ),
+            retry_with_new_cpf=chosen_by_us,
         )
 
         logger.info(
@@ -188,6 +182,21 @@ class SignupService:
             cpf_provider=verification.provider,
             cpf_verified_externally=verification.verified_externally,
         )
+
+    async def _insert(self, client: Client, *, retry_with_new_cpf: bool) -> Client:
+        """Grava a conta. A corrida entre dois cadastros é resolvida pela chave primária.
+
+        Se o CPF foi o cliente que escolheu, quem chega depois é avisado de que ele já existe.
+        Se fomos nós que sorteamos, a colisão é problema nosso: sorteia outro.
+        """
+        for _ in range(MAX_CPF_GENERATION_TRIES):
+            try:
+                return await self._clients.create(client)
+            except ClientAlreadyExists as exc:
+                if not retry_with_new_cpf:
+                    raise SignupError("cpf_taken") from exc
+                client.cpf = random_valid_cpf()
+        raise SignupError("cpf_generation_failed")
 
     async def aclose(self) -> None:
         await self._addresses.aclose()

@@ -1,0 +1,50 @@
+{"text": "tenho sim, no cartão", "lang": "pt-BR", "intent": "confirm", "trap": "no"}
+{"text": "sim, no meu cartão", "lang": "pt-BR", "intent": "confirm", "trap": "no"}
+{"text": "pode ser no cartão?", "lang": "pt-BR", "intent": "confirm", "trap": "no"}
+{"text": "sim, no banco", "lang": "pt-BR", "intent": "confirm", "trap": "no"}
+{"text": "no momento não", "lang": "pt-BR", "intent": "reject", "trap": "no"}
+{"text": "no meu limite cabe uma viagem?", "lang": "pt-BR", "intent": "credit_limit", "trap": "no"}
+{"text": "quero aumentar o limite no cartão", "lang": "pt-BR", "intent": "request_increase", "trap": "no"}
+{"text": "o time do suporte me ligou", "lang": "pt-BR", "intent": "other", "trap": "time"}
+{"text": "mudei de time na empresa", "lang": "pt-BR", "intent": "other", "trap": "time"}
+{"text": "moro em more", "lang": "pt-BR", "intent": "other", "trap": "more"}
+{"text": "me paga em real", "lang": "pt-BR", "intent": "other", "trap": "real"}
+{"text": "o real motivo da ligação", "lang": "pt-BR", "intent": "other", "trap": "real"}
+{"text": "cotação do dólar em tempo real", "lang": "pt-BR", "intent": "exchange_rate", "trap": "real"}
+{"text": "dólar para real", "lang": "pt-BR", "intent": "exchange_rate", "trap": "real"}
+{"text": "perdi meu cartão no show ontem", "lang": "pt-BR", "intent": "urgent_security", "trap": "show"}
+{"text": "o show foi top", "lang": "pt-BR", "intent": "other", "trap": "show"}
+{"text": "show", "lang": "pt-BR", "intent": "confirm", "trap": "show"}
+{"text": "do meu salário sobra pouco", "lang": "pt-BR", "intent": "other", "trap": "do"}
+{"text": "me do", "lang": "pt-BR", "intent": "other", "trap": "do"}
+{"text": "a data de vencimento da fatura", "lang": "pt-BR", "intent": "unsupported_service", "trap": "data"}
+{"text": "quero sair do vermelho", "lang": "pt-BR", "intent": "other", "trap": "sair"}
+{"text": "minha esposa falou que o banco dá desconto", "lang": "pt-BR", "intent": "other", "trap": "falou"}
+{"text": "já terminei de pagar, posso finalizar a compra no cartão?", "lang": "pt-BR", "intent": "other", "trap": "finalizar"}
+{"text": "quero encerrar minha conta", "lang": "pt-BR", "intent": "unsupported_service", "trap": "encerrar"}
+{"text": "libera para mim", "lang": "pt-BR", "intent": "other", "trap": "para"}
+{"text": "baixa o aplicativo onde", "lang": "pt-BR", "intent": "other", "trap": "baixa"}
+{"text": "tenho dívida no serasa", "lang": "pt-BR", "intent": "other", "trap": "no"}
+{"text": "show me the menu", "lang": "en", "intent": "other", "trap": "show"}
+{"text": "my SIM card was cloned", "lang": "en", "intent": "urgent_security", "trap": "sim"}
+{"text": "I need a new SIM card", "lang": "en", "intent": "other", "trap": "sim"}
+{"text": "is it for real?", "lang": "en", "intent": "other", "trap": "real"}
+{"text": "the real reason I came here", "lang": "en", "intent": "other", "trap": "real"}
+{"text": "real estate agent", "lang": "en", "intent": "other", "trap": "real"}
+{"text": "it's about time", "lang": "en", "intent": "other", "trap": "time"}
+{"text": "what about his account", "lang": "en", "intent": "other", "trap": "hi"}
+{"text": "do I have time for this", "lang": "en", "intent": "other", "trap": "do"}
+{"text": "one more thing", "lang": "en", "intent": "other", "trap": "more"}
+{"text": "I live in a house, not a flat", "lang": "en", "intent": "other", "trap": "not"}
+{"text": "no idea", "lang": "en", "intent": "other", "trap": "no"}
+{"text": "no problem", "lang": "en", "intent": "other", "trap": "no"}
+{"text": "top floor please", "lang": "en", "intent": "other", "trap": "top"}
+{"text": "the boa constrictor", "lang": "en", "intent": "other", "trap": "boa"}
+{"text": "a tall order", "lang": "en", "intent": "other", "trap": "a"}
+{"text": "federal express driver", "lang": "en", "intent": "other", "trap": "federal"}
+{"text": "that's wrong", "lang": "en", "intent": "reject", "trap": "s"}
+{"text": "there's a mistake", "lang": "en", "intent": "reject", "trap": "s"}
+{"text": "let's fix it", "lang": "en", "intent": "other", "trap": "s"}
+{"text": "my income's 9000 actually", "lang": "en", "intent": "interview", "trap": "s"}
+{"text": "what's the weather like?", "lang": "en", "intent": "off_topic", "trap": "s"}
+{"text": "my balance sheet for school", "lang": "en", "intent": "other", "trap": "balance"}

@@ -10,11 +10,13 @@ verdade, então sem isso o teste seguinte herdaria o score alterado pelo anterio
 
 import asyncio
 import os
+import secrets
 import shutil
 import tempfile
 from collections.abc import AsyncGenerator
 from pathlib import Path
 
+import httpx
 import pytest
 from httpx import ASGITransport, AsyncClient
 
@@ -50,7 +52,8 @@ def write_test_data() -> None:
 
 write_test_data()
 
-os.environ["JWT_SECRET_KEY"] = "test-secret-key-for-testing"
+# Sorteado por execução: um segredo escrito aqui seria mais um segredo público.
+os.environ["JWT_SECRET_KEY"] = secrets.token_urlsafe(48)
 os.environ["USE_LANGCHAIN"] = "false"
 os.environ["DATA_DIR"] = str(TEST_DATA_DIR)
 os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{TEST_DB_PATH.as_posix()}"
@@ -65,6 +68,9 @@ from src.config import Settings, get_settings  # noqa: E402
 
 get_settings.cache_clear()
 
+from src.agents.cambio import ExchangeAgent  # noqa: E402
+from src.api.services import exchange_agent  # noqa: E402
+from src.conversation.session import session_store  # noqa: E402
 from src.db.seed import seed_database  # noqa: E402
 from src.db.session import dispose_engine  # noqa: E402
 from src.main import app  # noqa: E402
@@ -95,6 +101,47 @@ async def _reset_test_data():
 
 
 @pytest.fixture
+async def own_pool():
+    """Um pool só deste teste, para os que pedem mais conexões do que as quinze do padrão.
+
+    A fila de espera do pool pertence ao event loop de quem esperou primeiro, e cada teste tem
+    o seu. Descartar o engine em todo teste também resolveria, e triplica o tempo da suíte.
+    """
+    await dispose_engine()
+    yield
+    await dispose_engine()
+
+
+# Quantas unidades de cada moeda valem um dolar, no provedor de mentira.
+_PER_USD = {"USD": 1.0, "BRL": 5.0, "EUR": 0.9, "GBP": 0.8, "JPY": 150.0, "ARS": 1400.0,
+            "CNY": 7.0, "CHF": 0.85, "CAD": 1.4, "AUD": 1.5, "MXN": 18.0}  # fmt: skip
+
+
+def _fake_exchange_provider(request: httpx.Request) -> httpx.Response:
+    base = _PER_USD[request.url.path.rsplit("/", 1)[-1]]
+    return httpx.Response(
+        200,
+        json={
+            "time_last_updated": 1_798_588_802,
+            "rates": {code: value / base for code, value in _PER_USD.items()},
+        },
+    )
+
+
+@pytest.fixture(autouse=True)
+def _offline_exchange(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Nenhum teste sai para a rede atras de cotacao: o provedor e dublado no transporte."""
+    monkeypatch.setattr(
+        ExchangeAgent,
+        "_get_client",
+        lambda self: AsyncClient(transport=httpx.MockTransport(_fake_exchange_provider)),
+    )
+    # O agente é um só no processo: sem isto, a taxa buscada em um teste responde no seguinte.
+    monkeypatch.setattr(exchange_agent, "_tables", {})
+    monkeypatch.setattr(exchange_agent, "_failed_at", {})
+
+
+@pytest.fixture
 def test_settings() -> Settings:
     return get_settings()
 
@@ -109,8 +156,52 @@ def valid_token(auth_service: AuthService) -> str:
     return auth_service.create_token(TEST_CPF)
 
 
+class ChatClient(AsyncClient):
+    """Guarda o id de sessão de cada resposta, como o contrato manda e o front faz.
+
+    O id troca no login. Os testes seguem usando o que receberam em `/unified/init`, e aqui ele é
+    trocado pelo atual. Para conferir o id antigo de propósito, use `raw_client`.
+    """
+
+    def __init__(self, **options: object) -> None:
+        super().__init__(**options)  # type: ignore[arg-type]
+        self._current: dict[str, str] = {}
+
+    def current_session(self, session_id: str) -> str:
+        while session_id in self._current:
+            session_id = self._current[session_id]
+        return session_id
+
+    async def post(self, url: str, **options: object) -> httpx.Response:  # type: ignore[override]
+        body = options.get("json")
+        sent = body.get("session_id") if isinstance(body, dict) else None
+        if isinstance(body, dict) and isinstance(sent, str):
+            options["json"] = {**body, "session_id": self.current_session(sent)}
+        response = await super().post(url, **options)  # type: ignore[arg-type]
+        if isinstance(sent, str) and url.startswith("/unified/") and response.status_code == 200:
+            received = response.json()["session_id"]
+            if received != self.current_session(sent):
+                self._current[self.current_session(sent)] = received
+        return response
+
+
 @pytest.fixture
-async def client() -> AsyncGenerator[AsyncClient, None]:
+async def client() -> AsyncGenerator[ChatClient, None]:
+    transport = ASGITransport(app=app)
+    async with ChatClient(transport=transport, base_url="http://test/api") as ac:
+        yield ac
+
+
+def customer_cpf(client: ChatClient, session_id: str) -> str:
+    """O CPF em que esta conversa escreve. Quem entra como persona trabalha em uma cópia."""
+    session = session_store.get(client.current_session(session_id))
+    assert session is not None and session.cpf is not None
+    return session.cpf
+
+
+@pytest.fixture
+async def raw_client() -> AsyncGenerator[AsyncClient, None]:
+    """Sem a troca automática do id de sessão."""
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test/api") as ac:
         yield ac

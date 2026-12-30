@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "denial",
+      "persona": {
+        "goal_code": "denied",
+        "first_name": "Maria"
+      },
+      "steps": [
+        {
+          "kind": "message",
+          "text": {
+            "pt-BR": "quero aumentar meu limite para 15 mil",
+            "en": "I want to raise my limit to 15 thousand"
+          },
+          "expect": {
+            "decision_outcome": "denied"
+          }
+        },
+        {
+          "kind": "message",
+          "text": {
+            "pt-BR": "por que foi negado?",
+            "en": "why was it denied?"
+          },
+          "expect": {
+            "state": "authenticated"
+          }
+        }
+      ]
+    },
+    {
+      "id": "review",
+      "persona": {
+        "goal_code": "review",
+        "first_name": "Fernanda"
+      },
+      "steps": [
+        {
+          "kind": "message",
+          "text": {
+            "pt-BR": "quero aumentar meu limite para 20 mil",
+            "en": "I want to raise my limit to 20 thousand"
+          },
+          "expect": {
+            "proposed_action": "limit_increase"
+          }
+        },
+        {
+          "kind": "confirm",
+          "expect": {
+            "decision_outcome": "pending_review"
+          }
+        },
+        {
+          "kind": "visit",
+          "path": "/review"
+        }
+      ]
+    },
+    {
+      "id": "cost",
+      "persona": {
+        "goal_code": "approved",
+        "first_name": "Camila"
+      },
+      "steps": [
+        {
+          "kind": "message",
+          "text": {
+            "pt-BR": "qual é o meu limite?",
+            "en": "what is my limit?"
+          },
+          "expect": {
+            "state": "authenticated"
+          }
+        },
+        {
+          "kind": "message",
+          "text": {
+            "pt-BR": "quanto está o dólar hoje?",
+            "en": "how much is the dollar today?"
+          },
+          "expect": {
+            "state": "authenticated"
+          }
+        },
+        {
+          "kind": "message",
+          "text": {
+            "pt-BR": "obrigado",
+            "en": "thank you"
+          },
+          "expect": {
+            "state": "authenticated"
+          }
+        }
+      ]
+    }
+  ]
+}

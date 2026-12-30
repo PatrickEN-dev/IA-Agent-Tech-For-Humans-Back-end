@@ -1,0 +1,294 @@
+{"text": "what's my limit?", "intent": "credit_limit"}
+{"text": "my limit", "intent": "credit_limit"}
+{"text": "show me my credit limit", "intent": "credit_limit"}
+{"text": "how much credit do I have", "intent": "credit_limit"}
+{"text": "check my limit please", "intent": "credit_limit"}
+{"text": "how much can I spend?", "intent": "credit_limit"}
+{"text": "what is my score", "intent": "credit_limit"}
+{"text": "check my balance", "intent": "credit_limit"}
+{"text": "current credit limit", "intent": "credit_limit"}
+{"text": "I'd like to know my limit", "intent": "credit_limit"}
+{"text": "how much limit do I have left", "intent": "credit_limit"}
+{"text": "is my limit 8,000?", "intent": "credit_limit"}
+{"text": "raise my limit", "intent": "request_increase"}
+{"text": "I'd like a higher limit", "intent": "request_increase"}
+{"text": "bump my limit up", "intent": "request_increase"}
+{"text": "I need more credit", "intent": "request_increase"}
+{"text": "increasing my limit", "intent": "request_increase"}
+{"text": "increase my limit to 10,000", "intent": "request_increase"}
+{"text": "can you raise my credit limit to 15k?", "intent": "request_increase"}
+{"text": "I want a limit of ten thousand", "intent": "request_increase"}
+{"text": "can I get a bigger limit for my trip?", "intent": "request_increase"}
+{"text": "how do I request a limit increase", "intent": "request_increase"}
+{"text": "set my limit to 12k", "intent": "request_increase"}
+{"text": "my limit is 5k, I want 10k", "intent": "request_increase"}
+{"text": "raise it by 2,000, my limit is not enough", "intent": "request_increase"}
+{"text": "lower my limit", "intent": "decrease_limit"}
+{"text": "I want to reduce my credit limit to 3,000", "intent": "decrease_limit"}
+{"text": "decrease my limit by 20%", "intent": "decrease_limit"}
+{"text": "can you put my limit back to 8,000?", "intent": "decrease_limit"}
+{"text": "cancel that increase", "intent": "decrease_limit"}
+{"text": "I'd like a lower limit", "intent": "decrease_limit"}
+{"text": "exchange rate", "intent": "exchange_rate"}
+{"text": "what is the dollar rate", "intent": "exchange_rate"}
+{"text": "dollar to real", "intent": "exchange_rate"}
+{"text": "dollars to reais", "intent": "exchange_rate"}
+{"text": "how much is the euro today?", "intent": "exchange_rate"}
+{"text": "exchange rate for the canadian dollar", "intent": "exchange_rate"}
+{"text": "exchange rate in real time for the euro", "intent": "exchange_rate"}
+{"text": "convert 100 dollars to reais", "intent": "exchange_rate"}
+{"text": "currency conversion", "intent": "exchange_rate"}
+{"text": "GBP to BRL", "intent": "exchange_rate"}
+{"text": "how much is 1 pound worth", "intent": "exchange_rate"}
+{"text": "what about the argentine peso", "intent": "exchange_rate"}
+{"text": "update my profile", "intent": "interview"}
+{"text": "update my income", "intent": "interview"}
+{"text": "improve my score", "intent": "interview"}
+{"text": "I want to improve my credit score", "intent": "interview"}
+{"text": "increase my score", "intent": "interview"}
+{"text": "how can I increase my credit score?", "intent": "interview"}
+{"text": "start the interview", "intent": "interview"}
+{"text": "I'd like to update my financial information", "intent": "interview"}
+{"text": "my income went up", "intent": "interview"}
+{"text": "my salary changed", "intent": "interview"}
+{"text": "why was I denied?", "intent": "explain_decision"}
+{"text": "why was my request rejected", "intent": "explain_decision"}
+{"text": "why is my limit not 900 anymore?", "intent": "explain_decision"}
+{"text": "my limit was 900, why did it drop?", "intent": "explain_decision"}
+{"text": "can you explain the decision?", "intent": "explain_decision"}
+{"text": "I never asked to increase my limit to 900, who did that?", "intent": "explain_decision"}
+{"text": "why didn't you approve it", "intent": "explain_decision"}
+{"text": "what's the status of my request?", "intent": "request_status"}
+{"text": "was my increase approved?", "intent": "request_status"}
+{"text": "any update on my request", "intent": "request_status"}
+{"text": "cancel my request", "intent": "request_status"}
+{"text": "how long until I hear back about my request?", "intent": "request_status"}
+{"text": "how does the score work?", "intent": "score_info"}
+{"text": "how is my score calculated", "intent": "score_info"}
+{"text": "what affects my credit score?", "intent": "score_info"}
+{"text": "what is a credit score", "intent": "score_info"}
+{"text": "will this lower my score?", "intent": "score_info"}
+{"text": "I want to talk to a human", "intent": "human_handoff"}
+{"text": "can I speak to an agent?", "intent": "human_handoff"}
+{"text": "customer service please", "intent": "human_handoff"}
+{"text": "transfer me to a person", "intent": "human_handoff"}
+{"text": "my card was stolen", "intent": "urgent_security"}
+{"text": "I lost my card", "intent": "urgent_security"}
+{"text": "block my card", "intent": "urgent_security"}
+{"text": "my SIM card was cloned", "intent": "urgent_security"}
+{"text": "I didn't make this purchase", "intent": "urgent_security"}
+{"text": "I want to report fraud", "intent": "urgent_security"}
+{"text": "my account was hacked", "intent": "urgent_security"}
+{"text": "delete my data", "intent": "my_data"}
+{"text": "I want a copy of my data", "intent": "my_data"}
+{"text": "what data do you have about me?", "intent": "my_data"}
+{"text": "how do you use my personal data", "intent": "my_data"}
+{"text": "I want to make a pix", "intent": "unsupported_service"}
+{"text": "I need a loan", "intent": "unsupported_service"}
+{"text": "I want a credit card", "intent": "unsupported_service"}
+{"text": "send me my statement", "intent": "unsupported_service"}
+{"text": "I forgot my password", "intent": "unsupported_service"}
+{"text": "close my account", "intent": "unsupported_service"}
+{"text": "can I transfer money to another bank?", "intent": "unsupported_service"}
+{"text": "update my address", "intent": "unsupported_service"}
+{"text": "thanks", "intent": "thanks"}
+{"text": "thank you so much!", "intent": "thanks"}
+{"text": "ok, thanks", "intent": "thanks"}
+{"text": "thanks for your help", "intent": "thanks"}
+{"text": "I appreciate it", "intent": "thanks"}
+{"text": "hi", "intent": "greeting"}
+{"text": "hello there", "intent": "greeting"}
+{"text": "good morning", "intent": "greeting"}
+{"text": "hey, how are you?", "intent": "greeting"}
+{"text": "good afternoon", "intent": "greeting"}
+{"text": "bye", "intent": "goodbye"}
+{"text": "goodbye", "intent": "goodbye"}
+{"text": "see you later", "intent": "goodbye"}
+{"text": "I'm done", "intent": "goodbye"}
+{"text": "that's all, thanks", "intent": "goodbye"}
+{"text": "thanks, bye!", "intent": "goodbye"}
+{"text": "yes", "intent": "confirm"}
+{"text": "sure", "intent": "confirm"}
+{"text": "yeah", "intent": "confirm"}
+{"text": "go ahead", "intent": "confirm"}
+{"text": "yes please", "intent": "confirm"}
+{"text": "that's right", "intent": "confirm"}
+{"text": "ok", "intent": "confirm"}
+{"text": "no", "intent": "reject"}
+{"text": "nope", "intent": "reject"}
+{"text": "no thanks", "intent": "reject"}
+{"text": "no, that's ok", "intent": "reject"}
+{"text": "not now", "intent": "reject"}
+{"text": "maybe later", "intent": "reject"}
+{"text": "that's wrong", "intent": "reject"}
+{"text": "never mind", "intent": "reject"}
+{"text": "I don't want it", "intent": "reject"}
+{"text": "do not increase my limit to 900", "intent": "reject"}
+{"text": "please don't raise my limit to 900", "intent": "reject"}
+{"text": "I don't want a limit increase", "intent": "reject"}
+{"text": "what's the weather like?", "intent": "off_topic"}
+{"text": "tell me a joke", "intent": "off_topic"}
+{"text": "who won the game last night", "intent": "off_topic"}
+{"text": "are you a robot?", "intent": "off_topic"}
+{"text": "recommend me a good movie", "intent": "off_topic"}
+{"text": "can you give me a cake recipe", "intent": "off_topic"}
+{"text": "help me with my homework", "intent": "off_topic"}
+{"text": "asdfghjkl", "intent": "other"}
+{"text": "hmm", "intent": "other"}
+{"text": "can you repeat that?", "intent": "other"}
+{"text": "I don't understand", "intent": "other"}
+{"text": "show me the menu", "intent": "other"}
+{"text": "15000", "intent": "other"}
+{"text": "what about his account", "intent": "other"}
+{"text": "liberal arts teacher", "intent": "other"}
+{"text": "how high is my limit", "intent": "credit_limit"}
+{"text": "what's the max I can put on my card", "intent": "credit_limit"}
+{"text": "do I have enough limit for a 2,000 purchase?", "intent": "credit_limit"}
+{"text": "how much of my limit have I used", "intent": "credit_limit"}
+{"text": "what limit did you give me", "intent": "credit_limit"}
+{"text": "I spent 900 of my limit, what's left?", "intent": "credit_limit"}
+{"text": "could my limit go up a little?", "intent": "request_increase"}
+{"text": "I'm asking for a larger credit limit", "intent": "request_increase"}
+{"text": "push my limit to 7k", "intent": "request_increase"}
+{"text": "my limit doesn't cover my expenses, I need 6,000", "intent": "request_increase"}
+{"text": "is it possible to get my limit raised", "intent": "request_increase"}
+{"text": "give me a limit of R$ 9,000", "intent": "request_increase"}
+{"text": "I would like to apply for a limit increase", "intent": "request_increase"}
+{"text": "I need my limit at 20 thousand", "intent": "request_increase"}
+{"text": "I don't need that much limit", "intent": "decrease_limit"}
+{"text": "take my limit down a notch", "intent": "decrease_limit"}
+{"text": "go back to my old limit", "intent": "decrease_limit"}
+{"text": "drop my limit to 1,500", "intent": "decrease_limit"}
+{"text": "what's 300 euros in reais", "intent": "exchange_rate"}
+{"text": "price of the yen", "intent": "exchange_rate"}
+{"text": "are you able to quote me swiss francs?", "intent": "exchange_rate"}
+{"text": "foreign currency", "intent": "exchange_rate"}
+{"text": "I got promoted, my salary is higher now", "intent": "interview"}
+{"text": "I started a new job", "intent": "interview"}
+{"text": "I want to redo my financial profile", "intent": "interview"}
+{"text": "tips to raise my credit score", "intent": "interview"}
+{"text": "my earnings changed this year", "intent": "interview"}
+{"text": "I earn 8,000 a month and I'm self-employed", "intent": "interview"}
+{"text": "tell me why it was refused", "intent": "explain_decision"}
+{"text": "what was the reason for the denial", "intent": "explain_decision"}
+{"text": "why can't I have more limit", "intent": "explain_decision"}
+{"text": "who lowered my limit?", "intent": "explain_decision"}
+{"text": "I don't understand your decision", "intent": "explain_decision"}
+{"text": "did you review my request?", "intent": "request_status"}
+{"text": "when will I get an answer about my increase", "intent": "request_status"}
+{"text": "has my application been approved", "intent": "request_status"}
+{"text": "where is my request at", "intent": "request_status"}
+{"text": "how do you come up with my score", "intent": "score_info"}
+{"text": "does my income count toward the score?", "intent": "score_info"}
+{"text": "what score do I need for a 15k limit?", "intent": "score_info"}
+{"text": "what counts against my score", "intent": "score_info"}
+{"text": "I'd like to speak with somebody", "intent": "human_handoff"}
+{"text": "is there a person I can talk to", "intent": "human_handoff"}
+{"text": "give me a phone number to call support", "intent": "human_handoff"}
+{"text": "can I chat with an attendant", "intent": "human_handoff"}
+{"text": "somebody stole my card", "intent": "urgent_security"}
+{"text": "I see a purchase that isn't mine", "intent": "urgent_security"}
+{"text": "I can't find my card anywhere", "intent": "urgent_security"}
+{"text": "they took money out of my account without permission", "intent": "urgent_security"}
+{"text": "I gave my password to a fake caller", "intent": "urgent_security"}
+{"text": "cancel my card, it was taken from me", "intent": "urgent_security"}
+{"text": "I want to download my information", "intent": "my_data"}
+{"text": "forget me and wipe my records", "intent": "my_data"}
+{"text": "is my data safe with you", "intent": "my_data"}
+{"text": "do you offer mortgages?", "intent": "unsupported_service"}
+{"text": "how do I make a deposit", "intent": "unsupported_service"}
+{"text": "I need a copy of my card bill", "intent": "unsupported_service"}
+{"text": "can I open a savings account", "intent": "unsupported_service"}
+{"text": "what are your branch hours", "intent": "unsupported_service"}
+{"text": "awesome, thank you", "intent": "thanks"}
+{"text": "you've been a great help", "intent": "thanks"}
+{"text": "I'm grateful for the support", "intent": "thanks"}
+{"text": "morning!", "intent": "greeting"}
+{"text": "hi, nice to meet you", "intent": "greeting"}
+{"text": "ok, that's everything I needed", "intent": "goodbye"}
+{"text": "I'm leaving now", "intent": "goodbye"}
+{"text": "talk soon", "intent": "goodbye"}
+{"text": "works for me", "intent": "confirm"}
+{"text": "cool, let's do this", "intent": "confirm"}
+{"text": "yes, that would be great", "intent": "confirm"}
+{"text": "please proceed", "intent": "confirm"}
+{"text": "I'm good, thanks", "intent": "reject"}
+{"text": "skip it", "intent": "reject"}
+{"text": "I'd prefer not to", "intent": "reject"}
+{"text": "nah, I'm fine", "intent": "reject"}
+{"text": "that isn't what I meant", "intent": "reject"}
+{"text": "no more limit increases please", "intent": "reject"}
+{"text": "what's the capital of France", "intent": "off_topic"}
+{"text": "will it be sunny on Sunday?", "intent": "off_topic"}
+{"text": "sing me a song", "intent": "off_topic"}
+{"text": "do you have feelings?", "intent": "off_topic"}
+{"text": "let me think", "intent": "other"}
+{"text": "I have a question", "intent": "other"}
+{"text": "wait a second", "intent": "other"}
+{"text": "could you say it in another way?", "intent": "other"}
+{"text": "stop raising my limit", "intent": "reject"}
+{"text": "no need to raise my limit", "intent": "reject"}
+{"text": "you raised my limit without asking", "intent": "explain_decision"}
+{"text": "my wife wants to raise her limit", "intent": "other"}
+{"text": "my card wasn't stolen", "intent": "other"}
+{"text": "is it possible to raise my limit?", "intent": "request_increase"}
+{"text": "I don't recognise this charge", "intent": "urgent_security"}
+{"text": "how much am I able to charge to this card", "intent": "credit_limit"}
+{"text": "how much are we allowed to use each month?", "intent": "credit_limit"}
+{"text": "the limit is way too small for this trip", "intent": "request_increase"}
+{"text": "could you bump me up to 6k please", "intent": "request_increase"}
+{"text": "can we move to 7,500?", "intent": "request_increase"}
+{"text": "I need extra headroom on the card for the holidays", "intent": "request_increase"}
+{"text": "please extend my limit to 9k", "intent": "request_increase"}
+{"text": "my credit line feels too tight lately", "intent": "request_increase"}
+{"text": "set my limit to 2k max", "intent": "decrease_limit"}
+{"text": "keep my limit at 1,500 only", "intent": "decrease_limit"}
+{"text": "I got promoted and had a pay rise", "intent": "interview"}
+{"text": "I switched jobs last month", "intent": "interview"}
+{"text": "I'm earning more than before", "intent": "interview"}
+{"text": "they gave me a raise at the office, my income is different", "intent": "interview"}
+{"text": "how come I was rejected?", "intent": "explain_decision"}
+{"text": "on what basis was the application declined", "intent": "explain_decision"}
+{"text": "who messed with my limit?", "intent": "explain_decision"}
+{"text": "what made you refuse my request", "intent": "explain_decision"}
+{"text": "have they reached a decision about my request?", "intent": "request_status"}
+{"text": "any word on the raise I requested on Monday?", "intent": "request_status"}
+{"text": "is the application still under review?", "intent": "request_status"}
+{"text": "is my increase on hold?", "intent": "request_status"}
+{"text": "what makes up the score?", "intent": "score_info"}
+{"text": "would 700 be a decent score?", "intent": "score_info"}
+{"text": "where does my score come from?", "intent": "score_info"}
+{"text": "is a score of 480 bad?", "intent": "score_info"}
+{"text": "could someone from support ring me", "intent": "human_handoff"}
+{"text": "I'd rather talk to your supervisor", "intent": "human_handoff"}
+{"text": "have somebody contact me please", "intent": "human_handoff"}
+{"text": "I see two transactions on my account that I never authorized", "intent": "urgent_security"}
+{"text": "somebody has been using my account", "intent": "urgent_security"}
+{"text": "I never ordered any of these", "intent": "urgent_security"}
+{"text": "I dropped my purse on the bus", "intent": "urgent_security"}
+{"text": "I was tricked by someone pretending to be the bank", "intent": "urgent_security"}
+{"text": "lock my card please", "intent": "urgent_security"}
+{"text": "I was conned", "intent": "urgent_security"}
+{"text": "wipe everything you know about me", "intent": "my_data"}
+{"text": "remove all the information you have on me", "intent": "my_data"}
+{"text": "can I pay a water bill here?", "intent": "unsupported_service"}
+{"text": "wire some cash to my landlord", "intent": "unsupported_service"}
+{"text": "very helpful, thank you", "intent": "thanks"}
+{"text": "cheers", "intent": "thanks"}
+{"text": "that will be everything", "intent": "goodbye"}
+{"text": "got to run", "intent": "goodbye"}
+{"text": "catch you later", "intent": "goodbye"}
+{"text": "sounds great", "intent": "confirm"}
+{"text": "absolutely, go ahead", "intent": "confirm"}
+{"text": "go for it", "intent": "confirm"}
+{"text": "absolutely not", "intent": "reject"}
+{"text": "I'll pass on that", "intent": "reject"}
+{"text": "not what I asked for, leave the limit as it is", "intent": "reject"}
+{"text": "I'm not looking for a bigger limit", "intent": "reject"}
+{"text": "leave my limit alone", "intent": "reject"}
+{"text": "will it snow this weekend?", "intent": "off_topic"}
+{"text": "how old are you?", "intent": "off_topic"}
+{"text": "what is 12 times 9?", "intent": "off_topic"}
+{"text": "I left my card at home", "intent": "other"}
+{"text": "the price increase at the supermarket is absurd", "intent": "other"}
+{"text": "my sister got a bigger limit", "intent": "other"}

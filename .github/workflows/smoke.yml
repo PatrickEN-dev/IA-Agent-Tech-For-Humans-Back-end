@@ -1,0 +1,26 @@
+name: Smoke pós-deploy
+
+# Só roda quando alguém pede, porque acorda e usa a instância de verdade.
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: "Endereço da API, sem /api no fim"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Por variável, e não direto no comando: o texto de quem dispara não pode virar shell.
+      - env:
+          BASE_URL: ${{ inputs.base_url }}
+        run: python3 scripts/smoke_http.py "$BASE_URL"

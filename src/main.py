@@ -1,27 +1,29 @@
 import logging
-import uuid
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from slowapi.errors import RateLimitExceeded
 
+from src.api.health_routes import router as health_router
+from src.api.middleware import error_response, install_middleware
 from src.api.routes import (
     address_service,
     cpf_provider,
     exchange_agent,
-    orchestrator,
+    llm_service,
     router,
 )
+from src.api.services import agent_access_service, decision_service
 from src.config import get_settings
 from src.db.seed import seed_database
 from src.db.session import dispose_engine
 from src.models.schemas import HealthResponse
-from src.services.rate_limit import limiter
+from src.services.rate_limit import check_rules
 from src.services.telemetry import telemetry
-from src.utils.logging_config import request_id_var, setup_logging
+from src.utils.exceptions import DomainError
+from src.utils.logging_config import setup_logging
 
 APP_VERSION = "0.3.0"
 
@@ -29,31 +31,48 @@ logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
+async def mcp_channel(app: FastAPI) -> AsyncGenerator[None, None]:
+    """A porta do assistente do cliente. O import fica aqui dentro: desligada, ela não custa nada."""
+    settings = get_settings()
+    if not settings.mcp_enabled:
+        yield
+        return
+    from src.mcp_server import serve
+
+    async with serve(app, agent_access_service, decision_service, settings):
+        logger.info("MCP server at %s", settings.mcp_url())
+        yield
+
+
+@asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     settings = get_settings()
     setup_logging(settings.log_level, json_logs=settings.json_logs)
 
-    if settings.uses_default_jwt_secret():
-        logger.warning(
-            "JWT_SECRET_KEY is using the development default; set a real secret in production"
-        )
+    if settings.jwt_secret_was_drawn:
+        logger.warning("JWT_SECRET_KEY is missing or weak: using a random one until the next restart")
+    if settings.rate_limit_enabled and not settings.proxy_secret:
+        logger.warning("PROXY_SECRET is not set: visitors behind the same proxy share one quota")
+
+    check_rules()
 
     # O disco do Render gratuito é efêmero, então o banco precisa existir a cada boot.
     # Com DEMO_RESET_ON_START a demo também volta sempre a um estado conhecido.
     await seed_database(reset=settings.demo_reset_on_start)
 
     logger.info(
-        "Starting %s v%s (llm=%s, provider=%s, demo=%s, cpf_provider=%s)",
+        "Starting %s v%s (llm=%s, model=%s, demo=%s, cpf_provider=%s)",
         app.title,
         APP_VERSION,
         settings.llm_enabled(),
-        settings.llm_provider,
+        llm_service.gateway.status()["model"],
         settings.demo_mode,
         settings.cpf_provider,
     )
 
-    orchestrator.warmup()
-    yield
+    llm_service.warmup()
+    async with mcp_channel(app):
+        yield
 
     await exchange_agent.aclose()
     await address_service.aclose()
@@ -66,60 +85,32 @@ app = FastAPI(
     description="Intelligent Banking Agent API",
     version=APP_VERSION,
     lifespan=lifespan,
+    # Uma barra a mais no fim virava um desvio montado com o `Host` do pedido e, atrás do proxy da
+    # hospedagem, com http: quem o seguisse mandaria o token ou o id da sessão em claro.
+    redirect_slashes=False,
 )
 
-app.state.limiter = limiter
 app.include_router(router, prefix="/api")
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=get_settings().cors_origin_list(),
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-    expose_headers=["X-Request-ID"],
-)
+app.include_router(health_router)
+install_middleware(app, get_settings())
 
 
-@app.middleware("http")
-async def request_id_middleware(request: Request, call_next):  # type: ignore[no-untyped-def]
-    """Um id por requisição, propagado para todos os logs daquele turno.
+@app.exception_handler(DomainError)
+async def domain_error_handler(request: Request, exc: DomainError) -> JSONResponse:
+    """Um tradutor só para as regras de negócio, no lugar de um `try` por rota."""
+    # O idioma já é o da requisição: `RequestContextMiddleware` o deixou no contexto.
+    return error_response(exc)
 
-    Sem ele, investigar "a conversa do fulano travou" em um log concorrente é
-    impossível: as linhas de várias sessões se intercalam.
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """Diz qual campo falhou, sem devolver o que foi enviado.
+
+    O padrão do FastAPI repete o valor na resposta: um `Infinity` virava erro 500, porque não
+    existe em JSON, e um CPF digitado errado voltava em claro.
     """
-    request_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:12]
-    token = request_id_var.set(request_id)
-    try:
-        response = await call_next(request)
-    finally:
-        request_id_var.reset(token)
-    response.headers["X-Request-ID"] = request_id
-    return response
-
-
-@app.exception_handler(RateLimitExceeded)
-async def rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
-    logger.warning("Rate limit atingido em %s", request.url.path)
-    return JSONResponse(
-        status_code=429,
-        content={
-            "detail": (
-                "Muitas requisições em pouco tempo. Aguarde alguns segundos e tente "
-                "novamente."
-            )
-        },
-    )
-
-
-@app.exception_handler(Exception)
-async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
-    """Erro inesperado: registra o traceback e devolve um JSON previsivel para o front."""
-    logger.exception("Unhandled error on %s %s", request.method, request.url.path)
-    return JSONResponse(
-        status_code=500,
-        content={"detail": "Erro interno. Tente novamente em instantes."},
-    )
+    detail = [{key: error[key] for key in ("loc", "msg", "type")} for error in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": detail})
 
 
 @app.get("/health", response_model=HealthResponse)
@@ -129,7 +120,9 @@ async def health_check() -> HealthResponse:
     return HealthResponse(
         status="healthy",
         version=APP_VERSION,
-        llm_enabled=settings.llm_enabled(),
+        # Falso também com o orçamento do dia gasto ou o provedor fora: é o estado de agora,
+        # não o que a configuração promete.
+        llm_enabled=llm_service.gateway.enabled,
         demo_mode=settings.demo_mode,
         signup_enabled=settings.signup_enabled,
         cpf_provider=settings.cpf_provider,

@@ -3,7 +3,8 @@ services:
     name: ia-agent-tech-for-humans
     runtime: docker
     branch: main
-    healthCheckPath: /health
+    # Confere o banco e o seed. Um deploy que não consegue atender ninguém não recebe visitante.
+    healthCheckPath: /health/ready
     envVars:
       - key: JWT_SECRET_KEY
         generateValue: true
@@ -14,7 +15,8 @@ services:
 
       # O disco do plano gratuito é efêmero: o SQLite é recriado a partir dos CSVs a
       # cada deploy, o que para uma demonstração é vantagem (dados sempre limpos).
-      # Para produção, trocar por um Postgres externo e DEMO_RESET_ON_START=false.
+      # Para produção, trocar por um Postgres externo e DEMO_RESET_ON_START=false. Fora do
+      # SQLite o reset é recusado, a menos que DEMO_RESET_ALLOW_NON_SQLITE=true.
       - key: DATABASE_URL
         value: sqlite+aiosqlite:///./data/banco_agil.db
       - key: DEMO_RESET_ON_START
@@ -36,15 +38,30 @@ services:
       - key: EXCHANGE_API_URL
         value: https://api.exchangerate-api.com/v4/latest
 
+      # Desligado até alguém testar um assistente de verdade contra ele. Custa uns 27 MB.
+      - key: MCP_ENABLED
+        value: "false"
+
       - key: USE_LANGCHAIN
         value: "true"
       - key: LLM_PROVIDER
         value: openai
+      # Explícito porque gpt-4o-mini, o padrão antigo, sai do ar em 14/01/2027.
+      - key: LLM_MODEL
+        value: gpt-6-luna
+      - key: ANTHROPIC_MODEL
+        value: claude-haiku-5-5
+      - key: LLM_DAILY_TOKEN_BUDGET
+        value: "300000"
       - key: OPENAI_API_KEY
         sync: false
       - key: ANTHROPIC_API_KEY
         sync: false
 
+      # O mesmo valor nas variáveis do projeto na Vercel (docs/RUNBOOK.md). `sync: false`: o
+      # Render pede na criação e nunca o mostra aqui. Vazio, todos dividem a mesma cota.
+      - key: PROXY_SECRET
+        sync: false
       - key: RATE_LIMIT_ENABLED
         value: "true"
 
@@ -52,6 +69,6 @@ services:
         value: INFO
       - key: JSON_LOGS
         value: "true"
-      # Domínios do front. Trocar por uma lista fechada quando houver domínio próprio.
+      # Fechado: o navegador fala com o domínio do front, que repassa /api para cá.
       - key: CORS_ORIGINS
-        value: "*"
+        value: ""

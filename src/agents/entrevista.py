@@ -1,117 +1,83 @@
 import logging
 
-from src.db.repositories import ClientRepository
+from src.i18n import t
+from src.models.domain import Origin
 from src.models.schemas import InterviewRequest, InterviewResponse
-from src.services.score_service import ScoreService
+from src.policy.credit_policy import CREDIT_POLICY, FinancialProfile
+from src.policy.explanation import Reason, describe_score_change
+from src.services.decision_service import DecisionService, InterviewResult
+from src.utils import clock
 from src.utils.cpf import mask_cpf
-from src.utils.exceptions import ClientNotFoundError
-from src.utils.formatting import format_brl
+from src.utils.formatting import format_brl, format_date
 
 logger = logging.getLogger(__name__)
 
 
 class InterviewAgent:
-    """Recalcula o score a partir do perfil financeiro declarado.
+    """Recalcula o score a partir do perfil financeiro declarado e conta o que mudou.
 
-    O score novo combina histórico e entrevista com pesos fixos (0,6 / 0,4) em vez de
-    média simples, e a resposta diz quais fatores pesaram — decisão de crédito que o
-    cliente não consegue entender é decisão que o banco não consegue defender.
+    A entrevista mexe no score e no teto, nunca no limite: ele só sobe por um pedido que o
+    cliente confirma e que fica registrado. A resposta diz o que mais pesou, porque decisão de
+    crédito que o cliente não consegue entender é decisão que o banco não consegue defender.
     """
 
-    def __init__(
+    def __init__(self, decision_service: DecisionService | None = None) -> None:
+        self._decisions = decision_service or DecisionService()
+
+    async def submit(
         self,
-        client_repository: ClientRepository | None = None,
-        score_service: ScoreService | None = None,
-    ) -> None:
-        self._clients = client_repository or ClientRepository()
-        self._score_service = score_service or ScoreService()
-
-    async def submit(self, cpf: str, request: InterviewRequest) -> InterviewResponse:
-        client = await self._clients.get_by_cpf(cpf)
-        if not client:
-            raise ClientNotFoundError(cpf)
-
-        breakdown = self._score_service.calculate_interview_score(
-            renda_mensal=request.renda_mensal,
-            tipo_emprego=request.tipo_emprego,
-            despesas=request.despesas,
-            num_dependentes=request.num_dependentes,
-            tem_dividas=request.tem_dividas,
+        cpf: str,
+        request: InterviewRequest,
+        *,
+        idempotency_key: str | None = None,
+        origin: Origin = "chat",
+    ) -> InterviewResponse:
+        profile = FinancialProfile(**request.model_dump())
+        result = await self._decisions.apply_interview(
+            cpf, profile, idempotency_key=idempotency_key, origin=origin
         )
+        decision = result.decision
+        logger.info("Entrevista concluida para %s (scored=%s)", mask_cpf(cpf), result.scored)
 
-        final_score = self._score_service.blend_scores(
-            client.score, breakdown.score_calculado
-        )
-        new_ceiling = await self._score_service.get_limit_for_score(final_score)
-
-        # O teto subiu? O limite acompanha. Baixou? O limite atual é preservado:
-        # reduzir limite concedido é decisão de risco, não efeito colateral de uma
-        # entrevista que o próprio cliente resolveu fazer.
-        new_limit = max(client.limite_atual, new_ceiling)
-
-        await self._clients.update_score(
-            cpf,
-            final_score,
-            new_limit,
-            origem="entrevista",
-            detalhe=(
-                f"entrevista={breakdown.score_calculado}; "
-                f"componentes={breakdown.componentes}"
-            ),
-        )
-
-        explanation = self._score_service.explain_factors(breakdown, request.tipo_emprego)
-        recommendation = self._build_recommendation(
-            previous_score=client.score,
-            final_score=final_score,
-            previous_limit=client.limite_atual,
-            new_limit=new_limit,
-            explanation=explanation,
-        )
-
-        logger.info(
-            "Entrevista concluida para %s: %s -> %s",
-            mask_cpf(cpf),
-            client.score,
-            final_score,
-        )
-
+        points = CREDIT_POLICY.interview_points(profile)
         return InterviewResponse(
             cpf=cpf,
-            previous_score=client.score,
-            new_score=final_score,
-            interview_score=breakdown.score_calculado,
-            score_factors=breakdown.componentes,
-            current_limit=new_limit,
-            recommendation=recommendation,
+            previous_score=decision.score_before,
+            new_score=decision.score_after,
+            interview_score=points.total,
+            score_factors={
+                "renda_vs_despesas": round(float(points.income), 1),
+                "tipo_de_emprego": points.employment,
+                "dependentes": points.dependents,
+                "dividas": points.debts,
+            },
+            current_limit=decision.limit_after,
+            max_limit_for_score=decision.ceiling,
+            recommendation=describe_interview(result),
             redirect_to="/credit/limit",
+            scored=result.scored,
+            next_interview_at=result.next_interview_at,
+            protocol=decision.protocol,
         )
 
-    @staticmethod
-    def _build_recommendation(
-        *,
-        previous_score: int,
-        final_score: int,
-        previous_limit: float,
-        new_limit: float,
-        explanation: str,
-    ) -> str:
-        delta = final_score - previous_score
 
-        if delta > 0:
-            head = f"Seu score subiu de {previous_score} para {final_score}."
-        elif delta < 0:
-            head = f"Seu score foi ajustado de {previous_score} para {final_score}."
-        else:
-            head = f"Seu score permaneceu em {final_score}."
+def describe_interview(result: InterviewResult) -> str:
+    """O que mais pesou no score e onde isso deixa o limite. O chat e a API dizem o mesmo."""
+    decision = result.decision
+    if not result.scored:
+        next_date = format_date(clock.to_br_date(result.next_interview_at))
+        return t("interview.cooldown", date=next_date, score=decision.score_after)
 
-        if new_limit > previous_limit:
-            limit_line = (
-                f" Com isso, seu limite passou de {format_brl(previous_limit)} para "
-                f"{format_brl(new_limit)}."
-            )
-        else:
-            limit_line = f" Seu limite segue em {format_brl(new_limit)}."
-
-        tail = f" {explanation}" if explanation else ""
-        return f"{head}{limit_line}{tail}"
+    declared = decision.declaration
+    assert declared is not None
+    limit, ceiling = decision.limit_after, decision.ceiling
+    room_key = "room" if ceiling > limit else "above_ceiling" if ceiling < limit else "limit_same"
+    sentences = [
+        describe_score_change(decision.score_before, decision.score_after, declared.profile),
+        t(f"interview.{room_key}", limit=format_brl(limit), ceiling=format_brl(ceiling)),
+    ]
+    if ceiling > limit:
+        # Dito agora, e não na hora do pedido: anunciar um teto novo e depois mandar para
+        # análise o valor que cabe nele parece uma armadilha.
+        sentences += [Reason(flag).text for flag in declared.flags]
+    return " ".join(sentence for sentence in sentences if sentence)

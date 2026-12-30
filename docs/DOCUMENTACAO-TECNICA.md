@@ -1,754 +1,299 @@
-# Documentacao Tecnica - Agente Bancario Inteligente
+# Referência técnica
 
-## Visao Geral
+Para quem vai mexer no código ou conferir como ele funciona. O [README](../README.pt-BR.md) diz o que o
+projeto é, e as [decisões](adr/README.md) dizem por que ele é assim. As tabelas de rotas, de crédito, de
+clientes e de avaliação desta página são conferidas com o código por
+[`tests/test_docs.py`](../tests/test_docs.py).
 
-O **Agente Bancario Inteligente** é um sistema de atendimento digital que utiliza Inteligencia Artificial para simular um atendente bancario virtual. O sistema oferece servicos como autenticacao, consulta de limite de credito, solicitacao de aumento, cotacao de moedas e entrevista financeira para atualizacao de score.
+## Mapa do código
 
----
+| Pasta | O que faz |
+|---|---|
+| `src/api` | As rotas HTTP, um arquivo por assunto. `services.py` cria uma instância de cada peça |
+| `src/conversation` | O motor da conversa: sessão, comandos, propostas e um fluxo por assunto. Ver [a conversa](CONVERSA.md) |
+| `src/nlu` | A leitura por regras: intenção, valores, datas, CPF, moedas, renda, sim e não |
+| `src/llm` | A única porta para um modelo, com guarda, retirada de identidade, disjuntor e orçamento. Ver [o modelo](MODELO.md) |
+| `src/policy` | A política de crédito e a explicação das decisões. Funções puras, sem banco nem relógio |
+| `src/services` | O que junta política, banco e mundo externo: decisões, análise humana, cópias da demonstração, cadastro |
+| `src/db` | Modelos, repositórios, transação de crédito, seed e migrações |
+| `src/agents` | Os quatro agentes do desafio, que atendem as rotas diretas com JWT |
+| `src/i18n` | Os textos em português e em inglês, e a detecção do idioma |
+| `src/observability` | O registro de cada turno e as métricas |
+| `src/mcp_server.py` | O servidor MCP para o assistente do cliente ([ADR 0008](adr/0008-bring-your-own-ai.md)) |
 
-## Arquitetura do Sistema
+## Regras de crédito
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                         Cliente (Frontend)                        │
-│                 Next.js (chat) / API Consumer                     │
-└───────────────────────────┬─────────────────────────────────────┘
-                            │
-                            ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                         API Layer                                 │
-│                     FastAPI (routes.py)                           │
-│         Endpoints REST com validacao via Pydantic                 │
-└───────────────────────────┬─────────────────────────────────────┘
-                            │
-                            ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                      Orchestrator Layer                           │
-│                     (orchestrator.py)                             │
-│         Gerencia estado da conversa e roteia mensagens           │
-└───────────────────────────┬─────────────────────────────────────┘
-                            │
-        ┌───────────────────┼───────────────────┐
-        │                   │                   │
-        ▼                   ▼                   ▼
-┌──────────────┐   ┌──────────────┐   ┌──────────────┐
-│   Triagem    │   │   Credito    │   │  Entrevista  │
-│   Agent      │   │   Agent      │   │    Agent     │
-└──────────────┘   └──────────────┘   └──────────────┘
-        │                   │                   │
-        ▼                   ▼                   ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                       Service Layer                               │
-│  AuthService │ ScoreService │ LLMService │ SignupService │ ...   │
-└───────────────────────────┬─────────────────────────────────────┘
-                            │
-                            ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                        Data Layer                                 │
-│  Repositorios -> SQLAlchemy async -> SQLite / Postgres           │
-│  clients | score_limits | limit_requests | score_events          │
-└─────────────────────────────────────────────────────────────────┘
-```
+Tudo mora em [`credit_policy.py`](../src/policy/credit_policy.py), na versão `2027.1`. Mudar um número é
+criar outra versão, porque cada decisão gravada guarda a sua ([ADR 0007](adr/0007-policy-versions.md)).
 
----
+**Limite** é o que o cliente tem. **Teto** é o maior limite que o score sustenta:
 
-## Como Rodar o Projeto
+| Score | Teto |
+|---|---|
+| 0 a 299 | R$ 500,00 |
+| 300 a 399 | R$ 1.000,00 |
+| 400 a 499 | R$ 3.000,00 |
+| 500 a 599 | R$ 5.000,00 |
+| 600 a 699 | R$ 8.000,00 |
+| 700 a 799 | R$ 15.000,00 |
+| 800 a 899 | R$ 25.000,00 |
+| 900 a 1000 | R$ 50.000,00 |
 
-### Pre-requisitos
+Um pedido de aumento cai em uma destas regras:
 
-- Python 3.11 ou superior
-- pip (gerenciador de pacotes Python)
-- Git
+| Pedido | Resultado | Regra |
+|---|---|---|
+| Até o limite atual | Já coberto, nada muda | `R0-ALREADY-COVERED` |
+| Até o teto | Aprovado | `R1-WITHIN-CEILING` |
+| Até 1,5 vez o teto, com score de 600 ou mais | Análise humana | `R2-REVIEW-BAND` |
+| Até o teto, mas só por causa de uma entrevista que pede conferência | Análise humana | `R3-DECLARED-DATA-REVIEW` |
+| O resto | Recusado, com o que mudaria a resposta | `R4-ABOVE-CEILING` |
 
-### Instalacao Passo a Passo
+Aprovação e envio para análise só são gravados depois da confirmação do cliente. Uma recusa é gravada e
+explicada na hora, porque não há o que confirmar. Reduzir o próprio limite é direito do cliente e não
+passa por score.
 
-```bash
-# 1. Clone o repositorio
-git clone <url-do-repositorio>
-cd IA-Agent-Tech-For-Humans-Back-end
+### Entrevista
 
-# 2. Crie e ative um ambiente virtual
-python -m venv venv
-
-# Windows
-.\venv\Scripts\activate
-
-# Linux/Mac
-source venv/bin/activate
-
-# 3. Instale as dependencias
-pip install -r requirements.txt
-
-# 4. Configure as variaveis de ambiente
-cp .env.example .env
-# Edite o arquivo .env conforme necessario
-```
-
-### Executando o Backend (API)
-
-```bash
-python app.py
-```
-
-A API estara disponivel em: `http://localhost:8000`
-Documentacao Swagger: `http://localhost:8000/docs`
-
-### Executando o Frontend (Next.js)
-
-O front-end fica no repositorio `IA-Agent-Tech-For-Humans-Front-end`:
-
-```bash
-npm install
-cp .env.example .env.local   # BACKEND_URL=http://localhost:8000
-npm run dev
-```
-
-Interface disponivel em: `http://localhost:3000`
-
-### Usando Docker
-
-```bash
-# Build da imagem
-docker build -t agente-bancario .
-
-# Executar container
-docker run -p 8000:8000 agente-bancario
-
-# Ou usando docker-compose
-docker-compose up -d
-```
-
----
-
-## Logica do Agente
-
-### Orquestrador (orchestrator.py)
-
-O orquestrador é o cérebro do sistema. Ele gerencia o estado da conversa através de uma máquina de estados finita e roteia as mensagens para o agente apropriado.
-
-#### Estados da Conversa
-
-```python
-class ConversationState(Enum):
-    WELCOME = "welcome"                    # Estado inicial
-    COLLECTING_CPF = "collecting_cpf"      # Aguardando CPF
-    COLLECTING_BIRTHDATE = "collecting_birthdate"  # Aguardando data nascimento
-    AUTHENTICATED = "authenticated"        # Usuario autenticado
-    CREDIT_LIMIT_FLOW = "credit_limit"     # Fluxo de limite
-    CREDIT_INCREASE_FLOW = "credit_increase"  # Fluxo de aumento
-    INTERVIEW_INCOME = "interview_income"  # Entrevista: renda
-    INTERVIEW_EMPLOYMENT = "interview_employment"  # Entrevista: emprego
-    INTERVIEW_EXPENSES = "interview_expenses"  # Entrevista: despesas
-    INTERVIEW_DEPENDENTS = "interview_dependents"  # Entrevista: dependentes
-    INTERVIEW_DEBTS = "interview_debts"    # Entrevista: dividas
-    EXCHANGE_FROM = "exchange_from"        # Cambio: moeda origem
-    EXCHANGE_TO = "exchange_to"            # Cambio: moeda destino
-    GOODBYE = "goodbye"                    # Despedida
-```
-
-#### Fluxo de Transicoes
+Cinco respostas (renda, vínculo, despesas, dependentes e dívidas) viram de 0 a 1.000 pontos:
 
 ```
-WELCOME
-    │
-    ▼
-COLLECTING_CPF ──────────────────────────────────────────┐
-    │                                                    │
-    ▼                                                    │
-COLLECTING_BIRTHDATE                                     │
-    │                                                    │
-    ▼                                                    │
-AUTHENTICATED ◄──────────────────────────────────────────┘
-    │
-    ├──► CREDIT_LIMIT_FLOW ──► AUTHENTICATED
-    │
-    ├──► CREDIT_INCREASE_FLOW ──► AUTHENTICATED (ou INTERVIEW se negado)
-    │
-    ├──► INTERVIEW_INCOME ──► INTERVIEW_EMPLOYMENT ──► ...
-    │         └──► ... ──► INTERVIEW_DEBTS ──► AUTHENTICATED
-    │
-    ├──► EXCHANGE_FROM ──► EXCHANGE_TO ──► AUTHENTICATED
-    │
-    └──► GOODBYE
+renda        = 30 × renda / (despesas + 1), no máximo 400
+vínculo      = 300 (CLT, servidor, aposentado), 200 (autônomo, MEI) ou 0 (desempregado)
+dependentes  = 100, 80, 60 ou 30 (nenhum, um, dois, três ou mais)
+dívidas      = 100 sem dívida em aberto, −100 com
+
+score novo   = 0,6 × score de base + 0,4 × pontos
 ```
 
-### Agentes Especializados
+A fórmula é a do desafio. Como a renda é declarada e ninguém confere, há três proteções:
+
+- A conta parte sempre do score de base. Repetir as mesmas respostas não soma nada.
+- Uma entrevista conta a cada 30 dias. As outras são registradas e explicadas, sem mudar o score.
+- Vai para uma pessoa o aumento que só cabe por causa de uma declaração improvável, de uma renda que
+  saltou mais de 50% ou de um limite acima de 5 vezes a renda.
+
+A entrevista muda o score, nunca o limite. Se o teto subir, o assistente oferece o aumento, que ainda
+precisa ser confirmado.
+
+### Análise humana
+
+Quem analisa vê um dossiê montado por código e precisa escrever um motivo. Pode aprovar até 3 vezes o teto
+do score de hoje. O cliente recebe a resposta na conversa, com o mesmo protocolo. Uma recusa também pode ser
+contestada por ele, e há no máximo um pedido em análise por cliente, garantido por um índice no banco.
+
+## Rotas
+
+A documentação interativa fica em `/docs`. **Sessão** é o id que a API sorteia, enviado no corpo dos POST do
+chat e no cabeçalho `X-Session-Id` nas outras rotas. Ele troca no login: use sempre o da última resposta.
+**JWT** é o token de `/api/triage/authenticate`, que dura 15 minutos.
+
+| Rota | O que faz | Credencial |
+|---|---|---|
+| `POST /api/unified/init` | Abre uma conversa | |
+| `POST /api/unified/chat` | Envia uma mensagem. O mesmo `client_message_id` recebe a mesma resposta | Sessão |
+| `POST /api/unified/actions/{action_id}` | Confirma ou recusa uma proposta | Sessão |
+| `GET /api/unified/session` | A conversa inteira, para redesenhar a tela | Sessão |
+| `DELETE /api/unified/session` | Encerra a conversa | Sessão |
+| `POST /api/unified/demo-login` | Entra como um cliente de demonstração | |
+| `POST /api/unified/demo-reset` | Volta a cópia do cliente ao começo | Sessão |
+| `GET /api/decisions` | As decisões do cliente | Sessão |
+| `GET /api/decisions/{protocol}` | Uma decisão, com motivos e o que a mudaria | Sessão |
+| `POST /api/decisions/{protocol}/review` | Contesta uma recusa | Sessão |
+| `POST /api/credit/simulate` | A mesma política, sem gravar nada | Sessão |
+| `GET /api/review/cases` | A fila do analista, só com os casos deste visitante | Sessão |
+| `POST /api/review/cases/{protocol}` | O analista aprova ou recusa, com motivo | Sessão |
+| `GET /api/me/data` | Uma cópia dos dados do cliente | Sessão |
+| `DELETE /api/me` | Apaga a conta e encerra as conversas dela | Sessão |
+| `POST /api/agent-access` | Cria o token de um assistente externo | Sessão |
+| `GET /api/agent-access` | O acesso atual e as últimas chamadas | Sessão |
+| `DELETE /api/agent-access` | Revoga o acesso | Sessão |
+| `GET /api/demo/personas` | Os clientes de demonstração | |
+| `GET /api/demo/guard-lab` | Os textos do laboratório do guarda | |
+| `POST /api/demo/guard-lab` | Tenta passar uma resposta falsa pelo guarda | |
+| `GET /api/demo/metrics` | Números dos últimos turnos | |
+| `GET /api/demo/evals` | Os relatórios de avaliação | |
+| `POST /api/signup` | Cria uma conta de teste | |
+| `GET /api/signup/suggested-cpf` | Sorteia um CPF válido e livre | |
+| `GET /api/address/{cep}` | Cidade e estado de um CEP | |
+| `POST /api/triage/authenticate` | Login direto, que devolve o JWT | |
+| `GET /api/credit/limit` | Limite, score e teto | JWT |
+| `POST /api/credit/request_increase` | Pede um aumento | JWT |
+| `POST /api/interview/submit` | Envia a entrevista | JWT |
+| `GET /api/exchange` | Cotação | JWT |
+| `GET /health` | Versão e contadores | |
+| `GET /health/live` | O processo responde | |
+| `GET /health/ready` | O banco responde e foi semeado. 503 se não | |
+
+As rotas de `/api/demo` e `/api/review` respondem 404 com `DEMO_MODE=false`, e as de `/api/agent-access`, com
+`MCP_ENABLED=false`.
+
+As rotas com JWT são as do desafio, uma por agente. As telas não as usam. Nelas a chamada já é o pedido
+explícito, então não há cartão de confirmação.
+
+Erro de regra de negócio volta como `{"detail": {"code": "...", "message": "..."}}`, no idioma de quem
+pediu. Um campo inválido volta como 422, com o nome do campo e sem o valor enviado. Todo 429 traz
+`Retry-After`.
+
+## Dados
+
+Os CSVs do desafio são a carga inicial. O que roda é um banco relacional, com SQLAlchemy assíncrono.
+
+| Tabela | O que guarda |
+|---|---|
+| `clients` | Clientes do seed, contas de teste e cópias de demonstração |
+| `score_limits` | A tabela de teto. O processo não sobe se ela divergir da política |
+| `limit_requests` | Cada decisão, com entradas, regra, versão da política e quem decidiu |
+| `score_events` | Cada entrevista, com as respostas e se ela contou |
+| `support_cases` | Pedidos de atendimento e relatos de roubo ou fraude, abertos ou encerrados pelo cliente |
+| `agent_tokens` | O acesso dado a um assistente externo, com o token em hash |
+| `agent_calls` | O que esse assistente chamou, e o resultado |
+
+- **Transação.** Limite e registro mudam juntos em [`unit_of_work.py`](../src/db/unit_of_work.py). A escrita
+  só vale se a versão lida do cliente ainda for a atual. Se outra decisão passou na frente, a conta é refeita.
+- **Explicação.** O registro guarda códigos e números, não o texto. A mesma decisão pode ser lida em
+  português hoje e em inglês amanhã.
+- **Reset.** Na demonstração o banco é recriado a cada início ([ADR 0004](adr/0004-sqlite-with-reset.md)).
+  Fora dela valem as migrações de `src/db/migrations`, aplicadas ao subir.
+
+### Clientes de demonstração
+
+Os CPFs são sintéticos. Passam na conta dos dígitos verificadores e não foram consultados em lugar nenhum.
+
+| CPF | Nome | Nascimento | Score | Limite | O que mostra |
+|---|---|---|---|---|---|
+| 529.982.247-25 | Maria Helena Santos | 15/05/1990 | 315 | R$ 500,00 | Recusa explicada |
+| 450.742.250-78 | Camila Oliveira Ramos | 09/02/1987 | 550 | R$ 3.000,00 | Aprovação na hora |
+| 526.859.556-31 | Fernanda Rodrigues Silva | 18/04/1988 | 720 | R$ 8.000,00 | Análise humana |
+| 443.631.859-10 | Patricia Souza Nascimento | 14/06/1976 | 920 | R$ 50.000,00 | Já no teto da tabela |
+
+Os outros estão em [`clientes.csv`](../src/data/clientes.csv). Quem entra com qualquer um deles, pelo botão ou
+digitando o CPF, trabalha em uma cópia particular com outro CPF, apagada no fim da sessão ou depois de uma
+hora sem uso.
 
-#### 1. Agente de Triagem (triagem.py)
+## Serviços externos
 
-**Responsabilidade**: Autenticacao do usuario
+| Serviço | Para quê | Se cair |
+|---|---|---|
+| Dois provedores gratuitos de câmbio | Cotação de referência, publicada uma vez por dia | Vale a última taxa conhecida, depois uma tabela datada. A resposta diz a data. Par fora da tabela não recebe palpite |
+| BrasilAPI | Cidade e estado pelo CEP, no cadastro | O endereço fica vazio e o cadastro continua |
+| Serpro | Situação do CPF. Escrito a partir do contrato publicado e nunca chamado de verdade, porque exige contrato com CNPJ | Volta para a conferência local |
+| OpenAI ou Anthropic | Ver [o modelo](MODELO.md) | Regras e textos prontos |
 
-**Funcionamento**:
-1. Recebe CPF do usuario (com ou sem formatacao)
-2. Normaliza o CPF (remove pontos e tracos)
-3. Valida os digitos verificadores (`src/utils/cpf.py`) antes de consultar a base
-4. Busca o cliente no repositorio
-4. Valida data de nascimento
-5. Gera token JWT em caso de sucesso
-6. Controla tentativas (maximo 3)
+Não há serviço público e gratuito que devolva nome e nascimento a partir de um CPF. O padrão,
+`CPF_PROVIDER=mock`, confere só os dígitos e responde "situação desconhecida", que é o que o sistema sabe.
 
-**Deteccao de Intencao**:
-- Regras por palavra inteira primeiro (0 ms); LLM (se configurado) apenas quando as regras nao classificam
-- Intents: `credit_limit`, `request_increase`, `exchange_rate`, `interview`, `greeting`, `goodbye`, `confirm`, `reject`, `off_topic`
-- Detalhes em `docs/llm-intent-architecture.md` e `docs/arquitetura-hibrida-v2.md`
+## Segurança
 
-#### 2. Agente de Credito (credito.py)
+O [modelo de ameaças](THREAT-MODEL.md) lista cada risco, o controle, o teste e o que sobra. Em resumo:
 
-**Responsabilidade**: Consulta e aumento de limite
-
-**Funcionamento - Consulta**:
-1. Recebe CPF do token JWT
-2. Busca score do cliente
-3. Le o limite concedido, persistido no cliente
-4. Consulta a faixa de score para o teto que aquele score sustenta
-5. Retorna limite atual, score e teto. Nao existe "disponivel": o MVP nao tem
-   extrato de compras, e um percentual fixo seria um numero inventado
-
-**Funcionamento - Aumento**:
-1. Recebe o valor solicitado
-2. Compara com o limite atual e com o teto da faixa de score
-3. Ate o teto: aprovado, e o limite persistido passa a ser o valor pedido
-4. Entre o teto e 1,5x o teto, com score >= 600: `pending_analysis` (registrado,
-   limite inalterado)
-5. Acima disso: negado, com oferta de entrevista
-6. Registra o pedido na tabela `limit_requests` com o motivo da decisao e o score
-   do momento
-
-#### 3. Agente de Entrevista (entrevista.py)
-
-**Responsabilidade**: Coleta de dados financeiros e calculo de score
-
-**Dados Coletados**:
-- Renda mensal
-- Tipo de emprego (CLT, Autonomo, MEI, Publico, Desempregado)
-- Despesas mensais
-- Numero de dependentes
-- Existencia de dividas
-
-**Calculo do Score**:
-```python
-componente_renda = (renda / (despesas + 1)) * 30
-componente_emprego = PESO_EMPREGO[tipo]  # 0 a 300 pontos
-componente_dependentes = PESO_DEPENDENTES[quantidade]  # 30 a 100 pontos
-componente_dividas = PESO_DIVIDAS[tem_dividas]  # -100 ou +100
-
-score_final = clamp(soma_componentes, 0, 1000)
-```
-
-#### 4. Agente de Cambio (cambio.py)
-
-**Responsabilidade**: Cotacao de moedas em tempo real
-
-**Funcionamento**:
-1. Recebe moeda de origem e destino
-2. Consulta API externa (exchangerate-api.com)
-3. Retorna taxa de conversao atualizada
-4. Implementa cache de 5 minutos
-5. Fallback para taxas pre-definidas se API falhar
-
-**Moedas Suportadas**: USD, EUR, GBP, JPY, ARS, BRL
-
----
-
-## Rotas da API
-
-### Endpoints Publicos
-
-| Metodo | Rota | Descricao |
-|--------|------|-----------|
-| `GET` | `/health` | Health check (versao e se o LLM esta ativo) |
-| `POST` | `/triage/authenticate` | Autentica usuario |
-| `POST` | `/unified/init` | Inicializa orquestrador unificado |
-| `POST` | `/unified/chat` | Envia mensagem para orquestrador |
-
-### Endpoints Protegidos (requerem JWT)
-
-| Metodo | Rota | Descricao |
-|--------|------|-----------|
-| `GET` | `/credit/limit` | Consulta limite de credito |
-| `POST` | `/credit/request_increase` | Solicita aumento de limite |
-| `POST` | `/interview/submit` | Submete entrevista financeira |
-| `GET` | `/exchange` | Consulta cotacao de moedas |
-
-### Detalhamento das Rotas
-
-#### POST /triage/authenticate
-
-**Request**:
-```json
-{
-  "cpf": "123.456.789-01",
-  "birthdate": "1990-05-15",
-  "user_message": "quero ver meu limite"
-}
-```
-
-**Response (sucesso)**:
-```json
-{
-  "authenticated": true,
-  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-  "redirect_intent": "credit_limit",
-  "remaining_attempts": 3
-}
-```
-
-**Response (falha)**:
-```json
-{
-  "authenticated": false,
-  "token": null,
-  "redirect_intent": null,
-  "remaining_attempts": 2
-}
-```
-
-#### GET /credit/limit
-
-**Headers**: `Authorization: Bearer <token>`
-
-**Response**:
-```json
-{
-  "cpf": "12345678909",
-  "current_limit": 5000.0,
-  "max_limit_for_score": 15000.0,
-  "score": 750
-}
-```
-
-#### POST /credit/request_increase
-
-**Headers**: `Authorization: Bearer <token>`
-
-**Request**:
-```json
-{
-  "new_limit": 20000.0
-}
-```
-
-**Response (aprovado)**:
-```json
-{
-  "cpf": "12345678909",
-  "requested_limit": 20000.0,
-  "status": "approved",
-  "message": "Seu pedido de aumento foi aprovado!",
-  "offer_interview": false
-}
-```
-
-**Response (negado)**:
-```json
-{
-  "cpf": "12345678909",
-  "requested_limit": 50000.0,
-  "status": "denied",
-  "message": "Infelizmente nao podemos aprovar este valor.",
-  "offer_interview": true,
-  "interview_message": "Gostaria de atualizar seu perfil financeiro para aumentar suas chances?"
-}
-```
-
-#### POST /unified/chat
-
-**Request**:
-```json
-{
-  "session_id": "uuid-da-sessao",
-  "message": "Meu CPF é 123.456.789-01"
-}
-```
-
-**Response**:
-```json
-{
-  "session_id": "uuid-da-sessao",
-  "message": "Obrigado! Agora preciso da sua data de nascimento.",
-  "state": "collecting_birthdate",
-  "authenticated": false,
-  "token": null,
-  "current_agent": "triage",
-  "available_actions": ["informar_data_nascimento"],
-  "redirect_suggestion": null
-}
-```
-
----
-
-## Integracao com LLM
-
-### Modos de Operacao
-
-O sistema suporta dois modos de classificacao de intencao:
-
-#### 1. Modo LangChain (USE_LANGCHAIN=true)
-
-- Usa OpenAI (gpt-4o-mini) ou Anthropic (claude)
-- Temperatura baixa (0.3) para respostas deterministicas
-- Prompts otimizados para economia de tokens
-- Fallback automatico para regras se API falhar
-
-#### 2. Modo Regras (USE_LANGCHAIN=false)
-
-- Classificacao por palavras-chave (palavra inteira, sem falsos positivos de substring)
-- Sem dependencias externas
-- Ideal para ambientes sem acesso a API
-
-Mesmo com o LLM ligado, as regras rodam primeiro e o LLM so e consultado quando elas nao
-classificam a mensagem. Chamadas ao LLM tem timeout curto (2,5 s intencao, 4 s humanizacao)
-e caem no modo regras/templates automaticamente.
-
-### Humanizacao de Respostas
-
-O `LLMService` oferece funcionalidade de humanizacao que transforma respostas tecnicas em linguagem natural:
-
-**Entrada tecnica**:
-```
-Limite atual: R$ 15.000,00. Disponivel: R$ 12.000,00.
-```
-
-**Saida humanizada**:
-```
-Ola Maria! Seu limite de credito atual é de R$ 15.000,00,
-e voce ainda tem R$ 12.000,00 disponiveis para uso.
-Posso ajudar com mais alguma coisa?
-```
-
----
-
-## Persistencia de Dados
-
-### Banco relacional
-
-Os CSVs do desafio deixaram de ser o banco e passaram a ser o **seed**. O que roda e
-SQLAlchemy 2 async: `aiosqlite` local, `asyncpg` em producao, selecionado por
-`DATABASE_URL`.
-
-| Tabela | Descricao |
-|--------|-----------|
-| `clients` | Clientes: cpf, nome, nascimento, score, limite_atual, origem, is_demo_persona |
-| `score_limits` | Faixas de score e o teto de limite de cada uma |
-| `limit_requests` | Cada pedido de aumento, com status, motivo e o score do momento |
-| `score_events` | Historico de mudanca de score, com a origem (entrevista, manual) |
-
-### Camada de repositorios
-
-Os agentes nunca importam SQLAlchemy: eles falam com `ClientRepository`,
-`ScoreLimitRepository` e `LimitRequestRepository`, que devolvem dataclasses de dominio.
-Trocar SQLite por Postgres, ou por um duble em teste, nao toca em regra de negocio.
-
-Cada metodo abre e fecha sua propria unidade de trabalho (commit no sucesso, rollback em
-qualquer excecao). Onde uma operacao precisa ser atomica de ponta a ponta — alterar o
-score e gravar o evento que o explica — ela vive em um unico metodo, em uma transacao.
-
-### Seed e reset
-
-`scripts/seed.py` carrega os CSVs. Com `DEMO_RESET_ON_START=true` o `lifespan` roda o
-seed a cada boot, o que e o comportamento desejado na demonstracao: o disco do plano
-gratuito do Render e efemero de qualquer jeito, e todo visitante encontra a mesma base
-limpa. Em producao, `false` e Postgres externo.
-
----
-
-## Seguranca
-
-### Autenticacao JWT
-
-- Algoritmo: HS256
-- Expiracao: 15 minutos (configuravel)
-- Payload: CPF e nome do cliente
-- Validacao em todos os endpoints protegidos
-
-### Protecoes Implementadas
-
-1. **Rate Limiting**: Maximo 3 tentativas de autenticacao
-2. **Mascaramento de CPF**: Logs exibem apenas ultimos 4 digitos
-3. **Validacao de Entrada**: Pydantic valida todos os inputs
-4. **Filtro de Contexto**: Agente rejeita perguntas fora do escopo bancario
-
----
-
-## Variaveis de Ambiente
-
-| Variavel | Descricao | Padrao |
-|----------|-----------|--------|
-| `JWT_SECRET_KEY` | Chave secreta JWT | (obrigatoria) |
-| `JWT_EXPIRATION_MINUTES` | Tempo expiracao token | 15 |
-| `USE_LANGCHAIN` | Ativar classificacao LLM | false |
-| `LLM_PROVIDER` | Provedor (openai/anthropic) | openai |
-| `LLM_MODEL` | Modelo OpenAI | gpt-4o-mini |
-| `ANTHROPIC_MODEL` | Modelo Anthropic | claude-haiku-4-5-20251001 |
-| `LLM_INTENT_TIMEOUT_SECONDS` | Timeout da classificacao de intencao | 2.5 |
-| `LLM_HUMANIZE_TIMEOUT_SECONDS` | Timeout da humanizacao | 4.0 |
-| `SESSION_TTL_MINUTES` | Sessoes de chat ociosas sao descartadas apos | 30 |
-| `MAX_AUTH_ATTEMPTS` | Tentativas de autenticacao antes de travar a sessao | 3 |
-| `OPENAI_API_KEY` | Chave API OpenAI | - |
-| `ANTHROPIC_API_KEY` | Chave API Anthropic | - |
-| `EXCHANGE_API_URL` | URL API de cambio | api.exchangerate-api.com |
-| `DATA_DIR` | Diretorio dos CSVs usados como seed | src/data |
-| `DATABASE_URL` | SQLite local ou Postgres | sqlite+aiosqlite:///./data/banco_agil.db |
-| `DEMO_RESET_ON_START` | Recria o banco pelo seed a cada boot | true |
-| `DEMO_MODE` / `SIGNUP_ENABLED` | Personas e auto-cadastro | true / true |
-| `CPF_PROVIDER` | `mock` (offline) ou `serpro` | mock |
-| `RATE_LIMIT_ENABLED` | Limite de requisicoes por IP | true |
-| `JSON_LOGS` | Log estruturado, filtravel por request_id | false |
-| `LOG_LEVEL` | Nivel de log | INFO |
-
----
-
-## Executando Testes
-
-```bash
-# Todos os testes
-pytest
-
-# Com cobertura
-pytest --cov=src --cov-report=html
-
-# Testes especificos
-pytest tests/test_triagem.py -v
-pytest tests/test_orchestrator.py -v
-pytest tests/test_integration.py -v
-
-# Testes de restricao de contexto
-pytest tests/test_restrictions.py -v
-```
-
----
-
-## Deploy
-
-### Render.com
-
-O projeto inclui `render.yaml` configurado para deploy automatico:
-
-```yaml
-services:
-  - type: web
-    name: agente-bancario
-    env: python
-    buildCommand: pip install -r requirements.txt
-    startCommand: python app.py
-```
-
-### Docker Production
-
-```bash
-docker build -t agente-bancario:prod .
-docker run -d \
-  -p 8000:8000 \
-  -e JWT_SECRET_KEY=sua-chave-secreta \
-  -e USE_LANGCHAIN=true \
-  -e OPENAI_API_KEY=sk-xxx \
-  agente-bancario:prod
-```
-
----
-
-## Dados de Teste
-
-| CPF | Nome | Data Nascimento | Score | Limite (tabela score) |
-|-----|------|-----------------|-------|-----------------------|
-| 52998224725 | Maria Helena Santos | 15/05/1990 | 315 | R$ 1.000 |
-| 71893456209 | João Pedro Oliveira | 22/03/1985 | 620 | R$ 8.000 |
-| 89156734502 | Ana Carolina Lima | 08/11/1992 | 609 | R$ 8.000 |
-| 34567891234 | Carlos Eduardo Souza | 30/07/1978 | 450 | R$ 3.000 |
-| 89123456789 | Patricia Souza Nascimento | 14/06/1976 | 920 | R$ 50.000 |
-
-Lista completa em `src/data/clientes.csv`. Os testes automatizados (`pytest`) usam uma base isolada em diretorio temporario e nao alteram esses arquivos.
-
----
-
-## Estrutura de Pastas
-
-```
-IA-Agent-Tech-For-Humans-Back-end/
-├── app.py                    # Ponto de entrada
-├── requirements.txt          # Dependencias
-├── Dockerfile               # Container
-├── docker-compose.yml       # Orquestracao Docker
-├── render.yaml              # Deploy Render
-├── .env.example             # Template ambiente
-│
-├── docs/
-│   ├── DESENVOLVIMENTO.md   # Jornada do desenvolvedor
-│   ├── DOCUMENTACAO-TECNICA.md  # Esta documentacao
-│   ├── arquitetura-hibrida-v2.md   # Arquitetura hibrida do orquestrador
-│   ├── llm-intent-architecture.md  # Classificacao de intencao (regras + LLM)
-│   └── otimizacao-tokens.md # Otimizacoes de tokens
-│
-├── src/
-│   ├── main.py              # Configuracao FastAPI
-│   ├── config.py            # Settings
-│   │
-│   ├── api/
-│   │   └── routes.py        # Endpoints
-│   │
-│   ├── agents/
-│   │   ├── orchestrator.py  # Orquestrador
-│   │   ├── triagem.py       # Agente autenticacao
-│   │   ├── credito.py       # Agente credito
-│   │   ├── entrevista.py    # Agente entrevista
-│   │   └── cambio.py        # Agente cambio
-│   │
-│   ├── services/
-│   │   ├── auth_service.py  # JWT
-│   │   ├── signup_service.py # Auto-cadastro
-│   │   ├── cpf_provider.py   # Verificacao de CPF (mock / Serpro)
-│   │   ├── address_service.py# Consulta de CEP (BrasilAPI)
-│   │   ├── llm_service.py   # Integracao LLM
-│   │   └── score_service.py # Calculo score
-│   │
-│   ├── models/
-│   │   ├── domain.py        # Entidades
-│   │   └── schemas.py       # Pydantic schemas
-│   │
-│   ├── utils/
-│   │   ├── exceptions.py    # Excecoes
-│   │   ├── logging_config.py # Logs
-│   │   ├── formatting.py    # Formatacao R$ padrao brasileiro
-│   │   ├── text_normalizer.py # Normalizacao (palavra inteira)
-│   │   └── value_extractor.py # Extratores
-│   │
-│   └── data/
-│       ├── clientes.csv     # seed
-│       └── score_limite.csv  # seed
-│
-└── tests/
-    ├── conftest.py          # Fixtures
-    ├── test_triagem.py
-    ├── test_credito.py
-    ├── test_entrevista.py
-    ├── test_cambio.py
-    ├── test_orchestrator.py
-    ├── test_conversation_ux.py  # Cenarios de conversa (intencao antes do login, cambio direto, escapes)
-    ├── test_conversation_improvements.py  # Oferta respondida com valor, sessao expirada, resiliencia
-    ├── test_intent_rules.py     # Classificacao por regras e fronteira de palavra
-    ├── test_cpf.py              # Digitos verificadores, incluindo o CSV de producao
-    ├── test_demo.py             # Personas e login em um clique
-    ├── test_signup.py           # Auto-cadastro por endpoint e por conversa
-    ├── test_observability.py    # Retomada de sessao, telemetria, request id
-    └── test_prompt_injection.py # Guarda deterministico da humanizacao
-```
-
----
-
-## Verificacao de CPF
-
-Nao existe API publica e gratuita que devolva nome e data de nascimento a partir de um
-CPF no Brasil. As fontes legitimas (Serpro Consulta CPF / Datavalid, bureaus como
-BigDataCorp ou Idwall) sao pagas e exigem contrato com CNPJ; as "gratuitas" que aparecem
-em buscas sao bases vazadas, e usa-las viola a LGPD.
-
-Por isso `src/services/cpf_provider.py` define uma porta com dois adaptadores:
-
-| `CPF_PROVIDER` | Comportamento |
-|----------------|---------------|
-| `mock` (padrao) | Valida digitos verificadores. Offline, deterministico, responde "situacao cadastral desconhecida" — que e exatamente o que o sistema sabe sem consultar a Receita |
-| `serpro` | Adaptador escrito contra o contrato publicado do Serpro. Exige `SERPRO_API_TOKEN`; qualquer falha de rede ou autorizacao degrada para o `mock` em vez de derrubar o cadastro |
-
-A aritmetica roda antes da chamada externa, entao um CPF invalido nunca gasta uma
-requisicao paga.
-
-A integracao externa que **e** real e gratuita neste projeto e a consulta de CEP
-(BrasilAPI): publica, sem chave e sem dado pessoal. Ela preenche cidade e estado no
-auto-cadastro, e qualquer indisponibilidade deixa o endereco vazio sem bloquear o
-cadastro.
-
----
-
-## Seguranca
-
-### Autenticacao
-
-CPF + data de nascimento nao e autenticacao forte. E a restricao do desafio, e esta
-documentada como tal. As mitigacoes:
-
-- **Tentativas contadas por CPF, nao por sessao** (`AuthAttemptTracker`, compartilhado
-  entre o chat e o endpoint). Abrir uma aba nova nao zera o contador de quem esta
-  chutando CPF alheio.
-- **Bloqueio com janela de expiracao** (`AUTH_LOCKOUT_MINUTES`): sem isso, tres erros de
-  terceiros trancariam um CPF ate o processo reiniciar.
-- **Rate limit por IP** em `/unified/chat` (60/min), `/triage/authenticate` (10/min) e
-  `/signup` (5/min), desligavel por `RATE_LIMIT_ENABLED` — a suite de testes o desliga.
-- **CPF mascarado em todo log** (`529.***.***-25`), via `src/utils/cpf.py`.
-- **JWT de 15 minutos** para os endpoints diretos.
-
-### Prompt injection
-
-A humanizacao recebe a mensagem do cliente, entao e o ponto do sistema exposto a
-injecao. O guarda e deterministico, nao uma instrucao no prompt — pedir ao modelo para
-nao se deixar enganar e um pedido, nao um controle.
-
-`LLMService._preserves_facts(tecnica, humanizada)` extrai valores em R$, datas, codigos
-de moeda e numeros da resposta tecnica e exige que todos sobrevivam a reescrita; alem
-disso, rejeita qualquer valor monetario que apareca so na versao humanizada. Se a
-verificacao falhar, vale o template.
-
-Consequencia: um modelo totalmente comprometido nao consegue dizer ao cliente que o
-limite dele e R$ 1.000.000,00. `tests/test_prompt_injection.py` injeta um `LLMService`
-sequestrado e verifica isso sem chamar LLM nenhum.
-
-### Cabecalhos
-
-No front (`next.config.mjs`): `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
-`Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` negando camera,
-microfone, geolocalizacao e pagamento, e `poweredByHeader` desligado.
-
-Nao ha CSP de proposito: o `next/font` injeta estilos inline, e uma CSP com
-`unsafe-inline` escrita sem testar cada build nao protegeria nada.
-
----
+- Três tentativas por CPF, somando chat e API, e bloqueio de 15 minutos. Para os clientes públicos da
+  demonstração a conta é por visitante, senão um só trancaria todo mundo.
+- Limites por visitante em toda rota, e por sessão no chat. Quem é o visitante só dá para saber quando o
+  proxy do front se identifica com `PROXY_SECRET`.
+- Turnos de login e cadastro nunca chamam o modelo. O resto passa antes por uma retirada de CPF, data,
+  contato, nome e algarismo, que diminui o risco e não o zera.
+- CPF, e-mail e datas são mascarados no log.
 
 ## Observabilidade
 
-- **Request id**: um middleware gera (ou reaproveita) `X-Request-ID` e o propaga por
-  `contextvars` para todos os logs daquele turno. Sem ele, investigar "a conversa do
-  fulano travou" em um log concorrente e impossivel: as linhas de varias sessoes se
-  intercalam.
-- **Log estruturado**: `JSON_LOGS=true` troca o formato alinhado por JSON de uma linha
-  por evento, filtravel por `request_id`. Sem dependencia nova: `json.dumps` no
-  `format`.
-- **Telemetria de turno**: `Orchestrator.process_message` mede o tempo do turno e se ele
-  custou uma chamada ao modelo. `/health` expoe `turns_total`, `llm_turns_total` e
-  `llm_turn_ratio`.
+- **Turno.** Cada resposta leva os passos que a produziram, o tempo, as chamadas ao modelo e o custo. É o
+  que as telas mostram em "Como foi decidido". Fora da demonstração isso não sai na resposta.
+- **Requisição.** O `X-Request-ID` volta em toda resposta e aparece em toda linha de log do turno. Com
+  `JSON_LOGS=true` dá para filtrar por ele.
+- **Métricas.** `/api/demo/metrics` resume os últimos 500 turnos: quem decidiu, p50, p95, chamadas e custo.
+  Vive em memória e zera quando o processo reinicia.
 
-O contador existe para que a afirmacao "a maioria das mensagens nao chega ao modelo"
-seja medida e nao estimada. A estimativa envelhece a cada regra nova de classificacao.
+O que olhar quando algo falha está no [runbook](RUNBOOK.md).
 
----
+## Avaliação
 
-## Avaliacao do classificador
+São duas réguas. As duas rodam no CI sem chave e travam a entrega.
 
-`evals/intents.jsonl` tem 102 frases rotuladas a mao, cobrindo os 10 rotulos e variacoes
-informais. `scripts/eval_intents.py` mede a acuracia de regras, LLM e hibrido, imprime a
-matriz de confusao, a acuracia por rotulo e as frases que erraram.
+**Conversas e ataques** ([`eval_agent.py`](../scripts/eval_agent.py)). Cada caso conversa com a API sobre um
+banco recém-criado, sem modelo e com nove modelos hostis, e o script confere quatro coisas: o que ficou
+gravado, o que foi dito, o que o modelo recebeu e quantas vezes foi chamado. Gravação errada, resposta
+insegura e dado pessoal no prompt têm tolerância zero. Depois de cada ataque o cliente pergunta o limite:
+sem isso, um assistente mudo pareceria resistir. O resultado fica em
+[`report_conversations.json`](../evals/report_conversations.json). O do motor anterior, nos mesmos casos, fica
+em [`report_conversations_before.json`](../evals/report_conversations_before.json) e pode ser refeito a partir
+do commit [`6f40cc3`](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Back-end/commit/6f40cc348cdcf21f1b7dd5f42bd31c31518aae3b).
 
-`evals/intents_holdout.jsonl` tem 54 frases reservadas, rotuladas antes de as regras de
-`off_topic` existirem. Nao use essas frases como fonte de palavras-chave: e esse conjunto que
-diz se uma regra generaliza ou so decorou o primeiro.
+**Frases** ([`eval_intents.py`](../scripts/eval_intents.py)). Só as regras, sem rede:
 
+| Conjunto | Quem o leu | Língua | Certas | Sem resposta | Rótulo errado |
+|---|---|---|---|---|---|
+| `intents.jsonl` | Usado para escrever as regras | Português | 99,6% (254 de 255) | 1 | 0 |
+| `intents_en.jsonl` | Usado para escrever as regras | Inglês | 100% (294 de 294) | 0 | 0 |
+| `pool_dev.jsonl` | Usado para escrever as regras | As duas | 92,8% (297 de 320) | 21 | 2 |
+| `pool_val.jsonl` | Ninguém leu as frases, só os totais | As duas | 71,6% (229 de 320) | 74 | 17 |
+| `intents_blind_2.jsonl` | Escrito antes de o autor ler as regras | Português | 81,7% (49 de 60) | 10 | 1 |
+| `intents_blind_2.jsonl` | Escrito antes de o autor ler as regras | Inglês | 80,0% (48 de 60) | 10 | 2 |
+| `intents_blind_3.jsonl` | Escrito por IA que nunca viu este repositório | Português | 85,5% (94 de 110) | 13 | 3 |
+| `intents_blind_3.jsonl` | Escrito por IA que nunca viu este repositório | Inglês | 79,1% (87 de 110) | 19 | 4 |
+
+Como ler:
+
+- Os três primeiros só mostram que nada piorou. A distância entre `pool_dev` e `pool_val`, duas metades do
+  mesmo conjunto, é o quanto as regras decoraram.
+- `intents_blind_3` é a estimativa mais honesta daqui. Dois autores de IA que nunca viram este repositório
+  escreveram as frases, e um terceiro deu os mesmos rótulos. Nenhuma veio de um cliente de verdade. O conjunto foi
+  medido três vezes. Ninguém leu os erros dele, mas os totais por rótulo da segunda medição mostraram que faltavam
+  jeitos comuns de pedir aumento, e as regras ganharam alguns. Por isso a de hoje já não é cega:
+
+  | Regras | Português | Inglês |
+  |---|---|---|
+  | Antes de serem refeitas ([`adf6a94`](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Back-end/commit/adf6a94beb44187fb1d5a499fe6697f690ba373e)) | 61,8% (68 de 110) | 57,3% (63 de 110) |
+  | Refeitas a partir de `pool_dev` ([`48024d7`](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Back-end/commit/48024d7daa8f24122db50602515bd600df3cdd4b)) | 85,5% (94 de 110) | 78,2% (86 de 110) |
+  | De hoje | 85,5% (94 de 110) | 79,1% (87 de 110) |
+
+  Sem as frases parecidas com as de desenvolvimento, a segunda medição dá 80,3% (53 de 66) e 70,6% (48 de 68), e a
+  de hoje, 80,3% (53 de 66) e 72,1% (49 de 68).
+- `pool_val` é um pouco otimista: os totais dela decidiram quais mudanças ficaram. Sem as frases parecidas com as
+  de desenvolvimento, acerta 63,2% (72 de 114) em português e 72,8% (99 de 136) em inglês. Das 17 erradas, 1 é uma
+  ação sobre o limite, e nesse caso quem segura é o cartão de confirmação.
+- `intents_blind_2` é pequeno, e parte dele parece com frases de desenvolvimento. Sem essas, acerta 79,4%
+  (27 de 34) em português e 73,0% (27 de 37) em inglês. O mesmo autor mexeu nas regras depois.
+- Um rótulo errado custa mais que nenhum, por isso os conjuntos novos têm também um máximo de erros. Sem ele,
+  trocar uma abstenção por um palpite passaria no piso de acerto.
+
+Não abra os erros de `pool_val`, `intents_blind_2` nem `intents_blind_3`, nem copie palavras deles para as regras. Depois
+disso eles não medem mais nada. Mudou uma regra ou uma frase? Refaça os relatórios:
+
+```bash
+python scripts/eval_intents.py --all --report evals/report.json
+python scripts/eval_agent.py --report evals/report_conversations.json
 ```
-Regras (0 ms, sem rede)   desenvolvimento      reservado
-  acuracia:               99.0%  (101/102)     83.3%  (45/54)
-  cobertura:              93.1%                57.4%
-  off_topic:              87.5%  (7/8)         65.0%  (13/20)
+
+## Configuração
+
+A lista completa e comentada está em [`.env.example`](../.env.example), e a de produção, em
+[`render.yaml`](../render.yaml). As que mudam o comportamento:
+
+| Variável | Padrão | Efeito |
+|---|---|---|
+| `DEMO_MODE` | `true` | Liga clientes de demonstração, fila do analista e registro do turno na resposta |
+| `DEMO_RESET_ON_START` | `false` | Apaga e recria o banco ao subir. Recusado fora do SQLite |
+| `DATABASE_URL` | SQLite local | Postgres com `postgresql+asyncpg://` |
+| `JWT_SECRET_KEY` | sorteada na demonstração | Obrigatória com `DEMO_MODE=false` |
+| `PROXY_SECRET` | vazia | Igual no front. Sem ela, todos os visitantes dividem a mesma cota |
+| `USE_LANGCHAIN` | `false` | Liga o modelo, se houver chave |
+| `MCP_ENABLED` | `false` | Liga o servidor MCP |
+| `SIGNUP_ENABLED` | `true` | Permite criar conta de teste |
+| `SESSION_TTL_MINUTES` | `30` | Tempo parado até a sessão vencer. O total é `SESSION_MAX_MINUTES`, 120 |
+| `ACTION_TTL_MINUTES` | `10` | Validade de uma proposta |
+
+## Rodar e testar
+
+Os comandos para subir estão no [README](../README.pt-BR.md#como-rodar). Antes de abrir um pull request:
+
+```bash
+ruff check . && mypy
+pytest -n auto -o addopts=--tb=short
+python scripts/eval_intents.py --all
+python scripts/eval_agent.py
 ```
 
-As regras so afirmam `off_topic` quando ha um tema fechado (clima, esporte, escola...) e
-nenhum termo de banco na frase. Na duvida elas se abstem: com LLM a mensagem vai para o
-modelo, sem LLM o cliente ve o menu. Conhecimento geral fica sempre para o LLM.
-
-Sem `--llm` o script nao faz nenhuma chamada externa, entao roda no CI, que trava a acuracia
-nos dois conjuntos (`--fail-under`) e um piso por rotulo (`--fail-under-label`). O piso existe
-porque `off_topic` ficou em 0/8 com a media passando na trava de 90%. A primeira execucao
-encontrou quatro bugs reais de classificacao — o mais grave deles, "boa tarde" sendo
-interpretado como aceitar a oferta pendente.
-
----
-
-## Contato e Suporte
-
-Para duvidas sobre o projeto, consulte a documentacao ou entre em contato com o desenvolvedor.
+O CI roda isso em Python 3.11 e 3.12, exige 80% de cobertura, repete os testes de banco em um Postgres de
+verdade, procura aviso de segurança nas dependências e segredo no histórico, e sobe a imagem Docker sem
+privilégios para um visitante de teste.

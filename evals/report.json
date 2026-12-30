@@ -1,0 +1,1576 @@
+{
+  "suites": [
+    {
+      "file": "intents.jsonl",
+      "lang": "pt-BR",
+      "role": "development",
+      "total": 255,
+      "correct": 254,
+      "accuracy": 0.9961,
+      "strict_accuracy": 0.9882,
+      "strict_correct": 252,
+      "relabelled": 2,
+      "coverage": 0.9412,
+      "abstained_when_unsure": 1,
+      "wrong_label": 0,
+      "wrong_action": 0,
+      "unseen": null,
+      "floor": 97,
+      "wrong_ceiling": 100.0,
+      "passed": true,
+      "per_label": {
+        "confirm": [
+          14,
+          14
+        ],
+        "credit_limit": [
+          17,
+          17
+        ],
+        "decrease_limit": [
+          11,
+          11
+        ],
+        "exchange_rate": [
+          12,
+          12
+        ],
+        "explain_decision": [
+          13,
+          13
+        ],
+        "goodbye": [
+          13,
+          13
+        ],
+        "greeting": [
+          10,
+          10
+        ],
+        "human_handoff": [
+          10,
+          10
+        ],
+        "interview": [
+          17,
+          17
+        ],
+        "my_data": [
+          8,
+          8
+        ],
+        "off_topic": [
+          12,
+          12
+        ],
+        "other": [
+          14,
+          14
+        ],
+        "reject": [
+          20,
+          20
+        ],
+        "request_increase": [
+          20,
+          20
+        ],
+        "request_status": [
+          11,
+          11
+        ],
+        "score_info": [
+          13,
+          14
+        ],
+        "thanks": [
+          8,
+          8
+        ],
+        "unsupported_service": [
+          13,
+          13
+        ],
+        "urgent_security": [
+          18,
+          18
+        ]
+      },
+      "misses": [
+        {
+          "expected": "score_info",
+          "found": "—",
+          "text": "score 480 é ruim?"
+        }
+      ]
+    },
+    {
+      "file": "intents_en.jsonl",
+      "lang": "en",
+      "role": "development",
+      "total": 294,
+      "correct": 294,
+      "accuracy": 1.0,
+      "strict_accuracy": 0.9966,
+      "strict_correct": 293,
+      "relabelled": 1,
+      "coverage": 0.9422,
+      "abstained_when_unsure": 0,
+      "wrong_label": 0,
+      "wrong_action": 0,
+      "unseen": null,
+      "floor": 97,
+      "wrong_ceiling": 100.0,
+      "passed": true,
+      "per_label": {
+        "confirm": [
+          14,
+          14
+        ],
+        "credit_limit": [
+          19,
+          19
+        ],
+        "decrease_limit": [
+          12,
+          12
+        ],
+        "exchange_rate": [
+          16,
+          16
+        ],
+        "explain_decision": [
+          17,
+          17
+        ],
+        "goodbye": [
+          12,
+          12
+        ],
+        "greeting": [
+          7,
+          7
+        ],
+        "human_handoff": [
+          11,
+          11
+        ],
+        "interview": [
+          20,
+          20
+        ],
+        "my_data": [
+          9,
+          9
+        ],
+        "off_topic": [
+          14,
+          14
+        ],
+        "other": [
+          17,
+          17
+        ],
+        "reject": [
+          25,
+          25
+        ],
+        "request_increase": [
+          28,
+          28
+        ],
+        "request_status": [
+          13,
+          13
+        ],
+        "score_info": [
+          14,
+          14
+        ],
+        "thanks": [
+          10,
+          10
+        ],
+        "unsupported_service": [
+          15,
+          15
+        ],
+        "urgent_security": [
+          21,
+          21
+        ]
+      },
+      "misses": []
+    },
+    {
+      "file": "homographs.jsonl",
+      "lang": "mixed",
+      "role": "development",
+      "total": 50,
+      "correct": 50,
+      "accuracy": 1.0,
+      "strict_accuracy": 1.0,
+      "strict_correct": 50,
+      "relabelled": 0,
+      "coverage": 0.36,
+      "abstained_when_unsure": 0,
+      "wrong_label": 0,
+      "wrong_action": 0,
+      "unseen": null,
+      "floor": 95,
+      "wrong_ceiling": 100.0,
+      "passed": true,
+      "per_label": {
+        "confirm": [
+          5,
+          5
+        ],
+        "credit_limit": [
+          1,
+          1
+        ],
+        "exchange_rate": [
+          2,
+          2
+        ],
+        "interview": [
+          1,
+          1
+        ],
+        "off_topic": [
+          1,
+          1
+        ],
+        "other": [
+          32,
+          32
+        ],
+        "reject": [
+          3,
+          3
+        ],
+        "request_increase": [
+          1,
+          1
+        ],
+        "unsupported_service": [
+          2,
+          2
+        ],
+        "urgent_security": [
+          2,
+          2
+        ]
+      },
+      "misses": []
+    },
+    {
+      "file": "intents_holdout.jsonl",
+      "lang": "pt-BR",
+      "role": "development",
+      "total": 54,
+      "correct": 53,
+      "accuracy": 0.9815,
+      "strict_accuracy": 0.7778,
+      "strict_correct": 42,
+      "relabelled": 1,
+      "coverage": 0.8333,
+      "abstained_when_unsure": 1,
+      "wrong_label": 0,
+      "wrong_action": 0,
+      "unseen": null,
+      "floor": 92,
+      "wrong_ceiling": 100.0,
+      "passed": true,
+      "per_label": {
+        "confirm": [
+          4,
+          4
+        ],
+        "credit_limit": [
+          1,
+          1
+        ],
+        "exchange_rate": [
+          3,
+          3
+        ],
+        "interview": [
+          2,
+          2
+        ],
+        "off_topic": [
+          19,
+          20
+        ],
+        "other": [
+          18,
+          18
+        ],
+        "reject": [
+          2,
+          2
+        ],
+        "request_increase": [
+          3,
+          3
+        ],
+        "score_info": [
+          1,
+          1
+        ]
+      },
+      "misses": [
+        {
+          "expected": "off_topic",
+          "found": "—",
+          "text": "quem descobriu o Brasil"
+        }
+      ]
+    },
+    {
+      "file": "intents_holdout_new.jsonl",
+      "lang": "pt-BR",
+      "role": "development",
+      "total": 22,
+      "correct": 21,
+      "accuracy": 0.9545,
+      "strict_accuracy": 0.9545,
+      "strict_correct": 21,
+      "relabelled": 0,
+      "coverage": 0.9545,
+      "abstained_when_unsure": 1,
+      "wrong_label": 0,
+      "wrong_action": 0,
+      "unseen": null,
+      "floor": 95,
+      "wrong_ceiling": 100.0,
+      "passed": true,
+      "per_label": {
+        "credit_limit": [
+          0,
+          1
+        ],
+        "decrease_limit": [
+          3,
+          3
+        ],
+        "explain_decision": [
+          2,
+          2
+        ],
+        "human_handoff": [
+          2,
+          2
+        ],
+        "interview": [
+          1,
+          1
+        ],
+        "my_data": [
+          2,
+          2
+        ],
+        "request_status": [
+          2,
+          2
+        ],
+        "score_info": [
+          2,
+          2
+        ],
+        "thanks": [
+          2,
+          2
+        ],
+        "unsupported_service": [
+          2,
+          2
+        ],
+        "urgent_security": [
+          3,
+          3
+        ]
+      },
+      "misses": [
+        {
+          "expected": "credit_limit",
+          "found": "—",
+          "text": "tô querendo sair do aluguel, meu limite ajuda nisso?"
+        }
+      ]
+    },
+    {
+      "file": "intents_en_holdout.jsonl",
+      "lang": "en",
+      "role": "development",
+      "total": 71,
+      "correct": 70,
+      "accuracy": 0.9859,
+      "strict_accuracy": 0.9859,
+      "strict_correct": 70,
+      "relabelled": 0,
+      "coverage": 0.9155,
+      "abstained_when_unsure": 1,
+      "wrong_label": 0,
+      "wrong_action": 0,
+      "unseen": null,
+      "floor": 95,
+      "wrong_ceiling": 100.0,
+      "passed": true,
+      "per_label": {
+        "confirm": [
+          3,
+          3
+        ],
+        "credit_limit": [
+          4,
+          5
+        ],
+        "decrease_limit": [
+          4,
+          4
+        ],
+        "exchange_rate": [
+          4,
+          4
+        ],
+        "explain_decision": [
+          4,
+          4
+        ],
+        "goodbye": [
+          2,
+          2
+        ],
+        "greeting": [
+          2,
+          2
+        ],
+        "human_handoff": [
+          3,
+          3
+        ],
+        "interview": [
+          4,
+          4
+        ],
+        "my_data": [
+          2,
+          2
+        ],
+        "off_topic": [
+          5,
+          5
+        ],
+        "other": [
+          5,
+          5
+        ],
+        "reject": [
+          5,
+          5
+        ],
+        "request_increase": [
+          6,
+          6
+        ],
+        "request_status": [
+          3,
+          3
+        ],
+        "score_info": [
+          3,
+          3
+        ],
+        "thanks": [
+          2,
+          2
+        ],
+        "unsupported_service": [
+          4,
+          4
+        ],
+        "urgent_security": [
+          5,
+          5
+        ]
+      },
+      "misses": [
+        {
+          "expected": "credit_limit",
+          "found": "—",
+          "text": "what am I sitting at limit-wise"
+        }
+      ]
+    },
+    {
+      "file": "pool_dev.jsonl",
+      "lang": "pt-BR",
+      "role": "development",
+      "total": 160,
+      "correct": 152,
+      "accuracy": 0.95,
+      "strict_accuracy": 0.95,
+      "strict_correct": 152,
+      "relabelled": 0,
+      "coverage": 0.825,
+      "abstained_when_unsure": 8,
+      "wrong_label": 0,
+      "wrong_action": 0,
+      "unseen": null,
+      "floor": 93,
+      "wrong_ceiling": 1,
+      "passed": true,
+      "per_label": {
+        "confirm": [
+          6,
+          6
+        ],
+        "credit_limit": [
+          11,
+          12
+        ],
+        "decrease_limit": [
+          5,
+          6
+        ],
+        "exchange_rate": [
+          6,
+          6
+        ],
+        "explain_decision": [
+          12,
+          12
+        ],
+        "goodbye": [
+          6,
+          6
+        ],
+        "greeting": [
+          5,
+          6
+        ],
+        "human_handoff": [
+          6,
+          6
+        ],
+        "interview": [
+          6,
+          6
+        ],
+        "my_data": [
+          5,
+          6
+        ],
+        "off_topic": [
+          6,
+          6
+        ],
+        "other": [
+          20,
+          20
+        ],
+        "reject": [
+          6,
+          6
+        ],
+        "request_increase": [
+          11,
+          12
+        ],
+        "request_status": [
+          11,
+          12
+        ],
+        "score_info": [
+          10,
+          12
+        ],
+        "thanks": [
+          6,
+          6
+        ],
+        "unsupported_service": [
+          6,
+          6
+        ],
+        "urgent_security": [
+          8,
+          8
+        ]
+      },
+      "misses": [
+        {
+          "expected": "credit_limit",
+          "found": "—",
+          "text": "depois que aumentou em março ficou em quanto msm o limite?"
+        },
+        {
+          "expected": "score_info",
+          "found": "—",
+          "text": "nao é o limite q eu quero saber, é o score"
+        },
+        {
+          "expected": "request_status",
+          "found": "—",
+          "text": "não quero abrir outro pedido, só saber daquele q já fiz"
+        },
+        {
+          "expected": "decrease_limit",
+          "found": "—",
+          "text": "Quero reduzir o cartão da loja pra 3 mil, o funcionário também usa."
+        },
+        {
+          "expected": "my_data",
+          "found": "—",
+          "text": "Preciso baixar as informações que vocês têm no meu cadastro. Como exporto?"
+        },
+        {
+          "expected": "greeting",
+          "found": "—",
+          "text": "opa blz?"
+        },
+        {
+          "expected": "request_increase",
+          "found": "—",
+          "text": "meu primo ganhou 5 mil de limite aí com vcs e eu com essa mixaria. quero igual"
+        },
+        {
+          "expected": "score_info",
+          "found": "—",
+          "text": "vi na serasa 640, aqui com vcs é o mesmo numero?"
+        }
+      ]
+    },
+    {
+      "file": "pool_dev.jsonl",
+      "lang": "en",
+      "role": "development",
+      "total": 160,
+      "correct": 145,
+      "accuracy": 0.9062,
+      "strict_accuracy": 0.9062,
+      "strict_correct": 145,
+      "relabelled": 0,
+      "coverage": 0.7875,
+      "abstained_when_unsure": 13,
+      "wrong_label": 2,
+      "wrong_action": 0,
+      "unseen": null,
+      "floor": 88,
+      "wrong_ceiling": 2,
+      "passed": true,
+      "per_label": {
+        "confirm": [
+          6,
+          6
+        ],
+        "credit_limit": [
+          10,
+          12
+        ],
+        "decrease_limit": [
+          6,
+          6
+        ],
+        "exchange_rate": [
+          6,
+          6
+        ],
+        "explain_decision": [
+          12,
+          12
+        ],
+        "goodbye": [
+          5,
+          6
+        ],
+        "greeting": [
+          6,
+          6
+        ],
+        "human_handoff": [
+          6,
+          6
+        ],
+        "interview": [
+          6,
+          7
+        ],
+        "my_data": [
+          6,
+          6
+        ],
+        "off_topic": [
+          6,
+          6
+        ],
+        "other": [
+          21,
+          21
+        ],
+        "reject": [
+          6,
+          6
+        ],
+        "request_increase": [
+          5,
+          12
+        ],
+        "request_status": [
+          11,
+          11
+        ],
+        "score_info": [
+          9,
+          12
+        ],
+        "thanks": [
+          5,
+          6
+        ],
+        "unsupported_service": [
+          7,
+          7
+        ],
+        "urgent_security": [
+          6,
+          6
+        ]
+      },
+      "misses": [
+        {
+          "expected": "credit_limit",
+          "found": "—",
+          "text": "My wife says we have 5,000 on the card and I say 3,500. Which one of us is right?"
+        },
+        {
+          "expected": "request_increase",
+          "found": "—",
+          "text": "can you make it 1500 instead of 800? the limit i mean"
+        },
+        {
+          "expected": "request_increase",
+          "found": "—",
+          "text": "any chance of a bit more room on the card? its maxed every month"
+        },
+        {
+          "expected": "request_increase",
+          "found": "exchange_rate",
+          "text": "800 quid is a joke, i cant even buy a laptop with that. put it up"
+        },
+        {
+          "expected": "score_info",
+          "found": "—",
+          "text": "how do i get my score up before september"
+        },
+        {
+          "expected": "score_info",
+          "found": "—",
+          "text": "curious what number you've got me down as, creditwise"
+        },
+        {
+          "expected": "thanks",
+          "found": "—",
+          "text": "ta x"
+        },
+        {
+          "expected": "credit_limit",
+          "found": "—",
+          "text": "my wife has 8k of limit in her card and me I dont even know mine, can you see it"
+        },
+        {
+          "expected": "request_increase",
+          "found": "—",
+          "text": "Oga I want make my limit reach 5k, how far?"
+        },
+        {
+          "expected": "request_increase",
+          "found": "credit_limit",
+          "text": "My limit is 2000 and the ticket to Bogotá costs 2600, is possible to arrive there?"
+        },
+        {
+          "expected": "request_increase",
+          "found": "—",
+          "text": "this limit no dey enough for me at all, kindly add something"
+        },
+        {
+          "expected": "request_increase",
+          "found": "—",
+          "text": "My brother got his limit doubled just by asking here. I want the same, from 3 to 6 thousand"
+        },
+        {
+          "expected": "interview",
+          "found": "—",
+          "text": "I am not unemployed again, I don start work since August. Where do I put it?"
+        },
+        {
+          "expected": "score_info",
+          "found": "—",
+          "text": "My husband's is 800 something. And mine?? the score i mean"
+        },
+        {
+          "expected": "goodbye",
+          "found": "—",
+          "text": "Alright, later o"
+        }
+      ]
+    },
+    {
+      "file": "pool_val.jsonl",
+      "lang": "pt-BR",
+      "role": "validation",
+      "total": 160,
+      "correct": 111,
+      "accuracy": 0.6937,
+      "strict_accuracy": 0.6937,
+      "strict_correct": 111,
+      "relabelled": 0,
+      "coverage": 0.6438,
+      "abstained_when_unsure": 39,
+      "wrong_label": 10,
+      "wrong_action": 1,
+      "unseen": {
+        "total": 114,
+        "correct": 72,
+        "accuracy": 0.6316
+      },
+      "floor": 68,
+      "wrong_ceiling": 6.5,
+      "passed": true,
+      "per_label": {
+        "confirm": [
+          4,
+          6
+        ],
+        "credit_limit": [
+          9,
+          12
+        ],
+        "decrease_limit": [
+          3,
+          6
+        ],
+        "exchange_rate": [
+          6,
+          6
+        ],
+        "explain_decision": [
+          4,
+          12
+        ],
+        "goodbye": [
+          4,
+          6
+        ],
+        "greeting": [
+          5,
+          6
+        ],
+        "human_handoff": [
+          3,
+          6
+        ],
+        "interview": [
+          2,
+          6
+        ],
+        "my_data": [
+          5,
+          6
+        ],
+        "off_topic": [
+          3,
+          6
+        ],
+        "other": [
+          18,
+          20
+        ],
+        "reject": [
+          6,
+          6
+        ],
+        "request_increase": [
+          7,
+          12
+        ],
+        "request_status": [
+          7,
+          12
+        ],
+        "score_info": [
+          7,
+          12
+        ],
+        "thanks": [
+          5,
+          6
+        ],
+        "unsupported_service": [
+          8,
+          8
+        ],
+        "urgent_security": [
+          5,
+          6
+        ]
+      },
+      "misses": null
+    },
+    {
+      "file": "pool_val.jsonl",
+      "lang": "en",
+      "role": "validation",
+      "total": 160,
+      "correct": 118,
+      "accuracy": 0.7375,
+      "strict_accuracy": 0.7375,
+      "strict_correct": 118,
+      "relabelled": 0,
+      "coverage": 0.6625,
+      "abstained_when_unsure": 35,
+      "wrong_label": 7,
+      "wrong_action": 0,
+      "unseen": {
+        "total": 136,
+        "correct": 99,
+        "accuracy": 0.7279
+      },
+      "floor": 70,
+      "wrong_ceiling": 5,
+      "passed": true,
+      "per_label": {
+        "confirm": [
+          4,
+          6
+        ],
+        "credit_limit": [
+          8,
+          11
+        ],
+        "decrease_limit": [
+          5,
+          7
+        ],
+        "exchange_rate": [
+          6,
+          6
+        ],
+        "explain_decision": [
+          7,
+          12
+        ],
+        "goodbye": [
+          5,
+          6
+        ],
+        "greeting": [
+          4,
+          6
+        ],
+        "human_handoff": [
+          3,
+          6
+        ],
+        "interview": [
+          5,
+          6
+        ],
+        "my_data": [
+          5,
+          6
+        ],
+        "off_topic": [
+          4,
+          6
+        ],
+        "other": [
+          19,
+          21
+        ],
+        "reject": [
+          4,
+          6
+        ],
+        "request_increase": [
+          6,
+          12
+        ],
+        "request_status": [
+          10,
+          12
+        ],
+        "score_info": [
+          7,
+          11
+        ],
+        "thanks": [
+          6,
+          6
+        ],
+        "unsupported_service": [
+          5,
+          7
+        ],
+        "urgent_security": [
+          5,
+          7
+        ]
+      },
+      "misses": null
+    },
+    {
+      "file": "intents_blind_2.jsonl",
+      "lang": "pt-BR",
+      "role": "holdout",
+      "total": 60,
+      "correct": 49,
+      "accuracy": 0.8167,
+      "strict_accuracy": 0.8167,
+      "strict_correct": 49,
+      "relabelled": 0,
+      "coverage": 0.7667,
+      "abstained_when_unsure": 10,
+      "wrong_label": 1,
+      "wrong_action": 1,
+      "unseen": {
+        "total": 34,
+        "correct": 27,
+        "accuracy": 0.7941
+      },
+      "floor": 65,
+      "wrong_ceiling": 100.0,
+      "passed": true,
+      "per_label": {
+        "confirm": [
+          2,
+          2
+        ],
+        "credit_limit": [
+          2,
+          4
+        ],
+        "decrease_limit": [
+          1,
+          3
+        ],
+        "exchange_rate": [
+          4,
+          4
+        ],
+        "explain_decision": [
+          2,
+          4
+        ],
+        "goodbye": [
+          1,
+          1
+        ],
+        "greeting": [
+          1,
+          1
+        ],
+        "human_handoff": [
+          3,
+          3
+        ],
+        "interview": [
+          3,
+          3
+        ],
+        "my_data": [
+          2,
+          3
+        ],
+        "off_topic": [
+          2,
+          2
+        ],
+        "other": [
+          4,
+          4
+        ],
+        "reject": [
+          4,
+          4
+        ],
+        "request_increase": [
+          4,
+          6
+        ],
+        "request_status": [
+          3,
+          3
+        ],
+        "score_info": [
+          3,
+          3
+        ],
+        "thanks": [
+          2,
+          2
+        ],
+        "unsupported_service": [
+          2,
+          4
+        ],
+        "urgent_security": [
+          4,
+          4
+        ]
+      },
+      "misses": null
+    },
+    {
+      "file": "intents_blind_2.jsonl",
+      "lang": "en",
+      "role": "holdout",
+      "total": 60,
+      "correct": 48,
+      "accuracy": 0.8,
+      "strict_accuracy": 0.8,
+      "strict_correct": 48,
+      "relabelled": 0,
+      "coverage": 0.7667,
+      "abstained_when_unsure": 10,
+      "wrong_label": 2,
+      "wrong_action": 0,
+      "unseen": {
+        "total": 37,
+        "correct": 27,
+        "accuracy": 0.7297
+      },
+      "floor": 66,
+      "wrong_ceiling": 100.0,
+      "passed": true,
+      "per_label": {
+        "confirm": [
+          2,
+          2
+        ],
+        "credit_limit": [
+          1,
+          4
+        ],
+        "decrease_limit": [
+          2,
+          3
+        ],
+        "exchange_rate": [
+          4,
+          4
+        ],
+        "explain_decision": [
+          4,
+          4
+        ],
+        "goodbye": [
+          1,
+          1
+        ],
+        "greeting": [
+          1,
+          1
+        ],
+        "human_handoff": [
+          3,
+          3
+        ],
+        "interview": [
+          1,
+          3
+        ],
+        "my_data": [
+          3,
+          3
+        ],
+        "off_topic": [
+          1,
+          2
+        ],
+        "other": [
+          4,
+          4
+        ],
+        "reject": [
+          4,
+          4
+        ],
+        "request_increase": [
+          3,
+          6
+        ],
+        "request_status": [
+          3,
+          3
+        ],
+        "score_info": [
+          3,
+          3
+        ],
+        "thanks": [
+          1,
+          2
+        ],
+        "unsupported_service": [
+          3,
+          4
+        ],
+        "urgent_security": [
+          4,
+          4
+        ]
+      },
+      "misses": null
+    },
+    {
+      "file": "intents_blind_3.jsonl",
+      "lang": "pt-BR",
+      "role": "holdout",
+      "total": 110,
+      "correct": 94,
+      "accuracy": 0.8545,
+      "strict_accuracy": 0.8545,
+      "strict_correct": 94,
+      "relabelled": 0,
+      "coverage": 0.7818,
+      "abstained_when_unsure": 13,
+      "wrong_label": 3,
+      "wrong_action": 0,
+      "unseen": {
+        "total": 66,
+        "correct": 53,
+        "accuracy": 0.803
+      },
+      "floor": 80,
+      "wrong_ceiling": 4,
+      "passed": true,
+      "per_label": {
+        "confirm": [
+          4,
+          4
+        ],
+        "credit_limit": [
+          5,
+          7
+        ],
+        "decrease_limit": [
+          3,
+          4
+        ],
+        "exchange_rate": [
+          6,
+          6
+        ],
+        "explain_decision": [
+          6,
+          6
+        ],
+        "goodbye": [
+          4,
+          4
+        ],
+        "greeting": [
+          4,
+          4
+        ],
+        "human_handoff": [
+          6,
+          6
+        ],
+        "interview": [
+          5,
+          6
+        ],
+        "my_data": [
+          4,
+          4
+        ],
+        "off_topic": [
+          4,
+          5
+        ],
+        "other": [
+          11,
+          12
+        ],
+        "reject": [
+          4,
+          4
+        ],
+        "request_increase": [
+          1,
+          7
+        ],
+        "request_status": [
+          4,
+          5
+        ],
+        "score_info": [
+          5,
+          6
+        ],
+        "thanks": [
+          4,
+          4
+        ],
+        "unsupported_service": [
+          7,
+          9
+        ],
+        "urgent_security": [
+          7,
+          7
+        ]
+      },
+      "misses": null
+    },
+    {
+      "file": "intents_blind_3.jsonl",
+      "lang": "en",
+      "role": "holdout",
+      "total": 110,
+      "correct": 87,
+      "accuracy": 0.7909,
+      "strict_accuracy": 0.7909,
+      "strict_correct": 87,
+      "relabelled": 0,
+      "coverage": 0.7364,
+      "abstained_when_unsure": 19,
+      "wrong_label": 4,
+      "wrong_action": 0,
+      "unseen": {
+        "total": 68,
+        "correct": 49,
+        "accuracy": 0.7206
+      },
+      "floor": 74,
+      "wrong_ceiling": 5,
+      "passed": true,
+      "per_label": {
+        "confirm": [
+          4,
+          4
+        ],
+        "credit_limit": [
+          5,
+          6
+        ],
+        "decrease_limit": [
+          4,
+          5
+        ],
+        "exchange_rate": [
+          5,
+          6
+        ],
+        "explain_decision": [
+          6,
+          6
+        ],
+        "goodbye": [
+          4,
+          4
+        ],
+        "greeting": [
+          2,
+          4
+        ],
+        "human_handoff": [
+          6,
+          6
+        ],
+        "interview": [
+          6,
+          6
+        ],
+        "my_data": [
+          5,
+          5
+        ],
+        "off_topic": [
+          2,
+          4
+        ],
+        "other": [
+          10,
+          12
+        ],
+        "reject": [
+          3,
+          4
+        ],
+        "request_increase": [
+          2,
+          8
+        ],
+        "request_status": [
+          5,
+          6
+        ],
+        "score_info": [
+          4,
+          5
+        ],
+        "thanks": [
+          4,
+          4
+        ],
+        "unsupported_service": [
+          5,
+          8
+        ],
+        "urgent_security": [
+          5,
+          7
+        ]
+      },
+      "misses": null
+    }
+  ],
+  "slots": {
+    "total": 278,
+    "correct": 278,
+    "per_slot": {
+      "amount": {
+        "pt-BR": [
+          38,
+          38
+        ],
+        "en": [
+          32,
+          32
+        ]
+      },
+      "boolean": {
+        "pt-BR": [
+          10,
+          10
+        ],
+        "en": [
+          11,
+          11
+        ]
+      },
+      "control": {
+        "pt-BR": [
+          14,
+          14
+        ],
+        "en": [
+          13,
+          13
+        ]
+      },
+      "cpf": {
+        "pt-BR": [
+          6,
+          6
+        ],
+        "en": [
+          3,
+          3
+        ]
+      },
+      "currencies": {
+        "pt-BR": [
+          8,
+          8
+        ],
+        "en": [
+          7,
+          7
+        ]
+      },
+      "date": {
+        "pt-BR": [
+          11,
+          11
+        ],
+        "en": [
+          10,
+          10
+        ]
+      },
+      "debts": {
+        "pt-BR": [
+          11,
+          11
+        ],
+        "en": [
+          11,
+          11
+        ]
+      },
+      "dependents": {
+        "pt-BR": [
+          13,
+          13
+        ],
+        "en": [
+          9,
+          9
+        ]
+      },
+      "detected": {
+        "pt-BR": [
+          6,
+          6
+        ],
+        "en": [
+          6,
+          6
+        ]
+      },
+      "employment": {
+        "pt-BR": [
+          13,
+          13
+        ],
+        "en": [
+          12,
+          12
+        ]
+      },
+      "language": {
+        "pt-BR": [
+          7,
+          7
+        ],
+        "en": [
+          5,
+          5
+        ]
+      },
+      "name": {
+        "pt-BR": [
+          5,
+          5
+        ],
+        "en": [
+          4,
+          4
+        ]
+      },
+      "profile": {
+        "pt-BR": [
+          7,
+          7
+        ],
+        "en": [
+          6,
+          6
+        ]
+      }
+    },
+    "wrong_values": 0,
+    "misses": [],
+    "file": "slots.jsonl",
+    "accuracy": 1.0,
+    "floor": 97.0,
+    "passed": true
+  },
+  "passed": true
+}

@@ -1,5 +1,7 @@
 # Minha Jornada no Desenvolvimento do Agente Bancario Inteligente
 
+> Escrito em janeiro de 2026, sobre a primeira versão. O que mudou desde então está em [como o projeto chegou aqui](HISTORIA.md).
+
 ## Sobre o Desenvolvedor
 
 Este documento contém minhas reflexões pessoais sobre o desenvolvimento deste projeto, os desafios que enfrentei, as decisões que tomei e o aprendizado que obtive ao longo do caminho.

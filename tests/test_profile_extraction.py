@@ -4,8 +4,8 @@ import pytest
 from httpx import AsyncClient
 
 from src.api.routes import client_repository
-from src.utils.profile_extractor import extract_profile
-from tests.conftest import TEST_CPF
+from src.nlu.profile import extract_profile
+from tests.conftest import TEST_CPF, customer_cpf
 
 
 async def say(client: AsyncClient, session_id: str | None, message: str) -> dict:
@@ -130,7 +130,7 @@ class TestEntrevistaConversacional:
         assert data["state"] == "interview_expenses"
 
     @pytest.mark.asyncio
-    async def test_recusar_a_confirmacao_refaz_a_coleta(
+    async def test_recusar_a_confirmacao_pergunta_o_que_corrigir(
         self, client: AsyncClient
     ) -> None:
         session_id = await authenticate(client)
@@ -140,12 +140,14 @@ class TestEntrevistaConversacional:
             "atualizar perfil: ganho 8 mil, CLT, gasto 3 mil, sem filhos, sem dívidas",
         )
 
-        antes = await client_repository.get_by_cpf(TEST_CPF)
+        cpf = customer_cpf(client, session_id)
+        antes = await client_repository.get_by_cpf(cpf)
         data = await say(client, session_id, "não")
 
-        assert data["state"] == "interview_income"
+        # As cinco respostas continuam lá: basta dizer a que está errada.
+        assert data["state"] == "interview_confirm" and data["proposed_action"] is None
         # Nada foi gravado: recusar a confirmacao nao pode alterar o score.
-        depois = await client_repository.get_by_cpf(TEST_CPF)
+        depois = await client_repository.get_by_cpf(cpf)
         assert depois.score == antes.score
 
     @pytest.mark.asyncio
@@ -174,7 +176,7 @@ class TestEntrevistaConversacional:
         assert data["state"] == "authenticated"
         assert "score" in data["message"].lower()
 
-        eventos = await client_repository.list_score_events(TEST_CPF)
+        eventos = await client_repository.list_score_events(customer_cpf(client, session_id))
         assert eventos and eventos[0].origem == "entrevista"
 
     @pytest.mark.asyncio
