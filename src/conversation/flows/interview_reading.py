@@ -104,7 +104,8 @@ _QUESTIONS: tuple[tuple[str, re.Pattern[str]], ...] = (
             r"(?<!\w)(?:(?:por ?que|pq|(?:pra|para) que|why)(?!\w)"
             r"(?=.*(?<!\w)(?:precisa\w*|perguntando|perguntam?|saber|importa|necessari[oa]|serve"
             r"|need|ask\w*|matters?|know|necessary)(?!\w))"
-            r"|what (?:is|do you|are) .*for$)"
+            r"|what (?:is|do you|are) .*for$"
+            r"|^(?:(?:mas|e|ue|but|and) )?(?:por ?que|pq|(?:pra|para) que|why|what for)(?: isso| that)?$)"
         ),
     ),
 )
@@ -114,6 +115,8 @@ _WHAT_COUNTS = _words(
     r"(?<!\bda )(?<!\bna )(?<!\bminha )(?<!\buma )(?<!\ba )conta|contam|entram?|inclui|incluir"
     r"|considera\w*|significa|como assim|brut[oa]|liquid[oa]"
     r"|counts?|includes?|gross|net|what do you mean"
+    # "Is my car loan a debt?", "fatura do cartão é dívida?"
+    r"|(?:is|are)(?: \w+){1,4} (?:a |considered )?debts?|(?:e|sao|seria|vira) (?:uma )?dividas?"
 )
 # "O que é MEI?", "quem é dependente?": só com o assunto na frase. "Que horas são?" não é daqui.
 _WHAT_IS = _words(r"o que|quem|qual|quais|what|who|which")
