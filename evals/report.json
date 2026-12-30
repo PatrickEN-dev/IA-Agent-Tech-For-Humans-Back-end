@@ -919,26 +919,26 @@
       "lang": "en",
       "role": "validation",
       "total": 160,
-      "correct": 116,
-      "accuracy": 0.725,
-      "strict_accuracy": 0.725,
-      "strict_correct": 116,
+      "correct": 118,
+      "accuracy": 0.7375,
+      "strict_accuracy": 0.7375,
+      "strict_correct": 118,
       "relabelled": 0,
-      "coverage": 0.675,
-      "abstained_when_unsure": 34,
+      "coverage": 0.6875,
+      "abstained_when_unsure": 32,
       "wrong_label": 10,
       "wrong_action": 2,
       "unseen": {
         "total": 136,
-        "correct": 97,
-        "accuracy": 0.7132
+        "correct": 98,
+        "accuracy": 0.7206
       },
       "floor": 70,
       "wrong_ceiling": 7.5,
       "passed": true,
       "per_label": {
         "confirm": [
-          4,
+          5,
           6
         ],
         "credit_limit": [
@@ -990,7 +990,7 @@
           6
         ],
         "request_increase": [
-          6,
+          7,
           12
         ],
         "request_status": [
