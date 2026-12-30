@@ -1,0 +1,382 @@
+"""A sessão da conversa e onde ela mora.
+
+O id da sessão é a credencial do visitante: quem o tem fala como o cliente. Por isso:
+
+- só o servidor emite ids, com 256 bits. Um id desconhecido, inventado ou vencido ganha uma
+  sessão nova, nunca é adotado;
+- o id troca no login. Quem conhecia o de antes, por ter plantado ou visto, fica com um id que
+  não abre nada;
+- a conversa guardada não tem CPF nem data de nascimento. A tela é redesenhada a partir dela
+  depois de um F5, e os dois juntos são a senha do cliente.
+
+Tudo vive em memória, em um processo só, com prazo e tamanho máximo.
+"""
+
+import asyncio
+import re
+import secrets
+import time
+from collections import OrderedDict
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from datetime import datetime
+from enum import Enum
+from typing import TYPE_CHECKING, Any, Literal
+
+from src.config import Settings, get_settings
+from src.i18n import Locale, detect_language, requested_language
+from src.llm.redaction import mask_identity
+from src.models.credit_schemas import DecisionView
+from src.utils import clock
+from src.utils.cpf import format_cpf
+
+if TYPE_CHECKING:
+    from src.conversation.actions import ProposedAction
+    from src.models.chat_schemas import ChatResponse
+
+
+class AgentType(str, Enum):
+    TRIAGE = "triage"
+    CREDIT = "credit"
+    INTERVIEW = "interview"
+    EXCHANGE = "exchange"
+
+
+class State(str, Enum):
+    WELCOME = "welcome"
+    COLLECTING_CPF = "collecting_cpf"
+    COLLECTING_BIRTHDATE = "collecting_birthdate"
+    AUTHENTICATED = "authenticated"
+    CREDIT_FLOW = "credit_flow"
+    CREDIT_INCREASE_FLOW = "credit_increase_flow"
+    INTERVIEW_FLOW = "interview_flow"
+    INTERVIEW_INCOME = "interview_income"
+    INTERVIEW_EMPLOYMENT = "interview_employment"
+    INTERVIEW_EXPENSES = "interview_expenses"
+    INTERVIEW_DEPENDENTS = "interview_dependents"
+    INTERVIEW_DEBTS = "interview_debts"
+    INTERVIEW_CONFIRM = "interview_confirm"
+    EXCHANGE_FLOW = "exchange_flow"
+    EXCHANGE_FROM = "exchange_from"
+    EXCHANGE_TO = "exchange_to"
+    SIGNUP_NAME = "signup_name"
+    SIGNUP_BIRTHDATE = "signup_birthdate"
+    SIGNUP_CPF = "signup_cpf"
+    SIGNUP_CEP = "signup_cep"
+    GOODBYE = "goodbye"
+
+
+Expects = Literal[
+    "cpf", "date", "cep", "name", "yes_no", "amount", "currency", "employment", "integer", "free_text"
+]  # fmt: skip
+
+# O que cada estado pergunta. O front escolhe o teclado e os botões por aqui, nunca pelo texto.
+EXPECTED_ANSWER: dict[State, Expects] = {
+    State.COLLECTING_CPF: "cpf",
+    State.COLLECTING_BIRTHDATE: "date",
+    State.SIGNUP_NAME: "name",
+    State.SIGNUP_BIRTHDATE: "date",
+    State.SIGNUP_CPF: "cpf",
+    State.SIGNUP_CEP: "cep",
+    State.CREDIT_INCREASE_FLOW: "amount",
+    State.INTERVIEW_INCOME: "amount",
+    State.INTERVIEW_EMPLOYMENT: "employment",
+    State.INTERVIEW_EXPENSES: "amount",
+    State.INTERVIEW_DEPENDENTS: "integer",
+    State.INTERVIEW_DEBTS: "yes_no",
+    State.INTERVIEW_CONFIRM: "yes_no",
+    State.EXCHANGE_FROM: "currency",
+    State.EXCHANGE_TO: "currency",
+}
+
+# Quantas respostas ficam guardadas para devolver a um reenvio.
+_ANSWERS_KEPT = 20
+_CPF_IN_TEXT = re.compile(r"(?<!\d)\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?!\d)")
+_MASK_TAG = re.compile(r"\[[A-Z]+_\d+\]")
+_HIDDEN = "•••"
+
+
+@dataclass(frozen=True)
+class Offer:
+    """Uma pergunta de sim ou não que ficou em aberto, e o que o "sim" abre.
+
+    `question` é a frase da oferta, que o motor põe no fim da resposta. `params` é o contexto
+    para a continuação: depois de "100 dólares em reais", "e em euro?" precisa saber do 100.
+    """
+
+    intent: str
+    question: str = ""
+    params: Mapping[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class PendingRequest:
+    """O que o cliente pediu antes de se identificar, para atender logo depois do login."""
+
+    intent: str
+    text: str
+
+
+@dataclass
+class Paused:
+    """Um fluxo interrompido no meio por outro assunto. Os dados dele seguem em `Session.data`."""
+
+    flow: str
+    state: State
+    offered: bool = False
+
+
+@dataclass(frozen=True)
+class Message:
+    id: str
+    role: Literal["user", "assistant"]
+    content: str
+    created_at: datetime
+    locale: Locale
+    decision: DecisionView | None = None
+    trace: dict[str, Any] | None = None
+
+
+@dataclass
+class Session:
+    id: str
+    locale: Locale
+    # O último idioma que a interface informou. Só a MUDANÇA dele conta: quem escreve em
+    # português com a tela em inglês não pode ser puxado de volta a cada "ok".
+    ui_locale: Locale | None = None
+    # Quem está tentando entrar, para o bloqueio das personas. Sobrevive a login e recomeço.
+    visitor: str = field(default_factory=lambda: secrets.token_urlsafe(16))
+    # Um turno por vez. Três "sim" ao mesmo tempo gravavam três entrevistas.
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
+    # Sobe a cada mudança que o snapshot mostra.
+    revision: int = 0
+    last_activity: float = 0.0
+
+    state: State = State.COLLECTING_CPF
+    agent: AgentType = AgentType.TRIAGE
+    # Presente só depois do login. O CPF ainda não conferido fica nos dados do fluxo.
+    cpf: str | None = None
+    user_name: str | None = None
+    signed_in_at: float | None = None
+    # O cliente é uma cópia de persona, que precisa ser mantida viva e apagada no fim.
+    sandboxed: bool = False
+    # Só a resposta do turno que fez o login leva o token.
+    new_token: str | None = None
+    auth_attempts: int = 0
+    locked: bool = False
+
+    # Dados coletados, um dicionário por fluxo.
+    data: dict[str, dict[str, Any]] = field(default_factory=dict)
+    paused: Paused | None = None
+    flow_misses: int = 0
+    pending_request: PendingRequest | None = None
+    offer: Offer | None = None
+    expects: Expects | None = "cpf"
+    action: "ProposedAction | None" = None
+    # A última pergunta foi "confirma?". Sem isto, um "sim" dito a outra coisa minutos depois
+    # confirmaria o pedido que ficou aberto na tela.
+    action_in_focus: bool = False
+    # Ações já confirmadas: o mesmo id devolve a decisão que existe.
+    settled: dict[str, "ProposedAction"] = field(default_factory=dict)
+    # Aviso para a próxima resposta (ex.: "sua sessão anterior expirou").
+    notice: str | None = None
+
+    messages: list[Message] = field(default_factory=list)
+    answers: "OrderedDict[str, ChatResponse]" = field(default_factory=OrderedDict, repr=False)
+    private_texts: tuple[str, ...] = field(default=(), repr=False)
+
+    @property
+    def signed_in(self) -> bool:
+        return self.cpf is not None
+
+    @property
+    def first_name(self) -> str | None:
+        return self.user_name.split()[0] if self.user_name else None
+
+    def flow_data(self, flow: str) -> dict[str, Any]:
+        """Os dados coletados por este fluxo. O motor os apaga quando o fluxo termina."""
+        return self.data.setdefault(flow, {})
+
+    def choose_locale(self, text: str, ui_locale: Locale | None) -> Locale:
+        """O idioma deste turno: pedido explícito, idioma da frase, troca na interface, o atual."""
+        switched = ui_locale if ui_locale and ui_locale != self.ui_locale else None
+        self.ui_locale = ui_locale or self.ui_locale
+        self.locale = requested_language(text) or detect_language(text) or switched or self.locale
+        return self.locale
+
+    def add_message(
+        self,
+        role: Literal["user", "assistant"],
+        content: str,
+        *,
+        message_id: str | None = None,
+        decision: DecisionView | None = None,
+        trace: dict[str, Any] | None = None,
+    ) -> Message:
+        """Guarda a mensagem já sem CPF e sem data de nascimento."""
+        message = Message(
+            id=message_id or secrets.token_urlsafe(12),
+            role=role,
+            content=self._without_identity(role, content),
+            created_at=clock.now_utc(),
+            locale=self.locale,
+            decision=decision,
+            trace=trace,
+        )
+        self.messages.append(message)
+        del self.messages[: -get_settings().max_conversation_history]
+        self.revision += 1
+        return message
+
+    def _without_identity(self, role: str, content: str) -> str:
+        if role == "user" or not self.signed_in:
+            return _MASK_TAG.sub(_HIDDEN, mask_identity(content))
+        # A resposta de um cliente identificado tem datas que ele precisa reler (a da cotação, a
+        # da próxima entrevista). Só some o que é credencial.
+        for private in self.private_texts:
+            content = content.replace(private, _HIDDEN)
+        return _CPF_IN_TEXT.sub(_HIDDEN, content)
+
+    def remember_answer(self, key: str | None, response: "ChatResponse") -> None:
+        """Guarda a resposta pela chave do envio, para um reenvio receber a mesma."""
+        if key is None:
+            return
+        self.answers[key] = response
+        while len(self.answers) > _ANSWERS_KEPT:
+            self.answers.popitem(last=False)
+
+    def identify(self, cpf: str, name: str, private_texts: tuple[str, ...]) -> None:
+        self.cpf, self.user_name = cpf, name
+        self.private_texts = (cpf, format_cpf(cpf), *private_texts)
+        self.state, self.agent, self.expects = State.AUTHENTICATED, AgentType.TRIAGE, None
+        self.locked, self.auth_attempts = False, 0
+
+    def start_over(self) -> None:
+        """Esquece o cliente e a conversa. Fica só o que é do visitante.
+
+        Refaz o objeto em vez de limpar campo por campo: um campo novo é esquecido por padrão, e
+        nada de um cliente chega ao próximo porque alguém não lembrou de zerá-lo aqui.
+        """
+        fresh = Session(
+            id=self.id,
+            locale=self.locale,
+            ui_locale=self.ui_locale,
+            visitor=self.visitor,
+            lock=self.lock,
+            revision=self.revision + 1,
+            last_activity=self.last_activity,
+        )
+        self.__dict__.update(vars(fresh))
+
+
+@dataclass(frozen=True)
+class _Retired:
+    """O que sobra de um id que deixou de valer. Não abre a sessão.
+
+    O idioma, para o aviso de expiração sair na língua do cliente, e as respostas já dadas: o
+    login troca o id, e o reenvio da mensagem que fez o login ainda chega com o antigo.
+    """
+
+    locale: Locale
+    answers: Mapping[str, "ChatResponse"] = field(default_factory=dict)
+
+
+class SessionStore:
+    def __init__(
+        self, settings: Settings | None = None, *, now: Callable[[], float] = time.monotonic
+    ) -> None:
+        self._settings = settings or get_settings()
+        self._now = now
+        self._sessions: dict[str, Session] = {}
+        self._retired: OrderedDict[str, _Retired] = OrderedDict()
+
+    def __len__(self) -> int:
+        return len(self._sessions)
+
+    def create(self, locale: Locale, *, ui_locale: Locale | None = None) -> Session:
+        while len(self._sessions) >= self._settings.max_live_sessions:
+            self._evict_one()
+        session = Session(id=secrets.token_urlsafe(32), locale=locale, ui_locale=ui_locale)
+        self._sessions[session.id] = session
+        self.touch(session)
+        return session
+
+    def get(self, session_id: str | None) -> Session | None:
+        """A sessão viva com este id, ou `None`. Consultar não renova o prazo.
+
+        A interface consulta a cada poucos segundos; se isso contasse como atividade, uma aba
+        esquecida ficaria identificada para sempre.
+        """
+        session = self._sessions.get(session_id) if session_id else None
+        return session if session and not self._is_expired(session) else None
+
+    def touch(self, session: Session) -> None:
+        session.last_activity = self._now()
+
+    def mark_signed_in(self, session: Session) -> None:
+        session.signed_in_at = self._now()
+
+    def rotate(self, session: Session) -> None:
+        """Troca o id da sessão. O antigo deixa de valer na hora."""
+        self._sessions.pop(session.id, None)
+        self._retire(session.id, _Retired(session.locale, session.answers))
+        session.id = secrets.token_urlsafe(32)
+        self._sessions[session.id] = session
+
+    def remove(self, session: Session) -> None:
+        if self._sessions.pop(session.id, None) is not None:
+            self._retire(session.id, _Retired(session.locale))
+
+    def pop_expired(self) -> list[Session]:
+        """Remove as vencidas e as devolve, para quem chama apagar o que elas tinham no banco."""
+        expired = [session for session in self._sessions.values() if self._is_expired(session)]
+        for session in expired:
+            self.remove(session)
+        return expired
+
+    def replay(self, session_id: str | None, key: str | None) -> "ChatResponse | None":
+        """A resposta já dada a este envio, mesmo que o id tenha trocado no meio.
+
+        Só responde a quem mostra a chave do envio, que é sorteada no aparelho do cliente.
+        """
+        if session_id is None or key is None:
+            return None
+        session = self.get(session_id)
+        known = session.answers if session else self._answers_of_retired(session_id)
+        return known.get(key)
+
+    def last_locale(self, session_id: str | None) -> Locale | None:
+        """O idioma da sessão que este id abria, mesmo que ela já tenha vencido."""
+        if session_id is None:
+            return None
+        known = self._sessions.get(session_id) or self._retired.get(session_id)
+        return known.locale if known else None
+
+    def _answers_of_retired(self, session_id: str) -> Mapping[str, "ChatResponse"]:
+        retired = self._retired.get(session_id)
+        return retired.answers if retired else {}
+
+    def _retire(self, session_id: str, record: _Retired) -> None:
+        self._retired[session_id] = record
+        while len(self._retired) > self._settings.max_live_sessions:
+            self._retired.popitem(last=False)
+
+    def _is_expired(self, session: Session) -> bool:
+        now = self._now()
+        if now - session.last_activity > self._settings.session_ttl_minutes * 60:
+            return True
+        # Prazo absoluto: cada mensagem renova a sessão, e sem ele uma identificação de ontem
+        # ainda mudaria limite hoje.
+        signed_in_at = session.signed_in_at
+        return (
+            signed_in_at is not None
+            and now - signed_in_at > self._settings.session_max_minutes * 60
+        )
+
+    def _evict_one(self) -> None:
+        """Cheio: sai quem está parado há mais tempo, e antes quem nem se identificou."""
+        oldest = min(self._sessions.values(), key=lambda s: (s.signed_in, s.last_activity))
+        self.remove(oldest)
+
+
+session_store = SessionStore()

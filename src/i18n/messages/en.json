@@ -281,7 +281,8 @@
     "persona_not_found": "Demo customer not found",
     "cep_not_found": "Postal code (CEP) not found",
     "rate_limited": "Too many requests in a short time. Wait a few seconds and try again.",
-    "internal_error": "Internal error. Please try again in a moment."
+    "internal_error": "Internal error. Please try again in a moment.",
+    "sign_in_required": "Please sign in to continue."
   },
   "error": {
     "rate_unavailable": "I couldn't get the rate from {from_currency} to {to_currency} right now. I'd rather not guess, so please try again in a few minutes.",
