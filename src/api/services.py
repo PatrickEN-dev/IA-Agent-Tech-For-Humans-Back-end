@@ -10,6 +10,7 @@ from src.agents.entrevista import InterviewAgent
 from src.agents.orchestrator import Orchestrator
 from src.agents.triagem import TriageAgent
 from src.conversation.actions import ActionDesk
+from src.conversation.dispatcher import Dispatcher
 from src.conversation.engine import ConversationEngine
 from src.conversation.flow import Flow
 from src.conversation.flows.exchange import ExchangeFlow
@@ -66,12 +67,13 @@ flows: list[Flow] = [
     interview_flow(orchestrator),
     ExchangeFlow(exchange_agent),
 ]
+responder = Responder(flows, llm=llm_service, insights=InsightService(decision_service))
 engine = ConversationEngine(
     store=session_store,
-    flows=flows,
-    actions=action_desk,
+    dispatcher=Dispatcher(
+        flows, actions=action_desk, sign_in=sign_in, llm=llm_service, responder=responder
+    ),
+    responder=responder,
     sign_in=sign_in,
     sandboxes=sandbox_service,
-    llm=llm_service,
-    responder=Responder(flows, llm=llm_service, insights=InsightService(decision_service)),
 )
