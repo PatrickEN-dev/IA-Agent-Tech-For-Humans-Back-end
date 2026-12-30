@@ -53,7 +53,7 @@ ignore = [
 "scripts/*.py" = ["E402"]
 # `Depends(...)` como default é a forma como o FastAPI declara dependências.
 "src/services/auth_service.py" = ["B008"]
-"src/api/routes.py" = ["B008"]
+"src/api/*_routes.py" = ["B008"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
