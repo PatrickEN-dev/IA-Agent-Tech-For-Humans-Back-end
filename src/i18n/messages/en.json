@@ -57,7 +57,8 @@
     "success": "You're signed in! Hello, {name}!",
     "locked_now": "For your security, I closed this session after {attempts} failed sign-in attempts.",
     "locked_now_demo": "\n\nSince this is a demo environment, you can continue in two ways: sign in as a demo customer or create a test account. Just start a new session.",
-    "locked_now_retry": " If you need to, start a new conversation."
+    "locked_now_retry": " If you need to, start a new conversation.",
+    "cpf_locked": "For your security, sign-in with that CPF is locked for a few minutes after several failed attempts. Please try again later or use another CPF."
   },
   "signup": {
     "start": "Let's open your demo account. It takes less than a minute.\n\nWhat should I call you? Please give me a first and last name.\n(Made-up details, please: this environment is only for testing.)",
@@ -87,7 +88,22 @@
     "disabled": "Sign-up isn't available.",
     "cpf_invalid": "That number isn't a valid CPF: the check digits don't match.",
     "cpf_rejected": "That CPF can't be used to open an account right now.",
-    "cpf_taken": "There is already an account with that CPF. If it's yours, sign in with the CPF and date of birth."
+    "cpf_taken": "There is already an account with that CPF. If it's yours, sign in with the CPF and date of birth.",
+    "name_invalid": "That doesn't look like a name. Please give me a first and last name, letters only."
+  },
+  "error": {
+    "rate_unavailable": "I couldn't get the rate from {from_currency} to {to_currency} right now. I'd rather not guess, so please try again in a few minutes.",
+    "unsupported_currency": "I don't work with the currency {code} yet. I can quote BRL, USD, EUR, GBP, JPY, ARS, CNY, CHF, CAD, AUD and MXN.",
+    "decision_not_found": "I couldn't find a decision with that protocol.",
+    "idempotency_conflict": "This confirmation was already used for another request. Please start a new one.",
+    "limit_changed": "Your limit changed after I prepared this proposal, so I didn't apply anything. Ask me again and I'll redo the numbers.",
+    "concurrent_update": "Another operation on your account was in progress, and nothing was changed. Please try again in a moment.",
+    "review_reason_required": "Please write the reason for the decision. The customer will read it.",
+    "review_already_decided": "This request is already closed.",
+    "review_already_open": "You already have a request under review. Please wait for the answer before opening another one.",
+    "review_not_allowed": "This decision can't be sent to human review.",
+    "persona_not_found": "Demo customer not found.",
+    "sandbox_not_found": "There is no demo in progress in this conversation. Pick a customer to get started."
   },
   "offer": {
     "yes_or_no": "I didn't quite get that. Would you like to {intent}? Please answer yes or no.",
@@ -95,22 +111,27 @@
   },
   "credit": {
     "limit": "Current limit: {limit}\nScore: {score}\nScore ceiling: {ceiling}\n\n{hint}",
-    "new_limit": "New limit: {limit}\nScore: {score}\n\nCan I help with anything else?",
     "hint_increase": "Would you like to request a limit increase?",
-    "hint_interview": "Your limit is already at the ceiling for your score. To go higher, I can update your financial profile and reassess your score. Shall we?",
+    "hint_interview": "Your limit is already at the ceiling for your score. To go higher, I can update your financial profile and reassess your score, which may go up or down. Shall we?",
     "ask_value_intro": "I'll help you request an increase to your credit limit. What would you like your new limit to be?",
     "ask_value": "What would you like your new limit to be?",
     "already_covered": "{requested} is already available: your current limit is {limit}.",
     "approved": "Approved! Your limit went from {limit} to {requested}, effective immediately.",
-    "pending_analysis": "Your request for {requested} is above what I can approve automatically ({ceiling}), but your score qualifies for manual review. I sent it to the credit team and you'll get an answer within 2 business days. Your limit stays at {limit} until then.",
     "denied": "I can't approve {requested} right now. With your current score, the ceiling is {ceiling} and your limit is {limit}.",
-    "offer_interview": "Would you like to take a quick financial interview? With up-to-date income, expenses and employment details, I can reassess your score and your limit right away."
+    "offer_interview": "Would you like to take a quick financial interview? With up-to-date income, expenses and work details, I can reassess your score right away. It may go up or down.",
+    "after_interview": "Current limit: {limit}\nScore: {score}\nScore ceiling: {ceiling}\n\nCan I help with anything else?",
+    "hint_top": "Your limit is already the highest I can approve on the spot for your score.",
+    "hint_above": "Your limit was granted when your score was higher, and it still stands. I can't approve an increase on the spot for now.",
+    "hint_above_interview": "Your limit was granted when your score was higher, and it still stands. If you like, I can update your financial profile and reassess your score. Shall we?",
+    "pending_review": "Your request for {requested} needs a person to look at it, because it is above what I can approve on my own. It is now in the credit team's queue under protocol {protocol}. Your limit stays at {limit} until they answer.",
+    "review_already_open": "You already have a request for {requested} under review since {date}, protocol {protocol}. Once a person answers it, we can open another one if you like.",
+    "denied_with_offer": "I can't approve {requested} right now. With your current score, the ceiling is {ceiling} and your limit is {limit}. I can approve up to {offer} right away if you ask for it."
   },
   "interview": {
     "intro": "Great! I'll help you update your financial profile. With this information, we can look at better credit options for you.",
     "already_noted": "I've already noted: {facts}.",
     "ask_income": "What is your monthly income?",
-    "ask_employment": "What kind of work do you do? Employee, self-employed, small business owner (MEI), civil servant or unemployed?",
+    "ask_employment": "What kind of work do you do? Employee, self-employed, small business owner (MEI), civil servant, retired or unemployed?",
     "ask_expenses": "What are your total monthly expenses?",
     "ask_dependents": "How many dependents do you have?",
     "ask_debts": "Do you have any outstanding debt? (yes/no)",
@@ -132,15 +153,16 @@
     },
     "fact_with_debts": "outstanding debt",
     "fact_without_debts": "no debt",
-    "done": "Interview complete!\n\nPrevious score: {previous}\nNew score: {new}\n{change}\n\n{recommendation}\n\nWould you like to see your new credit limit?",
+    "done": "Interview complete!\n\nPrevious score: {previous}\nNew score: {new}\n{change}\n\n{recommendation}\n\nWould you like to see where your limit stands?",
     "score_up": "Your score went up {delta} points with the updated information.",
     "score_down": "Your score went down {delta} points: the new calculation weighs the income, expenses, dependents and debt you just gave me.",
     "score_same": "Your score stayed the same.",
     "head_up": "Your score went up from {previous} to {new}.",
     "head_down": "Your score was adjusted from {previous} to {new}.",
     "head_same": "Your score stayed at {new}.",
-    "limit_up": " As a result, your limit went from {previous} to {new}.",
-    "limit_same": " Your limit stays at {new}."
+    "limit_same": "Your limit stays at {limit}.",
+    "room": "Your score ceiling is now {ceiling}. Your limit stays at {limit} until you request an increase.",
+    "cooldown": "I saved your answers, but they don't change your score yet, so it stays at {score}: one interview counts every 30 days. The next one counts from {date}."
   },
   "employment": {
     "CLT": "employee (CLT)",
@@ -148,23 +170,125 @@
     "PUBLICO": "civil servant",
     "AUTONOMO": "self-employed",
     "MEI": "small business owner (MEI)",
-    "DESEMPREGADO": "not employed right now"
+    "DESEMPREGADO": "not employed right now",
+    "APOSENTADO": "retired"
   },
-  "factor": {
-    "most_important": "What weighed the most: {factors}.",
-    "helped": "{factor} helped",
-    "hurt": "{factor} counted against you",
-    "renda_vs_despesas": "your income compared with your expenses",
-    "dependentes": "your number of dependents",
-    "dividas": "your outstanding debt",
-    "tipo_de_emprego": {
-      "CLT": "your employment (CLT)",
-      "FORMAL": "your formal employment",
-      "PUBLICO": "your civil service job",
-      "AUTONOMO": "your self-employment",
-      "MEI": "your small business (MEI)",
-      "DESEMPREGADO": "not having a job right now"
+  "policy": {
+    "reason": {
+      "ALREADY_COVERED": "The amount you asked for already fits in your limit of {limit}.",
+      "WITHIN_CEILING": "The amount fits within {ceiling}, the ceiling for your score of {score}.",
+      "ABOVE_CEILING": "The amount is above {ceiling}, the ceiling for your score of {score}.",
+      "WITHIN_REVIEW_BAND": "With your score, requests up to {review_limit} go to a person for review.",
+      "ABOVE_REVIEW_BAND": "The amount is also above {review_limit}, the most that goes straight to human review.",
+      "SCORE_BELOW_REVIEW_MINIMUM": "A request above the ceiling only goes straight to human review from a score of {review_min_score}.",
+      "DECLARED_INCOME_IMPLAUSIBLE": "The income you declared is unusual. An increase that depends on it goes to a person.",
+      "DECLARED_EXPENSES_IMPLAUSIBLE": "The expenses you declared are very low for your income. An increase that depends on them goes to a person.",
+      "DECLARED_INCOME_JUMP": "The income you declared is more than 50% higher than in your previous interview. An increase that depends on it goes to a person.",
+      "LIMIT_ABOVE_INCOME_MULTIPLE": "The amount is more than {income_multiple} times the income you declared.",
+      "CUSTOMER_LOWERED_LIMIT": "You asked to lower your limit.",
+      "NOTHING_TO_LOWER": "Your limit is {limit}, which is not higher than the amount you asked for.",
+      "INTERVIEW_SCORED": "Your answers make up 40% of the score. The other 60% comes from your history.",
+      "INTERVIEW_COOLDOWN": "One interview counts towards the score every {cooldown_days} days. This one was saved, but it did not change the score.",
+      "CUSTOMER_REQUESTED_REVIEW": "You asked for a person to review the decision.",
+      "ANALYST_APPROVED": "A person on the credit team reviewed the request and approved it.",
+      "ANALYST_REJECTED": "A person on the credit team reviewed the request and did not approve it.",
+      "SUPERSEDED_BY_DECREASE": "You lowered your limit after this request, so it was closed.",
+      "WITHDRAWN_BY_CUSTOMER": "You cancelled this request."
+    },
+    "factor": {
+      "history": "History with the bank",
+      "income": "Income compared with expenses",
+      "employment": "Type of work",
+      "dependents": "Dependents",
+      "debts": "Outstanding debt"
+    },
+    "counterfactual": {
+      "LOWER_AMOUNT": "A request for up to {amount} would be approved right away.",
+      "ABOVE_TOP_BAND": "No score approves {requested} automatically: the highest ceiling in the table is {top_limit}.",
+      "LOWER_EXPENSES": "With monthly expenses of up to {expenses} instead of {current_expenses}, your score would be {target_score} and {requested} would be approved right away.",
+      "CLEAR_DEBTS": "With no outstanding debt, your score would be {target_score} and {requested} would be approved right away.",
+      "INTERVIEW_LATER": "One interview counts towards the score every 30 days. Your next one counts from {date}.",
+      "SCORE_FOR_APPROVAL": {
+        "reachable": "With a score of {target_score} (it is {score} today), {requested} would be approved right away. An interview worth {interview_points} points or more out of {interview_max}, with an income of at least {min_income}, gets you there.",
+        "later": "With a score of {target_score} (it is {score} today), {requested} would be approved right away. A new interview could get you there, but the next one only counts from {date}.",
+        "unreachable": "It would take a score of {target_score} (it is {score} today) to approve {requested} right away. Even the best possible interview falls short: it would bring your score to {best_score}."
+      },
+      "SCORE_FOR_REVIEW": {
+        "reachable": "With a score of {target_score} (it is {score} today), {requested} would go straight to a person for review. An interview worth {interview_points} points or more out of {interview_max} gets you there.",
+        "later": "With a score of {target_score} (it is {score} today), {requested} would go straight to a person for review. A new interview could get you there, but the next one only counts from {date}.",
+        "unreachable": "It would take a score of {target_score} (it is {score} today) for {requested} to go straight to a person for review. Even the best possible interview falls short: it would bring your score to {best_score}."
+      },
+      "NEXT_BAND": {
+        "reachable": "With a score of {target_score} (it is {score} today), your ceiling would go from {ceiling} to {next_limit}. An interview worth {interview_points} points or more out of {interview_max} gets you there.",
+        "later": "With a score of {target_score} (it is {score} today), your ceiling would go from {ceiling} to {next_limit}. A new interview could get you there, but the next one only counts from {date}.",
+        "unreachable": "With a score of {target_score} (it is {score} today), your ceiling would go from {ceiling} to {next_limit}. Even the best possible interview falls short: it would bring your score to {best_score}."
+      }
+    },
+    "moved": {
+      "up": "What helped the most: {factors}.",
+      "down": "What counted against you the most: {factors}.",
+      "gain": {
+        "income": "the room between your income and your expenses",
+        "dependents": "your number of dependents",
+        "no_dependents": "having no dependents",
+        "debts": "having no outstanding debt"
+      },
+      "loss": {
+        "income": "expenses that take up {percent}% of your income",
+        "no_income": "having no declared income",
+        "expenses_above_income": "expenses higher than your income",
+        "dependents": "your number of dependents",
+        "debts": "your outstanding debt"
+      },
+      "employment": {
+        "CLT": "your registered job",
+        "FORMAL": "your formal employment",
+        "PUBLICO": "your civil service job",
+        "APOSENTADO": "your pension",
+        "AUTONOMO": "your self-employment",
+        "MEI": "your small business (MEI)",
+        "DESEMPREGADO": "being out of work at the moment"
+      }
     }
+  },
+  "review": {
+    "dossier": {
+      "requested": "Amount requested",
+      "limit": "Limit at the time",
+      "score": "Score",
+      "income": "Declared income",
+      "expenses": "Declared expenses",
+      "employment": "Type of work",
+      "dependents": "Dependents",
+      "debts": "Outstanding debt",
+      "interview": "Interview",
+      "alert": "Alert",
+      "declarations": "Declarations on record",
+      "previous": "Other increase requests",
+      "customer_reason": "What the customer wrote"
+    },
+    "value": {
+      "score": "{score} (base {base_score}), ceiling {ceiling}",
+      "interview": "{points} out of {max_points} points on {date}, declared and not verified",
+      "no_interview": "None: the score comes from history alone",
+      "declarations": {
+        "one": "{count} interview",
+        "other": "{count} interviews"
+      },
+      "previous": {
+        "one": "{count} request",
+        "other": "{count} requests"
+      }
+    }
+  },
+  "insight": {
+    "review_approved": "A person on the credit team approved your request for {requested} (protocol {protocol}).",
+    "review_rejected": "A person on the credit team reviewed your request for {requested} and did not approve it (protocol {protocol}). I can show you why.",
+    "review_open": "Your request for {requested} is still under review (protocol {protocol}).",
+    "limit_above_ceiling": "Your limit of {limit} was granted when your score was higher. Your score ceiling is {ceiling} today, so I can't approve new increases on the spot.",
+    "clear_debts_first": "You declared outstanding debt. Paying off what you owe could add up to {points} points to your score in a future interview.",
+    "room_to_grow": "Your score already supports a limit of up to {offer}. Today it is {limit}.",
+    "interview_may_help": "Your limit is at your score ceiling, {ceiling}. A financial interview could raise that ceiling to as much as {best_ceiling}, but your score can also go down."
   },
   "exchange": {
     "ask_from": "Which currency would you like to convert? (USD, EUR, GBP, etc.)",
@@ -174,10 +298,12 @@
     "unknown_currency": "I don't recognise that currency. Use: USD, EUR, GBP, JPY or ARS.",
     "unknown_currency_with_brl": "I don't recognise that currency. Use: BRL, USD, EUR, GBP, JPY or ARS.",
     "rate": "1 {from_currency} = {rate} {to_currency} ({source})",
-    "source_live": "live rate",
-    "source_cached": "recent rate",
-    "source_fallback": "indicative rate",
-    "answer": "{rate}\nUpdated at: {timestamp} (Brasília time)\n\nWould you like another rate, or can I help with something else?"
+    "source_live": "reference rate",
+    "source_cached": "reference rate",
+    "source_fallback": "approximate, may be out of date",
+    "answer": "{rate}\nPublished at: {timestamp} (Brasília time)\n\nWould you like another rate, or can I help with something else?",
+    "source_stale": "last rate I could get",
+    "conversion": "{amount} = {converted}"
   },
   "parser": {
     "income_negative": "Income can't be negative. What is your monthly income?",
@@ -188,8 +314,8 @@
     "expenses_too_high": "That amount looks very high. Could you confirm your monthly expenses?",
     "expenses_unsure": "I understand. Think of a rough total (rent, bills, food and so on). What would it be?",
     "expenses_missing": "I couldn't find an amount for your expenses. What's the rough total? E.g. 2000 or 2k.",
-    "employment_options": "Options: employee (CLT), civil servant, self-employed/freelancer, small business owner (MEI) or unemployed. Which one are you?",
-    "employment_missing": "What kind of work do you do? Employee, self-employed, small business owner (MEI), civil servant or unemployed?",
+    "employment_options": "Options: employee (CLT), civil servant, self-employed/freelancer, small business owner (MEI), retired or unemployed. Which one are you?",
+    "employment_missing": "What kind of work do you do? Employee, self-employed, small business owner (MEI), civil servant, retired or unemployed?",
     "dependents_negative": "The number of dependents can't be negative.",
     "dependents_too_high": "That number looks very high. Could you confirm it?",
     "dependents_explained": "Dependents are people who rely on you financially (children, spouse, parents). How many do you have?",
@@ -204,11 +330,11 @@
   "demo": {
     "notice": "Demo environment with made-up data. Don't use your real CPF: pick a demo customer or create a test account.",
     "greeting": "You're signed in as {name} (demo customer).\nScore {score} · limit {limit}",
-    "profile": "Score {score} · limit {limit} · ceiling {ceiling} — {outcome}",
-    "outcome_low": "increases above the ceiling are denied and lead to the interview",
-    "outcome_medium": "modest increases go through; large ones are denied",
-    "outcome_good": "increases up to 1.5x the ceiling go to manual review",
-    "outcome_top": "almost everything is approved on the spot"
+    "profile": "Score {score} · limit {limit} · ceiling {ceiling}: {outcome}",
+    "outcome_room_denial": "requests up to {ceiling} are approved on the spot; anything above is denied and explained",
+    "outcome_room_review": "requests up to {ceiling} are approved on the spot; up to {review_limit}, a person reviews them",
+    "outcome_full_denial": "the limit is already at the ceiling, so any increase is denied and explained",
+    "outcome_full_review": "the limit is already at the ceiling; requests up to {review_limit} go to a person for review"
   },
   "greeting_prefix": {
     "a": "Hello{name}! How are you? ",

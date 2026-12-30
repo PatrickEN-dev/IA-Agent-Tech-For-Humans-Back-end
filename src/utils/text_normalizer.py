@@ -170,7 +170,7 @@ CLARIFICATION_MESSAGES = {
     "birthdate": "Não consegui entender a data. Informe no formato dia/mês/ano, ex: 15/05/1990",
     "income": "Não consegui identificar o valor. Informe sua renda, ex: 5000, 5k, ou cinco mil.",
     "expenses": "Não entendi o valor das despesas. Qual o valor aproximado, ex: 2000 ou 2k?",
-    "employment_type": "Qual seu tipo de trabalho? CLT, autônomo, MEI, servidor público ou desempregado?",
+    "employment_type": "Qual seu tipo de trabalho? CLT, autônomo, MEI, servidor público, aposentado ou desempregado?",
     "dependents": "Quantas pessoas dependem financeiramente de você? Se nenhuma, diga 'zero'.",
     "debts": "Você possui alguma dívida em aberto? Responda sim ou não.",
     "currency": "Informe o código da moeda: USD, EUR, GBP, JPY ou ARS.",
