@@ -367,3 +367,23 @@ async def test_cancel_right_after_an_approval_offers_the_old_limit(client: Async
     assert await talk.limit() == 12000
     await talk.say("sim", "sim")
     assert await talk.limit() == 8000
+
+
+async def test_the_limit_told_with_a_waiting_request_is_the_one_of_today(client: AsyncClient) -> None:
+    """Com 12 mil já valendo, a resposta dizia "seu limite segue em R$ 8.000,00"."""
+    talk = await talk_as(client)
+    await talk.say("quero 20 mil de limite", "sim", "quero 12 mil de limite", "sim")
+    waiting = await talk.say("como está meu pedido?")
+    assert "segue em R$ 12.000,00" in waiting["message"]
+    done = await talk.say("cancela meu pedido de 20 mil", "sim")
+    assert "segue em R$ 12.000,00" in done["message"] and await talk.limit() == 12000
+
+
+async def test_cancel_this_is_about_the_last_thing_done(client: AsyncClient) -> None:
+    """Oferecia cancelar o pedido antigo da fila a quem queria desfazer o aumento de agora."""
+    talk = await talk_as(client)
+    data = await talk.say("quero 20 mil de limite", "sim", "quero 12 mil de limite", "sim", "cancela isso")
+    assert data["pending_offer"] == {"intent": "decrease_limit"}
+    assert "nenhum pedido em aberto" not in data["message"]
+    await talk.say("sim", "sim")
+    assert await talk.limit() == 8000

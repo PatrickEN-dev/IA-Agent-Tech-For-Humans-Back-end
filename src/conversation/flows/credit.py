@@ -543,7 +543,7 @@ class CreditFlow(Flow):
             return Reply.done(" ".join([*lead, covered, t("credit.covered_next")]))
         evaluation = (await self._decisions.preview_increase(client.cpf, amount)).evaluation
         if evaluation.outcome == "pending_review" and standing.open_review is not None:
-            return self._done(describe_waiting(standing.open_review))
+            return self._done(describe_waiting(standing.open_review, client.limite_atual))
         offer: Offer | None = Offer(
             "request_increase",
             question=t("credit.offer_amount", amount=requested),
@@ -717,7 +717,8 @@ class CreditFlow(Flow):
 
         waiting = standing.open_review
         if waiting and (last is None or waiting.created_at > last.created_at):
-            return Reply.done(describe_waiting(waiting), offer=withdraw_offer(waiting))
+            text = describe_waiting(waiting, standing.client.limite_atual)
+            return Reply.done(text, offer=withdraw_offer(waiting))
         if last is None or last.limit_before <= 0:
             limit = format_brl(standing.client.limite_atual)
             return self._ask(t("credit.nothing_to_undo", limit=limit), lowering=True)
