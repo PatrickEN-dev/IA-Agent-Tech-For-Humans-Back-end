@@ -14,7 +14,8 @@ from src.conversation.dispatcher import Dispatcher
 from src.conversation.engine import ConversationEngine
 from src.conversation.flow import Flow
 from src.conversation.flows.exchange import ExchangeFlow
-from src.conversation.legacy import auth_flow, credit_flow, interview_flow, signup_flow
+from src.conversation.flows.interview import InterviewFlow
+from src.conversation.legacy import auth_flow, credit_flow, signup_flow
 from src.conversation.responses import Responder
 from src.conversation.session import session_store
 from src.conversation.sign_in import SignIn
@@ -53,7 +54,6 @@ action_desk = ActionDesk(decision_service)
 orchestrator = Orchestrator(
     sign_in=sign_in,
     credit_agent=credit_agent,
-    interview_agent=interview_agent,
     client_repository=client_repository,
     auth_service=auth_service,
     llm_service=llm_service,
@@ -64,7 +64,7 @@ flows: list[Flow] = [
     auth_flow(orchestrator),
     signup_flow(orchestrator),
     credit_flow(orchestrator),
-    interview_flow(orchestrator),
+    InterviewFlow(action_desk, decision_service),
     ExchangeFlow(exchange_agent),
 ]
 responder = Responder(flows, llm=llm_service, insights=InsightService(decision_service))

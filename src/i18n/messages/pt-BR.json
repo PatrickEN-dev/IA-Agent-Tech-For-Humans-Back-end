@@ -114,7 +114,7 @@
     "denied_with_offer": "Não consigo aprovar {requested} agora. Com o seu score atual, o teto é {ceiling} e seu limite é {limit}. Posso aprovar até {offer} na hora, se você pedir."
   },
   "interview": {
-    "intro": "Ótimo! Vou te ajudar a atualizar seu perfil financeiro. Com essas informações, podemos avaliar melhores opções de crédito para você.",
+    "intro": "Vamos lá! São cinco perguntas rápidas. Com as respostas eu recalculo o seu score, que pode subir ou descer. O seu limite só muda se você pedir.",
     "already_noted": "Já anotei: {facts}.",
     "ask_income": "Qual é a sua renda mensal?",
     "ask_employment": "Qual seu tipo de trabalho? CLT, autônomo, MEI, servidor público, aposentado ou desempregado?",
@@ -122,10 +122,7 @@
     "ask_dependents": "Quantos dependentes você tem?",
     "ask_debts": "Você tem alguma dívida em aberto? (sim/não)",
     "confirm": "Confere se está tudo certo:\n\n{summary}\n\nPosso atualizar seu perfil com essas informações? (sim/não)",
-    "confirm_short": "Posso atualizar seu perfil com essas informações? (sim/não)",
-    "confirm_retry": "Só preciso de um sim ou não para gravar. Confere:\n\n{summary}",
-    "restart": "Sem problema, vamos refazer.",
-    "resume": "Vamos continuar. Qual sua renda mensal?",
+    "confirm_retry": "Ainda não gravei nada. Confere:\n\n{summary}\n\nEstá certo? Responda sim para gravar, ou me diga o que corrigir.",
     "summary": "Renda mensal: {income}\nTipo de trabalho: {employment}\nDespesas mensais: {expenses}\nDependentes: {dependents}\nDívidas em aberto: {debts}",
     "yes": "sim",
     "no": "não",
@@ -139,13 +136,51 @@
     },
     "fact_with_debts": "com dívidas em aberto",
     "fact_without_debts": "sem dívidas",
-    "done": "Entrevista concluída!\n\nScore anterior: {previous}\nNovo score: {new}\n{change}\n\n{recommendation}\n\nQuer ver como ficou o seu limite?",
-    "score_up": "Seu score subiu {delta} pontos com as informações atualizadas.",
-    "score_down": "Seu score caiu {delta} pontos: o novo cálculo pesa renda, despesas, dependentes e dívidas informados agora.",
+    "done": "Entrevista concluída!\n\nScore anterior: {previous}\nNovo score: {new}",
+    "score_up": {
+      "one": "Seu score subiu {count} ponto com as informações atualizadas.",
+      "other": "Seu score subiu {count} pontos com as informações atualizadas."
+    },
+    "score_down": {
+      "one": "Seu score caiu {count} ponto com as informações atualizadas.",
+      "other": "Seu score caiu {count} pontos com as informações atualizadas."
+    },
     "score_same": "Seu score se manteve o mesmo.",
     "limit_same": "Seu limite segue em {limit}.",
     "room": "O teto do seu score é {ceiling}. Seu limite segue em {limit} até você pedir um aumento.",
-    "cooldown": "Anotei suas respostas, mas elas ainda não mudam o score, que segue em {score}: uma entrevista conta a cada 30 dias. A próxima conta a partir de {date}."
+    "cooldown": "Anotei suas respostas, mas elas ainda não mudam o score, que segue em {score}: uma entrevista conta a cada 30 dias. A próxima conta a partir de {date}.",
+    "intro_cooldown": "A sua última entrevista já conta para o score, e uma nova só volta a contar a partir de {date}. Até lá eu anoto as respostas, mas o score não muda.",
+    "intro_no_gain": "Um aviso antes de começar: com o seu histórico, nem as melhores respostas levariam o seu limite além de {top}, e o score pode descer. Se preferir parar, é só dizer \"cancelar\".",
+    "reset_hint": "Para testar outras respostas agora, use o botão \"Reiniciar minha demo\", que recomeça a demonstração do zero.",
+    "corrected": "Corrigi: {facts}.",
+    "fixing": "Certo, vamos corrigir.",
+    "what_is_wrong": "Tudo bem, não gravei nada. O que está errado? Pode dizer direto, como \"minha renda é 7 mil\", ou \"cancelar\" para sair.",
+    "expired": "Já faz um tempo que mostrei este resumo e nada foi gravado, então vale conferir de novo.",
+    "cancelled": "Tudo bem, cancelei a entrevista e não gravei nada. Posso ajudar com mais alguma coisa?\n{menu}",
+    "guess_yearly": "{said} por ano dão {value} por mês. Posso anotar assim? (sim/não)",
+    "guess_thousands": "{said} parece pouco para um mês. Você quis dizer {value}? (sim/não)",
+    "too_high": "Consigo registrar até {maximum} por mês. Qual é o valor de um mês?",
+    "too_many_dependents": "Consigo registrar até {maximum} dependentes. Quantas pessoas dependem da sua renda?",
+    "above_ceiling": "Seu limite segue em {limit}: ele foi concedido com um score maior e continua valendo. Hoje o teto do seu score é {ceiling}.",
+    "offer_increase": "Se quiser, já posso aumentar o seu limite de {limit} para {proposed}. Posso fazer isso? (sim/não)",
+    "offer_review": "Se quiser, posso pedir um limite de {proposed} no lugar dos {limit} de hoje. Este valor passa por uma pessoa do time de crédito antes de valer. Posso enviar o pedido? (sim/não)",
+    "about": {
+      "income": "Considere a renda líquida de um mês comum: o que cai na sua conta, já com os descontos.",
+      "employment": "CLT é quem tem carteira assinada. MEI é quem tem uma microempresa no próprio nome. Autônomo trabalha por conta própria, sem empresa.",
+      "expenses": "Some tudo o que sai em um mês comum: moradia, contas, mercado, transporte e parcelas. Um valor aproximado basta.",
+      "dependents": "Dependente é a pessoa que vive da sua renda, como filhos, cônjuge sem renda ou pais que você sustenta.",
+      "debts": "Conta o que você ainda precisa quitar: cartão atrasado, empréstimo, financiamento ou nome negativado. Fatura paga em dia não conta.",
+      "why": "Estas respostas entram no cálculo do seu score: elas valem 40%, e os outros 60% vêm do seu histórico com o banco.",
+      "score": "O score pode subir ou descer: 60% vêm do seu histórico e 40% destas respostas. O limite que você já tem não diminui por causa da entrevista.",
+      "limit": "A entrevista muda o score, e não o limite. Se o novo score permitir um limite maior, eu proponho o aumento e você decide.",
+      "proof": "Não peço comprovante: vale o que você declarar. Se um aumento depender de um valor fora do comum, uma pessoa confere antes.",
+      "skip": "Tudo bem, você não é obrigado a responder. Só que o score usa as cinco respostas, então sem esta eu não consigo recalcular. Um valor aproximado serve, e \"cancelar\" encerra sem gravar nada.",
+      "duration": {
+        "one": "É rápido: falta só {count} pergunta.",
+        "other": "É rápido: faltam {count} perguntas curtas."
+      }
+    },
+    "intro_complete": "Com isso eu já recalculo o seu score, que pode subir ou descer. O seu limite só muda se você pedir."
   },
   "employment": {
     "CLT": "CLT",
@@ -273,7 +308,8 @@
       "scored": "score recalculado",
       "recorded_only": "registrado sem mudar o score"
     },
-    "flow": "Assunto da conversa"
+    "flow": "Assunto da conversa",
+    "interview": "Respostas entendidas"
   },
   "guard": {
     "rule": {
@@ -464,7 +500,7 @@
     "summary": {
       "limit_increase": "Aumentar seu limite de {current} para {proposed}.",
       "limit_decrease": "Reduzir seu limite de {current} para {proposed}.",
-      "profile_update": "Atualizar seu perfil financeiro com as respostas que você me deu."
+      "profile_update": "Atualizar seu perfil financeiro com estas respostas:\n\n{answers}"
     },
     "result": {
       "approved": "Feito! Seu limite passou de {before} para {after}.",

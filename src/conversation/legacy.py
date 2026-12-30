@@ -89,25 +89,3 @@ def credit_flow(old: Orchestrator) -> Flow:
         on_accepts=old.states_a_limit,
         action_types=frozenset({"limit_increase", "limit_decrease"}),
     )
-
-
-def interview_flow(old: Orchestrator) -> Flow:
-    return LegacyFlow(
-        name="interview",
-        agent=AgentType.INTERVIEW,
-        intents=frozenset({"interview"}),
-        states=frozenset(
-            {
-                State.INTERVIEW_FLOW,
-                State.INTERVIEW_INCOME,
-                State.INTERVIEW_EMPLOYMENT,
-                State.INTERVIEW_EXPENSES,
-                State.INTERVIEW_DEPENDENTS,
-                State.INTERVIEW_DEBTS,
-                State.INTERVIEW_CONFIRM,
-            }
-        ),
-        on_start=old.start_interview,
-        on_message=old.handle_interview,
-        action_types=frozenset({"profile_update"}),
-    )

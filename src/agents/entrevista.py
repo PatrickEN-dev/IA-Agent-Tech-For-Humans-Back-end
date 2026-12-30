@@ -53,30 +53,31 @@ class InterviewAgent:
             },
             current_limit=decision.limit_after,
             max_limit_for_score=decision.ceiling,
-            recommendation=self._recommendation(result, profile),
+            recommendation=describe_interview(result),
             redirect_to="/credit/limit",
             scored=result.scored,
             next_interview_at=result.next_interview_at,
             protocol=decision.protocol,
         )
 
-    @staticmethod
-    def _recommendation(result: InterviewResult, profile: FinancialProfile) -> str:
-        decision = result.decision
-        previous, current = decision.score_before, decision.score_after
-        limit = format_brl(decision.limit_after)
-        next_date = format_date(clock.to_br_date(result.next_interview_at))
-        if not result.scored:
-            return t("interview.cooldown", date=next_date, score=current)
 
-        has_room = decision.ceiling > decision.limit_after
-        room_key = "room" if has_room else "limit_same"
-        sentences = [
-            describe_score_change(previous, current, profile),
-            t(f"interview.{room_key}", limit=limit, ceiling=format_brl(decision.ceiling)),
-        ]
-        if has_room and decision.declaration is not None:
-            # Dito agora, e não na hora do pedido: anunciar um teto novo e depois mandar para
-            # análise o valor que cabe nele parece uma armadilha.
-            sentences += [Reason(flag).text for flag in decision.declaration.flags]
-        return " ".join(sentence for sentence in sentences if sentence)
+def describe_interview(result: InterviewResult) -> str:
+    """O que mais pesou no score e onde isso deixa o limite. O chat e a API dizem o mesmo."""
+    decision = result.decision
+    if not result.scored:
+        next_date = format_date(clock.to_br_date(result.next_interview_at))
+        return t("interview.cooldown", date=next_date, score=decision.score_after)
+
+    declared = decision.declaration
+    assert declared is not None
+    limit, ceiling = decision.limit_after, decision.ceiling
+    room_key = "room" if ceiling > limit else "above_ceiling" if ceiling < limit else "limit_same"
+    sentences = [
+        describe_score_change(decision.score_before, decision.score_after, declared.profile),
+        t(f"interview.{room_key}", limit=format_brl(limit), ceiling=format_brl(ceiling)),
+    ]
+    if ceiling > limit:
+        # Dito agora, e não na hora do pedido: anunciar um teto novo e depois mandar para
+        # análise o valor que cabe nele parece uma armadilha.
+        sentences += [Reason(flag).text for flag in declared.flags]
+    return " ".join(sentence for sentence in sentences if sentence)

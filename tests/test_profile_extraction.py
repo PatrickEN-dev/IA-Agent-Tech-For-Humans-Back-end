@@ -130,7 +130,7 @@ class TestEntrevistaConversacional:
         assert data["state"] == "interview_expenses"
 
     @pytest.mark.asyncio
-    async def test_recusar_a_confirmacao_refaz_a_coleta(
+    async def test_recusar_a_confirmacao_pergunta_o_que_corrigir(
         self, client: AsyncClient
     ) -> None:
         session_id = await authenticate(client)
@@ -144,7 +144,8 @@ class TestEntrevistaConversacional:
         antes = await client_repository.get_by_cpf(cpf)
         data = await say(client, session_id, "não")
 
-        assert data["state"] == "interview_income"
+        # As cinco respostas continuam lá: basta dizer a que está errada.
+        assert data["state"] == "interview_confirm" and data["proposed_action"] is None
         # Nada foi gravado: recusar a confirmacao nao pode alterar o score.
         depois = await client_repository.get_by_cpf(cpf)
         assert depois.score == antes.score
