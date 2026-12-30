@@ -4,6 +4,7 @@ Os três precisam da mesma ordem, e errar a ordem é um furo: primeiro a sessão
 nela, depois troca de id, e só então recebe o cliente, já na cópia particular.
 """
 
+import secrets
 from datetime import date
 
 from src.conversation.session import Session, SessionStore
@@ -63,5 +64,6 @@ class SignIn:
         born = date.fromisoformat(client.data_nascimento)
         written = (client.data_nascimento, *(format_date(born, code) for code in ("pt-BR", "en")))
         session.identify(client.cpf, client.nome, written, account=client.visitor_account)
-        session.new_token = self._auth.create_token(client.cpf)
+        session.token_id = secrets.token_urlsafe(16)
+        session.new_token = self._auth.create_token(client.cpf, token_id=session.token_id)
         self._store.mark_signed_in(session)
