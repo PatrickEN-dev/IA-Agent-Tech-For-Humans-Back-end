@@ -69,11 +69,9 @@ class InterviewAgent:
         if not result.scored:
             return t("interview.cooldown", date=next_date, score=current)
 
-        head_key = "same" if current == previous else "up" if current > previous else "down"
         has_room = decision.ceiling > decision.limit_after
         room_key = "room" if has_room else "limit_same"
         sentences = [
-            t(f"interview.head_{head_key}", previous=previous, new=current),
             describe_score_change(previous, current, profile),
             t(f"interview.{room_key}", limit=limit, ceiling=format_brl(decision.ceiling)),
         ]

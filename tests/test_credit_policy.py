@@ -90,6 +90,21 @@ def test_challenge_table(score, current, requested, outcome, rule) -> None:
     assert evaluation.reason_codes
 
 
+@given(scores, money_or_zero, money)
+def test_reason_of_a_denial_is_a_rule_that_applies_to_this_customer(score, current, requested):
+    """A Maria, com 315, lia que até R$ 1.500 o pedido dela "iria direto para análise humana"."""
+    evaluation = evaluate_increase(score, current, requested)
+    if evaluation.outcome != "denied":
+        return
+    review_limit = evaluation.ceiling * CREDIT_POLICY.review_multiplier
+    if "ABOVE_REVIEW_BAND" in evaluation.reason_codes:
+        at_the_edge = evaluate_increase(score, Decimal(0), review_limit)
+        assert at_the_edge.outcome == "pending_review" and requested > review_limit
+    else:
+        assert evaluation.reason_codes == ("ABOVE_CEILING", "SCORE_BELOW_REVIEW_MINIMUM")
+        assert score < CREDIT_POLICY.review_min_score
+
+
 @given(profiles.filter(lambda p: p.tipo_emprego != "APOSENTADO"))
 def test_interview_formula_is_the_original_one(p: FinancialProfile) -> None:
     """A base não mudou. A folga é de um ponto, onde o `int()` cortava ruído do float."""
@@ -178,6 +193,15 @@ def test_flagged_declaration_sends_only_the_dependent_increase_to_review() -> No
     assert already.outcome == "approved"
 
 
+def test_alerts_follow_a_request_that_goes_to_review_anyway() -> None:
+    """Quem analisa um valor acima do teto também precisa saber que a renda saltou."""
+    declaration = Declaration(profile("9000", despesas="4000"), (FLAG_INCOME_JUMP,))
+    evaluation = evaluate_increase(
+        720, Decimal(8000), Decimal(20000), base_score=720, declaration=declaration
+    )
+    assert evaluation.reason_codes == ("ABOVE_CEILING", "WITHIN_REVIEW_BAND", FLAG_INCOME_JUMP)
+
+
 def test_absolute_income_caps_what_the_interview_alone_can_unlock() -> None:
     declaration = Declaration(profile("1500", despesas="151"))
     common = {"base_score": 500, "declaration": declaration}
@@ -199,6 +223,8 @@ def test_interview_is_only_worth_offering_when_it_can_help() -> None:
     assert not can_raise(score=920, base_score=920, current_limit=Decimal(50000))
     assert CREDIT_POLICY.best_interview_score(920) == 912
     assert can_raise(score=315, base_score=315, current_limit=Decimal(500))
+    # A melhor entrevista leva 610 a 726 (teto de 15.000), e ele já tem 20.000.
+    assert not can_raise(score=610, base_score=610, current_limit=Decimal(20000))
     # Já usou a melhor entrevista: repetir não abre faixa nenhuma.
     assert not can_raise(score=549, base_score=315, current_limit=Decimal(500))
 

@@ -347,11 +347,13 @@ def evaluate_increase(
             return Evaluation("pending_review", RULE_DECLARED_DATA, concerns, ceiling)
         return Evaluation("approved", RULE_WITHIN_CEILING, ("WITHIN_CEILING",), ceiling)
 
-    if requested <= ceiling * policy.review_multiplier:
-        if score >= policy.review_min_score:
-            codes = ("ABOVE_CEILING", "WITHIN_REVIEW_BAND", *flags)
-            return Evaluation("pending_review", RULE_REVIEW_BAND, codes, ceiling)
+    if score < policy.review_min_score:
+        # Vale para qualquer valor: dizer que "até 1,5x o teto iria para análise" a quem não tem
+        # score para isso seria explicar a recusa com uma regra que não se aplica a ele.
         why = "SCORE_BELOW_REVIEW_MINIMUM"
+    elif requested <= ceiling * policy.review_multiplier:
+        codes = ("ABOVE_CEILING", "WITHIN_REVIEW_BAND", *flags)
+        return Evaluation("pending_review", RULE_REVIEW_BAND, codes, ceiling)
     else:
         why = "ABOVE_REVIEW_BAND"
     return Evaluation("denied", RULE_ABOVE_CEILING, ("ABOVE_CEILING", why), ceiling)

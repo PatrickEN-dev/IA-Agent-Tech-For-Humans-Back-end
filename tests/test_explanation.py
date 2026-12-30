@@ -6,7 +6,7 @@ de novo. Se o texto promete "seria aprovado na hora", a política tem que aprova
 
 import re
 from datetime import UTC, datetime
-from decimal import Decimal
+from decimal import ROUND_FLOOR, Decimal
 
 import pytest
 from hypothesis import given, settings
@@ -15,6 +15,7 @@ from hypothesis import strategies as st
 from src.i18n import use_locale
 from src.policy.credit_policy import (
     CREDIT_POLICY,
+    FLAG_INCOME_JUMP,
     Declaration,
     FinancialProfile,
     evaluate_increase,
@@ -93,6 +94,33 @@ def test_cooldown_makes_the_interview_unreachable_today() -> None:
     )
 
 
+def test_income_named_in_the_promise_is_rounded_against_the_customer() -> None:
+    """Um quinto de 1.000,01 não cai em centavos: arredondar para baixo prometeria demais."""
+    result = simulate(315, 315, Decimal(500), Decimal("1000.01"))
+    assert by_code(result.counterfactuals)["SCORE_FOR_APPROVAL"].params["min_income"] == Decimal(
+        "200.01"
+    )
+
+
+def test_change_that_leaves_the_income_jump_standing_is_not_promised() -> None:
+    """Gastar menos resolveria o score, mas a renda que saltou ainda passaria por uma pessoa."""
+    declared = profile("6000", despesas="4000")
+    score = CREDIT_POLICY.score_after(450, declared)
+
+    def promises(*flags: str) -> set[str]:
+        result = simulate(
+            score,
+            450,
+            Decimal(1000),
+            Decimal(5000),
+            declaration=Declaration(declared, flags),
+        )
+        return set(by_code(result.counterfactuals))
+
+    assert "LOWER_EXPENSES" in promises()
+    assert "LOWER_EXPENSES" not in promises(FLAG_INCOME_JUMP)
+
+
 # ----------------------------------------------------------------- exatidão
 
 
@@ -143,16 +171,22 @@ def test_reachable_counterfactuals_are_true(case) -> None:
 @settings(max_examples=300)
 @given(refusable_cases())
 def test_promised_interview_really_gets_there(case) -> None:
-    """O texto diz quantos pontos e que renda bastam. Precisa valer para qualquer entrevista."""
+    """Quem faz a entrevista prometida, com a renda mínima e os pontos mínimos, é aprovado."""
     base, current, requested, declared = case
     before = by_code(simulate(base, base, current, requested).counterfactuals)
     promise = before.get("SCORE_FOR_APPROVAL")
     if promise is None or not promise.reachable:
         return
-    points = CREDIT_POLICY.interview_points(declared).total
-    enough = points >= promise.params["interview_points"]
-    if enough and declared.renda_mensal >= promise.params["min_income"]:
-        assert simulate(base, base, current, requested, declared).outcome == "approved"
+    income = max(promise.params["min_income"], declared.renda_mensal)
+    # Vínculo, dependentes e dívidas no máximo; a despesa é a maior que ainda rende o resto.
+    from_income = max(1, promise.params["interview_points"] - 500)
+    exact = income * CREDIT_POLICY.income_weight / from_income - 1
+    spending = min(income, exact).quantize(Decimal("0.01"), rounding=ROUND_FLOOR)
+    promised = FinancialProfile(income, "CLT", spending, 0, False)
+
+    result = simulate(base, base, current, requested, promised)
+    assert CREDIT_POLICY.interview_points(promised).total >= promise.params["interview_points"]
+    assert result.outcome == "approved"
 
 
 def test_score_without_an_interview_is_not_broken_down() -> None:

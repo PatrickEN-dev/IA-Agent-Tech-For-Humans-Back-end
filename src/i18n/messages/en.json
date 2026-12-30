@@ -163,11 +163,8 @@
     "score_up": "Your score went up {delta} points with the updated information.",
     "score_down": "Your score went down {delta} points: the new calculation weighs the income, expenses, dependents and debt you just gave me.",
     "score_same": "Your score stayed the same.",
-    "head_up": "Your score went up from {previous} to {new}.",
-    "head_down": "Your score was adjusted from {previous} to {new}.",
-    "head_same": "Your score stayed at {new}.",
     "limit_same": "Your limit stays at {limit}.",
-    "room": "Your score ceiling is now {ceiling}. Your limit stays at {limit} until you request an increase.",
+    "room": "Your score ceiling is {ceiling}. Your limit stays at {limit} until you request an increase.",
     "cooldown": "I saved your answers, but they don't change your score yet, so it stays at {score}: one interview counts every 30 days. The next one counts from {date}."
   },
   "employment": {

@@ -163,11 +163,8 @@
     "score_up": "Seu score subiu {delta} pontos com as informações atualizadas.",
     "score_down": "Seu score caiu {delta} pontos: o novo cálculo pesa renda, despesas, dependentes e dívidas informados agora.",
     "score_same": "Seu score se manteve o mesmo.",
-    "head_up": "Seu score subiu de {previous} para {new}.",
-    "head_down": "Seu score foi ajustado de {previous} para {new}.",
-    "head_same": "Seu score permaneceu em {new}.",
     "limit_same": "Seu limite segue em {limit}.",
-    "room": "Agora o teto do seu score é {ceiling}. Seu limite segue em {limit} até você pedir um aumento.",
+    "room": "O teto do seu score é {ceiling}. Seu limite segue em {limit} até você pedir um aumento.",
     "cooldown": "Anotei suas respostas, mas elas ainda não mudam o score, que segue em {score}: uma entrevista conta a cada 30 dias. A próxima conta a partir de {date}."
   },
   "employment": {
