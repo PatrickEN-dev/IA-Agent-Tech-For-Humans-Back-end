@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from slowapi.errors import RateLimitExceeded
 
+from src.api.health_routes import router as health_router
 from src.api.routes import (
     address_service,
     cpf_provider,
@@ -76,6 +77,7 @@ app = FastAPI(
 
 app.state.limiter = limiter
 app.include_router(router, prefix="/api")
+app.include_router(health_router)
 
 app.add_middleware(
     CORSMiddleware,
