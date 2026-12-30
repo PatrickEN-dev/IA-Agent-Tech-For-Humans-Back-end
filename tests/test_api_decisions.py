@@ -132,6 +132,17 @@ async def test_where_human_review_ends(client: AsyncClient, score, limit, ends_a
     assert decision.json()["review_limit"] == ends_at
 
 
+async def test_review_limit_follows_the_simulated_score(client: AsyncClient) -> None:
+    """Com 550 nada vai para análise. Com 690, o score destas respostas, vai até 12.000."""
+    visitor = await new_visitor(score=550, limit="3000")
+    limits = []
+    for profile in (None, {**PROFILE, "despesas": 500}):
+        body = {"requested_limit": 12000, "profile": profile}
+        answer = await client.post("/credit/simulate", json=body, headers=visitor.headers)
+        limits.append((answer.json()["outcome"], answer.json()["review_limit"]))
+    assert limits == [("denied", None), ("pending_review", 12000.0)]
+
+
 async def test_simulation_answers_in_the_language_of_the_body(client: AsyncClient) -> None:
     """A tela em inglês em um navegador em português: quem manda é a tela."""
     visitor = await new_visitor(score=315, limit="500")
