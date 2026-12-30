@@ -79,6 +79,24 @@ def test_memory_is_bounded_and_anonymous_sessions_leave_first(
     assert store.get(anonymous[0].id) is None and store.get(anonymous[-1].id) is anonymous[-1]
 
 
+def test_a_full_store_does_not_push_out_who_has_just_arrived(
+    store: SessionStore, clock: Clock
+) -> None:
+    """Cheio de clientes identificados, cada visita nova derrubava a anterior antes do login."""
+    signed_in = [store.create("en") for _ in range(5)]
+    for session in signed_in:
+        session.identify("12345678909", "Maria Silva", ())
+        store.mark_signed_in(session)
+        clock.now += 1
+        store.touch(session)
+    arriving = store.create("en")
+    clock.now += 60
+    store.create("en")
+    assert store.get(arriving.id) is arriving
+    # Quem saiu foram os dois que estavam parados há mais tempo.
+    assert [store.get(session.id) is None for session in signed_in] == [True, True, False, False, False]
+
+
 def test_starting_over_keeps_only_what_belongs_to_the_visitor(store: SessionStore) -> None:
     session = store.create("en", ui_locale="en")
     visitor, lock = session.visitor, session.lock

@@ -42,6 +42,8 @@ class AgentAccessView(BaseModel):
     url: str
     scopes: list[AgentScope] = ["read", "propose"]
     max_amount: MoneyOut | None = None
+    # O que a tela sugere como máximo. Nulo se nenhum aumento seria aprovado ou analisado hoje.
+    suggested_max: MoneyOut | None = None
     expires_at: datetime | None = None
     calls: list[AgentCallView] = []
 
@@ -83,7 +85,8 @@ class DeclaredProfile(BaseModel):
 
 
 class CreditSummary(BaseModel):
-    """Sem nome, CPF ou data de nascimento: nada aqui identifica o cliente para o modelo."""
+    # Sem nome, CPF ou data de nascimento: nada aqui identifica o cliente para o modelo. É comentário
+    # porque a docstring iria no esquema da ferramenta, que é em inglês.
 
     limit: MoneyOut
     ceiling: MoneyOut

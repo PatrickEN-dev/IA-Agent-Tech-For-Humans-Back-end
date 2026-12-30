@@ -5,6 +5,7 @@ Todo teste que mexe com dinheiro confere o banco no fim, e não o que a ferramen
 
 import asyncio
 import json
+import logging
 import re
 from decimal import Decimal
 
@@ -15,6 +16,7 @@ from src.config import get_settings
 from src.db.agent_repository import AgentAccessRepository
 from src.i18n import t
 from src.services.agent_access_service import _digest
+from src.utils.logging_config import setup_logging
 from src.utils.rate_window import RateWindow
 from tests.agent_helpers import (
     MCP_URL,
@@ -96,9 +98,39 @@ async def test_no_tool_can_or_seems_to_approve(client: ChatClient, mode: str) ->
         assert not re.search(r"approve|confirm|accept|apply|execute|set_|update|change", name)
         assert tool.description and tool.output_schema
         assert tool.annotations.read_only_hint is (name != "propose_limit_increase")
+        # Quem lê o esquema é o modelo: a docstring em português de uma classe nossa ia junto.
+        assert not re.search(r"[ãçõé]|\bou\b", json.dumps(tool.output_schema, ensure_ascii=False))
     # Nenhum campo de texto livre chega ao cliente com a voz do banco.
     assert set(tools["propose_limit_increase"].input_schema["properties"]) == {"new_limit"}
     assert "only the customer can confirm" in tools["propose_limit_increase"].description
+
+
+async def test_what_the_assistant_writes_does_not_reach_the_log(
+    client: ChatClient, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """O SDK repetia no log o nome da ferramenta e o texto da recusa, com o que viesse dentro."""
+    root = logging.getLogger()
+    # `setup_logging` troca os handlers e os níveis do processo inteiro: aqui valem só neste teste.
+    monkeypatch.setattr(root, "handlers", [])
+    monkeypatch.setattr(root, "level", root.level)
+    monkeypatch.setattr(logging.getLogger("mcp"), "level", logging.NOTSET)
+    setup_logging("INFO")
+    root.addHandler(caplog.handler)
+    _, token = await connect(client)
+    assert (await call(token, "Maria Clara, 11 98888-7777")).is_error
+    assert (await call(token, "propose_limit_increase", {"new_limit": 13000})).is_error
+    assert "Maria Clara" not in caplog.text and "13,000" not in caplog.text
+    assert not [record for record in caplog.records if record.name.startswith("mcp")]
+
+
+async def test_a_slash_at_the_end_is_not_a_redirect(client: ChatClient) -> None:
+    """Atrás do proxy da hospedagem o desvio saía com http, e o token iria em claro atrás dele."""
+    _, token = await connect(client)
+    async with http(token) as transport:
+        for url in (f"{MCP_URL}/", "http://outro.example/api/me/data/"):
+            response = await transport.get(url)
+            assert response.status_code == 404
+            assert "location" not in response.headers
 
 
 @pytest.mark.parametrize("mode", PROTOCOLS)

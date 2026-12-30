@@ -89,6 +89,8 @@ EXPECTED_ANSWER: dict[State, Expects] = {
     State.EXCHANGE_TO: "currency",
 }
 
+# Um lugar em cada tantos fica para quem ainda vai se identificar, mesmo com o armazém cheio.
+_ARRIVALS_SHARE = 5
 # Quantas respostas ficam guardadas para devolver a um reenvio.
 _ANSWERS_KEPT = 20
 # O id do envio, que o cliente escolhe, ou a ação e a escolha de um botão. São tipos diferentes para
@@ -415,9 +417,18 @@ class SessionStore:
         return self.seconds_left(session) < 0
 
     def _evict_one(self) -> None:
-        """Cheio: sai quem está parado há mais tempo, e antes quem nem se identificou."""
-        oldest = min(self._sessions.values(), key=lambda s: (s.signed_in, s.last_activity))
-        self.remove(oldest)
+        """Cheio: sai quem está parado há mais tempo, e antes quem nem se identificou.
+
+        Menos quando os não identificados já são poucos. Quem acabou de chegar também é um deles: com 500
+        clientes identificados, cada visita nova derrubava a anterior no meio do login, e um endereço
+        sozinho consegue abrir esses 500.
+        """
+        anonymous = [session for session in self._sessions.values() if not session.signed_in]
+        kept_for_arrivals = self._settings.max_live_sessions // _ARRIVALS_SHARE
+        leaving = anonymous
+        if len(anonymous) <= kept_for_arrivals:
+            leaving = [session for session in self._sessions.values() if session.signed_in]
+        self.remove(min(leaving, key=lambda session: session.last_activity))
 
 
 session_store = SessionStore()

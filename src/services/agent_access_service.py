@@ -27,6 +27,7 @@ from src.db.agent_repository import AgentAccessRepository
 from src.i18n import t, use_locale
 from src.models.domain import AgentAccess, AgentCall, AgentCallOutcome
 from src.observability.trace import add_step, start_trace
+from src.policy.credit_policy import CREDIT_POLICY
 from src.services.decision_service import DecisionService, IncreasePreview
 from src.utils import clock
 from src.utils.exceptions import DomainError
@@ -155,6 +156,21 @@ class AgentAccessService:
     async def status(self, session: Session) -> AccessStatus | None:
         access = await self._repository.by_session(_digest(session.id))
         return await self._status(access, session) if access else None
+
+    async def suggested_maximum(self, cpf: str) -> Decimal | None:
+        """O maior aumento que passaria hoje: aprovado na hora ou, no teto, analisado por uma pessoa.
+
+        A tela sugeria R$ 5.000 a todos. Para quem já tem R$ 8.000 de limite, o acesso nascia sem poder
+        pedir nada: até ali não havia o que aumentar, e acima dali era recusado.
+        """
+        standing = await self._decisions.standing(cpf)
+        if standing.best_offer is not None:
+            return standing.best_offer
+        review_limit = CREDIT_POLICY.review_limit(standing.client.score)
+        # Um limite que um analista já levou ao fim da faixa de análise não tem mais para onde subir.
+        if review_limit is None or review_limit <= standing.client.limite_atual:
+            return None
+        return review_limit
 
     async def revoke(self, session: Session) -> None:
         """Vale na hora, até para uma chamada em andamento. O pedido que esperava some junto."""
