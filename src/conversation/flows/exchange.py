@@ -107,6 +107,11 @@ class ExchangeFlow(Flow):
         state = State.EXCHANGE_TO if HOME in asked.codes else State.EXCHANGE_FROM
         return Reply.ask(self._question(state, data["amount"]), state)
 
+    async def glance(self, turn: Turn) -> str | None:
+        asked = extract_currencies(turn.text)
+        pairs = [] if asked.unsupported else _read_pairs(turn.text, asked)
+        return (await self._read_rates(pairs))[0] if pairs else None
+
     async def handle(self, turn: Turn) -> Reply:
         session = turn.session
         data = session.flow_data(self.name)
@@ -177,6 +182,16 @@ class ExchangeFlow(Flow):
         return Reply.ask(t("exchange.which_peso"), State.EXCHANGE_FROM)
 
     async def _quote(self, pairs: Sequence[Pair]) -> Reply:
+        text, found = await self._read_rates(pairs)
+        if not found:
+            return Reply.done(text)
+        params = {"last": pairs[0]} if len(pairs) == 1 else {}
+        return Reply.done(
+            text, offer=Offer("exchange_rate", question=t("exchange.another"), params=params)
+        )
+
+    async def _read_rates(self, pairs: Sequence[Pair]) -> tuple[str, bool]:
+        """O texto com as cotações e se alguma foi encontrada."""
         quotes: list[tuple[str, datetime]] = []
         missing: list[str] = []
         for pair in pairs:
@@ -194,12 +209,7 @@ class ExchangeFlow(Flow):
             add_step("tool", t("trace.exchange"), f"{pair.source}/{pair.target}: {origin}")
 
         text = "\n\n".join([part for part in (self._published(quotes), *missing) if part])
-        if not quotes:
-            return Reply.done(text)
-        params = {"last": pairs[0]} if len(pairs) == 1 else {}
-        return Reply.done(
-            text, offer=Offer("exchange_rate", question=t("exchange.another"), params=params)
-        )
+        return text, bool(quotes)
 
     @staticmethod
     def _published(quotes: Sequence[tuple[str, datetime]]) -> str:

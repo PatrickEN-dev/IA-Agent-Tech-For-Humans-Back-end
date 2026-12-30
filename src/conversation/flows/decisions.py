@@ -131,6 +131,12 @@ class DecisionFlow(OneTurnFlow):
             return await self._status(turn)
         return await self._explain(turn)
 
+    async def glance(self, turn: Turn) -> str | None:
+        if turn.intent != "request_status":
+            return None
+        waiting = (await self._decisions.standing(turn.session.cpf)).open_review
+        return describe_waiting(waiting) if waiting else await self._last_request(turn)
+
     def reads(self, turn: Turn) -> str | None:
         said = clean(turn.text)
         if _REVIEW.search(said) and not is_negated(turn.text):
@@ -221,9 +227,12 @@ class DecisionFlow(OneTurnFlow):
         if wants_out:
             return _closing(t("decision.nothing_to_withdraw"), None)
 
-        decisions = await self._decisions.list_decisions(session.cpf)
+        return _closing(await self._last_request(turn), None)
+
+    async def _last_request(self, turn: Turn) -> str:
+        decisions = await self._decisions.list_decisions(turn.session.cpf)
         last = next((item for item in decisions if item.kind == "limit_increase"), None)
-        return _closing(_describe_last(last) if last else t("decision.no_request"), None)
+        return _describe_last(last) if last else t("decision.no_request")
 
     async def _withdraw(self, turn: Turn) -> Reply:
         """Só um "sim" à pergunta encerra o pedido. Um palpite do modelo ou um "sim, espera" não."""

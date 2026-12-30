@@ -373,7 +373,8 @@
     "intent_context": "Intenção lida pelo que acabou de ser dito",
     "policy_preview": "Prévia da política, sem gravar nada",
     "decision_record": "Registro da decisão",
-    "interview": "Respostas entendidas"
+    "interview": "Respostas entendidas",
+    "intent_also": "Outro assunto na mesma mensagem"
   },
   "guard": {
     "rule": {
@@ -688,5 +689,22 @@
     "cpf_demo": "Como isto é uma demonstração, não use o seu de verdade: escolha um cliente de demonstração ou diga \"criar conta\", que eu gero um número de teste.",
     "birthdate": "A data de nascimento confirma que a conta é sua: é com ela e com o CPF que você entra.",
     "cep": "Uso o CEP só para preencher cidade e estado, e ele é opcional."
+  },
+  "two_subjects": {
+    "one_at_a_time": "Você pediu mais de uma coisa, então vou por partes. Quando terminarmos esta, é só me pedir para {others}.",
+    "after_urgent": "Você também falou em {others}. Quando o cartão estiver resolvido, é só me pedir.",
+    "and": " e ",
+    "subject": {
+      "credit_limit": "consultar seu limite",
+      "request_increase": "aumentar seu limite",
+      "decrease_limit": "reduzir seu limite",
+      "interview": "atualizar seu perfil financeiro",
+      "exchange_rate": "ver a cotação",
+      "my_data": "ver ou apagar seus dados",
+      "human_handoff": "falar com uma pessoa",
+      "request_status": "acompanhar seu pedido",
+      "score_info": "entender seu score",
+      "unsupported_service": "tratar do outro assunto"
+    }
   }
 }

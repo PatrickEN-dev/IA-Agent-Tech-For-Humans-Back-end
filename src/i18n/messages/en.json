@@ -373,7 +373,8 @@
     "intent_context": "Intent read from what was just said",
     "policy_preview": "Policy preview, nothing is saved",
     "decision_record": "Decision record",
-    "interview": "Answers understood"
+    "interview": "Answers understood",
+    "intent_also": "Another subject in the same message"
   },
   "guard": {
     "rule": {
@@ -688,5 +689,22 @@
     "cpf_demo": "This is a demo, so please don't use a real one: pick a demo customer, or say \"create account\" and I'll generate a test number for you.",
     "birthdate": "Your date of birth confirms that the account is yours: you sign in with it and the CPF.",
     "cep": "I only use the CEP to fill in your city and state, and it's optional."
+  },
+  "two_subjects": {
+    "one_at_a_time": "You asked for more than one thing, so let's take them one at a time. When we finish this one, just ask me to {others}.",
+    "after_urgent": "You also asked to {others}. Once the card is sorted out, just ask me again.",
+    "and": " and ",
+    "subject": {
+      "credit_limit": "check your limit",
+      "request_increase": "raise your limit",
+      "decrease_limit": "lower your limit",
+      "interview": "update your financial profile",
+      "exchange_rate": "show the exchange rate",
+      "my_data": "show or delete your data",
+      "human_handoff": "get you a person",
+      "request_status": "check on your request",
+      "score_info": "explain your score",
+      "unsupported_service": "help with the other matter"
+    }
   }
 }

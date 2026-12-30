@@ -26,6 +26,7 @@ from src.conversation.sign_in import SignIn
 from src.i18n import get_locale, requested_language, t
 from src.nlu.amounts import scan
 from src.nlu.control import goes_back, is_polite_no, is_soft_yes
+from src.nlu.subjects import Subject, subjects_in
 from src.nlu.text import has_digits
 from src.observability.trace import add_step, decided_by
 from src.services.llm_service import LLMService
@@ -106,7 +107,11 @@ class Dispatcher:
             return Reply(t("session.locked"))
         if not turn.text:
             return self._ask_again(session)
-        reply = self._language_request(turn) or await self._command(turn)
+        reply = (
+            self._language_request(turn)
+            or await self._two_subjects(turn)
+            or await self._command(turn)
+        )
         if reply is None:
             flow = self._by_state.get(session.state)
             reply = await (self._in_flow(flow, turn) if flow else self._at_menu(turn))
@@ -206,6 +211,69 @@ class Dispatcher:
             return self._say_again(session)
         return None
 
+    # ---------------------------------------------------------------- dois assuntos de uma vez
+
+    async def _two_subjects(self, turn: Turn) -> Reply | None:
+        """ "Qual meu limite e quanto está o dólar?": nenhum dos dois some em silêncio.
+
+        O que é só consulta é respondido na hora. O que pede uma conversa vai um por vez, e a
+        resposta diz qual ficou para depois. Dentro de um fluxo a pergunta em aberto vem antes.
+        """
+        session = turn.session
+        if not session.signed_in or session.state in self._by_state:
+            return None
+        asked = subjects_in(turn.text)
+        if turn.rules.intent == "score_info" and [item.intent for item in asked] == ["credit_limit"]:
+            # A tela do limite já traz o score, e a do score não traz o limite.
+            return await self._open(Turn(asked[0].text, session), "credit_limit")
+        if len(asked) < 2:
+            return None
+
+        urgent = next((item for item in asked if item.intent == "urgent_security"), None)
+        if urgent is not None:
+            # Nada de crédito por cima de um roubo: o outro pedido só é lembrado, no fim.
+            reply = await self._open(turn, "urgent_security")
+            waiting = self._name([item for item in asked if item is not urgent])
+            return reply and replace(
+                reply, text=f"{reply.text}\n\n{t('two_subjects.after_urgent', others=waiting)}"
+            )
+
+        answers = [(item, await self._glance(item, turn)) for item in asked]
+        first = next((item for item, answer in answers if answer is None), asked[-1])
+        parts = [answer for item, answer in answers if answer is not None and item is not first]
+        later = [item for item, answer in answers if answer is None and item is not first]
+        if later:
+            parts.append(t("two_subjects.one_at_a_time", others=self._name(later)))
+        rest = turn.text
+        for item, _ in answers:
+            # Os valores do outro assunto não podem virar o valor deste.
+            rest = rest if item is first else rest.replace(item.text, " ", 1)
+        main = Turn(rest.strip(), session, sent_unaware=turn.sent_unaware)
+        reply = await self._open(main, first.intent)
+        return reply and replace(reply, text="\n\n".join([*parts, reply.text]))
+
+    async def _with_asides(self, flow: Flow, turn: Turn, reply: Reply) -> Reply:
+        """ "8 mil, e quanto está o dólar?": a resposta entra no fluxo e a consulta também é feita."""
+        if not turn.session.signed_in:
+            return reply
+        others = [item for item in subjects_in(turn.text) if item.intent not in flow.intents]
+        parts = [answer for item in others if (answer := await self._glance(item, turn))]
+        return replace(reply, text="\n\n".join([*parts, reply.text]))
+
+    async def _glance(self, subject: Subject, turn: Turn) -> str | None:
+        flow = self._by_intent[subject.intent]
+        aside = Turn(subject.text, turn.session, intent=subject.intent)
+        answer = await flow.glance(aside)
+        if answer is not None:
+            label = t(f"trace.intent.{subject.intent}")
+            add_step("intent", t("trace.intent_also"), label)
+        return answer
+
+    @staticmethod
+    def _name(subjects: Iterable[Subject]) -> str:
+        labels = [t(f"two_subjects.subject.{item.intent}") for item in subjects]
+        return t("two_subjects.and").join(labels)
+
     async def _open(self, turn: Turn, intent: str | None = None) -> Reply | None:
         """Abre o dono da intenção, se há um e ele pode atender agora."""
         intent = intent or turn.rules.intent
@@ -232,7 +300,7 @@ class Dispatcher:
         reply = await flow.handle(turn)
         if reply.understood:
             session.flow_misses = 0
-            return reply
+            return await self._with_asides(flow, turn, reply)
         if self._gives_up(flow, turn):
             return flow.cancel(session)
         if turn.rules.intent != session.intent and (other := await self._open(turn)):

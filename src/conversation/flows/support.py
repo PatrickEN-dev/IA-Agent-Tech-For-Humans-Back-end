@@ -128,6 +128,9 @@ class SupportFlow(OneTurnFlow):
             return self._complaint()
         return self._not_served(turn)
 
+    async def glance(self, turn: Turn) -> str | None:
+        return self._not_served_text(turn) if turn.intent == "unsupported_service" else None
+
     def reads(self, turn: Turn) -> str | None:
         if (find_protocol(turn.text) or "").startswith(PROTOCOL_PREFIX):
             return "support_status"
@@ -283,12 +286,15 @@ class SupportFlow(OneTurnFlow):
         offer = Offer("human_handoff", question=t("support.offer_human"))
         return Reply.done(t("support.complaint"), offer=offer)
 
+    def _not_served(self, turn: Turn) -> Reply:
+        offer = Offer("human_handoff", question=t("support.offer_human"))
+        return Reply.done(self._not_served_text(turn), offer=offer)
+
     @staticmethod
-    def _not_served(turn: Turn) -> Reply:
+    def _not_served_text(turn: Turn) -> str:
         said = clean(turn.text)
         name = next((name for name, pattern in _SERVICES if pattern.search(said)), "other")
-        text = t("support.not_served", service=t(f"support.service.{name}"))
-        return Reply.done(text, offer=Offer("human_handoff", question=t("support.offer_human")))
+        return t("support.not_served", service=t(f"support.service.{name}"))
 
     @staticmethod
     def _closing(text: str, offer: Offer | None) -> Reply:

@@ -300,7 +300,7 @@ _CUES_PT = [
     _cue("urgent_security", 6, r"golpistas?|estelionatario|falso (?:funcionario|atendente|gerente)"),
     _cue("urgent_security", 6, r"pedindo|pediram|pediu", r"(?:a )?minha senha|meu codigo", gap=1),
     # Dados pessoais
-    _cue("my_data", 5, r"apagar|apaga|excluir|exclui|deletar|deleta|remover|exportar|baixar|copia|acessar|quais|que", r"(?:os |dos )?(?:meus )?dados(?! financeiros)", gap=2),
+    _cue("my_data", 5, r"apagar|apaga|excluir|exclui|deletar|deleta|remover|exportar|baixar|copia|acessar|mostrar?|mostre|quais|que", r"(?:os |dos )?(?:meus )?dados(?! financeiros)", gap=2),
     _cue("my_data", 5, r"o que", r"(?:sabe|sabem|tem|guarda|guardam) (?:sobre|de) mim", gap=2),
     _cue("my_data", 5, r"(?:que|quais) (?:informacoes|dados|coisas)", r"(?:sobre|de) mim", gap=4),
     _cue("my_data", 5, r"apagar|apaga|excluir|exclui|deletar|deleta|remover|remove", r"tudo", r"(?:sobre|de) mim", gap=3),

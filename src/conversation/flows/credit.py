@@ -355,6 +355,11 @@ class CreditFlow(Flow):
             return self._ask(wanted.ask, lowering=lowering)
         return self._open_question(turn.session, standing, lowering=lowering)
 
+    async def glance(self, turn: Turn) -> str | None:
+        if turn.intent != "credit_limit":
+            return None
+        return self._figures(await self._decisions.standing(turn.session.cpf))
+
     async def handle(self, turn: Turn) -> Reply:
         session = turn.session
         lowering = session.state is State.CREDIT_FLOW
@@ -458,19 +463,23 @@ class CreditFlow(Flow):
 
     def _show(self, standing: CreditStanding, waiting: ProposedAction | None) -> Reply:
         hint, offer = self._next_step(standing)
-        # Rótulos curtos no catálogo de propósito: o front monta a tabela de "Rótulo: valor" só
-        # até três palavras, para não transformar frases inteiras em linha de tabela.
-        text = t(
-            "credit.limit",
-            limit=format_brl(standing.client.limite_atual),
-            score=standing.client.score,
-            ceiling=format_brl(standing.ceiling),
-        )
+        text = self._figures(standing)
         if waiting is not None:
             # O cartão está na tela. Oferecer outro aumento por cima faria o "sim" abrir um segundo.
             confirm = t("action.confirm", summary=describe_action(waiting))
             return Reply.done(f"{text}\n\n{confirm}", action=waiting)
         return Reply.done("\n\n".join(part for part in (text, hint) if part), offer=offer)
+
+    @staticmethod
+    def _figures(standing: CreditStanding) -> str:
+        # Rótulos curtos no catálogo de propósito: o front monta a tabela de "Rótulo: valor" só
+        # até três palavras, para não transformar frases inteiras em linha de tabela.
+        return t(
+            "credit.limit",
+            limit=format_brl(standing.client.limite_atual),
+            score=standing.client.score,
+            ceiling=format_brl(standing.ceiling),
+        )
 
     @staticmethod
     def _next_step(standing: CreditStanding) -> tuple[str, Offer | None]:

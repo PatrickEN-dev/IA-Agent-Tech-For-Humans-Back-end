@@ -156,6 +156,14 @@ class Flow(ABC):
         """
         return None
 
+    async def glance(self, turn: Turn) -> str | None:
+        """A resposta de `turn.intent` em um trecho só, sem pergunta no fim e sem mudar nada.
+
+        Serve para quem pediu duas coisas na mesma mensagem. `None` quando o assunto precisa de uma
+        conversa própria, e aí o motor diz que ele ficou para depois.
+        """
+        return None
+
     def cancel(self, session: Session) -> Reply:
         return Reply.done(
             t("menu.cancelled", flow=t(f"flow_label.{self.name}"), menu=t("menu.list"))
