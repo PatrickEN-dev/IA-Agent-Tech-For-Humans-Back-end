@@ -107,7 +107,7 @@ Every score change writes an event in the same transaction, so each credit decis
 
 - Three sign-in attempts per customer ID (not per session), then a timed lockout
 - Rate limits per visitor on every route, per chat session, and one global limit for model calls
-- 15-minute JWTs on the direct endpoints. A published or short signing secret stops the boot outside demo mode
+- 15-minute JWTs on the direct endpoints. A signing secret that can be guessed stops the boot outside demo mode
 - Customer IDs, e-mails and birth dates masked in every log line, and tracebacks without values
 - What each control stops, the test that proves it, and what is still open: [threat model](docs/THREAT-MODEL.md)
 - An ID plus a birth date is not strong authentication. It was a requirement of the original challenge, and all data is fictional.

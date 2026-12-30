@@ -12,7 +12,7 @@ design ([ADR 0004](adr/0004-sqlite-with-reset.md)).
 | Can it serve a visitor? | `GET /health/ready` answers 200, or 503 with the reason in `database` |
 | Is the model on? | `mode` in `/health/ready`: `full`, or `rules_only` with a `reason` |
 | Which version is this? | `commit` in `/health/ready` |
-| Does each visitor have an own quota? | `visitor_address` in `/health/ready`: `proxy` is right, `connection` means that `PROXY_SECRET` is missing |
+| Does each visitor have an own quota? | `visitor_address` in `/health/ready`: `connection` means that `PROXY_SECRET` is missing. `proxy` only means that the API has one: step 5 below shows whether it matches the front end's |
 | What happened in one request? | Filter the logs by `request_id`. Every answer has it in `X-Request-ID` |
 
 For a full check, run `python scripts/smoke_http.py https://the-api-address`, or start the
@@ -27,7 +27,7 @@ For a full check, run `python scripts/smoke_http.py https://the-api-address`, or
 4. Optional: add `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`. With both, the second one is the reserve.
 5. Run the smoke test. Then check the quota: open `/api/signup/suggested-cpf` on the front-end address
    six times. The sixth answer is 429. From a phone on mobile data, the first one must be 200. If it is
-   429, the two secrets do not match.
+   429, the two secrets do not match, or one side has none.
 
 If the service was created by hand, set the health check path to `/health/ready` in the Render dashboard.
 
@@ -35,8 +35,8 @@ If the service was created by hand, set the health check path to `/health/ready`
 
 | Symptom | Likely cause | What to do |
 |---|---|---|
-| Deploy fails, log says `JWT_SECRET_KEY` | `DEMO_MODE=false` with a missing, short or published secret | Set a new one, with the command above |
-| Deploy fails, log says `PROXY_SECRET` | The value has fewer than 32 bytes | Set a longer one on both sides |
+| Deploy fails, log says `JWT_SECRET_KEY` | `DEMO_MODE=false` with a secret that is missing, short, repetitive or written by hand | Set a new one, with the command above |
+| Deploy fails, log says `PROXY_SECRET` | The value is short, repetitive or written by hand | Draw one, with the command above, for both sides |
 | Deploy fails, log says `Limite invalido` | A `RATE_LIMIT_*` value that is not like `60/minute` | Fix the value |
 | Deploy fails, log says `diverge da politica` | The score CSV was edited without a new policy version | [ADR 0007](adr/0007-policy-versions.md) |
 | Deploy fails, log says `Reset recusado` | `DEMO_RESET_ON_START=true` with a Postgres address | Set it to `false`. Never allow the reset on a database with real data |
