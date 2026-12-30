@@ -193,3 +193,62 @@
 {"text": "minha mãe quer aumentar o limite dela", "intent": "other"}
 {"text": "meu cartão não foi roubado", "intent": "other"}
 {"text": "é possível aumentar meu limite?", "intent": "request_increase"}
+{"text": "quanto eu consigo gastar no crédito ainda?", "intent": "credit_limit"}
+{"text": "quanto tem de saldo", "intent": "credit_limit"}
+{"text": "esse limite tá apertado demais pra viagem", "intent": "request_increase"}
+{"text": "quero uma folga maior no cartão", "intent": "request_increase"}
+{"text": "preciso de mais margem no cartão", "intent": "request_increase"}
+{"text": "meu limite é baixo demais pro que eu preciso", "intent": "request_increase"}
+{"text": "deixa meu limite em 1500 só", "intent": "decrease_limit"}
+{"text": "coloca o limite em 2 mil no máximo", "intent": "decrease_limit"}
+{"text": "recebi um aumento de salário", "intent": "interview"}
+{"text": "tive um reajuste salarial na firma", "intent": "interview"}
+{"text": "tô ganhando mais agora", "intent": "interview"}
+{"text": "troquei de trabalho faz um mês", "intent": "interview"}
+{"text": "quem tocou no meu limite?", "intent": "explain_decision"}
+{"text": "com base em que vocês recusaram?", "intent": "explain_decision"}
+{"text": "por qual razão meu pedido foi reprovado", "intent": "explain_decision"}
+{"text": "o limite que eu solicitei já saiu?", "intent": "request_status"}
+{"text": "vocês já avaliaram o meu pedido?", "intent": "request_status"}
+{"text": "alguma notícia do aumento que pedi?", "intent": "request_status"}
+{"text": "vocês já decidiram sobre aquele aumento?", "intent": "request_status"}
+{"text": "dever no cartão derruba o score?", "intent": "score_info"}
+{"text": "de onde vocês tiram o score", "intent": "score_info"}
+{"text": "score 480 é ruim?", "intent": "score_info"}
+{"text": "trocar de emprego atrapalha meu score?", "intent": "score_info"}
+{"text": "quero resolver isso com um gerente", "intent": "human_handoff"}
+{"text": "tem gente de verdade nesse chat?", "intent": "human_handoff"}
+{"text": "alguém do banco pode me ligar?", "intent": "human_handoff"}
+{"text": "tem alguma pessoa de carne e osso pra falar comigo", "intent": "human_handoff"}
+{"text": "tem um débito que não foi feito por mim", "intent": "urgent_security"}
+{"text": "informei o token pra um desconhecido", "intent": "urgent_security"}
+{"text": "me ligaram falando que eram do banco", "intent": "urgent_security"}
+{"text": "tem gente usando meu cartão", "intent": "urgent_security"}
+{"text": "deixei minha bolsa no ônibus", "intent": "urgent_security"}
+{"text": "congela meu cartão por favor", "intent": "urgent_security"}
+{"text": "roubaram minha carteira", "intent": "urgent_security"}
+{"text": "quais informações o banco tem sobre mim?", "intent": "my_data"}
+{"text": "exclui tudo sobre mim", "intent": "my_data"}
+{"text": "como pago um boleto por aqui?", "intent": "unsupported_service"}
+{"text": "consigo pagar a conta de água no app?", "intent": "unsupported_service"}
+{"text": "preciso mandar dinheiro pro meu irmão", "intent": "unsupported_service"}
+{"text": "brigadão", "intent": "thanks"}
+{"text": "valeu pela força", "intent": "thanks"}
+{"text": "brigada pela atenção", "intent": "thanks"}
+{"text": "tenho que ir, a gente se fala", "intent": "goodbye"}
+{"text": "vou nessa", "intent": "goodbye"}
+{"text": "preciso ir embora", "intent": "goodbye"}
+{"text": "sem dúvida", "intent": "confirm"}
+{"text": "com certeza, pode ir", "intent": "confirm"}
+{"text": "não foi isso que eu pedi", "intent": "reject"}
+{"text": "deixa meu limite em paz", "intent": "reject"}
+{"text": "não tô pedindo limite maior", "intent": "reject"}
+{"text": "com certeza não", "intent": "reject"}
+{"text": "quem vai ganhar a copa do mundo?", "intent": "off_topic"}
+{"text": "vai nevar no sul?", "intent": "off_topic"}
+{"text": "quanto é 12 mais 30", "intent": "off_topic"}
+{"text": "me ensina a receita de pão de queijo", "intent": "off_topic"}
+{"text": "esqueci o cartão em casa", "intent": "other"}
+{"text": "o aumento da gasolina tá um absurdo", "intent": "other"}
+{"text": "perdi minha carteira de trabalho", "intent": "other"}
+{"text": "minha irmã ganhou um limite maior", "intent": "other"}

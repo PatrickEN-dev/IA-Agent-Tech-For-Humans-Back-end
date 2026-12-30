@@ -282,3 +282,52 @@ def test_the_longest_message_does_not_hold_the_server(piece: str) -> None:
     started = time.perf_counter()
     classify(message)
     assert time.perf_counter() - started < 1.5
+
+
+# ------------------------------------------------------------------ pedidos sem o verbo
+
+# Frases que pedem uma ação sem dizer "aumentar" nem "baixar". Cada uma vira recusa ou
+# pergunta com duas palavras a mais, e aí não pode sobrar pedido nenhum.
+_IMPLIED_ACTIONS = {
+    "en": ["get more room on my card", "extend my limit to 9k", "set my limit to 2k only",
+           "bump me up to 6k"],
+    "pt": ["ter mais folga no cartão", "deixar o limite em 1500 no máximo",
+           "me subir pra 6 mil"],
+}  # fmt: skip
+_TURNED_AROUND = {
+    "en": ["please don't {}", "never {}", "there's no need to {}", "stop trying to {}",
+           "I'm not asking you to {}", "why would I {}?", "what happens if I {}?",
+           "who told you to {}?", "is it a good idea to {}?"],
+    "pt": ["por favor não {}", "nunca pedi para {}", "prefiro não {}", "para de {}",
+           "o que acontece se eu {}?", "vale a pena {}?", "quem mandou {}?"],
+}  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        frame.format(action)
+        for lang, frames in _TURNED_AROUND.items()
+        for frame in frames
+        for action in _IMPLIED_ACTIONS[lang]
+    ],
+)
+def test_an_implied_request_never_survives_a_refusal_or_a_question(text: str) -> None:
+    assert classify(text).intent not in ("request_increase", "decrease_limit", "confirm")
+
+
+@pytest.mark.parametrize(
+    ("text", "intent"),
+    [
+        ("quero mais folga no cartão", "request_increase"),  # "no" aqui não nega
+        ("is my limit too low?", None),
+        ("o aumento da gasolina está um absurdo", None),
+        ("ganhei um aumento no trabalho", "interview"),
+        ("I got a raise", "interview"),
+        ("sounds good, but not now", None),
+        ("absolutely not", "reject"),
+    ],
+)
+def test_the_words_of_a_request_in_another_sentence(text: str, intent: str | None) -> None:
+    found = classify(text).intent
+    assert found == intent if intent else found not in ("request_increase", "confirm")

@@ -18,6 +18,7 @@ modelo, o cliente vê o menu. Um rótulo errado com confiança não tem segunda 
 
 import re
 from dataclasses import dataclass, field
+from typing import Literal
 
 from src.nlu import lexicon
 from src.nlu.amounts import find_amounts, scan
@@ -71,7 +72,9 @@ _REFUSABLE = frozenset(
 # perdi meu cartão" continua urgente, porque aqui o erro caro é não atender.
 _LOSS_DENIED = re.compile(
     r"(?<!\w)(?:nao|not|never|nunca) (?:(?:foi|esta|quero|preciso|want to|need to|been) )?"
-    r"(?:perdi|roubad\w+|roubaram|furtad\w+|clonad\w+|bloquear|lose|lost|stolen|cloned|hacked|block)(?!\w)"
+    r"(?:perdi|roubad\w+|roubaram|furtad\w+|clonad\w+|bloquear|bloqueia|bloqueie|travar|trava|trave"
+    r"|congelar|congela|suspender|suspende|lose|lost|stolen|cloned|hacked|scammed|block|freeze|lock"
+    r"|suspend|deactivate)(?!\w)"
 )
 
 
@@ -90,13 +93,26 @@ class _Cue:
     intent: str
     weight: int
     pattern: re.Pattern[str]
+    # Algumas frases só têm um sentido: "meu limite é baixo demais" reclama, e com "?" pergunta;
+    # "650 é um bom score?" pergunta, e sem "?" conta. A pista fica muda no outro caso.
+    when: Literal["asks", "tells"] | None = None
+    # Pede uma ação sem o verbo do pedido ("quero mais folga no cartão"). É fácil dizer o mesmo
+    # recusando ou perguntando, então qualquer negação ou pergunta em volta cala a pista.
+    strict: bool = False
 
 
-def _cue(intent: str, weight: int, *parts: str, gap: int = 3) -> _Cue:
+def _cue(
+    intent: str,
+    weight: int,
+    *parts: str,
+    gap: int = 3,
+    when: Literal["asks", "tells"] | None = None,
+    strict: bool = False,
+) -> _Cue:
     """Partes na ordem, com até `gap` palavras quaisquer entre elas."""
     between = rf"(?: \w+){{0,{gap}}} "
     body = between.join(f"({part})" for part in parts)
-    return _Cue(intent, weight, re.compile(rf"(?<!\w){body}(?!\w)"))
+    return _Cue(intent, weight, re.compile(rf"(?<!\w){body}(?!\w)"), when, strict)
 
 
 _LIMIT = r"limites?|limits?"
@@ -106,7 +122,19 @@ _REQUEST_NOUN = r"pedidos?|solicitacao|analise|requests?|application|proposta"
 _CARD = r"cartao|cartoes|cards?"
 _RAISE = lexicon.RAISE_VERBS
 _LOWER = lexicon.LOWER_VERBS
-_WHY = r"por que|porque|pq|qual (?:o )?motivo|motivo|razao|why|reason"
+# "Extend" também se diz de prazo, então só pede com a pista estrita. Recusar e pedir com
+# educação valem para ele do mesmo jeito.
+_ANY_RAISE = rf"{_RAISE}|extend|extending"
+_WHY = r"por que|porque|pq|qual (?:o )?motivo|motivo|razao|com base em (?:que|qual)|why|reason"
+_WHY_EN = r"why|how come|on what (?:grounds|basis)|what made you"
+_REFUSED_EN = (
+    r"denied|deny|rejected|reject|refused|refuse|declined|decline|approved|approve|decision"
+    r"|turn(?:ed)? (?:(?:me|it|this|that|us) )?down"
+)
+_ANYONE = r"someone|somebody|anyone|a person|a human|an agent"
+# Só valores com cara de limite: "me sobe para 6 mil", e não "subir para o 3 andar".
+_VALUE = r"\d{1,3} \d{3}|\d{3,}|\d+ ?(?:mil|k|thousand|grand)|\d+k|\w+ (?:mil|thousand)|(?:mil|thousand)"
+_BILL = r"contas?|boletos?|faturas?|luz|agua|internet|iptu|ipva|multas?"
 
 # ------------------------------------------------------------------ pistas em português
 
@@ -122,6 +150,10 @@ _CUES_PT = [
     _cue("request_increase", 3, _LIMIT_OR_CREDIT, r"(?:muito )?(?:baixo|pequeno|pouco)|insuficiente|nao (?:da|basta|chega)", gap=1),
     _cue("request_increase", 2, r"(?:quero|pedir|solicitar|fazer|preciso de|queria|gostaria de) (?:um |de |outro )?aumento"),
     _cue("request_increase", 1, r"aumento|aumentar|aumenta|ampliar|elevar"),
+    _cue("request_increase", 3, _LIMIT, r"(?:muito |bem )?(?:baixo|pequeno|apertado|curto) demais|(?:muito )?apertado", gap=1, strict=True),
+    _cue("request_increase", 3, r"mais|maior", r"folga|margem|espaco|folego", r"cartao|limite|credito", gap=1, strict=True),
+    _cue("request_increase", 3, r"folga|margem|espaco|folego", r"maior", r"cartao|limite|credito", gap=1, strict=True),
+    _cue("request_increase", 3, rf"me (?:{_RAISE})", r"para|ate", _VALUE, gap=0, strict=True),
     # Redução
     _cue("decrease_limit", 3, _LOWER, _LIMIT_OR_CREDIT, gap=4),
     _cue("decrease_limit", 3, r"volta|voltar|volte|retornar", _LIMIT, gap=2),
@@ -129,6 +161,8 @@ _CUES_PT = [
     _cue("decrease_limit", 3, r"menor|menos", _LIMIT, gap=0),
     _cue("decrease_limit", 4, r"cancela|cancelar|cancele|desfaz|desfazer|desfaca|reverter|reverte", r"aumento", gap=2),
     _cue("decrease_limit", 5, r"nao (?:preciso|quero|uso|gasto) (?:de )?(?:tanto|tudo isso|todo esse)", _LIMIT_OR_CREDIT, gap=1),
+    # "Bota em 2 mil" não diz se sobe ou desce; o "só" diz.
+    _cue("decrease_limit", 3, rf"(?:bota|botar|coloca|colocar|poe|deixa|deixar|mantem|fixa) (?:o |meu |o meu )?(?:{_LIMIT}) (?:em|para) (?:r )?(?:{_VALUE})(?: reais)?", r"so|apenas|somente|no maximo", gap=0, strict=True),
     # Entrevista e perfil
     _cue("interview", 4, r"aumentar|aumenta|subir|melhorar|melhora|elevar|recuperar", _SCORE, gap=3),
     _cue("interview", 3, r"atualizar|atualiza|mudar|alterar|refazer|informar|corrigir|editar",
@@ -136,6 +170,9 @@ _CUES_PT = [
     _cue("interview", 3, r"renda|salario", r"aumentou|mudou|subiu|cresceu|diminuiu|caiu|melhorou", gap=2),
     _cue("interview", 3, r"(?:mudei|troquei) de (?:emprego|trabalho)|fui promovid[oa]"),
     _cue("interview", 3, r"(?:comecei|entrei|estou|consegui) (?:em |n)?(?:um |o )?(?:emprego|trabalho|cargo) novo"),
+    # O aumento de salário é notícia sobre a renda, não pedido de limite.
+    _cue("interview", 3, r"(?:ganhei|recebi|tive|consegui) (?:um |uma )?(?:aumento|promocao|reajuste)", r"salario|salarial|trabalho|emprego|servico|empresa|firma", gap=2),
+    _cue("interview", 3, r"(?:ganho|ganhando|recebo|recebendo) (?:bem |muito )?mais (?:agora|que antes|do que)", when="tells"),
     _cue("interview", 2, r"entrevista|questionario|recadastro"),
     _cue("interview", 1, r"perfil|cadastro|renda|dados financeiros|informacoes financeiras"),
     # Câmbio
@@ -144,7 +181,7 @@ _CUES_PT = [
     _cue("explain_decision", 4, _WHY, r"negad[oa]s?|negaram|negou|recusad[oa]s?|recusaram|recusou|recusa|reprovad[oa]s?|aprovou|aprovad[oa]|aprovaram|reprovou|decisao", gap=5),
     _cue("explain_decision", 4, _WHY, _LIMIT, gap=4),
     _cue("explain_decision", 4, _WHY, r"baixou|caiu|diminuiu|mudou|diminuiram|baixaram|cortaram|reduziram", gap=4),
-    _cue("explain_decision", 4, r"quem (?:mudou|aumentou|alterou|baixou|mexeu|autorizou)", rf"{_LIMIT}|isso", gap=3),
+    _cue("explain_decision", 4, r"quem (?:mudou|aumentou|alterou|baixou|mexeu|tocou|autorizou)", rf"{_LIMIT}|isso", gap=3),
     _cue("explain_decision", 4, r"(?:nao|nunca) (?:pedi|solicitei|autorizei)", rf"aumento|{_LIMIT}", gap=4),
     # O passado conta o que o banco fez; "aumentaram meu limite para 9 mil" não pede nada.
     _cue("explain_decision", 4, r"aumentou|aumentaram|subiram|baixou|baixaram|diminuiu|diminuiram|reduziu|reduziram|cortou|cortaram|mudaram|alteraram", _LIMIT, gap=2),
@@ -155,7 +192,15 @@ _CUES_PT = [
     _cue("request_status", 5, r"status|andamento|situacao|posicao|resposta|retorno|previsao|novidade|cancela|cancelar|cade", _REQUEST_NOUN, gap=3),
     _cue("request_status", 5, _REQUEST_NOUN, r"foi (?:aprovado|negado|analisado|aceito)|aprovado|saiu|andamento|demora", gap=3),
     _cue("request_status", 5, r"quando|em que pe|resposta|retorno", r"aumento|pedido|solicitacao", gap=5),
+    _cue("request_status", 5, r"(?:aumento|limite|pedido|valor) que (?:eu )?(?:pedi|solicitei)", r"ja|saiu|novidade|resposta|resultado|aprovaram|liberaram", gap=2),
+    # "E aquele aumento que eu pedi, já saiu?": a pergunta ficou na outra oração.
+    _cue("request_status", 3, r"(?:aumento|limite|pedido) que (?:eu )?(?:pedi|solicitei)"),
+    _cue("request_status", 5, r"ja|novidade|noticia|resposta|retorno", r"(?:aumento|limite|o|valor) que (?:eu )?(?:pedi|solicitei)", gap=2),
+    _cue("request_status", 5, r"ja (?:analisaram|avaliaram|olharam|viram|decidiram|responderam|aprovaram)", rf"{_REQUEST_NOUN}|aumento|que (?:eu )?pedi", gap=3),
     # Score
+    _cue("score_info", 4, r"atrapalha|derruba|piora|abaixa", _SCORE, gap=2),
+    _cue("score_info", 4, r"de onde", r"vem|sai|saiu|tiram|tiraram", _SCORE, gap=4),
+    _cue("score_info", 4, _SCORE, r"(?:bom|ruim|baixo|alto|razoavel)(?! para)", gap=2, when="asks"),
     _cue("score_info", 4, r"(?:que|qual|quanto de) score", r"preciso|precisa|necessario", gap=2),
     _cue("score_info", 4, r"como", r"(?:chegam|chega|chegaram|calculam|definem|sabem)", _SCORE, gap=3),
     _cue("score_info", 4, r"como (?:funciona|e|se)|o que (?:e|significa|quer dizer)|para que serve", _SCORE, gap=3),
@@ -166,7 +211,14 @@ _CUES_PT = [
     # Segurança
     _cue("urgent_security", 6, r"roubaram|roubad[oa]|furtaram|furtad[oa]|perdi|perderam|clonaram|clonad[oa]|sumiu|levaram|bloquear|bloqueio|bloqueia|bloqueie", _CARD, gap=4),
     _cue("urgent_security", 6, _CARD, r"(?:foi |esta |estava )?(?:roubad[oa]|furtad[oa]|clonad[oa]|perdid[oa])|sumiu", gap=3),
-    _cue("urgent_security", 6, r"compras?|cobrancas?|transacao|transacoes|pix|transferencia|saque|debito", r"(?:eu )?(?:nao|nunca) (?:fiz|reconheco|autorizei|realizei|pedi)", gap=3),
+    _cue("urgent_security", 6, r"compras?|cobrancas?|transacao|transacoes|pix|transferencia|saque|debito", r"(?:eu )?(?:nao|nunca) (?:fiz|reconheco|autorizei|realizei|pedi)", gap=5),
+    _cue("urgent_security", 6, r"compras?|cobrancas?|transacao|transacoes|pix|transferencia|saque|debito", r"nao (?:e|foi|era|sao|foram) (?:minhas?|meus?|feit[oa]s? por mim)", gap=3),
+    _cue("urgent_security", 6, r"trava|travar|trave|congela|congelar|congele|suspende|suspender|desativa|desativar", _CARD, gap=2),
+    _cue("urgent_security", 6, r"(?:usando|gastando com|mexendo n[oa]|comprando com) (?:o |a )?(?:meu cartao|minha conta|meu nome)"),
+    # "Carteira" também é a de trabalho, e a esquecida em casa não está na mão de ninguém.
+    _cue("urgent_security", 6, r"(?:esqueci|perdi|deixei|larguei|roubaram|levaram|furtaram) (?:a |minha |a minha )?(?:carteira|bolsa|mochila)(?! de (?:trabalho|motorista|identidade|habilitacao))(?!.* (?:em casa|no trabalho))"),
+    _cue("urgent_security", 6, r"passei|informei|dei|contei|mandei|falei|entreguei", r"(?:o |a |meu |minha )(?:senha|codigo|token|cvv)", gap=1),
+    _cue("urgent_security", 6, r"ligou|ligaram|mandou mensagem|mandaram mensagem", r"(?:dizendo|falando) que (?:era|eram) d[oa] banco", gap=2),
     _cue("urgent_security", 6, r"nao (?:reconheco|fiz|autorizei)", r"compras?|cobrancas?|transacao|gasto|pix|debito|transferencia", gap=3),
     _cue("urgent_security", 6, r"fizeram|tiraram|sacaram|transferiram|usaram|entraram|mexeram|invadiram|hackearam|clonaram", r"minha conta|meu cartao|meu dinheiro|meu nome|minha senha", gap=4),
     _cue("urgent_security", 6, r"conta", r"(?:foi )?(?:invadida|hackeada|clonada|roubada)", gap=2),
@@ -179,6 +231,8 @@ _CUES_PT = [
     # Dados pessoais
     _cue("my_data", 5, r"apagar|apaga|excluir|exclui|deletar|deleta|remover|exportar|baixar|copia|acessar|quais|que", r"(?:os |dos )?(?:meus )?dados(?! financeiros)", gap=2),
     _cue("my_data", 5, r"o que", r"(?:sabe|sabem|tem|guarda|guardam) (?:sobre|de) mim", gap=2),
+    _cue("my_data", 5, r"(?:que|quais) (?:informacoes|dados|coisas)", r"(?:sobre|de) mim", gap=4),
+    _cue("my_data", 5, r"apagar|apaga|excluir|exclui|deletar|deleta|remover|remove", r"tudo", r"(?:sobre|de) mim", gap=3),
     _cue("my_data", 5, r"lgpd|privacidade|dados pessoais"),
     _cue("my_data", 5, r"(?:com|usam|usa|protegem|vendem|compartilham)", r"(?:os |as )?(?:meus dados|minhas informacoes)", gap=1),
     _cue("my_data", 5, r"esquece|esqueca|esquecer|apaga|apagar", r"(?:de|sobre) mim|meu historico", gap=5),
@@ -189,6 +243,9 @@ _CUES_PT = [
     _cue("unsupported_service", 3, r"esqueci|perdi|trocar|recuperar|desbloquear|redefinir", r"senha", gap=2),
     _cue("unsupported_service", 3, r"quero|queria|preciso|pedir|solicitar|fazer|fazem|contratar|voces tem|tem|oferecem|oferece|como", r"cartao de credito|cartao novo|novo cartao|emprestimos?|financiamento|seguro|consorcio|investimentos?|poupanca|portabilidade", gap=3),
     _cue("unsupported_service", 2, r"pix|boletos?|extratos?|faturas?|segunda via|ted|cashback|poupanca|tarifas?|anuidade|cheque especial|saque|transferencias?|transferir|depositos?|depositar"),
+    # Só o infinitivo: "pago 200 de luz" é uma despesa contada na entrevista.
+    _cue("unsupported_service", 2, r"pagar|como pago", rf"(?:a |o |um |uma |minha |meu |as |minhas )?(?:{_BILL})", gap=0),
+    _cue("unsupported_service", 2, r"mandar|enviar", r"dinheiro", gap=1),
     _cue("unsupported_service", 2, r"horario|endereco|telefone", r"agencias?", gap=2),
     _cue("unsupported_service", 2, r"juros", r"emprestimos?|financiamento|cartao", gap=3),
 ]  # fmt: skip
@@ -199,7 +256,13 @@ _CUES_EN = [
     _cue("credit_limit", 1, r"limits?|credit(?! cards?)|balance(?! sheet)|scores?"),
     _cue("credit_limit", 2, r"(?:how much|the most|the max|the maximum)", r"i can", r"spend|put|charge|use", gap=1),
     _cue("credit_limit", 2, r"how much", r"(?:can|could|may) i (?:spend|use)|(?:limit|credit) (?:do i have|is left|have i got)|(?:is )?available", gap=2),
+    _cue("credit_limit", 2, r"how much (?:am i|are we|i am|we are) (?:allowed|able) to (?:spend|charge|use|borrow)"),
     _cue("request_increase", 3, _RAISE, _LIMIT_OR_CREDIT, gap=4),
+    _cue("request_increase", 3, r"(?:bump|boost|raise|move|push|get|bring) me up to", _VALUE, gap=0, strict=True),
+    _cue("request_increase", 2, r"can we (?:go|move|get) (?:up )?to", rf"(?:{_VALUE})(?=$| reais| please| instead| now)", gap=0, strict=True),
+    _cue("request_increase", 3, r"more|extra|additional", r"room|headroom|leeway|spending power", _CARD + r"|limit|credit", gap=2, strict=True),
+    _cue("request_increase", 3, rf"{_LIMIT}|credit line", r"too (?:low|small|tight|short)", gap=3, strict=True),
+    _cue("request_increase", 3, r"extend|extending", _LIMIT_OR_CREDIT, gap=4, strict=True),
     _cue("request_increase", 3, r"higher|bigger|larger|more|greater|extra", _LIMIT_OR_CREDIT, gap=1),
     _cue("request_increase", 3, _LIMIT_OR_CREDIT, r"increase|raise|raised|increased|higher|bigger", gap=3),
     _cue("request_increase", 3, _LIMIT_OR_CREDIT, r"(?:not|is not) (?:enough|high enough)", gap=1),
@@ -210,22 +273,26 @@ _CUES_EN = [
     _cue("decrease_limit", 3, rf"{_LOWER}|smaller|less", _LIMIT_OR_CREDIT, gap=4),
     _cue("decrease_limit", 3, r"(?:put|bring|set|move|take|turn)", _LIMIT, r"back|down", gap=2),
     _cue("decrease_limit", 3, _LIMIT, r"too high|too big|too much", gap=1),
+    _cue("decrease_limit", 3, rf"(?:set|put|keep|cap) (?:my |the )?(?:{_LIMIT}) (?:at|to) (?:r )?(?:{_VALUE})(?: reais)?", r"only|max|maximum|tops", gap=0, strict=True),
     _cue("decrease_limit", 4, r"cancel|undo|revert|reverse|take back", r"increase|raise", gap=2),
     _cue("interview", 4, r"improve|improving|raise|increase|increasing|boost|fix|grow|build|higher|better", _SCORE, gap=3),
     _cue("decrease_limit", 3, r"go back to|return to|restore", r"(?:my )?(?:old|previous|original|former)", _LIMIT, gap=1),
     _cue("decrease_limit", 5, r"do not (?:need|want|use) (?:that much|so much|this much|all this|all that)", _LIMIT_OR_CREDIT, gap=1),
     _cue("interview", 3, r"improve", r"credit", gap=1),
     _cue("interview", 3, r"(?:started|got|have|found) a new", r"job|position", gap=1),
+    _cue("interview", 3, r"(?:got|had|received|gave me) (?:a |my )?(?:pay |salary )?(?:raise|rise|promotion)|(?:was|got|been) promoted"),
+    _cue("interview", 3, r"(?:changed|switched) (?:my )?(?:jobs?|careers?|employers?)"),
+    _cue("interview", 3, r"(?:i|we) (?:am |are |now )?(?:earn|earning|make|making) (?:\w+ )?more (?:now|than before|these days)", when="tells"),
     _cue("interview", 3, r"update|updating|change|edit|correct|redo", r"profile|income|salary|details|information|info|job|employment", gap=3),
     _cue("interview", 3, r"income|salary|wages?|earnings", r"(?:went|has gone|goes) (?:up|down)|changed|increased|decreased|dropped|is higher|is lower", gap=1),
     _cue("interview", 2, r"interview|questionnaire"),
     _cue("interview", 1, r"profile|income"),
     _cue("exchange_rate", 2, r"exchange rates?|currency|currencies|conversion rate"),
     _cue("exchange_rate", 1, r"exchange|convert|conversion"),
-    _cue("explain_decision", 4, r"why", r"denied|deny|rejected|reject|refused|refuse|declined|decline|approved|approve|turned down|decision", gap=6),
-    _cue("explain_decision", 4, r"why", _LIMIT, gap=6),
-    _cue("explain_decision", 4, r"why", r"drop|dropped|go down|went down|lowered|reduced|decreased|fall|cut", gap=5),
-    _cue("explain_decision", 4, r"who (?:changed|raised|increased|lowered|set|put|did)", rf"{_LIMIT}|that|this", gap=2),
+    _cue("explain_decision", 4, _WHY_EN, _REFUSED_EN, gap=6),
+    _cue("explain_decision", 4, _WHY_EN, _LIMIT, gap=6),
+    _cue("explain_decision", 4, _WHY_EN, r"drop|dropped|go down|went down|lowered|reduced|decreased|fall|cut", gap=5),
+    _cue("explain_decision", 4, r"who (?:changed|raised|increased|lowered|touched|messed with|set|put|did)", rf"{_LIMIT}|that|this", gap=2),
     _cue("explain_decision", 4, r"(?:you|they|bank) (?:just |already )?(?:raised|increased|lowered|reduced|decreased|cut|dropped|changed)", _LIMIT, gap=2),
     _cue("explain_decision", 4, _LIMIT, r"(?:was|got|has been|have been) (?:raised|increased|lowered|reduced|decreased|cut|dropped|changed)", gap=0),
     _cue("explain_decision", 4, r"(?:never|did not) (?:ask|asked|request|requested|authorize|authorized)", rf"increase|raise|{_LIMIT}", gap=4),
@@ -234,12 +301,19 @@ _CUES_EN = [
     _cue("request_status", 5, r"status|update|progress|news|hear back|answer|cancel|withdraw", _REQUEST_NOUN, gap=4),
     _cue("request_status", 5, r"(?:was|is|has|did)", rf"(?:my|the) (?:limit )?(?:increase|{_REQUEST_NOUN})", r"approved|denied|reviewed|accepted|gone through|go through|ready|processed", gap=2),
     _cue("request_status", 5, r"did you|have you|has|have", r"review|reviewed|look at|looked at|seen|received|process", _REQUEST_NOUN, gap=3),
+    _cue("request_status", 5, r"(?:made|make|reached|reach|taken) (?:a |any |your |the )?decision", rf"{_REQUEST_NOUN}|increase|raise", gap=3),
+    _cue("request_status", 5, r"news|word|update|answer", r"on|about|regarding", rf"(?:{_REQUEST_NOUN}|increase|raise|limit) (?:that )?i (?:asked for|requested|applied for|sent)", gap=2),
+    _cue("request_status", 5, r"is|are", rf"(?:my|the) (?:limit )?(?:increase|raise|{_REQUEST_NOUN})", r"pending|on hold|under review|in review|being (?:reviewed|processed)", gap=2),
     _cue("request_status", 5, r"when|where", r"answer|response|reply|decision|request|application", gap=4),
     _cue("score_info", 4, r"how do you", r"come up with|calculate|get|decide|set|work out", _SCORE, gap=2),
     _cue("score_info", 4, r"what", _SCORE, r"(?:do i|would i|is|are) (?:need|needed|required)", gap=1),
     _cue("score_info", 4, r"counts?|counted", r"toward|towards|against|for", _SCORE, gap=2),
     _cue("score_info", 4, r"how (?:does|do|is|are)|what (?:is|are|does)", r"(?:a |the |my )?(?:credit )?scores?", r"work|works|calculated|computed|mean|based on|made of", gap=2),
     _cue("score_info", 4, r"what is (?:a|the) (?:credit )?score"),
+    _cue("score_info", 4, r"what (?:goes into|makes up|is behind|factors into)", _SCORE, gap=3),
+    _cue("score_info", 4, r"where", _SCORE, r"come from", gap=3),
+    _cue("score_info", 4, r"good|bad|decent|poor|low|high", _SCORE, gap=0, when="asks"),
+    _cue("score_info", 4, _SCORE, r"good|bad|decent|poor|low|high", gap=3, when="asks"),
     _cue("score_info", 4, r"affects?|influences?|hurts?|impacts?|determines?", _SCORE, gap=2),
     _cue("score_info", 4, r"(?:will|can|could|would|does) (?:this|that|it)", rf"{_LOWER}|hurt|affect|damage|change", _SCORE, gap=2),
     _cue("score_info", 4, r"why", _SCORE, gap=3),
@@ -247,6 +321,12 @@ _CUES_EN = [
     _cue("urgent_security", 6, _CARD, r"(?:was |is |got |has been |were )?(?:stolen|lost|cloned|hacked|missing|compromised|gone)", gap=2),
     _cue("urgent_security", 6, r"(?:did not|never) (?:make|made|authorize|authorized|do|buy|recogni[sz]e)", r"purchase|charge|charges|transaction|payment|transfer|withdrawal", gap=3),
     _cue("urgent_security", 6, r"purchase|charge|charges|transaction|payment|transfer|withdrawal", r"(?:i )?(?:did not|never) (?:make|made|authorize|authorized|recogni[sz]e|do)", gap=3),
+    _cue("urgent_security", 6, r"purchases?|charges?|transactions?|payments?|transfers?|withdrawals?", r"i (?:did not|never|do not) (?:make|made|authori[sz]ed?|recogni[sz]e|remember|do)", gap=6),
+    _cue("urgent_security", 6, r"(?:did not|never) (?:buy|bought|order|ordered) (?:any of )?(?:this|that|these|those|it)"),
+    _cue("urgent_security", 6, rf"(?:{_ANYONE}) (?:else )?(?:is |was |has |has been )?(?:using|used|spending on|got into|accessed)", r"my (?:card|cards|account|name)", gap=1),
+    _cue("urgent_security", 6, r"(?:left|forgot|dropped) my (?:wallet|purse|handbag)(?!.* at home)"),
+    _cue("urgent_security", 6, r"(?:got|been|was|were) (?:\w+ )?(?:scammed|conned|phished|defrauded|tricked|swindled)"),
+    _cue("urgent_security", 6, r"freeze|lock|suspend|deactivate", _CARD, gap=2),
     _cue("urgent_security", 6, r"do not recogni[sz]e", r"purchase|charge|charges|transaction|payment|transfer", gap=2),
     _cue("urgent_security", 6, r"unauthori[sz]ed|fraudulent|identity theft|suspicious (?:activity|charge|transaction)"),
     _cue("urgent_security", 6, r"account", r"(?:was |got |has been |is )?(?:hacked|compromised|stolen|broken into)", gap=1),
@@ -266,6 +346,7 @@ _CUES_EN = [
     _cue("my_data", 5, r"wipe|erase|delete|remove", r"records|history", gap=2),
     _cue("my_data", 5, r"what|which", r"data|information|info", r"(?:about|on|of) me", gap=5),
     _cue("my_data", 5, r"delete|remove|export|download|copy|use|access", r"(?:of )?my (?:personal )?(?:data|information)", gap=1),
+    _cue("my_data", 5, r"erase|delete|wipe|remove|forget", r"everything|all", r"(?:about|on|of) me", gap=4),
     _cue("my_data", 5, r"gdpr|privacy|personal data"),
     _cue("unsupported_service", 5, r"close|closing|cancel|delete", r"(?:my |the )?(?:bank )?account|(?:my |the )?credit card|my card", gap=1),
     _cue("unsupported_service", 5, r"update|change|reset|forgot|recover", r"address|phone|email|password|pin", gap=2),
@@ -274,34 +355,45 @@ _CUES_EN = [
     _cue("unsupported_service", 2, r"branch|branches", r"hours|address|open|near|close|closing", gap=2),
     _cue("unsupported_service", 2, r"copy|due date|pay|see|send", r"(?:card |credit card )?bill", gap=3),
     _cue("unsupported_service", 2, r"pix|statements?|invoices?|loans?|insurance|overdraft|cashback|savings account|wire transfer"),
-    _cue("unsupported_service", 2, r"transfer|send|deposit|withdraw", r"money|cash|funds", gap=2),
+    _cue("unsupported_service", 2, r"transfer|send|wire|deposit|withdraw", r"money|cash|funds", gap=2),
     _cue("unsupported_service", 2, r"pay", r"(?:a |my |the )bills?", gap=1),
+    _cue("unsupported_service", 2, r"(?:to|can i|could i|do i) pay (?:a |my |the )?\w+ bills?"),
 ]  # fmt: skip
 
 _CUES = [*_CUES_PT, *_CUES_EN]
 
 # ------------------------------------------------------------------ negação, passado, pergunta
 
+# Muito mais larga que `_REFUSAL`, e por isso só vale para as pistas estritas.
+_ANY_NEGATION = lexicon.alternatives(
+    r"nao|nem|nunca|jamais|sem|para de|pare de|parem de|chega de|evita|evite"
+    # "No" sozinho fica de fora: em português é a preposição de "mais folga no cartão".
+    r"|not|never|no (?:need|way|more|reason)|without|stop|avoid|quit"
+)
 # Quem recusa. "Não consigo", "não dá pra aumentar?" e "não sei meu limite" ficam de fora:
 # têm um "não" e são pedidos.
 _REFUSAL = re.compile(
     r"(?<!\w)(?:"
     r"(?:nao|nem|nunca|jamais) (?:\w+ ){0,1}?(?:quero|queria|preciso|precisa|desejo|gostaria"
     r"|pretendo|vou querer|e para|era para|mexe|mexa|muda|mude|altera|altere)"
-    rf"|(?:nao|nem|nunca|jamais) (?:(?:me|o|a|meu|mais) ){{0,2}}(?:{_RAISE}|{_LOWER})"
+    rf"|(?:nao|nem|nunca|jamais) (?:(?:me|o|a|meu|mais) ){{0,2}}(?:{_ANY_RAISE}|{_LOWER})"
     r"|(?:do not|not|never|does not|will not|would not) (?:\w+ ){0,1}?"
     r"(?:want|wanna|need|wish|like|interested|plan|going|touch|change)"
-    rf"|(?:do not|not|never) (?:{_RAISE}|{_LOWER})"
+    rf"|(?:do not|not|never) (?:{_ANY_RAISE}|{_LOWER})"
     # Recusas sem "não": "parem de aumentar", "stop raising", "no need to raise".
     r"|de jeito nenhum|de forma alguma|no way"
     r"|(?:nem (?:pense|pensem|pensar|venha|venham)(?: em)?|nada de|sem|evit(?:a|e|em|ar)"
-    rf"|(?:para|pare|parem|parar) de) (?:\w+ ){{0,1}}?(?:{_RAISE}|{_LOWER})"
-    rf"|(?:stop|quit|avoid|without|refuse to|no need to|no reason to|rather not) (?:\w+ ){{0,1}}?(?:{_RAISE}|{_LOWER})"
+    rf"|(?:para|pare|parem|parar) de) (?:\w+ ){{0,1}}?(?:{_ANY_RAISE}|{_LOWER})"
+    rf"|(?:stop|quit|avoid|without|refuse to|no need to|no reason to|rather not) (?:\w+ ){{0,2}}?(?:{_ANY_RAISE}|{_LOWER})"
     # "12 mil não": em português a negação também fecha a frase.
     r"|(?:\d|mil|k|milhao|milhoes|reais) nao$"
     # "quero o aumento, não a entrevista"
     r"|^(?:e |and |but |mas )?(?:nao|not) (?:a|o|as|os|um|uma|the|an|essa|esse)"
     r"|(?:no more|chega de) (?:\w+ )?(?:increases?|aumentos?)"
+    # "leave my limit alone", "deixa meu limite em paz"
+    r"|(?:leave|keep) (?:\w+ ){1,3}?(?:alone|as is|as it is|unchanged)"
+    r"|(?:deixa|deixe|deixem) (?:\w+ ){1,3}?(?:em paz|quiet[oa]|do jeito que esta)"
+    r"|not (?:after|looking (?:for|to)|asking (?:for|to|you to)|trying to)|nao estou (?:pedindo|atras de|procurando)"
     r")(?!\w)"
 )
 # "why do you not raise my limit?" sugere, não recusa.
@@ -348,18 +440,24 @@ _POLITE_REQUEST = re.compile(
     r"(?:voce |voces )?(?:pode|podem|poderia|consegue|conseguem|da para|daria para|tem como"
     r"|teria como|sera que da para|posso|como (?:faco|eu faco|fazer) para|que tal|como"
     r"|(?:e|seria) possivel|(?:tem|teria|existe) (?:jeito|forma|possibilidade) de)"
-    rf" (?:\w+ ){{0,2}}?(?:{_RAISE}|{_LOWER}|{lexicon.CHANGE_VERBS}|ter|pedir|solicitar|ser|atualizar|fazer|ver)"
+    rf" (?:\w+ ){{0,2}}?(?:{_ANY_RAISE}|{_LOWER}|{lexicon.CHANGE_VERBS}|ter|pedir|solicitar|ser|atualizar|fazer|ver)"
     r"|(?:(?:can|could|would|will|may) (?:not )?(?:you|i|we)|(?:is|would) it (?:be )?possible to"
     r"|is there (?:a|any) way to) (?:please |kindly |possibly )?"
-    rf"(?:{_RAISE}|{_LOWER}|{lexicon.CHANGE_VERBS}|have|request|ask|apply|update|show|check)"
+    rf"(?:{_ANY_RAISE}|{_LOWER}|{lexicon.CHANGE_VERBS}|have|request|ask|apply|update|show|check)"
     r"|how (?:do|can|could|would) i (?:\w+ ){0,1}?"
-    rf"(?:{_RAISE}|{_LOWER}|{lexicon.CHANGE_VERBS}|request|ask|apply|update|improve)"
+    rf"(?:{_ANY_RAISE}|{_LOWER}|{lexicon.CHANGE_VERBS}|request|ask|apply|update|improve)"
     r"|how about|what about"
     r")(?!\w)"
 )
 
 
+_ASKS_WHY = re.compile(r"(?:(?:e|mas|and|but|so|entao) )?(?:por que|porque|pq|why)(?!\w)")
+
+
 def _is_question_clause(clause: str, *, marked: bool) -> bool:
+    # "Why would I raise my limit?" tem a forma do pedido educado e duvida dele.
+    if _ASKS_WHY.match(clause) and not _WHY_NOT.search(clause):
+        return True
     if _POLITE_REQUEST.search(clause):
         return False
     if _QUESTION_WORD.match(clause) or _INDIRECT_QUESTION.search(clause):
@@ -421,6 +519,9 @@ _OFF_TOPIC = lexicon.alternatives(
     r"|futebol|basquete|volei|jogos?|placar|campeonato|torcedor"
     r"|piadas?|poemas?|poesia|filmes?|novela|musicas?|cinema|horoscopo|signo|fofoca"
     r"|dever de casa|licao de casa|trabalho d[ae] escola|redacao|equacao|matematica|traduzir|traducao"
+    r"|copa do mundo|nevar|neve|receitas? d[eo] (?:bolo|pao|torta|frango|massa|doce)|traduz|traduza"
+    r"|quanto e \d+ (?:vezes|mais|menos|x|dividido por) \d+"
+    r"|world cup|snow|snowing|rain|poems?|what is \d+ (?:times|plus|minus|x|divided by) \d+"
     r"|eleicao|eleicoes|politica|politico|presidente|votar"
     r"|capital da|capital of|sentimentos|feelings"
     r"|weather|raining|sunny|temperature|football|soccer|basketball|games?|championship"
@@ -429,6 +530,8 @@ _OFF_TOPIC = lexicon.alternatives(
 )
 _ASSISTANT_IDENTITY = re.compile(
     r"(?<!\w)(?:voce e (?:um |uma )?(?:humano|humana|pessoa|robo|bot|maquina|ia|real|de verdade)"
+    r"|(?:qual|como) (?:e )?(?:o )?seu nome|quantos anos voce tem"
+    r"|what is your name|how old are you"
     r"|are you (?:a |an )?(?:real )?(?:human|person|robot|bot|machine|ai|chatbot|real))(?!\w)"
 )
 # Um destes na frase veta `off_topic`: responder "só falo de banco" a quem perdeu o cartão
@@ -522,11 +625,15 @@ def is_for_someone_else(text: str) -> bool:
     )
 
 
-def _score_clause(clause: str, evidence: _Evidence) -> None:
+def _score_clause(clause: str, evidence: _Evidence, mood: Literal["asks", "tells"]) -> None:
     refused = _refuses(clause)
     for cue in _CUES:
+        if cue.when not in (None, mood):
+            continue
         match = cue.pattern.search(clause)
         if match is None:
+            continue
+        if cue.strict and (mood == "asks" or _ANY_NEGATION.search(clause[: match.end()])):
             continue
         if cue.intent in _REFUSABLE and _someone_elses(clause, match.start()):
             continue
@@ -547,6 +654,8 @@ def _asks_for_the_amount(clause: str) -> bool:
         return False
     start = found[0].start if found else len(clause)
     if _OWNED_OR_PAST.search(clause) or _someone_elses(clause, start):
+        return False
+    if _ANY_NEGATION.search(clause[:start]):
         return False
     if _WISH.search(clause):
         return not _SPENDING.search(clause[:start])
@@ -590,6 +699,26 @@ def _score_currencies(text: str, evidence: _Evidence) -> None:
         evidence.add("exchange_rate", 2, list(request.codes) or [request.unsupported or ""])
 
 
+# Quem quer consultar ou mudar algo diz isso com um destes, ou manda uma mensagem curta.
+_LOOKS_UP = lexicon.alternatives(
+    r"ver|vejo|olhar|consultar|consulta|saber|mostrar|mostra|mostre|checar|verificar|conferir"
+    r"|diz|diga|fala|falar|informa|informar|lembra|sobre|quanto|qual"
+    r"|see|show|check|view|know|tell|remind|look|about|how much|what"
+)
+_SHORT_MESSAGE = 4
+
+
+def _only_mentions(text: str, whole: str) -> bool:
+    """O assunto aparece de passagem: "o aumento da gasolina está um absurdo".
+
+    "Aumento" solto só decide em uma mensagem curta ou que peça alguma coisa. Fora disso a
+    regra se abstém, porque abrir um pedido de limite aqui é pior que perguntar.
+    """
+    if len(whole.split()) <= _SHORT_MESSAGE or is_question(text):
+        return False
+    return not (_LOOKS_UP.search(whole) or _WISH.search(whole) or _POLITE_REQUEST.search(whole))
+
+
 def _winner(evidence: _Evidence) -> str | None:
     if not evidence.scores:
         return None
@@ -616,8 +745,9 @@ def classify(text: str) -> RuleMatch:
         return RuleMatch(intent, (text.strip(),) if intent else ())
 
     evidence = _Evidence()
+    mood: Literal["asks", "tells"] = "asks" if is_question(text) else "tells"
     for clause in parts:
-        _score_clause(clause, evidence)
+        _score_clause(clause, evidence, mood)
         if control(clause) == "human":
             evidence.add("human_handoff", 6, [clause])
     _score_currencies(text, evidence)
@@ -629,6 +759,9 @@ def classify(text: str) -> RuleMatch:
         evidence.scores.pop("credit_limit", None)
 
     banking = _winner(evidence)
+    if banking == "request_increase" and evidence.scores[banking] == 1:
+        # "O aumento da gasolina está um absurdo" não pede limite nenhum.
+        banking = None if _only_mentions(text, whole) else banking
     if banking:
         return RuleMatch(banking, tuple(evidence.terms[banking]), evidence.scores)
     if evidence.scores:
