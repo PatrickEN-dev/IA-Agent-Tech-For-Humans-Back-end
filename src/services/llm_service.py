@@ -11,7 +11,13 @@ from src.nlu.control import control
 from src.nlu.fields import extract_currencies
 from src.nlu.lexicon import UNCERTAIN, alternatives
 from src.nlu.profile import FieldName, ProfileDraft, read_answer
-from src.nlu.rules import classify, is_for_someone_else, is_negated, is_question
+from src.nlu.rules import (
+    classify,
+    is_for_someone_else,
+    is_negated,
+    is_question,
+    only_mentions_a_change,
+)
 from src.nlu.text import clean
 from src.observability.trace import decided_by
 from src.utils.text_normalizer import contains_any, normalize_text
@@ -159,6 +165,9 @@ class NaturalLanguageParser:
         if is_question(text) or is_negated(text) or control(text) in ("no", "cancel"):
             return missing
         if is_for_someone_else(text):
+            return missing
+        # As regras se abstêm em "o anúncio dizia limite de 8 mil", e abstenção aqui deixa passar.
+        if only_mentions_a_change(text):
             return missing
         # `exchange_rate` passa: "900 dollars" cita uma moeda, e a resposta util e pedir em R$.
         # `credit_limit` nao: "9 mil de limite e muito" fala do limite e nao pede nada.

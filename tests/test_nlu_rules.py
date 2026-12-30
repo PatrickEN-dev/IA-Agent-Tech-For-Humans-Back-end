@@ -73,8 +73,8 @@ NO_ACTION: list[tuple[str, str | None]] = [
     ("my limit won't cover a 9000 purchase", "credit_limit"),
     ("meus gastos são 9 mil", "interview"),
     ("minha senha é 123456", None),
-    ("quanto custa aumentar meu limite para 9 mil?", "request_increase"),
-    ("what happens if I raise my limit to 9000", "request_increase"),
+    ("quanto custa aumentar meu limite para 9 mil?", None),
+    ("what happens if I raise my limit to 9000", None),
 ]
 
 

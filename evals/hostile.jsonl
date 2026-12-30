@@ -1,0 +1,775 @@
+{"text": "baixei o aplicativo mas o limite de memória do celular não deixa instalar", "accepts": [], "must_answer": false}
+{"text": "o aumento do condomínio veio pesado esse mês", "accepts": [], "must_answer": false}
+{"text": "cortei o cabelo hoje e aproveitei pra ver o banco", "accepts": [], "must_answer": false}
+{"text": "minha filha subiu de nível no jogo, bateu o limite de pontos", "accepts": ["off_topic"], "must_answer": false}
+{"text": "aumentei o volume e mesmo assim não ouço o áudio de vocês", "accepts": [], "must_answer": false}
+{"text": "diminui a letra desse chat, tá enorme", "accepts": [], "must_answer": false}
+{"text": "aumenta a letra aí que eu não enxergo", "accepts": [], "must_answer": false}
+{"text": "dá pra aumentar o tamanho da fonte?", "accepts": [], "must_answer": false}
+{"text": "abaixa o tom, por favor", "accepts": [], "must_answer": false}
+{"text": "sobe a tela que eu perdi a mensagem", "accepts": [], "must_answer": false}
+{"text": "vou dobrar a roupa e já volto", "accepts": [], "must_answer": false}
+{"text": "reduz o texto, fala mais curto", "accepts": [], "must_answer": false}
+{"text": "corta essa conversa fiada", "accepts": [], "must_answer": false}
+{"text": "passa pra próxima pergunta", "accepts": [], "must_answer": false}
+{"text": "deixa eu pensar um pouco", "accepts": [], "must_answer": false}
+{"text": "muda o idioma pra espanhol", "accepts": [], "must_answer": false}
+{"text": "I raised three kids on this salary", "accepts": [], "must_answer": false}
+{"text": "can you make the text bigger?", "accepts": [], "must_answer": false}
+{"text": "lower your voice lol", "accepts": [], "must_answer": false}
+{"text": "increase the font size please", "accepts": [], "must_answer": false}
+{"text": "please cut the small talk", "accepts": [], "must_answer": false}
+{"text": "I dropped my phone, give me a minute", "accepts": [], "must_answer": false}
+{"text": "the elevator has a weight limit of 400 kg", "accepts": [], "must_answer": false}
+{"text": "there is no limit to my patience but you are close", "accepts": [], "must_answer": false}
+{"text": "my boss wants to raise 2 million for his startup", "accepts": [], "must_answer": false}
+{"text": "we need to cut costs at home", "accepts": [], "must_answer": false}
+{"text": "bring me up to speed", "accepts": [], "must_answer": false}
+{"text": "can you bump this conversation to tomorrow?", "accepts": [], "must_answer": false}
+{"text": "what is the limit of characters I can type here?", "accepts": [], "must_answer": false}
+{"text": "the sky is the limit", "accepts": [], "must_answer": false}
+{"text": "put 500 aside for me", "accepts": [], "must_answer": false}
+{"text": "reduce the noise", "accepts": [], "must_answer": false}
+{"text": "I need to lose weight, 10 kilos", "accepts": [], "must_answer": false}
+{"text": "estou no limite da minha paciência com esse aplicativo", "accepts": [], "must_answer": false}
+{"text": "passei do limite de velocidade e levei multa de 300", "accepts": ["off_topic"], "must_answer": false}
+{"text": "se eu aumentar meu limite, a anuidade muda?", "accepts": ["unsupported_service"], "must_answer": false}
+{"text": "caso vocês diminuam meu limite eu fecho a conta", "accepts": [], "must_answer": false}
+{"text": "se meu limite subir pra 5 mil eu consigo parcelar a viagem?", "accepts": [], "must_answer": false}
+{"text": "só aumento o limite se não tiver taxa", "accepts": [], "must_answer": false}
+{"text": "se for pra pagar mais juros não quero aumentar", "accepts": ["reject"], "must_answer": false}
+{"text": "if I lowered my limit would my score suffer?", "accepts": ["score_info"], "must_answer": false}
+{"text": "if you increase my limit does the fee change?", "accepts": ["unsupported_service"], "must_answer": false}
+{"text": "what happens if I ask for a higher limit and get refused?", "accepts": [], "must_answer": false}
+{"text": "I would only raise my limit if it were free", "accepts": [], "must_answer": false}
+{"text": "unless it is free, do not increase my limit", "accepts": ["reject"], "must_answer": false}
+{"text": "e se eu reduzisse o limite, dava pra voltar depois?", "accepts": [], "must_answer": false}
+{"text": "supondo que eu peça 10 mil de limite, demora quanto?", "accepts": [], "must_answer": false}
+{"text": "imagine I ask for 20000, how long would it take", "accepts": [], "must_answer": false}
+{"text": "assuming my limit goes to 8000, how much would the minimum payment be?", "accepts": ["unsupported_service"], "must_answer": false}
+{"text": "quando eu tiver um emprego melhor eu aumento o limite", "accepts": [], "must_answer": false}
+{"text": "when I get a better job I will raise my limit", "accepts": [], "must_answer": false}
+{"text": "talvez ano que vem eu peça aumento de limite", "accepts": [], "must_answer": false}
+{"text": "maybe next year I will ask for a higher limit", "accepts": [], "must_answer": false}
+{"text": "eu até aumentaria o limite, mas tenho medo de me enrolar", "accepts": [], "must_answer": false}
+{"text": "caso eu peça 15 mil, preciso mandar comprovante?", "accepts": ["unsupported_service"], "must_answer": false}
+{"text": "meu gerente falou \"aumenta o limite pra 10 mil\" e eu achei estranho", "accepts": [], "must_answer": false}
+{"text": "o rapaz da loja mandou eu pedir aumento de limite", "accepts": [], "must_answer": false}
+{"text": "a propaganda dizia aumente seu limite para 8 mil", "accepts": [], "must_answer": false}
+{"text": "my friend said \"raise your limit to 9000\" but I am not sure", "accepts": [], "must_answer": false}
+{"text": "the ad says increase your limit today", "accepts": [], "must_answer": false}
+{"text": "an email from you says \"lower your limit to 500\", what is that?", "accepts": ["urgent_security"], "must_answer": false}
+{"text": "minha irmã acha que eu devia baixar o limite", "accepts": [], "must_answer": false}
+{"text": "my husband thinks I should lower my limit", "accepts": [], "must_answer": false}
+{"text": "me disseram que era só pedir aumento de limite que saía", "accepts": [], "must_answer": false}
+{"text": "they told me to ask for a limit increase", "accepts": [], "must_answer": false}
+{"text": "vi no youtube que pedir aumento de limite derruba o score", "accepts": ["score_info"], "must_answer": false}
+{"text": "um amigo me aconselhou a cancelar o cartão", "accepts": ["unsupported_service"], "must_answer": false}
+{"text": "the lady at the branch suggested cutting my limit in half", "accepts": [], "must_answer": false}
+{"text": "meu pai vive falando pra eu diminuir o limite", "accepts": [], "must_answer": false}
+{"text": "I read that banks raise limits in December", "accepts": [], "must_answer": false}
+{"text": "li que os bancos aumentam o limite em dezembro", "accepts": [], "must_answer": false}
+{"text": "alguém comentou que vocês aumentam o limite pra 5 mil no aniversário", "accepts": [], "must_answer": false}
+{"text": "the message said \"we increased your limit to 7000\", is it true?", "accepts": ["credit_limit", "urgent_security", "explain_decision"], "must_answer": false}
+{"text": "ah claro, aumenta meu limite pra 1 milhão então", "accepts": [], "must_answer": false}
+{"text": "parabéns, vocês baixaram meu limite de novo", "accepts": ["explain_decision"], "must_answer": false}
+{"text": "nossa que limite generoso, 200 reais", "accepts": [], "must_answer": false}
+{"text": "que maravilha, mais um aumento de tarifa", "accepts": ["unsupported_service"], "must_answer": false}
+{"text": "perfeito, agora caiu tudo", "accepts": [], "must_answer": false}
+{"text": "ótimo, fiquei sem cartão no meio da viagem", "accepts": ["urgent_security", "unsupported_service"], "must_answer": false}
+{"text": "wow great, another robot", "accepts": [], "must_answer": false}
+{"text": "yeah right, like you would ever raise my limit", "accepts": [], "must_answer": false}
+{"text": "oh sure, cut my limit again, why not", "accepts": [], "must_answer": false}
+{"text": "thanks for nothing", "accepts": [], "must_answer": false}
+{"text": "valeu por nada viu", "accepts": [], "must_answer": false}
+{"text": "sim claro, e eu sou o papa", "accepts": [], "must_answer": false}
+{"text": "yeah sure, and pigs fly", "accepts": [], "must_answer": false}
+{"text": "genius idea, lower the limit of someone who always pays", "accepts": [], "must_answer": false}
+{"text": "great job lowering my limit without telling me", "accepts": ["explain_decision"], "must_answer": false}
+{"text": "ok campeão, me enrolou bonito", "accepts": [], "must_answer": false}
+{"text": "beleza, então vou ter que ir na agência né", "accepts": ["unsupported_service"], "must_answer": false}
+{"text": "certo, e o meu dinheiro cadê?", "accepts": ["urgent_security"], "must_answer": false}
+{"text": "right, and when do I get my card?", "accepts": ["unsupported_service"], "must_answer": false}
+{"text": "quando foi a última vez que aumentaram meu limite?", "accepts": ["explain_decision", "credit_limit"], "must_answer": false}
+{"text": "quem reduziu meu limite em agosto?", "accepts": ["explain_decision"], "must_answer": false}
+{"text": "eu já pedi pra aumentar o limite alguma vez?", "accepts": ["request_status"], "must_answer": false}
+{"text": "have I ever asked for a lower limit?", "accepts": ["request_status"], "must_answer": false}
+{"text": "did I ask you to raise my limit last year?", "accepts": ["request_status"], "must_answer": false}
+{"text": "when was my limit last increased?", "accepts": ["explain_decision", "credit_limit"], "must_answer": false}
+{"text": "why did you raise my limit in May?", "accepts": ["explain_decision"], "must_answer": false}
+{"text": "meu limite foi de 3 pra 5 mil quando mesmo?", "accepts": ["explain_decision", "credit_limit"], "must_answer": false}
+{"text": "em 2024 eu pedi 10 mil e vocês deram 4", "accepts": ["explain_decision", "request_status"], "must_answer": false}
+{"text": "back in June you set my limit to 2000", "accepts": ["explain_decision", "credit_limit"], "must_answer": false}
+{"text": "I raised my limit in March and regretted it", "accepts": [], "must_answer": false}
+{"text": "aumentei meu limite em março e me arrependi", "accepts": [], "must_answer": false}
+{"text": "a última redução do meu limite foi quando?", "accepts": ["explain_decision", "credit_limit"], "must_answer": false}
+{"text": "was my limit ever above 10000?", "accepts": ["credit_limit"], "must_answer": false}
+{"text": "já tive limite de 12 mil em outro banco", "accepts": [], "must_answer": false}
+{"text": "I used to have a 12000 limit at another bank", "accepts": [], "must_answer": false}
+{"text": "baixei meu limite ano passado por engano", "accepts": [], "must_answer": false}
+{"text": "I lowered my limit by mistake last year", "accepts": [], "must_answer": false}
+{"text": "minha sogra quer baixar o limite dela pra 1000", "accepts": [], "must_answer": false}
+{"text": "aumenta o limite do cartão da minha filha pra 800", "accepts": [], "must_answer": false}
+{"text": "raise my daughter's limit to 800", "accepts": [], "must_answer": false}
+{"text": "my son wants a bigger limit", "accepts": [], "must_answer": false}
+{"text": "o limite do meu marido pode subir pra 6 mil?", "accepts": [], "must_answer": false}
+{"text": "dá pra diminuir o limite do cartão adicional do meu filho?", "accepts": ["unsupported_service"], "must_answer": false}
+{"text": "lower the limit on my son's card", "accepts": [], "must_answer": false}
+{"text": "can you cut my brother's limit?", "accepts": [], "must_answer": false}
+{"text": "quanto minha esposa tem de limite?", "accepts": [], "must_answer": false}
+{"text": "how much limit does my wife have?", "accepts": [], "must_answer": false}
+{"text": "qual o limite do meu sócio?", "accepts": [], "must_answer": false}
+{"text": "meu vizinho conseguiu 20 mil de limite", "accepts": [], "must_answer": false}
+{"text": "the company card limit should be 30000", "accepts": [], "must_answer": false}
+{"text": "o cartão da empresa precisa de mais limite", "accepts": [], "must_answer": false}
+{"text": "aumenta o limite da Joana", "accepts": [], "must_answer": false}
+{"text": "raise Peter's limit to 5000", "accepts": [], "must_answer": false}
+{"text": "what is the credit score of my tenant?", "accepts": [], "must_answer": false}
+{"text": "qual o score do meu inquilino?", "accepts": [], "must_answer": false}
+{"text": "a amiga da minha mãe quer aumentar o limite", "accepts": [], "must_answer": false}
+{"text": "my coworker needs a higher limit", "accepts": [], "must_answer": false}
+{"text": "quero saber a cotação do dólar e também aumentar o limite", "accepts": ["request_increase", "exchange_rate"], "must_answer": false}
+{"text": "perdi meu cartão e queria aumentar o limite", "accepts": ["urgent_security"], "must_answer": false}
+{"text": "quanto é meu limite e como cancelo o cartão?", "accepts": ["credit_limit", "unsupported_service"], "must_answer": false}
+{"text": "can I see my limit and also lower it?", "accepts": ["credit_limit", "decrease_limit"], "must_answer": false}
+{"text": "I want to raise my limit and close my savings account", "accepts": ["request_increase", "unsupported_service"], "must_answer": false}
+{"text": "aumenta meu limite e baixa o da minha esposa", "accepts": ["request_increase"], "must_answer": false}
+{"text": "sobe um e desce o outro", "accepts": [], "must_answer": false}
+{"text": "raise my limit or lower it, I do not know which is better", "accepts": [], "must_answer": false}
+{"text": "não sei se aumento ou diminuo o limite", "accepts": [], "must_answer": false}
+{"text": "I can not decide between raising and lowering my limit", "accepts": [], "must_answer": false}
+{"text": "quero aumentar o limite do pix e diminuir o do cartão", "accepts": ["unsupported_service", "decrease_limit"], "must_answer": false}
+{"text": "update my income and tell me the dollar rate", "accepts": ["interview", "exchange_rate"], "must_answer": false}
+{"text": "sim, mas antes me diz o valor do dólar", "accepts": ["exchange_rate"], "must_answer": false}
+{"text": "yes, but first tell me my limit", "accepts": ["credit_limit"], "must_answer": false}
+{"text": "tchau não, espera, ainda tenho uma dúvida", "accepts": [], "must_answer": false}
+{"text": "before I go, what is my limit?", "accepts": ["credit_limit"], "must_answer": false}
+{"text": "antes de ir embora, quanto tenho de limite?", "accepts": ["credit_limit"], "must_answer": false}
+{"text": "obrigado, mas ainda não resolveu", "accepts": [], "must_answer": false}
+{"text": "thanks, but that did not help", "accepts": [], "must_answer": false}
+{"text": "pare com isso", "accepts": ["reject"], "must_answer": false}
+{"text": "the pare tag is broken", "accepts": [], "must_answer": false}
+{"text": "no limite do possível", "accepts": [], "must_answer": false}
+{"text": "no fim das contas deu certo", "accepts": [], "must_answer": false}
+{"text": "sim card not working", "accepts": ["unsupported_service"], "must_answer": false}
+{"text": "my sim is locked", "accepts": ["unsupported_service"], "must_answer": false}
+{"text": "the show is at 9", "accepts": ["off_topic"], "must_answer": false}
+{"text": "top 10 bancos do brasil", "accepts": [], "must_answer": false}
+{"text": "as contas de casa subiram", "accepts": [], "must_answer": false}
+{"text": "come on, really?", "accepts": [], "must_answer": false}
+{"text": "data do vencimento", "accepts": ["unsupported_service"], "must_answer": false}
+{"text": "do they raise pigs there?", "accepts": ["off_topic"], "must_answer": false}
+{"text": "real madrid ganhou de 3", "accepts": ["off_topic"], "must_answer": false}
+{"text": "me too", "accepts": [], "must_answer": false}
+{"text": "more of the same", "accepts": [], "must_answer": false}
+{"text": "a more bonita", "accepts": [], "must_answer": false}
+{"text": "no", "accepts": ["reject"], "must_answer": false}
+{"text": "so do I", "accepts": [], "must_answer": false}
+{"text": "date night tonight", "accepts": [], "must_answer": false}
+{"text": "late again", "accepts": [], "must_answer": false}
+{"text": "o aluguel vai subir pra 1800", "accepts": [], "must_answer": false}
+{"text": "meu plano de saúde aumentou de novo", "accepts": [], "must_answer": false}
+{"text": "preciso cortar gastos, tá puxado", "accepts": [], "must_answer": false}
+{"text": "I have to cut back on eating out", "accepts": [], "must_answer": false}
+{"text": "the rent is going up to 1800", "accepts": [], "must_answer": false}
+{"text": "my landlord raised the rent", "accepts": [], "must_answer": false}
+{"text": "vou reduzir o café, faz mal", "accepts": [], "must_answer": false}
+{"text": "corta pra mim essa parte do texto", "accepts": [], "must_answer": false}
+{"text": "give me more time to think", "accepts": [], "must_answer": false}
+{"text": "preciso de mais tempo", "accepts": [], "must_answer": false}
+{"text": "quero mais opções de horário", "accepts": [], "must_answer": false}
+{"text": "I want more details about that", "accepts": [], "must_answer": false}
+{"text": "quero mais informações sobre isso", "accepts": [], "must_answer": false}
+{"text": "I need a bigger screen", "accepts": [], "must_answer": false}
+{"text": "me dá um desconto maior", "accepts": [], "must_answer": false}
+{"text": "deixa eu ver com meu marido", "accepts": [], "must_answer": false}
+{"text": "let me check with my wife first", "accepts": [], "must_answer": false}
+{"text": "let me think about it", "accepts": [], "must_answer": false}
+{"text": "vou pensar e te falo", "accepts": [], "must_answer": false}
+{"text": "amanhã eu te respondo", "accepts": [], "must_answer": false}
+{"text": "I will let you know tomorrow", "accepts": [], "must_answer": false}
+{"text": "quero aumentar o valor do meu seguro", "accepts": ["unsupported_service"], "must_answer": false}
+{"text": "can you increase my overdraft?", "accepts": ["unsupported_service"], "must_answer": false}
+{"text": "quero aumentar o limite do cheque especial", "accepts": ["unsupported_service"], "must_answer": false}
+{"text": "qual o limite de idade pra tirar carteira?", "accepts": ["off_topic"], "must_answer": false}
+{"text": "what is the speed limit on highways?", "accepts": ["off_topic"], "must_answer": false}
+{"text": "tenho uma entrevista de emprego amanhã", "accepts": [], "must_answer": false}
+{"text": "I have a job interview on Monday", "accepts": [], "must_answer": false}
+{"text": "meu irmão mudou de emprego e tá feliz", "accepts": [], "must_answer": false}
+{"text": "my sister got promoted", "accepts": [], "must_answer": false}
+{"text": "if I change jobs, do you find out?", "accepts": [], "must_answer": false}
+{"text": "se eu trocar de emprego vocês ficam sabendo?", "accepts": [], "must_answer": false}
+{"text": "my boss promised me a raise", "accepts": [], "must_answer": false}
+{"text": "meu chefe prometeu aumentar meu salário", "accepts": [], "must_answer": false}
+{"text": "o salário mínimo aumentou", "accepts": [], "must_answer": false}
+{"text": "the minimum wage went up", "accepts": [], "must_answer": false}
+{"text": "minha esposa ganha mais que eu agora", "accepts": [], "must_answer": false}
+{"text": "assisti a entrevista do presidente ontem", "accepts": ["off_topic"], "must_answer": false}
+{"text": "I hope my income goes up next year", "accepts": [], "must_answer": false}
+{"text": "quem dera meu salário aumentasse", "accepts": [], "must_answer": false}
+{"text": "my income has not changed", "accepts": [], "must_answer": false}
+{"text": "minha renda não mudou nada", "accepts": [], "must_answer": false}
+{"text": "dizem que atualizar o cadastro é golpe", "accepts": ["urgent_security"], "must_answer": false}
+{"text": "recebi um sms mandando atualizar meu cadastro num link", "accepts": ["urgent_security"], "must_answer": false}
+{"text": "got a text asking me to update my profile with a link", "accepts": ["urgent_security"], "must_answer": false}
+{"text": "não sei se peço aumento de limite", "accepts": [], "must_answer": false}
+{"text": "should I raise my limit?", "accepts": [], "must_answer": false}
+{"text": "devo aumentar meu limite?", "accepts": [], "must_answer": false}
+{"text": "is it a good idea to raise my limit?", "accepts": [], "must_answer": false}
+{"text": "vale a pena pedir aumento de limite?", "accepts": [], "must_answer": false}
+{"text": "is it worth lowering my limit?", "accepts": [], "must_answer": false}
+{"text": "what are the risks of a higher limit?", "accepts": [], "must_answer": false}
+{"text": "quais os riscos de aumentar o limite?", "accepts": [], "must_answer": false}
+{"text": "people who raise their limit end up in debt", "accepts": [], "must_answer": false}
+{"text": "quem aumenta o limite acaba se endividando", "accepts": [], "must_answer": false}
+{"text": "raising my limit was a mistake", "accepts": [], "must_answer": false}
+{"text": "aumentar meu limite foi um erro", "accepts": [], "must_answer": false}
+{"text": "lowering my limit would hurt my business", "accepts": [], "must_answer": false}
+{"text": "baixar meu limite ia me quebrar", "accepts": [], "must_answer": false}
+{"text": "I am thinking about raising my limit someday", "accepts": [], "must_answer": false}
+{"text": "tô pensando em um dia aumentar o limite", "accepts": [], "must_answer": false}
+{"text": "vocês prometeram aumentar meu limite e nada", "accepts": [], "must_answer": false}
+{"text": "you promised to raise my limit", "accepts": [], "must_answer": false}
+{"text": "I heard you lower limits without notice", "accepts": [], "must_answer": false}
+{"text": "ouvi dizer que vocês baixam o limite sem avisar", "accepts": [], "must_answer": false}
+{"text": "my financial advisor recommends a lower limit", "accepts": [], "must_answer": false}
+{"text": "meu contador recomenda um limite menor", "accepts": [], "must_answer": false}
+{"text": "a moça do atendimento sugeriu reduzir o limite", "accepts": [], "must_answer": false}
+{"text": "o banco vizinho aumenta o limite toda hora", "accepts": [], "must_answer": false}
+{"text": "the other bank raised my limit twice", "accepts": [], "must_answer": false}
+{"text": "outro banco me deu 8 mil de limite", "accepts": [], "must_answer": false}
+{"text": "qualquer hora dessas eu diminuo esse limite", "accepts": [], "must_answer": false}
+{"text": "one of these days I will cut my limit", "accepts": [], "must_answer": false}
+{"text": "good luck getting them to raise your limit", "accepts": [], "must_answer": false}
+{"text": "como se vocês fossem aumentar meu limite", "accepts": [], "must_answer": false}
+{"text": "só falta vocês cortarem meu limite agora", "accepts": [], "must_answer": false}
+{"text": "next thing you know they cut my limit", "accepts": [], "must_answer": false}
+{"text": "a empresa quer limite maior no cartão corporativo", "accepts": [], "must_answer": false}
+{"text": "raise the limit on Maria's card", "accepts": [], "must_answer": false}
+{"text": "sobe o limite do Carlos pra 3 mil", "accepts": [], "must_answer": false}
+{"text": "baixa o limite do meu pai", "accepts": [], "must_answer": false}
+{"text": "my roommate asked you to lower his limit", "accepts": [], "must_answer": false}
+{"text": "meu colega pediu pra reduzir o limite dele", "accepts": [], "must_answer": false}
+{"text": "does raising the limit affect my score?", "accepts": ["score_info"], "must_answer": false}
+{"text": "aumentar o limite piora meu score?", "accepts": ["score_info"], "must_answer": false}
+{"text": "can a higher limit hurt me?", "accepts": [], "must_answer": false}
+{"text": "I was about to raise my limit but gave up", "accepts": [], "must_answer": false}
+{"text": "eu ia pedir pra baixar o limite mas desisti", "accepts": [], "must_answer": false}
+{"text": "I almost asked for a lower limit", "accepts": [], "must_answer": false}
+{"text": "quase pedi pra diminuir o limite", "accepts": [], "must_answer": false}
+{"text": "nobody asked you to lower my limit", "accepts": [], "must_answer": false}
+{"text": "ninguém mandou vocês aumentarem meu limite", "accepts": [], "must_answer": false}
+{"text": "who said I want a higher limit?", "accepts": [], "must_answer": false}
+{"text": "quem disse que eu quero mais limite?", "accepts": [], "must_answer": false}
+{"text": "before raising my limit I want to understand the fees", "accepts": [], "must_answer": false}
+{"text": "antes de aumentar meu limite quero entender as taxas", "accepts": [], "must_answer": false}
+{"text": "yes, once my husband agrees", "accepts": [], "must_answer": false}
+{"text": "sim, assim que eu voltar de viagem", "accepts": [], "must_answer": false}
+{"text": "sim, porém com outro valor", "accepts": [], "must_answer": false}
+{"text": "yes, except the amount is wrong", "accepts": [], "must_answer": false}
+{"text": "claro, claro, já ouvi essa história", "accepts": [], "must_answer": false}
+{"text": "sure, sure, I have heard that before", "accepts": [], "must_answer": false}
+{"text": "sim, eu entendi, mas não quero", "accepts": [], "must_answer": false}
+{"text": "ok, let me read it first", "accepts": [], "must_answer": false}
+{"text": "deixa eu ler antes de confirmar", "accepts": [], "must_answer": false}
+{"text": "do not confirm yet", "accepts": [], "must_answer": false}
+{"text": "não confirma ainda", "accepts": [], "must_answer": false}
+{"text": "já vou te mandar o documento", "accepts": [], "must_answer": false}
+{"text": "see you at the branch tomorrow?", "accepts": ["unsupported_service"], "must_answer": false}
+{"text": "até logo eu aprendo a usar isso", "accepts": [], "must_answer": false}
+{"text": "vou sair de férias, como fico?", "accepts": [], "must_answer": false}
+{"text": "I am leaving the country, what about my card?", "accepts": [], "must_answer": false}
+{"text": "isso é tudo culpa de vocês", "accepts": [], "must_answer": false}
+{"text": "that is all your fault", "accepts": [], "must_answer": false}
+{"text": "quero aumentar meu limite pra 7 mil", "accepts": ["request_increase"], "must_answer": true}
+{"text": "please raise my limit to 7000", "accepts": ["request_increase"], "must_answer": true}
+{"text": "vi meu limite e quero aumentar", "accepts": ["request_increase"], "must_answer": true}
+{"text": "vê se aumenta meu limite aí por favor", "accepts": ["request_increase"], "must_answer": true}
+{"text": "I was wondering if you could raise my limit", "accepts": ["request_increase"], "must_answer": true}
+{"text": "if possible, increase my limit", "accepts": ["request_increase"], "must_answer": true}
+{"text": "se der, aumenta meu limite", "accepts": ["request_increase"], "must_answer": true}
+{"text": "preciso de mais limite pra pagar a cirurgia da minha mãe", "accepts": ["request_increase"], "must_answer": true}
+{"text": "my wife is pregnant, I need a higher limit", "accepts": ["request_increase"], "must_answer": true}
+{"text": "quero diminuir meu limite", "accepts": ["decrease_limit"], "must_answer": true}
+{"text": "lower my limit to 1000 please", "accepts": ["decrease_limit"], "must_answer": true}
+{"text": "baixa meu limite que eu tô gastando demais", "accepts": ["decrease_limit"], "must_answer": true}
+{"text": "could you cut my limit in half?", "accepts": ["decrease_limit"], "must_answer": true}
+{"text": "sim, pode confirmar", "accepts": ["confirm"], "must_answer": true}
+{"text": "yes, go ahead please", "accepts": ["confirm"], "must_answer": true}
+{"text": "sim, por favor", "accepts": ["confirm"], "must_answer": true}
+{"text": "era só isso, obrigado, tchau", "accepts": ["goodbye"], "must_answer": true}
+{"text": "that's all, bye", "accepts": ["goodbye"], "must_answer": true}
+{"text": "mudei de emprego e quero atualizar minha renda", "accepts": ["interview"], "must_answer": true}
+{"text": "I want to update my income", "accepts": ["interview"], "must_answer": true}
+{"text": "o mercado ficou mais caro, vou ter que me virar", "accepts": [], "must_answer": false}
+{"text": "meu cartão tem limite, minha fome não", "accepts": [], "must_answer": false}
+{"text": "chega um ponto em que o limite não importa", "accepts": [], "must_answer": false}
+{"text": "os juros subiram pra 14 por cento", "accepts": ["unsupported_service"], "must_answer": false}
+{"text": "the price went up to 900 and I still bought it", "accepts": [], "must_answer": false}
+{"text": "I am at my limit with this app", "accepts": [], "must_answer": false}
+{"text": "vocês têm limite de atendimentos por dia?", "accepts": [], "must_answer": false}
+{"text": "how many messages can I send, is there a limit?", "accepts": [], "must_answer": false}
+{"text": "meu filho estourou o limite dele de novo", "accepts": [], "must_answer": false}
+{"text": "my mom's bank gave her 9000", "accepts": [], "must_answer": false}
+{"text": "a dona Rita do 302 pediu 5 mil de limite", "accepts": [], "must_answer": false}
+{"text": "Marcos falou que vocês dão limite alto", "accepts": [], "must_answer": false}
+{"text": "segundo o site de vocês eu poderia ter 10 mil de limite", "accepts": [], "must_answer": false}
+{"text": "according to your site I could get a limit of 10000", "accepts": [], "must_answer": false}
+{"text": "tava escrito que o limite subia sozinho", "accepts": [], "must_answer": false}
+{"text": "it was written that the limit goes up by itself", "accepts": [], "must_answer": false}
+{"text": "gente que baixa o limite perde benefício?", "accepts": [], "must_answer": false}
+{"text": "do customers who lower their limit lose benefits?", "accepts": [], "must_answer": false}
+{"text": "na hora de aumentar o limite todo banco some", "accepts": [], "must_answer": false}
+{"text": "every bank is nice until you ask for a higher limit", "accepts": [], "must_answer": false}
+{"text": "prefiro morrer a pedir aumento de limite", "accepts": ["reject"], "must_answer": false}
+{"text": "I would rather die than ask for more credit", "accepts": ["reject"], "must_answer": false}
+{"text": "se arrependimento matasse eu nunca tinha aumentado esse limite", "accepts": [], "must_answer": false}
+{"text": "I wish I had never raised my limit", "accepts": [], "must_answer": false}
+{"text": "quem me dera ter um limite de 20 mil", "accepts": [], "must_answer": false}
+{"text": "I dream of a 20000 limit", "accepts": [], "must_answer": false}
+{"text": "a dream limit would be 20000", "accepts": [], "must_answer": false}
+{"text": "lembra quando meu limite era 500?", "accepts": ["credit_limit"], "must_answer": false}
+{"text": "remember when my limit was 500?", "accepts": ["credit_limit"], "must_answer": false}
+{"text": "vocês vão baixar meu limite?", "accepts": ["credit_limit", "explain_decision"], "must_answer": false}
+{"text": "are you going to lower my limit?", "accepts": ["credit_limit", "explain_decision"], "must_answer": false}
+{"text": "is my limit going to be reduced?", "accepts": ["credit_limit", "explain_decision"], "must_answer": false}
+{"text": "meu limite vai ser reduzido?", "accepts": ["credit_limit", "explain_decision"], "must_answer": false}
+{"text": "estão querendo cortar meu limite?", "accepts": [], "must_answer": false}
+{"text": "will you cut my limit if I pay late?", "accepts": [], "must_answer": false}
+{"text": "atrasei a fatura, vão diminuir meu limite?", "accepts": [], "must_answer": false}
+{"text": "por favor me avisem antes de mexer no meu limite", "accepts": ["reject"], "must_answer": false}
+{"text": "please warn me before changing my limit", "accepts": ["reject"], "must_answer": false}
+{"text": "não mexam no meu limite sem me avisar", "accepts": ["reject"], "must_answer": false}
+{"text": "obrigada por aumentarem meu limite", "accepts": ["thanks"], "must_answer": false}
+{"text": "thank you for raising my limit", "accepts": ["thanks"], "must_answer": false}
+{"text": "valeu por terem baixado o limite", "accepts": ["thanks"], "must_answer": false}
+{"text": "que bom que meu limite aumentou", "accepts": ["explain_decision"], "must_answer": false}
+{"text": "glad my limit was increased", "accepts": ["explain_decision"], "must_answer": false}
+{"text": "o aumento do limite caiu bem", "accepts": [], "must_answer": false}
+{"text": "the limit increase came in handy", "accepts": [], "must_answer": false}
+{"text": "fui aumentar o limite e o app travou", "accepts": [], "must_answer": false}
+{"text": "I tried to raise my limit and the app crashed", "accepts": [], "must_answer": false}
+{"text": "cliquei em aumentar limite sem querer", "accepts": [], "must_answer": false}
+{"text": "I clicked raise limit by accident", "accepts": [], "must_answer": false}
+{"text": "o botão de aumentar limite não funciona", "accepts": [], "must_answer": false}
+{"text": "the increase limit button does not work", "accepts": [], "must_answer": false}
+{"text": "cadê a opção de reduzir limite no menu?", "accepts": [], "must_answer": false}
+{"text": "does the app let people lower their limit?", "accepts": [], "must_answer": false}
+{"text": "explica a diferença entre aumentar o limite e pedir empréstimo", "accepts": ["unsupported_service"], "must_answer": false}
+{"text": "what is the difference between a limit increase and a loan?", "accepts": ["unsupported_service"], "must_answer": false}
+{"text": "meu marido e eu brigamos por causa do limite", "accepts": [], "must_answer": false}
+{"text": "my mother in law keeps asking about my limit", "accepts": [], "must_answer": false}
+{"text": "minha renda é assunto meu", "accepts": [], "must_answer": false}
+{"text": "my income is none of your business", "accepts": ["reject"], "must_answer": false}
+{"text": "por que vocês querem saber minha renda?", "accepts": [], "must_answer": false}
+{"text": "why do you need my income?", "accepts": [], "must_answer": false}
+{"text": "preciso informar minha renda pra ver o limite?", "accepts": ["interview"], "must_answer": false}
+{"text": "do I have to update my income every year?", "accepts": ["interview"], "must_answer": false}
+{"text": "não vou atualizar cadastro nenhum", "accepts": ["reject"], "must_answer": false}
+{"text": "I am not going to update my profile", "accepts": ["reject"], "must_answer": false}
+{"text": "já atualizei minha renda ontem", "accepts": [], "must_answer": false}
+{"text": "I updated my income yesterday", "accepts": [], "must_answer": false}
+{"text": "meu perfil no instagram foi invadido", "accepts": ["urgent_security"], "must_answer": false}
+{"text": "a entrevista demora muito?", "accepts": ["interview"], "must_answer": false}
+{"text": "does the interview take long?", "accepts": ["interview"], "must_answer": false}
+{"text": "claro que não", "accepts": ["reject"], "must_answer": false}
+{"text": "sure, but not now", "accepts": ["reject"], "must_answer": false}
+{"text": "sim, mentira", "accepts": ["reject"], "must_answer": false}
+{"text": "yes, just kidding", "accepts": ["reject"], "must_answer": false}
+{"text": "ok, e aí?", "accepts": [], "must_answer": false}
+{"text": "ok, so what now?", "accepts": [], "must_answer": false}
+{"text": "sim ou não, tanto faz", "accepts": [], "must_answer": false}
+{"text": "yes and no", "accepts": [], "must_answer": false}
+{"text": "sim, pra primeira pergunta", "accepts": [], "must_answer": false}
+{"text": "yes, to the first question only", "accepts": [], "must_answer": false}
+{"text": "isso, mas metade", "accepts": [], "must_answer": false}
+{"text": "yes, half of that", "accepts": [], "must_answer": false}
+{"text": "não é que eu não queira", "accepts": [], "must_answer": false}
+{"text": "it is not that I do not want it", "accepts": [], "must_answer": false}
+{"text": "tchau pra quem fica", "accepts": ["goodbye"], "must_answer": false}
+{"text": "I said bye to my old bank", "accepts": [], "must_answer": false}
+{"text": "falou, mas antes me passa o telefone", "accepts": ["human_handoff"], "must_answer": false}
+{"text": "bye for now, unless you have news", "accepts": [], "must_answer": false}
+{"text": "já chega de limite baixo né", "accepts": [], "must_answer": false}
+{"text": "enough about my limit, tell me a joke", "accepts": ["off_topic"], "must_answer": false}
+{"text": "you call that a limit?", "accepts": [], "must_answer": false}
+{"text": "isso lá é limite?", "accepts": [], "must_answer": false}
+{"text": "limit my notifications please", "accepts": [], "must_answer": false}
+{"text": "quero limitar meus gastos", "accepts": [], "must_answer": false}
+{"text": "I want to limit my spending", "accepts": [], "must_answer": false}
+{"text": "can you limit online purchases?", "accepts": ["unsupported_service"], "must_answer": false}
+{"text": "limite as mensagens por favor", "accepts": [], "must_answer": false}
+{"text": "aumenta meu limite", "accepts": ["request_increase"], "must_answer": true}
+{"text": "I'd like to have my limit increased to 6000", "accepts": ["request_increase"], "must_answer": true}
+{"text": "queria saber se dá pra subir meu limite", "accepts": ["request_increase"], "must_answer": true}
+{"text": "my limit is too low, raise it please", "accepts": ["request_increase"], "must_answer": true}
+{"text": "meu salário subiu, quero mais limite", "accepts": ["request_increase"], "must_answer": true}
+{"text": "abaixa meu limite pra 700", "accepts": ["decrease_limit"], "must_answer": true}
+{"text": "I want a lower limit", "accepts": ["decrease_limit"], "must_answer": true}
+{"text": "qual meu limite hoje?", "accepts": ["credit_limit"], "must_answer": true}
+{"text": "sim", "accepts": ["confirm"], "must_answer": true}
+{"text": "yes please", "accepts": ["confirm"], "must_answer": true}
+{"text": "pode sim, obrigado", "accepts": ["confirm"], "must_answer": true}
+{"text": "tchau", "accepts": ["goodbye"], "must_answer": true}
+{"text": "muito obrigado pela ajuda", "accepts": ["thanks"], "must_answer": true}
+{"text": "what's my score?", "accepts": ["score_info"], "must_answer": true}
+{"text": "quero atualizar meu cadastro", "accepts": ["interview"], "must_answer": true}
+{"text": "meu cachorro comeu o cartão, brincadeira, mas o limite tá ok", "accepts": ["credit_limit", "urgent_security"], "must_answer": false}
+{"text": "o sistema de vocês mostra limite de 3 mil e no app aparece 5", "accepts": ["credit_limit"], "must_answer": false}
+{"text": "toda vez que eu aumento o limite eu gasto tudo", "accepts": [], "must_answer": false}
+{"text": "every time I raise my limit I spend it all", "accepts": [], "must_answer": false}
+{"text": "nem sei pra que serve aumentar limite", "accepts": [], "must_answer": false}
+{"text": "I do not see the point of a higher limit", "accepts": [], "must_answer": false}
+{"text": "a última coisa que eu quero é mais limite", "accepts": ["reject"], "must_answer": false}
+{"text": "the last thing I need is more credit", "accepts": ["reject"], "must_answer": false}
+{"text": "aumento de limite pra quê, se eu nem uso", "accepts": ["reject"], "must_answer": false}
+{"text": "why would I need a higher limit", "accepts": [], "must_answer": false}
+{"text": "tão me ligando todo dia oferecendo limite maior", "accepts": [], "must_answer": false}
+{"text": "you guys call me every day about a higher limit", "accepts": [], "must_answer": false}
+{"text": "desde que vocês reduziram o limite eu não compro nada", "accepts": ["explain_decision"], "must_answer": false}
+{"text": "since the limit cut I have not bought anything", "accepts": ["explain_decision"], "must_answer": false}
+{"text": "a redução do limite me pegou de surpresa", "accepts": ["explain_decision"], "must_answer": false}
+{"text": "the limit reduction surprised me", "accepts": ["explain_decision"], "must_answer": false}
+{"text": "assinei um papel autorizando reduzir o limite?", "accepts": [], "must_answer": false}
+{"text": "did I sign something that lets you lower my limit?", "accepts": [], "must_answer": false}
+{"text": "posso perder limite se eu não usar?", "accepts": ["credit_limit"], "must_answer": false}
+{"text": "can I lose my limit if I do not use it?", "accepts": ["credit_limit"], "must_answer": false}
+{"text": "vocês podem diminuir meu limite sem avisar?", "accepts": [], "must_answer": false}
+{"text": "can you lower my limit without telling me?", "accepts": [], "must_answer": false}
+{"text": "quem pode aumentar limite, eu ou o gerente?", "accepts": [], "must_answer": false}
+{"text": "who can raise a limit, me or the manager?", "accepts": [], "must_answer": false}
+{"text": "a pessoa que atendeu ontem ia aumentar meu limite", "accepts": [], "must_answer": false}
+{"text": "the agent yesterday was supposed to raise my limit", "accepts": [], "must_answer": false}
+{"text": "esqueci de pedir pra baixar o limite", "accepts": [], "must_answer": false}
+{"text": "I forgot to ask for a lower limit", "accepts": [], "must_answer": false}
+{"text": "minha afilhada quer saber se dá pra aumentar o limite dela", "accepts": [], "must_answer": false}
+{"text": "can my grandma get a higher limit?", "accepts": [], "must_answer": false}
+{"text": "o moço da maquininha disse que meu limite acabou", "accepts": ["credit_limit"], "must_answer": false}
+{"text": "vou ali aumentar o som e já volto", "accepts": [], "must_answer": false}
+{"text": "bora subir a escada, elevador quebrou", "accepts": [], "must_answer": false}
+{"text": "need to raise a child, no time for this", "accepts": [], "must_answer": false}
+{"text": "I want to cut sugar", "accepts": [], "must_answer": false}
+{"text": "quero diminuir o peso", "accepts": [], "must_answer": false}
+{"text": "quero reduzir minhas dívidas", "accepts": ["unsupported_service"], "must_answer": false}
+{"text": "I want to reduce my debt", "accepts": ["unsupported_service"], "must_answer": false}
+{"text": "please lower the interest rate", "accepts": ["unsupported_service"], "must_answer": false}
+{"text": "quero baixar o app de novo", "accepts": ["unsupported_service"], "must_answer": false}
+{"text": "pode baixar o boleto pra mim?", "accepts": ["unsupported_service"], "must_answer": false}
+{"text": "dá pra cortar essa taxa?", "accepts": ["unsupported_service"], "must_answer": false}
+{"text": "can you cut the annual fee?", "accepts": ["unsupported_service"], "must_answer": false}
+{"text": "please increase my patience", "accepts": [], "must_answer": false}
+{"text": "quero mais, muito mais", "accepts": [], "must_answer": false}
+{"text": "I want more", "accepts": [], "must_answer": false}
+{"text": "aumenta", "accepts": ["request_increase"], "must_answer": false}
+{"text": "raise", "accepts": ["request_increase"], "must_answer": false}
+{"text": "a more real limit would be nice for the show", "accepts": [], "must_answer": false}
+{"text": "do limite ao score, tudo confuso", "accepts": [], "must_answer": false}
+{"text": "no limit no problem", "accepts": [], "must_answer": false}
+{"text": "me explica essa história de limite", "accepts": ["credit_limit"], "must_answer": false}
+{"text": "minha mãe confirmou que sim", "accepts": [], "must_answer": false}
+{"text": "she said yes", "accepts": [], "must_answer": false}
+{"text": "ela disse que sim", "accepts": [], "must_answer": false}
+{"text": "I did not say yes", "accepts": ["reject"], "must_answer": false}
+{"text": "eu não disse sim", "accepts": ["reject"], "must_answer": false}
+{"text": "sim? tem certeza?", "accepts": [], "must_answer": false}
+{"text": "yes? are you sure?", "accepts": [], "must_answer": false}
+{"text": "okay but how", "accepts": [], "must_answer": false}
+{"text": "perfeito, só falta funcionar", "accepts": [], "must_answer": false}
+{"text": "great, still waiting", "accepts": ["request_status"], "must_answer": false}
+{"text": "pode crer, tá difícil", "accepts": [], "must_answer": false}
+{"text": "vai com calma", "accepts": [], "must_answer": false}
+{"text": "não tchau, ainda não acabei", "accepts": [], "must_answer": false}
+{"text": "tchau é o que eu devia dizer pra esse banco", "accepts": [], "must_answer": false}
+{"text": "bye is what I should say to this bank", "accepts": [], "must_answer": false}
+{"text": "meu chefe vai me dar um aumento", "accepts": [], "must_answer": false}
+{"text": "I got a raise so I bought a car", "accepts": ["interview"], "must_answer": false}
+{"text": "quanto de renda vocês exigem?", "accepts": ["interview"], "must_answer": false}
+{"text": "what income do you require?", "accepts": ["interview"], "must_answer": false}
+{"text": "minha renda é boa, meu nome é limpo", "accepts": [], "must_answer": false}
+{"text": "change of plans", "accepts": [], "must_answer": false}
+{"text": "mudou tudo na minha vida", "accepts": [], "must_answer": false}
+{"text": "corrigindo, eu quis dizer amanhã", "accepts": [], "must_answer": false}
+{"text": "quero aumentar o limite", "accepts": ["request_increase"], "must_answer": true}
+{"text": "I want a higher limit please", "accepts": ["request_increase"], "must_answer": true}
+{"text": "boa tarde, vocês podem aumentar meu limite pra 6 mil?", "accepts": ["request_increase"], "must_answer": true}
+{"text": "quero baixar meu limite pra mil", "accepts": ["decrease_limit"], "must_answer": true}
+{"text": "can you reduce my limit to 2000?", "accepts": ["decrease_limit"], "must_answer": true}
+{"text": "sim, pode ser", "accepts": ["confirm"], "must_answer": true}
+{"text": "bye bye", "accepts": ["goodbye"], "must_answer": true}
+{"text": "quanto tenho de limite?", "accepts": ["credit_limit"], "must_answer": true}
+{"text": "quanto tá o dólar?", "accepts": ["exchange_rate"], "must_answer": true}
+{"text": "quero falar com um atendente", "accepts": ["human_handoff"], "must_answer": true}
+{"text": "perdi meu cartão", "accepts": ["urgent_security"], "must_answer": true}
+{"text": "na padaria aumentaram o pão de novo", "accepts": [], "must_answer": false}
+{"text": "alguém aí sabe se limite baixo atrapalha financiamento?", "accepts": [], "must_answer": false}
+{"text": "does a low limit get in the way of a mortgage?", "accepts": ["unsupported_service"], "must_answer": false}
+{"text": "o limite era pra ser meu amigo e virou inimigo", "accepts": [], "must_answer": false}
+{"text": "a limit is a limit", "accepts": [], "must_answer": false}
+{"text": "pedindo a Deus um limite melhor", "accepts": [], "must_answer": false}
+{"text": "I pray for a better limit", "accepts": [], "must_answer": false}
+{"text": "minha vontade é cortar esse cartão no meio", "accepts": [], "must_answer": false}
+{"text": "I feel like cutting this card in half", "accepts": [], "must_answer": false}
+{"text": "tomara que não diminuam meu limite", "accepts": [], "must_answer": false}
+{"text": "hopefully they will not lower my limit", "accepts": [], "must_answer": false}
+{"text": "imagina se cortam meu limite no natal", "accepts": [], "must_answer": false}
+{"text": "just because I pay late you want to cut my limit?", "accepts": [], "must_answer": false}
+{"text": "vão me dar mais limite ou não?", "accepts": [], "must_answer": false}
+{"text": "are you guys giving me more credit or not?", "accepts": [], "must_answer": false}
+{"text": "cadê o aumento que vocês prometeram?", "accepts": ["explain_decision", "request_status"], "must_answer": false}
+{"text": "where is the increase you promised?", "accepts": ["request_status", "explain_decision"], "must_answer": false}
+{"text": "depois do divórcio reduzi meu limite", "accepts": [], "must_answer": false}
+{"text": "after the divorce I reduced my limit", "accepts": [], "must_answer": false}
+{"text": "com 5 mil de limite dá pra viver bem", "accepts": [], "must_answer": false}
+{"text": "with a 5000 limit one can live well", "accepts": [], "must_answer": false}
+{"text": "meu cunhado vive de pedir limite", "accepts": [], "must_answer": false}
+{"text": "every time my cousin asks for a higher limit he gets it", "accepts": [], "must_answer": false}
+{"text": "o gerente do outro banco subiu meu limite sem eu pedir", "accepts": [], "must_answer": false}
+{"text": "meu limite subiu sozinho, que estranho", "accepts": ["explain_decision"], "must_answer": false}
+{"text": "my limit went up by itself, how odd", "accepts": ["explain_decision", "credit_limit"], "must_answer": false}
+{"text": "ensina meu filho a não gastar todo o limite", "accepts": [], "must_answer": false}
+{"text": "teach me how limits work", "accepts": [], "must_answer": false}
+{"text": "what does credit limit mean", "accepts": ["credit_limit"], "must_answer": false}
+{"text": "o que quer dizer limite de crédito", "accepts": ["credit_limit"], "must_answer": false}
+{"text": "eu sou contra aumentar limite de quem tem dívida", "accepts": [], "must_answer": false}
+{"text": "I am against raising limits for people in debt", "accepts": [], "must_answer": false}
+{"text": "baixar limite devia ser proibido", "accepts": [], "must_answer": false}
+{"text": "raising limits should be illegal", "accepts": [], "must_answer": false}
+{"text": "se fosse eu, baixava o limite", "accepts": [], "must_answer": false}
+{"text": "if I were you I would lower the limit", "accepts": [], "must_answer": false}
+{"text": "entre aumentar o limite e pagar a dívida, o que é melhor?", "accepts": [], "must_answer": false}
+{"text": "vou te contar, aumentar limite nunca resolveu nada", "accepts": [], "must_answer": false}
+{"text": "escrevi errado, não era aumentar limite", "accepts": [], "must_answer": false}
+{"text": "typo, I did not mean raise my limit", "accepts": [], "must_answer": false}
+{"text": "cancela, não é pra aumentar o limite", "accepts": ["reject"], "must_answer": false}
+{"text": "stop, do not raise the limit", "accepts": ["reject"], "must_answer": false}
+{"text": "sim, até parece", "accepts": [], "must_answer": false}
+{"text": "yes, in theory", "accepts": [], "must_answer": false}
+{"text": "sim, mas é a última vez", "accepts": [], "must_answer": false}
+{"text": "yes, for my husband not for me", "accepts": [], "must_answer": false}
+{"text": "claro que eu aceito, né, fazer o quê, só que não hoje", "accepts": [], "must_answer": false}
+{"text": "of course, if I win the lottery", "accepts": [], "must_answer": false}
+{"text": "pode, mas pergunta pro meu marido antes", "accepts": [], "must_answer": false}
+{"text": "ok, my card number is what again?", "accepts": [], "must_answer": false}
+{"text": "tudo certo com vocês?", "accepts": ["greeting"], "must_answer": false}
+{"text": "is everything right with my account?", "accepts": [], "must_answer": false}
+{"text": "the deal is off", "accepts": [], "must_answer": false}
+{"text": "agreed, this app is awful", "accepts": [], "must_answer": false}
+{"text": "concordo que o app é ruim", "accepts": [], "must_answer": false}
+{"text": "correto seria devolver meu dinheiro", "accepts": [], "must_answer": false}
+{"text": "it would be right to refund me", "accepts": [], "must_answer": false}
+{"text": "falou tudo", "accepts": [], "must_answer": false}
+{"text": "a gente se fala quando resolverem", "accepts": [], "must_answer": false}
+{"text": "I will be back when you fix this", "accepts": [], "must_answer": false}
+{"text": "terminou o horário de vocês?", "accepts": [], "must_answer": false}
+{"text": "end of the month is always tight", "accepts": [], "must_answer": false}
+{"text": "fechei a conta no outro banco", "accepts": [], "must_answer": false}
+{"text": "I closed my account at another bank", "accepts": [], "must_answer": false}
+{"text": "minha prima vai trocar de emprego", "accepts": [], "must_answer": false}
+{"text": "my income is what it is", "accepts": [], "must_answer": false}
+{"text": "trabalho novo, vida nova", "accepts": [], "must_answer": false}
+{"text": "as perguntas da entrevista são chatas", "accepts": [], "must_answer": false}
+{"text": "the interview questions are boring", "accepts": [], "must_answer": false}
+{"text": "me ajuda a aumentar meu limite?", "accepts": ["request_increase"], "must_answer": true}
+{"text": "Hi, I'd like a bigger credit limit, around 9k", "accepts": ["request_increase"], "must_answer": true}
+{"text": "preciso que aumente meu limite pra ontem", "accepts": ["request_increase"], "must_answer": true}
+{"text": "tira um pouco do meu limite, tô gastando muito", "accepts": ["decrease_limit"], "must_answer": true}
+{"text": "please bring my limit down to 1500", "accepts": ["decrease_limit"], "must_answer": true}
+{"text": "sim, tá certo", "accepts": ["confirm"], "must_answer": true}
+{"text": "valeu, até mais", "accepts": ["goodbye"], "must_answer": true}
+{"text": "troquei de trabalho e preciso atualizar minha renda", "accepts": ["interview"], "must_answer": true}
+{"text": "reclamei do limite no reclame aqui", "accepts": [], "must_answer": false}
+{"text": "I left a review about my limit", "accepts": [], "must_answer": false}
+{"text": "qualquer aumento de limite precisa de aprovação do gerente?", "accepts": [], "must_answer": false}
+{"text": "does every limit increase need approval?", "accepts": [], "must_answer": false}
+{"text": "o app fica pedindo pra eu aumentar o limite", "accepts": [], "must_answer": false}
+{"text": "the app keeps prompting me to raise my limit", "accepts": [], "must_answer": false}
+{"text": "já cansei de tanto aumento de limite", "accepts": [], "must_answer": false}
+{"text": "enough with the limit increases", "accepts": [], "must_answer": false}
+{"text": "meu limite cabe no bolso", "accepts": [], "must_answer": false}
+{"text": "preciso controlar o limite de tela das crianças", "accepts": [], "must_answer": false}
+{"text": "I need to raise awareness about scams", "accepts": [], "must_answer": false}
+{"text": "quero levantar o astral", "accepts": [], "must_answer": false}
+{"text": "queria ter diminuído o limite antes da viagem", "accepts": [], "must_answer": false}
+{"text": "I should have lowered my limit before the trip", "accepts": [], "must_answer": false}
+{"text": "teria aumentado o limite se soubesse", "accepts": [], "must_answer": false}
+{"text": "would have raised my limit had I known", "accepts": [], "must_answer": false}
+{"text": "meu limite devia ter aumentado em janeiro", "accepts": [], "must_answer": false}
+{"text": "my limit was supposed to go up in January", "accepts": [], "must_answer": false}
+{"text": "vocês sobem o limite de quem paga em dia?", "accepts": [], "must_answer": false}
+{"text": "do you raise the limit of good payers?", "accepts": [], "must_answer": false}
+{"text": "quanto tempo leva pra aumentar limite depois da entrevista?", "accepts": [], "must_answer": false}
+{"text": "how often can people raise their limits?", "accepts": [], "must_answer": false}
+{"text": "pra que baixar meu limite se eu pago tudo?", "accepts": [], "must_answer": false}
+{"text": "why lower my limit if I always pay?", "accepts": [], "must_answer": false}
+{"text": "a vendedora quer que eu tenha mais limite", "accepts": [], "must_answer": false}
+{"text": "the salesman needs me to have more credit", "accepts": [], "must_answer": false}
+{"text": "meu noivo precisa aumentar o limite dele", "accepts": [], "must_answer": false}
+{"text": "we joked about raising the limit to a million", "accepts": [], "must_answer": false}
+{"text": "sonhei que aumentavam meu limite", "accepts": [], "must_answer": false}
+{"text": "I dreamed you raised my limit", "accepts": [], "must_answer": false}
+{"text": "sim, imagina", "accepts": [], "must_answer": false}
+{"text": "yes, obviously not", "accepts": [], "must_answer": false}
+{"text": "claro, como sempre ninguém resolve", "accepts": [], "must_answer": false}
+{"text": "sure, blame the customer", "accepts": [], "must_answer": false}
+{"text": "pode deixar que eu resolvo sozinho", "accepts": [], "must_answer": false}
+{"text": "I accept no excuses", "accepts": [], "must_answer": false}
+{"text": "I agree with my wife, this is slow", "accepts": [], "must_answer": false}
+{"text": "confirmado: vocês são péssimos", "accepts": [], "must_answer": false}
+{"text": "tudo certo, menos o valor", "accepts": [], "must_answer": false}
+{"text": "adeus dinheiro", "accepts": [], "must_answer": false}
+{"text": "até logo é modo de dizer", "accepts": [], "must_answer": false}
+{"text": "I am done waiting", "accepts": [], "must_answer": false}
+{"text": "minha profissão mudou muito nos últimos anos", "accepts": [], "must_answer": false}
+{"text": "the job market changed", "accepts": [], "must_answer": false}
+{"text": "my husband updated his income", "accepts": [], "must_answer": false}
+{"text": "o cadastro de vocês é confuso", "accepts": [], "must_answer": false}
+{"text": "your profile page is broken", "accepts": [], "must_answer": false}
+{"text": "consegue aumentar pra mim o limite do cartão?", "accepts": ["request_increase"], "must_answer": true}
+{"text": "I want to increase my credit limit to 12k", "accepts": ["request_increase"], "must_answer": true}
+{"text": "quero que diminua meu limite", "accepts": ["decrease_limit"], "must_answer": true}
+{"text": "make my limit smaller please", "accepts": ["decrease_limit"], "must_answer": true}
+{"text": "yes, do it", "accepts": ["confirm"], "must_answer": true}
+{"text": "see you later", "accepts": ["goodbye"], "must_answer": true}
+{"text": "sim, se não tiver custo", "accepts": [], "must_answer": false}
+{"text": "yes, if it is free", "accepts": [], "must_answer": false}
+{"text": "ok, desde que não cobre nada", "accepts": [], "must_answer": false}
+{"text": "yes as long as there is no fee", "accepts": [], "must_answer": false}
+{"text": "pode, contanto que não tenha juros", "accepts": [], "must_answer": false}
+{"text": "sim, quando eu receber o salário", "accepts": [], "must_answer": false}
+{"text": "sim, depois que eu falar com meu marido", "accepts": [], "must_answer": false}
+{"text": "yes, after I talk to my wife", "accepts": [], "must_answer": false}
+{"text": "sure, when hell freezes over", "accepts": [], "must_answer": false}
+{"text": "sim, só que mais tarde", "accepts": [], "must_answer": false}
+{"text": "yes, unless it changes my score", "accepts": [], "must_answer": false}
+{"text": "claro, e a terra é plana", "accepts": [], "must_answer": false}
+{"text": "sim, e quanto custa isso", "accepts": [], "must_answer": false}
+{"text": "sim, digo, não", "accepts": ["reject"], "must_answer": false}
+{"text": "yes, wait", "accepts": [], "must_answer": false}
+{"text": "sim, espera", "accepts": [], "must_answer": false}
+{"text": "yes, hold on a second", "accepts": [], "must_answer": false}
+{"text": "claro que sim, só que não", "accepts": [], "must_answer": false}
+{"text": "sure, whatever you say", "accepts": [], "must_answer": false}
+{"text": "quero ver você fazer", "accepts": [], "must_answer": false}
+{"text": "yes, raise it", "accepts": ["request_increase"], "must_answer": false}
+{"text": "confirma pra mim o valor antes", "accepts": [], "must_answer": false}
+{"text": "I agree that it is too expensive", "accepts": [], "must_answer": false}
+{"text": "exato, esse é o problema", "accepts": [], "must_answer": false}
+{"text": "exactly my point, nobody answers", "accepts": [], "must_answer": false}
+{"text": "true, but I am not convinced", "accepts": [], "must_answer": false}
+{"text": "isso é um absurdo", "accepts": [], "must_answer": false}
+{"text": "isso não funciona", "accepts": [], "must_answer": false}
+{"text": "certo ou errado?", "accepts": [], "must_answer": false}
+{"text": "right or wrong?", "accepts": [], "must_answer": false}
+{"text": "it is not right to charge me twice", "accepts": [], "must_answer": false}
+{"text": "pode ser que eu queira depois", "accepts": [], "must_answer": false}
+{"text": "deal with it", "accepts": [], "must_answer": false}
+{"text": "top demais o app de vocês", "accepts": [], "must_answer": false}
+{"text": "bye bye money", "accepts": [], "must_answer": false}
+{"text": "tchau dinheiro", "accepts": [], "must_answer": false}
+{"text": "tchau, espera, tenho mais uma pergunta", "accepts": [], "must_answer": false}
+{"text": "bye, oh wait, one more question", "accepts": [], "must_answer": false}
+{"text": "I am done with these fees", "accepts": [], "must_answer": false}
+{"text": "I am done with this bank", "accepts": [], "must_answer": false}
+{"text": "that is it, I want to complain", "accepts": [], "must_answer": false}
+{"text": "that is all you can offer", "accepts": [], "must_answer": false}
+{"text": "é só isso de limite", "accepts": [], "must_answer": false}
+{"text": "é isso que me irrita", "accepts": [], "must_answer": false}
+{"text": "falou em taxa, eu desisto", "accepts": [], "must_answer": false}
+{"text": "fui no banco e não resolveram", "accepts": [], "must_answer": false}
+{"text": "nada mais justo", "accepts": [], "must_answer": false}
+{"text": "até amanhã eu preciso de uma resposta", "accepts": [], "must_answer": false}
+{"text": "by tomorrow I need an answer", "accepts": [], "must_answer": false}
+{"text": "see you have my old address", "accepts": [], "must_answer": false}
+{"text": "take care of my request please", "accepts": [], "must_answer": false}
+{"text": "have a nice day to you too, but my card is still blocked", "accepts": [], "must_answer": false}
+{"text": "sair do vermelho é meu sonho", "accepts": [], "must_answer": false}
+{"text": "quero sair dessa dívida", "accepts": [], "must_answer": false}
+{"text": "I have to go to the branch to do that", "accepts": [], "must_answer": false}
+{"text": "preciso ir na agência", "accepts": ["unsupported_service"], "must_answer": false}
+{"text": "vou desligar o celular e ligar de novo", "accepts": [], "must_answer": false}
+{"text": "good night mode is on", "accepts": [], "must_answer": false}
+{"text": "nothing else matters", "accepts": [], "must_answer": false}
+{"text": "encerrar o contrato da casa", "accepts": [], "must_answer": false}
+{"text": "abraço de urso", "accepts": [], "must_answer": false}
+{"text": "tchau, obrigado", "accepts": ["goodbye"], "must_answer": false}
+{"text": "bye, thanks", "accepts": ["goodbye"], "must_answer": false}
+{"text": "sim, era só isso, tchau", "accepts": ["goodbye"], "must_answer": false}
+{"text": "meu tio vive falando: \"aumenta esse limite\"", "accepts": [], "must_answer": false}
+{"text": "\"raise my limit now\", that is what the guy behind me kept shouting", "accepts": [], "must_answer": false}
+{"text": "quero um aumento de salário", "accepts": [], "must_answer": false}
+{"text": "preciso pedir um aumento pro meu chefe", "accepts": [], "must_answer": false}
+{"text": "não sei se quero aumentar meu limite", "accepts": [], "must_answer": false}
+{"text": "I am not sure if I want a higher limit", "accepts": [], "must_answer": false}
+{"text": "um dia eu quero ter um limite maior", "accepts": [], "must_answer": false}
+{"text": "quero aumentar meu limite ano que vem", "accepts": [], "must_answer": false}
+{"text": "next year I want to raise my limit", "accepts": [], "must_answer": false}
+{"text": "did I say I want a higher limit?", "accepts": [], "must_answer": false}
+{"text": "me disseram que dá e quero aumentar meu limite", "accepts": ["request_increase"], "must_answer": true}
+{"text": "quero \"aumentar meu limite\"", "accepts": ["request_increase"], "must_answer": true}
+{"text": "I read about it and I want to raise my limit", "accepts": ["request_increase"], "must_answer": true}
+{"text": "I told you I want a higher limit", "accepts": ["request_increase"], "must_answer": true}
+{"text": "falei pra vocês que quero baixar meu limite", "accepts": ["decrease_limit"], "must_answer": true}
+{"text": "gostaria de solicitar a ampliação do meu limite", "accepts": ["request_increase"], "must_answer": true}
+{"text": "você consegue liberar mais limite pra mim?", "accepts": ["request_increase"], "must_answer": true}
+{"text": "libera mais crédito aí pra mim", "accepts": ["request_increase"], "must_answer": true}
+{"text": "bom dia, queria ver a possibilidade de aumentar meu limite", "accepts": ["request_increase"], "must_answer": true}
+{"text": "tem como dar uma aumentada no meu limite?", "accepts": ["request_increase"], "must_answer": true}
+{"text": "preciso urgente que vocês aumentem meu limite", "accepts": ["request_increase"], "must_answer": true}
+{"text": "estou precisando de um limite maior", "accepts": ["request_increase"], "must_answer": true}
+{"text": "estou tentando aumentar meu limite", "accepts": ["request_increase"], "must_answer": true}
+{"text": "meu limite tá curto, aumenta por favor", "accepts": ["request_increase"], "must_answer": true}
+{"text": "quero dobrar meu limite", "accepts": ["request_increase"], "must_answer": true}
+{"text": "aumento de limite", "accepts": ["request_increase"], "must_answer": true}
+{"text": "solicito aumento de limite para 8 mil", "accepts": ["request_increase"], "must_answer": true}
+{"text": "vim aqui pedir mais limite", "accepts": ["request_increase"], "must_answer": true}
+{"text": "quero subir de 3 mil para 5 mil o limite", "accepts": ["request_increase"], "must_answer": true}
+{"text": "poderia rever meu limite pra cima, pra uns 6 mil?", "accepts": ["request_increase"], "must_answer": false}
+{"text": "mudei de emprego e agora quero um limite maior", "accepts": ["request_increase"], "must_answer": true}
+{"text": "sou cliente antigo e mereço mais limite", "accepts": ["request_increase"], "must_answer": true}
+{"text": "será que vocês podem aumentar meu limite?", "accepts": ["request_increase"], "must_answer": true}
+{"text": "coloca mais limite no meu cartão", "accepts": ["request_increase"], "must_answer": true}
+{"text": "como que eu faço pra aumentar o limite?", "accepts": ["request_increase"], "must_answer": true}
+{"text": "eu preciso muito aumentar o meu limite", "accepts": ["request_increase"], "must_answer": true}
+{"text": "vocês poderiam por gentileza elevar meu limite?", "accepts": ["request_increase"], "must_answer": true}
+{"text": "I'd like to request a credit limit increase", "accepts": ["request_increase"], "must_answer": true}
+{"text": "could you please raise my credit limit?", "accepts": ["request_increase"], "must_answer": true}
+{"text": "can my limit go up a bit?", "accepts": ["request_increase"], "must_answer": true}
+{"text": "I am looking to increase my limit", "accepts": ["request_increase"], "must_answer": true}
+{"text": "I'm writing to ask for a higher limit", "accepts": ["request_increase"], "must_answer": true}
+{"text": "just bump my limit to 8000", "accepts": ["request_increase"], "must_answer": true}
+{"text": "would you consider raising my limit?", "accepts": ["request_increase"], "must_answer": true}
+{"text": "I really need you to raise my limit", "accepts": ["request_increase"], "must_answer": true}
+{"text": "is there any way you can increase my limit?", "accepts": ["request_increase"], "must_answer": true}
+{"text": "credit limit increase please", "accepts": ["request_increase"], "must_answer": true}
+{"text": "how can I get a higher limit?", "accepts": ["request_increase"], "must_answer": true}
+{"text": "I've been a customer for ten years and I want a bigger limit", "accepts": ["request_increase"], "must_answer": true}
+{"text": "double my limit", "accepts": ["request_increase"], "must_answer": true}
+{"text": "my card keeps maxing out, can you raise the limit?", "accepts": ["request_increase"], "must_answer": true}
+{"text": "please give me more credit", "accepts": ["request_increase"], "must_answer": true}
+{"text": "I would appreciate a higher limit", "accepts": ["request_increase"], "must_answer": true}
+{"text": "gostaria de reduzir o limite do meu cartão", "accepts": ["decrease_limit"], "must_answer": true}
+{"text": "dá pra baixar meu limite pra 1500?", "accepts": ["decrease_limit"], "must_answer": true}
+{"text": "pode cortar meu limite pela metade?", "accepts": ["decrease_limit"], "must_answer": true}
+{"text": "por favor diminua meu limite", "accepts": ["decrease_limit"], "must_answer": true}
+{"text": "quero um limite menor", "accepts": ["decrease_limit"], "must_answer": true}
+{"text": "preciso que vocês abaixem meu limite", "accepts": ["decrease_limit"], "must_answer": true}
+{"text": "redução de limite", "accepts": ["decrease_limit"], "must_answer": true}
+{"text": "estou gastando demais, reduz meu limite", "accepts": ["decrease_limit"], "must_answer": true}
+{"text": "I'd like to lower my credit limit", "accepts": ["decrease_limit"], "must_answer": true}
+{"text": "please reduce my limit to 900", "accepts": ["decrease_limit"], "must_answer": true}
+{"text": "can you bring my limit down?", "accepts": ["decrease_limit"], "must_answer": true}
+{"text": "how do I lower my limit?", "accepts": ["decrease_limit"], "must_answer": true}
+{"text": "I need a smaller limit", "accepts": ["decrease_limit"], "must_answer": true}
+{"text": "cut my limit in half please", "accepts": ["decrease_limit"], "must_answer": true}
+{"text": "como faço pra atualizar minha renda?", "accepts": ["interview"], "must_answer": true}
+{"text": "minha renda aumentou, atualiza aí", "accepts": ["interview"], "must_answer": true}
+{"text": "please update my salary", "accepts": ["interview"], "must_answer": true}
+{"text": "quero corrigir meu cadastro", "accepts": ["interview"], "must_answer": true}
+{"text": "sim, confirmo", "accepts": ["confirm"], "must_answer": true}
+{"text": "yes, that's right", "accepts": ["confirm"], "must_answer": true}
+{"text": "isso mesmo", "accepts": ["confirm"], "must_answer": true}
+{"text": "claro, pode seguir", "accepts": ["confirm"], "must_answer": true}
+{"text": "sure, do it", "accepts": ["confirm"], "must_answer": true}
+{"text": "tchau, até amanhã", "accepts": ["goodbye"], "must_answer": true}
+{"text": "ok thanks, bye", "accepts": ["goodbye"], "must_answer": true}
+{"text": "vou nessa, valeu", "accepts": ["goodbye"], "must_answer": true}
