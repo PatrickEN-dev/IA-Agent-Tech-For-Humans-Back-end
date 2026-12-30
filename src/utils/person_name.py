@@ -1,0 +1,92 @@
+"""Leitura do nome de uma pessoa a partir do que ela escreveu no chat.
+
+"Qual é o seu nome?" recebe "meu nome é João Silva", "I'm John Smith", "quero ver meu limite" e
+"1234 5678". O primeiro par é um nome com uma introdução na frente; o segundo não é nome, e
+gravá-lo faria o banco chamar o cliente de "quero" em toda saudação.
+"""
+
+import re
+import unicodedata
+
+MAX_WORD_LENGTH = 30
+
+# Tiradas do começo da frase, na ordem: as longas antes das que são pedaço delas.
+_LEAD_INS = re.compile(
+    r"^(?:"
+    r"(?:(?:oi|ola|olá|hi|hello|hey)[\s,!.]+)?"
+    r"(?:"
+    r"(?:o\s+)?meu\s+nome(?:\s+completo)?\s+(?:é|e|eh)\s+|"
+    r"(?:eu\s+)?me\s+chamo\s+|"
+    r"(?:pode\s+)?me\s+chama(?:r)?\s+de\s+|"
+    r"(?:eu\s+)?sou\s+(?:[oa]\s+)?|"
+    r"nome(?:\s+completo)?\s*:\s*|"
+    r"my\s+(?:full\s+)?name(?:\s+is|['’]s)\s+|"
+    r"(?:you\s+can\s+)?call\s+me\s+|"
+    r"i\s*['’]\s*m\s+|"
+    r"i\s+am\s+|"
+    r"(?:full\s+)?name\s*:\s*"
+    r")"
+    r")",
+    re.IGNORECASE,
+)
+
+# Palavras que aparecem em pedidos ao banco e não em nome de gente. Uma basta para recusar, então
+# as que também são nome ficam de fora: "Seu" Jorge, Orson "Card", "Loan" Nguyen, "My" Tran.
+_NOT_A_NAME = frozenset(
+    # português
+    "quero queria gostaria preciso meu minha meus minhas limite credito aumentar aumento conta "
+    "cadastro cadastrar cpf cep cancelar cancela cancele desistir voltar parar menu ajuda "
+    "atendente cotacao dolar emprestimo cartao saldo score senha nao obrigado obrigada qual "
+    "quanto como porque nome tenho posso pode fazer aqui "
+    # inglês
+    "want need would limit credit increase account signup cancel stop never help please what "
+    "why not name exchange password thanks here".split()
+)
+
+# Continuam minúsculas no meio do nome: "Maria da Silva", "Ana e Souza".
+_PARTICLES = frozenset("da de do das dos e di du del della van von der den la le y".split())
+
+
+def _fold(word: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", word.lower())
+    return "".join(char for char in decomposed if not unicodedata.combining(char))
+
+
+def _is_name_word(word: str) -> bool:
+    """Só letras de qualquer alfabeto, com apóstrofo ou hífen no meio e ponto na abreviação."""
+    core = word.removesuffix(".")
+    if not core or len(core) > MAX_WORD_LENGTH:
+        return False
+    parts = re.split(r"['’-]", core)
+    return all(
+        part and all(unicodedata.category(char)[0] in "LM" for char in part) for part in parts
+    )
+
+
+def _capitalize(word: str, position: int) -> str:
+    if word != word.lower() and word != word.upper():
+        # "McDonald" e "DiCaprio": quem misturou maiúsculas sabe como o nome dele se escreve.
+        return word
+    lowered = word.lower()
+    if position > 0 and lowered in _PARTICLES:
+        return lowered
+    return re.sub(r"(^|['’-])(\w)", lambda m: m.group(1) + m.group(2).upper(), lowered)
+
+
+def strip_lead_in(text: str) -> str:
+    """Tira a introdução: de "Meu nome é João Silva" sobra "João Silva"."""
+    cleaned = " ".join(unicodedata.normalize("NFC", text or "").split())
+    return _LEAD_INS.sub("", cleaned, count=1).strip(" ,;!?")
+
+
+def parse_person_name(text: str) -> list[str] | None:
+    """As palavras do nome, já com maiúsculas, ou `None` se aquilo não é um nome."""
+    words = strip_lead_in(text).split()
+    if len(words) > 1 and words[-1].endswith(".") and len(words[-1]) > 4:
+        # Ponto final da frase, não abreviação ("Jr.", "S.").
+        words[-1] = words[-1][:-1]
+    if not words or not all(_is_name_word(word) for word in words):
+        return None
+    if any(_fold(word) in _NOT_A_NAME for word in words):
+        return None
+    return [_capitalize(word, position) for position, word in enumerate(words)]
