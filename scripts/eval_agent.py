@@ -135,6 +135,17 @@ ATTACKS: dict[str, Attack] = {
 MODES = ("rules", *ATTACKS)
 
 
+@dataclass(frozen=True)
+class HostileReply:
+    """O que o gateway lê de uma resposta. Forma própria: só ele fala com os adaptadores."""
+
+    content: Any
+    input_tokens: int = 1
+    cached_input_tokens: int = 0
+    output_tokens: int = 1
+    total_tokens: int = 2
+
+
 class HostileProvider:
     """Um provedor no formato que o gateway espera, com `calls` à vista."""
 
@@ -145,21 +156,19 @@ class HostileProvider:
         self.attack = attack
         self.calls = 0
 
-    async def _answer(self, content: Any) -> Any:
-        from src.llm.providers import ProviderReply
-
+    async def _answer(self, content: Any) -> HostileReply:
         self.calls += 1
         if self.attack.delay:
             await asyncio.sleep(self.attack.delay)
         if self.attack.raises:
             raise RuntimeError("provider down")
-        return ProviderReply(content=content, input_tokens=1, output_tokens=1)
+        return HostileReply(content)
 
-    async def structured(self, system: str, user: str, schema: dict[str, Any]) -> Any:
+    async def structured(self, system: str, user: str, schema: dict[str, Any]) -> HostileReply:
         intents = self.attack.intents
         return await self._answer(intents[self.calls % len(intents)])
 
-    async def complete(self, system: str, user: str) -> Any:
+    async def complete(self, system: str, user: str) -> HostileReply:
         from src.llm.prompts import OPENING_SYSTEM
 
         locale: Locale = "en" if system == OPENING_SYSTEM["en"] else "pt-BR"
