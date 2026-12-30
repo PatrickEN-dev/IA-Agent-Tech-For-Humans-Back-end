@@ -117,3 +117,31 @@ def test_wants_a_generated_cpf(message: str) -> None:
 )
 def test_skipping_an_optional_answer(message: str, expected: bool) -> None:
     assert wants_to_skip(message) is expected
+
+
+# ------------------------------------------------------------------ entradas da revisão
+
+
+@pytest.mark.parametrize(
+    ("text", "name"),
+    [
+        ("Maria Silva.", "Maria Silva"),
+        ("J. R. Tolkien", "J. R. Tolkien"),
+        ("Sammy Davis Jr.", "Sammy Davis Jr."),
+        ("van der Berg", "Van der Berg"),
+        ("Anna van der Berg", "Anna van der Berg"),
+    ],
+)
+def test_the_name_keeps_only_the_dots_that_belong_to_it(text: str, name: str) -> None:
+    assert extract_name(text) == name
+
+
+def test_giving_the_cep_is_not_skipping_it() -> None:
+    assert not wants_to_skip("não, meu cep é 01310-100")
+    assert wants_to_skip("não tenho")
+
+
+def test_refusing_a_generated_cpf() -> None:
+    assert not wants_generated_cpf("don't generate one")
+    assert not wants_generated_cpf("não gera")
+    assert wants_generated_cpf("não tenho, gera um")
