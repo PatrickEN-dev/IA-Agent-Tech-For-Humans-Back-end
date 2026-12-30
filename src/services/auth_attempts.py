@@ -3,6 +3,10 @@
 A contagem é por CPF, e não por sessão: abrir uma aba nova não dá tentativas novas a quem está
 chutando a data de nascimento de alguém.
 
+A exceção são as personas da demonstração, cujo CPF e data são públicos. Ali não há segredo a
+proteger, e uma contagem única deixaria um visitante trancar a Maria para todos os outros:
+quem chama informa o visitante e cada um tem a sua.
+
 O estado vive em memória de propósito. É um freio contra força bruta em um processo único, não
 um controle distribuído, e um reinício zera a contagem. Com mais de um processo isto iria para
 o banco ou para um Redis.
@@ -16,6 +20,12 @@ from src.config import get_settings
 from src.utils.cpf import mask_cpf, strip_cpf
 
 logger = logging.getLogger(__name__)
+
+
+def _key(cpf: str, visitor: str | None) -> str:
+    digits = strip_cpf(cpf)
+    return digits if visitor is None else f"{digits}@{visitor}"
+
 
 # De quanto em quanto tempo os registros vencidos são descartados.
 _PURGE_INTERVAL_SECONDS = 60.0
@@ -46,35 +56,28 @@ class AuthAttemptTracker:
         window = get_settings().auth_lockout_minutes * 60
         return time.monotonic() - record.last_failure > window
 
-    def _failures(self, cpf: str) -> int:
+    def _failures(self, key: str) -> int:
         """Só lê. Consultar um CPF não pode criar registro, senão perguntar enche a memória."""
-        record = self._records.get(strip_cpf(cpf))
+        record = self._records.get(key)
         return 0 if record is None or self._expired(record) else record.failures
 
-    def is_locked(self, cpf: str) -> bool:
-        return self._failures(cpf) >= self._max_attempts
+    def is_locked(self, cpf: str, visitor: str | None = None) -> bool:
+        return self._failures(_key(cpf, visitor)) >= self._max_attempts
 
-    def remaining(self, cpf: str) -> int:
-        return max(0, self._max_attempts - self._failures(cpf))
+    def remaining(self, cpf: str, visitor: str | None = None) -> int:
+        return max(0, self._max_attempts - self._failures(_key(cpf, visitor)))
 
-    def try_reserve(self, cpf: str) -> bool:
-        """Gasta uma tentativa antes de conferir a credencial. Falso se já está bloqueado.
+    def try_reserve(self, cpf: str, visitor: str | None = None) -> bool:
+        """Gasta uma tentativa antes de comparar a credencial. Falso se já está bloqueado.
 
-        Contar só depois da resposta do banco deixava trinta palpites simultâneos passarem
-        juntos pela conferência do bloqueio. Quem acerta chama `reset` e recebe tudo de volta.
+        Quem acerta chama `reset` e recebe tudo de volta.
         """
-        if self.is_locked(cpf):
+        if self.is_locked(cpf, visitor):
             return False
         self._purge_expired()
-        key = strip_cpf(cpf)
+        key = _key(cpf, visitor)
         self._records[key] = AttemptRecord(self._failures(key) + 1, time.monotonic())
         return True
-
-    def release(self, cpf: str) -> None:
-        """Devolve uma tentativa que não chegou a ser conferida, como em uma queda do banco."""
-        record = self._records.get(strip_cpf(cpf))
-        if record is not None and record.failures > 0:
-            record.failures -= 1
 
     def register_failure(self, cpf: str) -> int:
         """Registra uma falha e devolve quantas tentativas ainda restam."""
@@ -84,8 +87,8 @@ class AuthAttemptTracker:
             logger.warning("CPF %s bloqueado por excesso de tentativas", mask_cpf(cpf))
         return remaining
 
-    def reset(self, cpf: str) -> None:
-        self._records.pop(strip_cpf(cpf), None)
+    def reset(self, cpf: str, visitor: str | None = None) -> None:
+        self._records.pop(_key(cpf, visitor), None)
 
     def reset_all(self) -> None:
         """Usado pela fixture de testes: todos os testes autenticam com o mesmo CPF."""

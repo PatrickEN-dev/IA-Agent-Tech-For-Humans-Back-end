@@ -36,8 +36,12 @@ class TriageAgent:
         )
         self._llm_service = llm_service or LLMService()
 
-    async def authenticate(self, request: AuthRequest) -> AuthResponse:
-        check = await self._auth_service.verify_credentials(request.cpf, request.birthdate)
+    async def authenticate(
+        self, request: AuthRequest, *, visitor: str | None = None
+    ) -> AuthResponse:
+        check = await self._auth_service.verify_credentials(
+            request.cpf, request.birthdate, visitor=visitor
+        )
 
         if check.status == "locked":
             raise MaxAttemptsExceededError()

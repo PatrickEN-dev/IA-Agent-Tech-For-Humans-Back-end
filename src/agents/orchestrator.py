@@ -298,8 +298,8 @@ class Orchestrator:
         self._parser = self._llm_service.parser
 
         self._signup_service = signup_service or SignupService(self._clients)
-        self._credit_agent = credit_agent or CreditAgent(self._clients)
-        self._interview_agent = interview_agent or InterviewAgent(self._clients)
+        self._credit_agent = credit_agent or CreditAgent()
+        self._interview_agent = interview_agent or InterviewAgent()
         self._exchange_agent = exchange_agent or ExchangeAgent()
 
     def warmup(self) -> None:
@@ -688,7 +688,9 @@ class Orchestrator:
                 t("auth.birthdate_implausible", date=format_date(birthdate)),
             )
 
-        check = await self._auth_service.verify_credentials(session.cpf, birthdate)
+        check = await self._auth_service.verify_credentials(
+            session.cpf, birthdate, visitor=session_id
+        )
         if check.status == "locked":
             session.cpf = None
             session.user_name = None

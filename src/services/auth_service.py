@@ -58,12 +58,17 @@ class AuthService:
     def is_locked(self, cpf: str) -> bool:
         return self._attempts.is_locked(cpf)
 
-    async def verify_credentials(self, cpf: str, birthdate: date) -> CredentialCheck:
+    async def verify_credentials(
+        self, cpf: str, birthdate: date, *, visitor: str | None = None
+    ) -> CredentialCheck:
         """A única conferência de CPF e data de nascimento do sistema.
 
         O chat e o endpoint tinham cada um a sua, e a do chat esquecia de olhar o bloqueio: um
         CPF trancado entrava com a data certa, e a data podia ser chutada até acertar. A ordem
-        aqui é o que segura isso: bloqueio, reserva da tentativa e só então o banco.
+        aqui é o que segura isso: bloqueio, reserva da tentativa e só então a comparação.
+
+        `visitor` identifica quem está tentando (a sessão, o IP) e só pesa nas personas, que
+        são públicas: errar três vezes a data da Maria tranca a Maria para quem errou.
         """
         cpf = strip_cpf(cpf)
         if self._attempts.is_locked(cpf):
@@ -73,23 +78,23 @@ class AuthService:
         if not is_valid_cpf(cpf):
             return CredentialCheck("invalid_cpf", self._attempts.register_failure(cpf))
 
-        # Sem `await` entre a conferência do bloqueio e a reserva: palpites simultâneos entram
-        # em fila aqui, e só os primeiros chegam ao banco.
-        self._attempts.try_reserve(cpf)
-        try:
-            client = await self._clients.get_by_cpf(cpf)
-        except BaseException:
-            # O banco caiu ou a requisição foi cancelada: não foi o cliente que errou.
-            self._attempts.release(cpf)
-            raise
+        client = await self._clients.get_by_cpf(cpf)
+        # Fora do modo de demonstração as personas são clientes como os outros.
+        public = client is not None and client.is_demo_persona and self._settings.demo_mode
+        owner = (visitor or "") if public else None
+
+        # Daqui até o fim não há `await`: palpites simultâneos entram em fila neste ponto, e só
+        # os primeiros têm a data comparada. Um banco fora do ar também não gasta tentativa.
+        if not self._attempts.try_reserve(cpf, owner):
+            return CredentialCheck("locked", 0)
 
         expected = client.data_nascimento if client else _NO_BIRTHDATE
         matches = hmac.compare_digest(expected.encode(), birthdate.isoformat().encode())
         if client is not None and matches:
-            self._attempts.reset(cpf)
+            self._attempts.reset(cpf, owner)
             return CredentialCheck("ok", self._settings.max_auth_attempts, client)
 
-        remaining = self._attempts.remaining(cpf)
+        remaining = self._attempts.remaining(cpf, owner)
         logger.info("Credencial recusada para %s (restam %s)", mask_cpf(cpf), remaining)
         return CredentialCheck("wrong_birthdate" if client else "unknown_cpf", remaining)
 

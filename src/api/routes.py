@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from slowapi.util import get_remote_address
 
 from src.agents.cambio import ExchangeAgent
 from src.agents.credito import CreditAgent
@@ -6,7 +7,7 @@ from src.agents.entrevista import InterviewAgent
 from src.agents.orchestrator import Orchestrator
 from src.agents.triagem import TriageAgent
 from src.config import get_settings
-from src.db.repositories import ClientRepository, DecisionRepository
+from src.db.repositories import ClientRepository
 from src.i18n import t
 from src.models.schemas import (
     AddressResponse,
@@ -43,11 +44,10 @@ router = APIRouter()
 # Uma instancia de cada servico/agente para todo o processo: o orquestrador e os
 # endpoints diretos compartilham cache de LLM, cliente HTTP de cambio e contadores.
 client_repository = ClientRepository()
-decision_repository = DecisionRepository()
 
 auth_service = AuthService(client_repository=client_repository)
 llm_service = LLMService()
-decision_service = DecisionService(client_repository, decision_repository)
+decision_service = DecisionService()
 address_service = AddressService()
 cpf_provider = build_cpf_provider()
 signup_service = SignupService(
@@ -91,7 +91,7 @@ def _require_signup_enabled() -> None:
 @router.post("/triage/authenticate", response_model=AuthResponse)
 @limit("auth")
 async def authenticate(request: Request, payload: AuthRequest) -> AuthResponse:
-    return await triage_agent.authenticate(payload)
+    return await triage_agent.authenticate(payload, visitor=get_remote_address(request))
 
 
 # ------------------------------------------------------------------ crédito

@@ -96,6 +96,18 @@ async def _reset_test_data():
     yield
 
 
+@pytest.fixture
+async def own_pool():
+    """Um pool só deste teste, para os que pedem mais conexões do que as quinze do padrão.
+
+    A fila de espera do pool pertence ao event loop de quem esperou primeiro, e cada teste tem
+    o seu. Descartar o engine em todo teste também resolveria, e triplica o tempo da suíte.
+    """
+    await dispose_engine()
+    yield
+    await dispose_engine()
+
+
 # Quantas unidades de cada moeda valem um dolar, no provedor de mentira.
 _PER_USD = {"USD": 1.0, "BRL": 5.0, "EUR": 0.9, "GBP": 0.8, "JPY": 150.0, "ARS": 1400.0,
             "CNY": 7.0, "CHF": 0.85, "CAD": 1.4, "AUD": 1.5, "MXN": 18.0}  # fmt: skip
