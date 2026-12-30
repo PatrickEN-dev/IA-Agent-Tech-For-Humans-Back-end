@@ -92,8 +92,9 @@ async def test_signup_rejeita_cpf_ja_cadastrado(client: AsyncClient) -> None:
 
 @pytest.mark.asyncio
 async def test_signup_rejeita_menor_de_idade(client: AsyncClient) -> None:
-    hoje = date.today()
-    menor = hoje.replace(year=hoje.year - 15)
+    # Primeiro de janeiro existe todo ano. O dia de hoje, quinze anos antes, não: em 29 de fevereiro
+    # este teste quebrava sozinho.
+    menor = date(date.today().year - 15, 1, 1)
     response = await client.post(
         "/signup", json={"nome": "Jovem Teste", "data_nascimento": menor.isoformat()}
     )
