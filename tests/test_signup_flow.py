@@ -11,9 +11,9 @@ from src.db.repositories import ClientRepository
 from src.nlu.fields import extract_cpf
 from src.services import signup_service as signup_module
 from src.services.address_service import Address
-from tests.chat_helpers import Chat, accounts
 from tests.conftest import TEST_CPF
 from tests.llm_fakes import FakeProvider, fake_gateway
+from tests.login_helpers import Chat, accounts
 
 clients = ClientRepository()
 FREE_CPF, OTHER_CPF = "52998224725", "11144477735"

@@ -8,9 +8,9 @@ from src.db.models import ClientModel, LimitRequestModel, ScoreEventModel
 from src.db.repositories import ClientRepository
 from src.db.session import session_scope
 from src.services.decision_service import DecisionService
-from tests.chat_helpers import Chat, accounts, rows_of
 from tests.conftest import TEST_CPF
 from tests.credit_helpers import answers, make_client
+from tests.login_helpers import Chat, accounts, rows_of
 
 clients = ClientRepository()
 decisions = DecisionService()

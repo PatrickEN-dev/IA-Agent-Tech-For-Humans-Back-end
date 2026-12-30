@@ -10,10 +10,10 @@ from src.db.repositories import ClientRepository
 from src.i18n import t
 from src.models.domain import Client
 from src.services.auth_attempts import auth_attempt_tracker
-from tests.chat_helpers import Chat, accounts
 from tests.conftest import SECOND_TEST_CPF, TEST_CPF
 from tests.credit_helpers import make_client
 from tests.llm_fakes import FakeProvider, fake_gateway
+from tests.login_helpers import Chat, accounts
 
 clients = ClientRepository()
 MARIA = "123.456.789-09"
