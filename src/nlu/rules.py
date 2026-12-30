@@ -68,6 +68,7 @@ PRECEDENCE: tuple[str, ...] = (
 _REFUSABLE = frozenset(
     {"request_increase", "decrease_limit", "interview", "exchange_rate", "credit_limit"}
 )
+_CHANGES_THE_LIMIT = frozenset({"request_increase", "decrease_limit"})
 # "Meu cartão não foi roubado" tranquiliza. Só a negação colada ao fato conta: "não sei se
 # perdi meu cartão" continua urgente, porque aqui o erro caro é não atender.
 _LOSS_DENIED = re.compile(
@@ -184,7 +185,7 @@ _CUES_PT = [
     _cue("explain_decision", 4, r"quem (?:mudou|aumentou|alterou|baixou|mexeu|tocou|autorizou)", rf"{_LIMIT}|isso", gap=3),
     _cue("explain_decision", 4, r"(?:nao|nunca) (?:pedi|solicitei|autorizei)", rf"aumento|{_LIMIT}", gap=4),
     # O passado conta o que o banco fez; "aumentaram meu limite para 9 mil" não pede nada.
-    _cue("explain_decision", 4, r"aumentou|aumentaram|subiram|baixou|baixaram|diminuiu|diminuiram|reduziu|reduziram|cortou|cortaram|mudaram|alteraram", _LIMIT, gap=2),
+    _cue("explain_decision", 4, r"aumentou|aumentaram|subiu|subiram|(?:deu|deram) (?:mais|menos|outro)|baixou|baixaram|diminuiu|diminuiram|reduziu|reduziram|cortou|cortaram|mudaram|alteraram", _LIMIT, gap=2),
     _cue("explain_decision", 4, _LIMIT, r"foi (?:aumentado|reduzido|diminuido|baixado|cortado|alterado|mudado)", gap=1),
     _cue("explain_decision", 4, r"explica|explicar|explique|entender|entendi|discordo", r"decisao|recusa|negativa|resultado", gap=3),
     _cue("explain_decision", 4, r"o que", r"recusarem|recusaram|negarem|negaram|reprovarem|reprovaram", gap=5),
@@ -366,7 +367,7 @@ _CUES = [*_CUES_PT, *_CUES_EN]
 
 # Muito mais larga que `_REFUSAL`, e por isso só vale para as pistas estritas.
 _ANY_NEGATION = lexicon.alternatives(
-    r"nao|nem|nunca|jamais|sem|para de|pare de|parem de|chega de|evita|evite"
+    r"nao|nem|nunca|jamais|sem|ninguem|nobody|no one|para de|pare de|parem de|chega de|evita|evite"
     # "No" sozinho fica de fora: em português é a preposição de "mais folga no cartão".
     r"|not|never|no (?:need|way|more|reason)|without|stop|avoid|quit"
 )
@@ -380,6 +381,13 @@ _REFUSAL = re.compile(
     r"|(?:do not|not|never|does not|will not|would not) (?:\w+ ){0,1}?"
     r"(?:want|wanna|need|wish|like|interested|plan|going|touch|change)"
     rf"|(?:do not|not|never) (?:{_ANY_RAISE}|{_LOWER})"
+    # "Don't you lower it" proíbe; "can't you raise it?" pede.
+    rf"|(?:do not|never) (?:(?:you|ever|dare|even) ){{1,3}}(?:{_ANY_RAISE}|{_LOWER})"
+    rf"|(?:under no circumstances|(?:em|sob) (?:hipotese|circunstancia) (?:alguma|nenhuma)|would hate to)"
+    rf"(?: \w+){{0,2}}? (?:{_ANY_RAISE}|{_LOWER})"
+    rf"|(?:changed my mind (?:about|on)|mudei de ideia (?:sobre|quanto a)|desisti d[eo])(?: \w+){{0,2}}?"
+    rf" (?:{_ANY_RAISE}|{_LOWER}|aumento|increase)"
+    r"|no need for (?:\w+ ){0,2}?(?:limit|increase|raise|credit)"
     # Recusas sem "não": "parem de aumentar", "stop raising", "no need to raise".
     r"|de jeito nenhum|de forma alguma|no way"
     r"|(?:nem (?:pense|pensem|pensar|venha|venham)(?: em)?|nada de|sem|evit(?:a|e|em|ar)"
@@ -394,6 +402,23 @@ _REFUSAL = re.compile(
     r"|(?:leave|keep) (?:\w+ ){1,3}?(?:alone|as is|as it is|unchanged)"
     r"|(?:deixa|deixe|deixem) (?:\w+ ){1,3}?(?:em paz|quiet[oa]|do jeito que esta)"
     r"|not (?:after|looking (?:for|to)|asking (?:for|to|you to)|trying to)|nao estou (?:pedindo|atras de|procurando)"
+    r")(?!\w)"
+)
+# Fala da mudança sem pedir: condição ("se aumentar, eu cancelo"), medo, opinião e o que já foi
+# pedido. Não é recusa, então a regra se cala em vez de responder "reject". "Se puder aumentar" e
+# "if possible" são só educação e continuam sendo pedidos.
+_ONLY_TALKS_ABOUT = re.compile(
+    r"^(?:(?:e|mas|and|but|so|entao) )?(?:if|unless|before|after|se|caso|antes de|depois de) "
+    r"(?!(?:\w+ ){0,3}?(?:possible|can|could|may|possivel|puder\w*|pudess\w+|der|podem?)(?!\w))"
+    r"|(?<!\w)(?:(?:scared|afraid|terrified|worried|nervous) (?:of|about|to)|(?:medo|receio|pavor) de"
+    r"|(?:last (?:time|week|month|year)|yesterday)(?: \w+){0,2} (?:asked|requested|tried|wanted)"
+    r"|(?:denied|refused|rejected|declined|negaram|negou|recusaram|recusou) (?:my|me|meu|o meu|the)"
+    r"|(?:was|were) going to|eu ia|imagin[ae]|suppose|supondo|doubt|duvido"
+    r"|(?:call|calls|called|calling|ligaram|ligou|mensagem|ad|email|sms|propaganda|anuncio)(?: \w+){0,2}"
+    r" (?:said|saying|offering|asking|dizia|dizendo|falando|oferecendo|pedindo)"
+    r"|would (?:only|just)|would be (?:a |an )?(?:\w+ )?(?:disaster|mistake|nightmare|bad|terrible|risky)"
+    r"|so (?:me )?(?:faria|ia|iria|vai|pioraria|atrapalharia)"
+    r"|seria (?:um |uma )?(?:\w+ )?(?:absurdo|erro|desastre|pesadelo|problema|pessim[oa]|ruim)"
     r")(?!\w)"
 )
 # "why do you not raise my limit?" sugere, não recusa.
@@ -425,7 +450,10 @@ _WISH = lexicon.alternatives(
 _QUESTION_WORD = re.compile(
     r"(?:(?:e|mas|and|but|so|entao|ai|oi|ola|hi|hey|hello|ah|voce|ok) )*"
     r"(?:qual|quais|quanto|quanta|quantos|quantas|quando|onde|quem|como|por que|pq|o que|que horas"
-    r"|cade|sera que"
+    r"|cade|sera que|compensa|vale a pena|adianta"
+    # "Devo 5 mil ao banco" conta uma dívida; "devo aumentar" pergunta.
+    rf"|(?:eu )?(?:devo|deveria) (?:{_ANY_RAISE}|{_LOWER})"
+    r"|(?:does|do|did|will|would|can|could|is) (?:raising|increasing|lowering|reducing|getting|asking)"
     r"|what|which|how|when|where|who|why|whose"
     r"|(?:is|are|was|were|am|do|does|did|has|have|had|will|would|could|should|can|may)"
     r" (?:i|you|he|she|it|we|they|my|the|this|that|there|your))(?!\w)"
@@ -451,6 +479,7 @@ _POLITE_REQUEST = re.compile(
 )
 
 
+_ASKS_WHAT_FOR = re.compile(r"(?:para que|what for)$")
 _ASKS_WHY = re.compile(r"(?:(?:e|mas|and|but|so|entao) )?(?:por que|porque|pq|why)(?!\w)")
 
 
@@ -461,6 +490,8 @@ def _is_question_clause(clause: str, *, marked: bool) -> bool:
     if _POLITE_REQUEST.search(clause):
         return False
     if _QUESTION_WORD.match(clause) or _INDIRECT_QUESTION.search(clause):
+        return True
+    if _ASKS_WHAT_FOR.search(clause):
         return True
     # "e 1000?" é uma contraproposta; "tenho 12 mil de limite?" é uma pergunta.
     words = [word for word in clause.split() if not word.isdigit() and word not in ("mil", "k", "e", "and")]
@@ -482,14 +513,35 @@ def _refuses(clause: str) -> bool:
     return _REFUSAL.search(clause) is not None and _WHY_NOT.search(clause) is None
 
 
+def _backs_off(parts: list[str]) -> bool:
+    """A última oração desiste do que as outras pediram ("raise it to 9k, but not today").
+
+    Só a última: em "9 mil não, 10 mil" e "no, raise it" a recusa veio antes do pedido.
+    """
+    said = [clause for clause in parts if not _THANKS.fullmatch(clause)]
+    if len(said) < 2:
+        return False
+    last = re.sub(r"^(?:mas|but|so que|and|e) ", "", said[-1])
+    return control(last) in ("no", "cancel") or _NOT_FOR_NOW.fullmatch(last) is not None
+
+
+_NOT_FOR_NOW = re.compile(
+    r"not (?:today|now|yet|anymore|any more|right now|this (?:time|month|year))|i can not afford (?:it|that)|no way"
+    r"|forget it|never mind|deixa para la|esquece|nem pensar|deus me livre"
+)
+
+
 def is_negated(text: str) -> bool:
     """A mensagem recusa a ação que cita, e nenhuma outra oração a pede.
 
     "não quero 10 mil, quero 12 mil" não está negada: a segunda oração é um pedido. "12 mil
     não, 10 mil" também não.
     """
+    parts = clauses(text)
+    if _backs_off(parts):
+        return True
     refused = False
-    for clause in clauses(text):
+    for clause in parts:
         if _refuses(clause):
             refused = True
         elif _is_only_a_value(clause):
@@ -625,8 +677,11 @@ def is_for_someone_else(text: str) -> bool:
     )
 
 
-def _score_clause(clause: str, evidence: _Evidence, mood: Literal["asks", "tells"]) -> None:
-    refused = _refuses(clause)
+def _score_clause(
+    clause: str, evidence: _Evidence, mood: Literal["asks", "tells"], *, backs_off: bool
+) -> None:
+    refused = backs_off or _refuses(clause)
+    only_talk = _ONLY_TALKS_ABOUT.search(clause) is not None
     for cue in _CUES:
         if cue.when not in (None, mood):
             continue
@@ -636,6 +691,8 @@ def _score_clause(clause: str, evidence: _Evidence, mood: Literal["asks", "tells
         if cue.strict and (mood == "asks" or _ANY_NEGATION.search(clause[: match.end()])):
             continue
         if cue.intent in _REFUSABLE and _someone_elses(clause, match.start()):
+            continue
+        if only_talk and cue.intent in _CHANGES_THE_LIMIT:
             continue
         if cue.intent == "urgent_security" and _LOSS_DENIED.search(clause):
             continue
@@ -654,6 +711,8 @@ def _asks_for_the_amount(clause: str) -> bool:
         return False
     start = found[0].start if found else len(clause)
     if _OWNED_OR_PAST.search(clause) or _someone_elses(clause, start):
+        return False
+    if _ONLY_TALKS_ABOUT.search(clause):
         return False
     if _ANY_NEGATION.search(clause[:start]):
         return False
@@ -746,8 +805,9 @@ def classify(text: str) -> RuleMatch:
 
     evidence = _Evidence()
     mood: Literal["asks", "tells"] = "asks" if is_question(text) else "tells"
+    backs_off = _backs_off(parts)
     for clause in parts:
-        _score_clause(clause, evidence, mood)
+        _score_clause(clause, evidence, mood, backs_off=backs_off)
         if control(clause) == "human":
             evidence.add("human_handoff", 6, [clause])
     _score_currencies(text, evidence)

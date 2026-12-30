@@ -94,7 +94,7 @@ SUITES: tuple[Suite, ...] = (
     Suite("intents.jsonl", "pt-BR", "development", floor=97, label_floor=80),
     Suite("intents_en.jsonl", "en", "development", floor=97, label_floor=80),
     Suite("homographs.jsonl", "mixed", "development", floor=95),
-    Suite("intents_holdout.jsonl", "pt-BR", "development", floor=92, legacy_labels=True),
+    Suite("intents_holdout.jsonl", "pt-BR", "development", floor=92, label_floor=60, legacy_labels=True),
     Suite("intents_holdout_new.jsonl", "pt-BR", "development", floor=95),
     Suite("intents_en_holdout.jsonl", "en", "development", floor=95),
     Suite("intents_blind_2.jsonl", "pt-BR", "holdout", floor=65),

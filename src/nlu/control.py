@@ -95,6 +95,28 @@ def _qualifies(rest: list[str]) -> bool:
     )
 
 
+# O que ainda é aceitar, depois do "sim": repetir o pedido, mandar seguir ou conferir os dados.
+_GOES_AHEAD = lexicon.alternatives(
+    f"{lexicon.WISH_VERBS}|{lexicon.RAISE_VERBS}|{lexicon.LOWER_VERBS}|{lexicon.CHANGE_VERBS}"
+    r"|pode|podem|confirm\w*|continu\w*|segue|seguir|prosseg\w*|proceed|manda|mandar|envia|enviar"
+    r"|faz|faca|fazer|do|send|submit|cert[oa]s?|corret[oa]s?|right|correct|agora mesmo|right now"
+)
+
+
+def _changes_the_subject(rest: list[str]) -> bool:
+    """ "Perfeito, mais um robô inútil" e "great, now my card is blocked" não aceitam nada.
+
+    Só vale para a concordância frouxa, que também serve de ironia: gravar por engano custa mais
+    que perguntar de novo. "Sim, no meu cartão" já respondeu.
+    """
+    return any(
+        _match_clause(clause) is None
+        and not _COURTESY.fullmatch(clause)
+        and not _GOES_AHEAD.search(clause)
+        for clause in rest
+    )
+
+
 def _takes_it_back(clause: str) -> bool:
     """O "não" foi reflexo: "não, está certo", "no, that's right". "Não, por favor" recusa."""
     polite = clause in lexicon.SOFT_YES or clause in ("por favor", "please")
@@ -145,6 +167,8 @@ def control(text: str) -> Control | None:
             for stronger in ("cancel", "goodbye", "no", "human"):
                 if stronger in later:
                     return stronger  # type: ignore[return-value]
+            if _changes_the_subject(rest):
+                return None
         if later & {"cancel", "no", "goodbye"} or _qualifies(rest):
             return None
     return first

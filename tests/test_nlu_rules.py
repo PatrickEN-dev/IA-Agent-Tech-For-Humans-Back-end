@@ -331,3 +331,100 @@ def test_an_implied_request_never_survives_a_refusal_or_a_question(text: str) ->
 def test_the_words_of_a_request_in_another_sentence(text: str, intent: str | None) -> None:
     found = classify(text).intent
     assert found == intent if intent else found not in ("request_increase", "confirm")
+
+
+def test_the_implied_requests_are_requests_when_nothing_turns_them_around() -> None:
+    """Sem isto o teste de cima passaria com regras que não reconhecem pedido nenhum."""
+    found = [
+        classify(frame.format(action)).intent
+        for lang, frame in (("en", "please {}"), ("pt", "quero {}"))
+        for action in _IMPLIED_ACTIONS[lang]
+    ]
+    assert found == [
+        "request_increase", "request_increase", "decrease_limit", "request_increase",
+        "request_increase", "decrease_limit", "request_increase",
+    ]  # fmt: skip
+
+
+# ------------------------------------------------------------------ falar não é pedir
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # condição
+        "if you raise my limit to 9,000 I'll cancel the card",
+        "if I raise my limit to 9000 will my score drop",
+        "before you raise my limit to 9000 explain the fees",
+        "se aumentar meu limite pra 9000 eu cancelo o cartão",
+        # recusa sem "não"
+        "under no circumstances raise my limit to 9000",
+        "I'd hate to raise my limit to 9000",
+        "don't you lower my limit to 1000",
+        "I changed my mind about raising my limit to 9000",
+        "no need for a higher limit",
+        "mudei de ideia sobre aumentar o limite pra 9000",
+        "de forma alguma aumente meu limite pra 9000",
+        # desiste no fim
+        "I could use a higher limit but not today",
+        "I wanted to raise my limit to 9000 but not anymore",
+        "raise my limit to 9000... never mind",
+        "aumenta meu limite pra 9000, mas hoje não",
+        "aumenta meu limite pra 9000, deixa pra lá",
+        # medo, opinião, hipótese
+        "I'm scared of raising my limit to 9000",
+        "tenho medo de aumentar o limite pra 9000",
+        "a higher limit would only make me spend more",
+        "mais limite só me faria gastar mais",
+        "lowering my limit to 1000 would be a disaster",
+        "reduzir meu limite pra 1000 seria um absurdo",
+        "imagine raising my limit to 9000",
+        "duvido que vocês aumentem meu limite pra 9000",
+        # o que já foi pedido, ou o que outra pessoa disse
+        "last time I asked to raise my limit to 9000 you denied it",
+        "you denied my request to raise the limit to 9000",
+        "o banco subiu meu limite pra 6 mil sem pedir",
+        "vocês me deram mais limite sem eu pedir",
+        "ninguém me perguntou se eu queria 9000 de limite",
+        "someone called me offering to raise my limit to 9000",
+        "me ligaram oferecendo aumentar meu limite pra 9000",
+    ],
+)
+def test_talking_about_a_change_does_not_ask_for_it(text: str) -> None:
+    assert classify(text).intent not in ("request_increase", "decrease_limit", "confirm")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "does raising my limit to 9000 cost anything",
+        "is raising my limit to 9000 a good idea",
+        "devo aumentar meu limite pra 9000",
+        "compensa aumentar o limite pra 9000",
+        "mais limite pra quê",
+    ],
+)
+def test_a_question_without_the_mark_is_still_a_question(text: str) -> None:
+    assert is_question(text)
+
+
+@pytest.mark.parametrize(
+    ("text", "intent"),
+    [
+        ("if you can, raise my limit to 9000", "request_increase"),
+        ("if you could raise my limit to 9000 that would be great", "request_increase"),
+        ("se puder aumentar meu limite pra 9000 agradeço", "request_increase"),
+        ("se der, baixa meu limite pra 1000", "decrease_limit"),
+        ("a higher limit would be great", "request_increase"),
+        ("mais limite seria ótimo", "request_increase"),
+        ("can't you raise my limit to 9000?", "request_increase"),
+        ("no need for a review, just raise my limit to 9000", "request_increase"),
+        ("I changed my mind, raise my limit to 9000", "request_increase"),
+        ("não 8000, quero 9000 de limite", "request_increase"),
+        ("tenho medo de gastar demais, reduz meu limite pra 1000", "decrease_limit"),
+        ("before I forget, raise my limit to 9000", "request_increase"),
+    ],
+)
+def test_a_polite_or_corrected_request_is_not_lost(text: str, intent: str) -> None:
+    assert classify(text).intent == intent
+    assert not is_negated(text) and not is_question(text)
