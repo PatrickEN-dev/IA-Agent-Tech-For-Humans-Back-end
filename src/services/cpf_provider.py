@@ -131,7 +131,9 @@ class SerproCpfProvider:
             response = await self._get_client().get(f"/cpf/{normalized}")
             response.raise_for_status()
             payload = response.json()
-        except httpx.HTTPError as exc:
+            if not isinstance(payload, dict):
+                raise ValueError("resposta do Serpro nao e um objeto")
+        except (httpx.HTTPError, ValueError) as exc:
             logger.warning(
                 "Consulta Serpro falhou para %s (%s); usando fallback local",
                 mask_cpf(normalized),
@@ -139,13 +141,14 @@ class SerproCpfProvider:
             )
             return await self._fallback.verify(normalized)
 
-        situacao = str(payload.get("situacao", {}).get("codigo", "")).strip()
+        raw_situation = payload.get("situacao")
+        situation = raw_situation if isinstance(raw_situation, dict) else {}
         status: CpfStatus = {
             "0": "regular",
             "2": "suspensa",
             "3": "titular_falecido",
             "4": "pendente",
-        }.get(situacao, "desconhecida")
+        }.get(str(situation.get("codigo", "")).strip(), "desconhecida")
 
         return CpfVerification(
             cpf=normalized,
@@ -155,7 +158,7 @@ class SerproCpfProvider:
             data_nascimento=payload.get("nascimento"),
             provider=self.name,
             verified_externally=True,
-            message=payload.get("situacao", {}).get("descricao"),
+            message=situation.get("descricao"),
         )
 
     async def aclose(self) -> None:
