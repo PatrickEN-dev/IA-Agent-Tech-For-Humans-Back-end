@@ -180,6 +180,16 @@ async def test_readers_do_not_wait_for_a_writer(database) -> None:
             assert await session.scalar(text("PRAGMA journal_mode")) == "wal"
 
 
+async def test_a_writer_waits_for_its_turn_longer_than_the_sqlite_default(database) -> None:
+    """Com quinze visitantes gravando sem parar, os cinco segundos do padrão viravam erro 500."""
+    if database != "sqlite":
+        pytest.skip("a fila de quem grava é do SQLite")
+    async with session_scope() as session:
+        assert await session.scalar(text("PRAGMA busy_timeout")) == 20_000
+        # 1 = NORMAL. Com o padrão (FULL), cada commit esperava o disco com a trava na mão.
+        assert await session.scalar(text("PRAGMA synchronous")) == 1
+
+
 async def test_duplicate_customer_is_a_named_error() -> None:
     client = await make_client()
     with pytest.raises(ClientAlreadyExists):

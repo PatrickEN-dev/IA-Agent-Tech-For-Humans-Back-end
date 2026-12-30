@@ -21,6 +21,10 @@ from src.config import get_settings
 
 logger = logging.getLogger(__name__)
 
+# Quanto uma gravação espera a de outro visitante. Menos que o prazo do proxy do front (50 s), para a
+# resposta ainda chegar a quem pediu.
+_SQLITE_WAIT_MS = 20_000
+
 _engine: AsyncEngine | None = None
 _session_factory: async_sessionmaker[AsyncSession] | None = None
 
@@ -43,13 +47,20 @@ def _configure_sqlite(engine: AsyncEngine) -> None:
 
     O WAL deixa quem lê e quem grava trabalharem juntos. No modo padrão, consultar o limite
     espera a decisão de outro visitante terminar de gravar. Em `:memory:` ele não tem efeito.
+
+    Quem grava ainda espera a vez, e a fila do SQLite não é justa: com uns quinze visitantes ao mesmo
+    tempo, um deles passava dos cinco segundos de espera do padrão e recebia um erro 500 ao entrar.
+    Por isso a espera é maior e cada gravação, mais curta. Com `synchronous=NORMAL` o commit em WAL
+    não espera o disco: uma queda de energia pode levar as últimas gravações, mas não estraga o banco.
     """
 
     @event.listens_for(engine.sync_engine, "connect")
     def _on_connect(dbapi_connection, _record) -> None:  # type: ignore[no-untyped-def]
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.execute(f"PRAGMA busy_timeout={_SQLITE_WAIT_MS}")
         cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute("PRAGMA synchronous=NORMAL")
         cursor.close()
 
 
