@@ -18,7 +18,6 @@
     "message_too_long": "That message is too long for me to process. Could you tell me what you need in a few words?",
     "goodbye": "Thank you for using Banco Ágil! See you soon.",
     "goodbye_named": "Thank you for using Banco Ágil, {name}! See you soon.",
-    "hello": "Hello! How can I help?\n{menu}",
     "hello_named": "Hello, {name}! How can I help?\n{menu}",
     "language_switched": "Sure, let's continue in English."
   },
@@ -158,19 +157,20 @@
     "APOSENTADO": "retired"
   },
   "exchange": {
-    "ask_from": "Which currency would you like to convert? (USD, EUR, GBP, etc.)",
-    "ask_from_list": "Which currency would you like to convert? (USD, EUR, GBP, JPY, ARS)",
-    "ask_to": "Convert it to which currency?",
-    "ask_to_from_brl": "Convert BRL (Brazilian real) to which currency? USD, EUR, GBP, JPY or ARS.",
-    "unknown_currency": "I don't recognise that currency. Use: USD, EUR, GBP, JPY or ARS.",
-    "unknown_currency_with_brl": "I don't recognise that currency. Use: BRL, USD, EUR, GBP, JPY or ARS.",
+    "unknown_currency": "I didn't recognise that currency. It can be USD, EUR, GBP, JPY, CNY, CHF, CAD, AUD, ARS or MXN.",
     "rate": "1 {from_currency} = {rate} {to_currency} ({source})",
     "source_live": "reference rate",
     "source_cached": "reference rate",
     "source_fallback": "approximate, may be out of date",
-    "answer": "{rate}\nPublished at: {timestamp} (Brasília time)\n\nWould you like another rate, or can I help with something else?",
     "source_stale": "last rate I could get",
-    "conversion": "{amount} = {converted}"
+    "conversion": "{amount} = {converted}",
+    "ask_currency": "Which currency would you like to see? I can quote the US dollar (USD), euro (EUR), pound (GBP), yen (JPY), yuan (CNY), Swiss franc (CHF), Canadian dollar (CAD), Australian dollar (AUD), Argentine peso (ARS) and Mexican peso (MXN).",
+    "ask_target": "Which currency would you like to convert Brazilian reais to?",
+    "ask_target_amount": "Which currency would you like to convert {amount} to?",
+    "which_peso": "Which peso? I can quote the Argentine (ARS) and the Mexican (MXN).",
+    "not_served": "I don't work with that currency yet. I can quote USD, EUR, GBP, JPY, CNY, CHF, CAD, AUD, ARS and MXN. Which one would you like to see?",
+    "published": "Published at: {timestamp} (Brasília time)",
+    "another": "Would you like to see another currency?"
   },
   "parser": {
     "income_negative": "Income can't be negative. What is your monthly income?",
@@ -226,7 +226,8 @@
       "deadline": "This turn ran out of time for the model",
       "identity": "This turn has personal data, so nothing was sent",
       "greeted": "The reply already starts with a courtesy",
-      "facts": "This reply has an amount, a decision or sign-in details, so only the code writes it"
+      "facts": "This reply has an amount, a decision or sign-in details, so only the code writes it",
+      "not_needed": "Not needed: the rules and the state of the conversation were enough"
     },
     "intent_model": "Intent read by the model",
     "intent_cache": "Intent already known",
@@ -254,7 +255,25 @@
     },
     "guard": "Guard checks the opening line",
     "guard_passed": "Courtesy only: no number, decision, link or request for data",
-    "guard_rejected": "Opening line dropped: {reasons}. Only the text from the code was sent."
+    "guard_rejected": "Opening line dropped: {reasons}. Only the text from the code was sent.",
+    "intent_rule": "Intent read by a rule",
+    "llm": "Language model",
+    "guard_not_needed": "Nothing to check: the whole text came from the code",
+    "policy": "Credit policy",
+    "exchange": "Exchange rate lookup",
+    "rate_live": "just fetched",
+    "rate_cached": "fetched a few minutes ago",
+    "rate_stale": "provider down, last real rate",
+    "rate_fallback": "provider down, reference table",
+    "outcome": {
+      "approved": "approved",
+      "already_covered": "already covered",
+      "pending_review": "sent to human review",
+      "denied": "denied",
+      "scored": "score recalculated",
+      "recorded_only": "recorded without changing the score"
+    },
+    "flow": "Conversation topic"
   },
   "guard": {
     "rule": {
@@ -301,7 +320,9 @@
     "review_already_open": "You already have a request under review. Please wait for the answer before opening another one.",
     "review_not_allowed": "This decision can't be sent to human review.",
     "persona_not_found": "Demo customer not found.",
-    "sandbox_not_found": "There is no demo in progress in this conversation. Pick a customer to get started."
+    "sandbox_not_found": "There is no demo in progress in this conversation. Pick a customer to get started.",
+    "action_gone": "This proposal was already settled or replaced by another one. Nothing changed just now.",
+    "action_expired": "This proposal expired and nothing was changed."
   },
   "policy": {
     "reason": {
@@ -424,5 +445,34 @@
     "clear_debts_first": "You declared outstanding debt. Paying off what you owe could add up to {points} points to your score in a future interview.",
     "room_to_grow": "Your score already supports a limit of up to {offer}. Today it is {limit}.",
     "interview_may_help": "Your limit is at your score ceiling, {ceiling}. A financial interview could raise that ceiling to as much as {best_ceiling}, but your score can also go down."
+  },
+  "flow": {
+    "resume": "Would you like to pick up {flow} where we left off?"
+  },
+  "closing": {
+    "thanks": "You're welcome, {name}! If you need anything else, just write to me.",
+    "nothing_else": "All right, {name}! I'll be here whenever you need me."
+  },
+  "action": {
+    "confirm": "{summary}\n\nShall I go ahead? Please answer yes or no.",
+    "rejected": "No problem, I didn't change anything. Can I help with anything else?",
+    "no_longer_applies": "This proposal no longer fits your current numbers, and nothing was changed. If you like, tell me again what you need.",
+    "renewed": {
+      "expired": "The previous proposal expired and nothing was changed. Here it is again with today's numbers:\n\n{summary}\n\nShall I go ahead? Please answer yes or no.",
+      "limit_changed": "Your limit changed after I prepared the proposal, so I didn't apply anything. Here are the new numbers:\n\n{summary}\n\nShall I go ahead? Please answer yes or no."
+    },
+    "summary": {
+      "limit_increase": "Raise your limit from {current} to {proposed}.",
+      "limit_decrease": "Lower your limit from {current} to {proposed}.",
+      "profile_update": "Update your financial profile with the answers you gave me."
+    },
+    "result": {
+      "approved": "Done! Your limit went from {before} to {after}.",
+      "already_covered": "There was nothing to change: your limit is {after}.",
+      "pending_review": "A person on the credit team will review your request, under protocol {protocol}. Your limit stays at {after} until they answer.",
+      "denied": "I couldn't approve this request. Your limit stays at {after}.",
+      "scored": "Profile updated. Your score went from {score_before} to {score_after}.",
+      "recorded_only": "I saved your answers. They don't change your score yet, so it stays at {score_after}."
+    }
   }
 }

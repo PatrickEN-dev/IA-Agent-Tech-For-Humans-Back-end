@@ -1,0 +1,136 @@
+"""O contrato entre o motor da conversa e cada fluxo.
+
+O motor cuida do que é igual em todo lugar: idioma, trava, comandos ("cancelar", "sair", "repete"),
+troca de assunto no meio, oferta e proposta em aberto, trace e resposta. O fluxo só sabe do assunto
+dele: recebe um `Turn`, devolve uma `Reply`.
+"""
+
+from abc import ABC, abstractmethod
+from dataclasses import dataclass, field
+from functools import cached_property
+
+from src.conversation.actions import ActionType, ProposedAction, Settled, describe_decision
+from src.conversation.session import AgentType, Expects, Offer, Session, State
+from src.i18n import Locale, t
+from src.models.domain import Decision
+from src.nlu.control import Control, control, is_soft_yes
+from src.nlu.rules import RuleMatch, classify
+from src.services.insights import Insight
+
+# "Sim, pode confirmar" ainda é curto. Uma frase maior costuma trazer uma condição junto.
+_MAX_YES_WORDS = 5
+
+
+@dataclass
+class Turn:
+    text: str
+    session: Session
+    # Por que `start` foi chamado: a intenção lida, ou a da oferta aceita.
+    intent: str | None = None
+    # A oferta deste fluxo que estava em aberto quando a mensagem chegou.
+    offer: Offer | None = None
+    # O turno começou identificado? Se não, nada dele vai para o modelo.
+    began_signed_in: bool = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.began_signed_in = self.session.signed_in
+
+    @property
+    def locale(self) -> Locale:
+        return self.session.locale
+
+    @cached_property
+    def control(self) -> Control | None:
+        return control(self.text)
+
+    @cached_property
+    def rules(self) -> RuleMatch:
+        """As regras rodam uma vez por turno, e só se alguém perguntar."""
+        return classify(self.text)
+
+    @cached_property
+    def explicit_yes(self) -> bool:
+        """Um "sim" que autoriza gravar: curto, claro e sem ressalva.
+
+        "Ok" também quer dizer "li", e "pode ser?" devolve a pergunta. Para abrir um fluxo eles
+        bastam; para mudar um limite, não.
+        """
+        return (
+            self.control == "yes"
+            and not is_soft_yes(self.text)
+            and "?" not in self.text
+            and len(self.text.split()) <= _MAX_YES_WORDS
+        )
+
+
+@dataclass(frozen=True)
+class Reply:
+    text: str
+    # O próximo estado. `None` fica onde está.
+    state: State | None = None
+    # Só quando o estado não diz sozinho o que se espera (ver `EXPECTED_ANSWER`).
+    expects: Expects | None = None
+    offer: Offer | None = None
+    action: ProposedAction | None = None
+    decision: Decision | None = None
+    insight: Insight | None = None
+    # Falso: a mensagem não respondeu ao que o fluxo perguntou, e `text` é a ajuda. O motor vê
+    # antes se o cliente mudou de assunto.
+    understood: bool = True
+    # Cumprimento, agradecimento, despedida ou menu: as únicas respostas que o modelo pode abrir.
+    warm: bool = False
+
+    @classmethod
+    def ask(cls, text: str, state: State) -> "Reply":
+        """Faz uma pergunta e espera a resposta em `state`."""
+        return cls(text, state=state)
+
+    @classmethod
+    def done(cls, text: str, **signals: object) -> "Reply":
+        """Responde e encerra o fluxo. `offer`, `action`, `decision` e `insight` vão em `signals`."""
+        return cls(text, state=State.AUTHENTICATED, **signals)  # type: ignore[arg-type]
+
+    @classmethod
+    def unclear(cls, help_text: str) -> "Reply":
+        """A mensagem não é resposta para a pergunta atual."""
+        return cls(help_text, understood=False)
+
+
+class Flow(ABC):
+    # Chave dos dados na sessão e de `flow_label.<name>` nos catálogos.
+    name: str
+    agent: AgentType = AgentType.TRIAGE
+    # Intenções que abrem o fluxo. Cada intenção tem um dono só.
+    intents: frozenset[str] = frozenset()
+    states: frozenset[State] = frozenset()
+    # Intenções atendidas mesmo sem login, como um cartão roubado.
+    before_sign_in: frozenset[str] = frozenset()
+    # Ações cuja confirmação este fluxo conta ao cliente.
+    action_types: frozenset[ActionType] = frozenset()
+
+    @abstractmethod
+    async def start(self, turn: Turn) -> Reply:
+        """Uma intenção deste fluxo, ou o aceite de uma oferta dele."""
+
+    @abstractmethod
+    async def handle(self, turn: Turn) -> Reply:
+        """Uma mensagem recebida em um dos estados deste fluxo."""
+
+    @abstractmethod
+    def prompt(self, session: Session) -> Reply:
+        """Repete a pergunta do estado atual."""
+
+    def accepts(self, turn: Turn) -> bool:
+        """A mensagem aceita a oferta deste fluxo sem dizer "sim"? Ex.: a oferta era de aumento
+        e o cliente já respondeu "10 mil"."""
+        return False
+
+    def cancel(self, session: Session) -> Reply:
+        return Reply.done(
+            t("menu.cancelled", flow=t(f"flow_label.{self.name}"), menu=t("menu.list"))
+        )
+
+    async def settled(self, turn: Turn, result: Settled) -> Reply:
+        """Conta o resultado de uma ação que o cliente confirmou."""
+        text = f"{describe_decision(result.decision)}\n\n{t('menu.anything_else')}"
+        return Reply.done(text, decision=result.decision)

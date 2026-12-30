@@ -18,7 +18,6 @@
     "message_too_long": "Sua mensagem ficou longa demais para eu processar. Pode resumir em poucas palavras o que você precisa?",
     "goodbye": "Obrigado por usar o Banco Ágil! Até logo.",
     "goodbye_named": "Obrigado por usar o Banco Ágil, {name}! Até logo.",
-    "hello": "Olá! Como posso ajudar?\n{menu}",
     "hello_named": "Olá, {name}! Como posso ajudar?\n{menu}",
     "language_switched": "Claro, seguimos em português."
   },
@@ -158,19 +157,20 @@
     "APOSENTADO": "aposentadoria"
   },
   "exchange": {
-    "ask_from": "Qual moeda você quer converter? (USD, EUR, GBP, etc.)",
-    "ask_from_list": "Qual moeda você quer converter? (USD, EUR, GBP, JPY, ARS)",
-    "ask_to": "Converter para qual moeda?",
-    "ask_to_from_brl": "Converter BRL (Real) para qual moeda? USD, EUR, GBP, JPY ou ARS.",
-    "unknown_currency": "Moeda não reconhecida. Use: USD, EUR, GBP, JPY ou ARS.",
-    "unknown_currency_with_brl": "Moeda não reconhecida. Use: BRL, USD, EUR, GBP, JPY ou ARS.",
+    "unknown_currency": "Não reconheci essa moeda. Pode ser USD, EUR, GBP, JPY, CNY, CHF, CAD, AUD, ARS ou MXN.",
     "rate": "1 {from_currency} = {rate} {to_currency} ({source})",
     "source_live": "cotação de referência",
     "source_cached": "cotação de referência",
     "source_fallback": "valor aproximado, pode estar desatualizado",
-    "answer": "{rate}\nPublicada em: {timestamp} (Brasília)\n\nQuer a cotação de outra moeda ou posso ajudar com mais alguma coisa?",
     "source_stale": "última cotação que consegui",
-    "conversion": "{amount} = {converted}"
+    "conversion": "{amount} = {converted}",
+    "ask_currency": "Qual moeda você quer ver? Posso cotar dólar (USD), euro (EUR), libra (GBP), iene (JPY), yuan (CNY), franco suíço (CHF), dólar canadense (CAD), dólar australiano (AUD), peso argentino (ARS) e peso mexicano (MXN).",
+    "ask_target": "Para qual moeda você quer converter o real?",
+    "ask_target_amount": "Para qual moeda você quer converter {amount}?",
+    "which_peso": "Peso de qual país? Posso cotar o argentino (ARS) e o mexicano (MXN).",
+    "not_served": "Com essa moeda eu ainda não trabalho. Posso cotar USD, EUR, GBP, JPY, CNY, CHF, CAD, AUD, ARS e MXN. Qual delas você quer ver?",
+    "published": "Publicada em: {timestamp} (Brasília)",
+    "another": "Quer ver outra moeda?"
   },
   "parser": {
     "income_negative": "O valor da renda não pode ser negativo. Qual é sua renda mensal?",
@@ -226,7 +226,8 @@
       "deadline": "O tempo deste turno para o modelo acabou",
       "identity": "Há dados pessoais neste turno, então nada foi enviado",
       "greeted": "A resposta já começa com uma cortesia",
-      "facts": "Resposta com valor, decisão ou dado de cadastro: só o código escreve"
+      "facts": "Resposta com valor, decisão ou dado de cadastro: só o código escreve",
+      "not_needed": "Não foi preciso: as regras e o ponto da conversa bastaram"
     },
     "intent_model": "Intenção lida pelo modelo",
     "intent_cache": "Intenção já conhecida",
@@ -254,7 +255,25 @@
     },
     "guard": "Guarda confere a abertura",
     "guard_passed": "Só cortesia: nenhum número, decisão, link ou pedido de dados",
-    "guard_rejected": "Abertura descartada: {reasons}. Só o texto do código foi enviado."
+    "guard_rejected": "Abertura descartada: {reasons}. Só o texto do código foi enviado.",
+    "intent_rule": "Intenção lida por regra",
+    "llm": "Modelo de linguagem",
+    "guard_not_needed": "Nada a conferir: o texto inteiro veio do código",
+    "policy": "Política de crédito",
+    "exchange": "Consulta de câmbio",
+    "rate_live": "consultada agora",
+    "rate_cached": "consultada há poucos minutos",
+    "rate_stale": "provedor fora do ar, última taxa real",
+    "rate_fallback": "provedor fora do ar, tabela de referência",
+    "outcome": {
+      "approved": "aprovado",
+      "already_covered": "já coberto",
+      "pending_review": "enviado para análise humana",
+      "denied": "recusado",
+      "scored": "score recalculado",
+      "recorded_only": "registrado sem mudar o score"
+    },
+    "flow": "Assunto da conversa"
   },
   "guard": {
     "rule": {
@@ -301,7 +320,9 @@
     "review_already_open": "Você já tem um pedido em análise. Espere a resposta dele para abrir outro.",
     "review_not_allowed": "Esta decisão não pode ser enviada para análise humana.",
     "persona_not_found": "Cliente de demonstração não encontrado.",
-    "sandbox_not_found": "Não há demonstração em andamento nesta conversa. Escolha um cliente para começar."
+    "sandbox_not_found": "Não há demonstração em andamento nesta conversa. Escolha um cliente para começar.",
+    "action_gone": "Esta proposta já foi resolvida ou substituída por outra. Nada mudou agora.",
+    "action_expired": "Esta proposta venceu e nada foi alterado."
   },
   "policy": {
     "reason": {
@@ -424,5 +445,34 @@
     "clear_debts_first": "Você declarou dívidas em aberto. Quitar o que deve pode render até {points} pontos no seu score em uma próxima entrevista.",
     "room_to_grow": "Seu score já permite um limite de até {offer}. Hoje ele é de {limit}.",
     "interview_may_help": "Seu limite está no teto do seu score, {ceiling}. Uma entrevista financeira pode levar esse teto a até {best_ceiling}, mas o score também pode descer."
+  },
+  "flow": {
+    "resume": "Quer continuar {flow} de onde paramos?"
+  },
+  "closing": {
+    "thanks": "Por nada, {name}! Se precisar de mais alguma coisa, é só escrever.",
+    "nothing_else": "Combinado, {name}! Fico por aqui. Quando precisar, é só escrever."
+  },
+  "action": {
+    "confirm": "{summary}\n\nPosso confirmar? Responda sim ou não.",
+    "rejected": "Tudo bem, não mudei nada. Posso ajudar com mais alguma coisa?",
+    "no_longer_applies": "Esta proposta já não vale com os seus números de agora, e nada foi alterado. Se quiser, me diga de novo o que você precisa.",
+    "renewed": {
+      "expired": "A proposta anterior venceu e nada foi alterado. Refiz a conta com os números de agora:\n\n{summary}\n\nPosso confirmar? Responda sim ou não.",
+      "limit_changed": "Seu limite mudou depois que montei a proposta, então não apliquei nada. Refiz a conta:\n\n{summary}\n\nPosso confirmar? Responda sim ou não."
+    },
+    "summary": {
+      "limit_increase": "Aumentar seu limite de {current} para {proposed}.",
+      "limit_decrease": "Reduzir seu limite de {current} para {proposed}.",
+      "profile_update": "Atualizar seu perfil financeiro com as respostas que você me deu."
+    },
+    "result": {
+      "approved": "Feito! Seu limite passou de {before} para {after}.",
+      "already_covered": "Não foi preciso mudar nada: seu limite é {after}.",
+      "pending_review": "Seu pedido foi para análise de uma pessoa do time de crédito, com o protocolo {protocol}. Até a resposta, seu limite segue em {after}.",
+      "denied": "Não consegui aprovar este pedido. Seu limite segue em {after}.",
+      "scored": "Perfil atualizado. Seu score passou de {score_before} para {score_after}.",
+      "recorded_only": "Guardei suas respostas. Elas ainda não mudam o score, que segue em {score_after}."
+    }
   }
 }
