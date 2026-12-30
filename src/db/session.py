@@ -9,6 +9,7 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+from sqlalchemy import event
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -17,7 +18,6 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from src.config import get_settings
-from src.db.models import Base
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +35,20 @@ def _ensure_sqlite_dir(database_url: str) -> None:
     Path(path_part).expanduser().parent.mkdir(parents=True, exist_ok=True)
 
 
+def _enforce_foreign_keys(engine: AsyncEngine) -> None:
+    """O SQLite ignora chave estrangeira por padrão, conexão por conexão.
+
+    Sem isto, `ON DELETE CASCADE` só funcionaria no Postgres, e apagar a cópia de um visitante
+    deixaria as decisões dela órfãs no banco da demonstração.
+    """
+
+    @event.listens_for(engine.sync_engine, "connect")
+    def _on_connect(dbapi_connection, _record) -> None:  # type: ignore[no-untyped-def]
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+
+
 def get_engine() -> AsyncEngine:
     global _engine, _session_factory
     if _engine is None:
@@ -43,7 +57,11 @@ def get_engine() -> AsyncEngine:
         _ensure_sqlite_dir(url)
         # `pool_pre_ping` evita a primeira query falhar contra um Postgres que
         # derrubou a conexão ociosa (comum em planos gratuitos).
-        _engine = create_async_engine(url, echo=False, pool_pre_ping=True, future=True)
+        # `hide_parameters` tira os valores do texto da exceção: um erro de cadastro duplicado
+        # escrevia CPF, nome, nascimento e e-mail em claro no log.
+        _engine = create_async_engine(url, pool_pre_ping=True, hide_parameters=True)
+        if _engine.dialect.name == "sqlite":
+            _enforce_foreign_keys(_engine)
         _session_factory = async_sessionmaker(
             _engine, class_=AsyncSession, expire_on_commit=False
         )
@@ -68,18 +86,6 @@ async def session_scope() -> AsyncGenerator[AsyncSession, None]:
         except Exception:
             await session.rollback()
             raise
-
-
-async def create_all() -> None:
-    engine = get_engine()
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-
-
-async def drop_all() -> None:
-    engine = get_engine()
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
 
 
 async def dispose_engine() -> None:

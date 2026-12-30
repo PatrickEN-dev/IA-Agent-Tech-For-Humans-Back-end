@@ -14,7 +14,8 @@ services:
 
       # O disco do plano gratuito é efêmero: o SQLite é recriado a partir dos CSVs a
       # cada deploy, o que para uma demonstração é vantagem (dados sempre limpos).
-      # Para produção, trocar por um Postgres externo e DEMO_RESET_ON_START=false.
+      # Para produção, trocar por um Postgres externo e DEMO_RESET_ON_START=false. Fora do
+      # SQLite o reset é recusado, a menos que DEMO_RESET_ALLOW_NON_SQLITE=true.
       - key: DATABASE_URL
         value: sqlite+aiosqlite:///./data/banco_agil.db
       - key: DEMO_RESET_ON_START

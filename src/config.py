@@ -12,6 +12,8 @@ class Settings(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         case_sensitive=False,
+        # Um `.env` antigo com uma variável já removida não pode impedir o boot.
+        extra="ignore",
     )
 
     jwt_secret_key: str = DEFAULT_JWT_SECRET
@@ -34,7 +36,6 @@ class Settings(BaseSettings):
     anthropic_api_key: str | None = None
 
     exchange_api_url: str = "https://api.exchangerate-api.com/v4/latest"
-    exchange_api_key: str | None = None
     exchange_api_timeout_seconds: float = 4.0
 
     log_level: str = "INFO"
@@ -49,13 +50,20 @@ class Settings(BaseSettings):
     data_dir: Path = Path("src/data")
 
     database_url: str = "sqlite+aiosqlite:///./data/banco_agil.db"
-    # Recria o banco a partir do seed a cada boot. Verdadeiro na demo (dados sempre
-    # limpos, e o disco do Render gratuito é efêmero de qualquer jeito).
-    demo_reset_on_start: bool = True
+    # Apaga e recria o banco a partir do seed a cada boot. É destrutivo, então precisa ser
+    # pedido: a demo pede em `render.yaml`, onde o disco é efêmero de qualquer jeito.
+    demo_reset_on_start: bool = False
+    # Segunda trava: fora do SQLite o reset só roda com este consentimento explícito. Um
+    # DATABASE_URL apontado para o Postgres errado não pode custar as tabelas dele.
+    demo_reset_allow_non_sqlite: bool = False
 
     # Liga as personas de demonstração e o auto-cadastro público.
     demo_mode: bool = True
     demo_persona_count: int = 4
+    # Cada visitante trabalha em uma cópia da persona, com prazo renovado a cada mensagem. O
+    # máximo de cópias vivas limita o disco; passando dele, saem as paradas há mais tempo.
+    sandbox_ttl_minutes: int = 60
+    sandbox_max_live: int = 200
 
     # Auto-cadastro: score inicial de quem se cadastra sem entrevista.
     signup_enabled: bool = True
@@ -93,10 +101,6 @@ class Settings(BaseSettings):
     @property
     def score_limits_csv_path(self) -> Path:
         return self.data_dir / "score_limite.csv"
-
-    @property
-    def limit_requests_csv_path(self) -> Path:
-        return self.data_dir / "solicitacoes_aumento_limite.csv"
 
     def has_llm_api_key(self) -> bool:
         if self.llm_provider == "openai":

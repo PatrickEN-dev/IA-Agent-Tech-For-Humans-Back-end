@@ -15,6 +15,7 @@ python-dotenv==1.2.1
 # Persistencia: SQLite local (aiosqlite) e Postgres em producao (asyncpg).
 sqlalchemy[asyncio]==2.0.54
 aiosqlite==0.22.1
+asyncpg==0.32.0
 alembic==1.20.0
 
 # Rate limit por IP em /unified/chat, /triage/authenticate e /signup.

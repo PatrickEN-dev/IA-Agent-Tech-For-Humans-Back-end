@@ -15,6 +15,7 @@ import tempfile
 from collections.abc import AsyncGenerator
 from pathlib import Path
 
+import httpx
 import pytest
 from httpx import ASGITransport, AsyncClient
 
@@ -65,6 +66,7 @@ from src.config import Settings, get_settings  # noqa: E402
 
 get_settings.cache_clear()
 
+from src.agents.cambio import ExchangeAgent  # noqa: E402
 from src.db.seed import seed_database  # noqa: E402
 from src.db.session import dispose_engine  # noqa: E402
 from src.main import app  # noqa: E402
@@ -92,6 +94,32 @@ async def _reset_test_data():
     auth_attempt_tracker.reset_all()
     telemetry.reset()
     yield
+
+
+# Quantas unidades de cada moeda valem um dolar, no provedor de mentira.
+_PER_USD = {"USD": 1.0, "BRL": 5.0, "EUR": 0.9, "GBP": 0.8, "JPY": 150.0, "ARS": 1400.0,
+            "CNY": 7.0, "CHF": 0.85, "CAD": 1.4, "AUD": 1.5, "MXN": 18.0}  # fmt: skip
+
+
+def _fake_exchange_provider(request: httpx.Request) -> httpx.Response:
+    base = _PER_USD[request.url.path.rsplit("/", 1)[-1]]
+    return httpx.Response(
+        200,
+        json={
+            "time_last_updated": 1_798_588_802,
+            "rates": {code: value / base for code, value in _PER_USD.items()},
+        },
+    )
+
+
+@pytest.fixture(autouse=True)
+def _offline_exchange(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Nenhum teste sai para a rede atras de cotacao: o provedor e dublado no transporte."""
+    monkeypatch.setattr(
+        ExchangeAgent,
+        "_get_client",
+        lambda self: AsyncClient(transport=httpx.MockTransport(_fake_exchange_provider)),
+    )
 
 
 @pytest.fixture
