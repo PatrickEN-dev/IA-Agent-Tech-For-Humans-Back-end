@@ -204,7 +204,7 @@ async def test_conversation_report_is_added_when_it_exists(
     (tmp_path / "report.json").write_text('{"suites": [], "passed": true}', encoding="utf-8")
     assert (await client.get("/demo/evals")).json() == {"suites": [], "passed": True}
 
-    conversations = tmp_path / "conversations_report.json"
+    conversations = tmp_path / "report_conversations.json"
     conversations.write_text('{"success": 1.0}', encoding="utf-8")
     assert (await client.get("/demo/evals")).json()["conversations"] == {"success": 1.0}
 

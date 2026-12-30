@@ -10,7 +10,7 @@ from src.utils.exceptions import ReportNotFound
 logger = logging.getLogger(__name__)
 
 LANGUAGE_REPORT = "report.json"
-CONVERSATION_REPORT = "conversations_report.json"
+CONVERSATION_REPORT = "report_conversations.json"
 
 
 def read_reports(folder: Path) -> dict[str, Any]:
