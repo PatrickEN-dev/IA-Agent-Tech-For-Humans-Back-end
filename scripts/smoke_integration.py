@@ -172,7 +172,13 @@ async def run_integration_tests():
         )
 
         response = await orchestrator.process_message(
-            UnifiedChatRequest(session_id=session_id, message="15000")
+            UnifiedChatRequest(session_id=session_id, message="1000")
+        )
+        # 1.000 é o teto da Maria. Nada é gravado antes do "sim".
+        if response.proposed_action is None or response.decision is not None:
+            return False
+        response = await orchestrator.process_message(
+            UnifiedChatRequest(session_id=session_id, message="sim")
         )
         return (
             "approved" in response.message.lower()
@@ -419,18 +425,19 @@ async def run_integration_tests():
         await orchestrator.process_message(
             UnifiedChatRequest(session_id=session_id, message="aumento de limite")
         )
-        await orchestrator.process_message(
+        denied = await orchestrator.process_message(
             UnifiedChatRequest(session_id=session_id, message="100000")
         )
 
         response = await orchestrator.process_message(
             UnifiedChatRequest(session_id=session_id, message="sim")
         )
-        return (
-            response.state == "interview_income" or "renda" in response.message.lower()
-        )
+        # A recusa oferece antes o maior valor aprovável, e só sem ele a entrevista.
+        if denied.pending_offer and denied.pending_offer.intent == "request_increase":
+            return response.proposed_action is not None
+        return response.state == "interview_income"
 
-    await test("20. Aceitar redirecionamento para entrevista", test_redirect_acceptance)
+    await test("20. Aceitar a oferta depois da recusa", test_redirect_acceptance)
 
     async def test_redirect_rejection():
         response = await orchestrator.init_session()
