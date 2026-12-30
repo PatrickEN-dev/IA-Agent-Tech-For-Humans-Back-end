@@ -12,6 +12,7 @@ no outro. Aqui existem três níveis, do mais fiel ao mais solto:
 import re
 import unicodedata
 from collections.abc import Iterable
+from functools import lru_cache
 
 _QUOTES = "’‘‛´`ʼ′"
 _DASHES = "‐‑‒–—―−"
@@ -20,6 +21,7 @@ _DASHES = "‐‑‒–—―−"
 _KEEP = "ºª°"
 
 
+@lru_cache(maxsize=1024)
 def _fold_char(char: str) -> str:
     if char in _QUOTES:
         return "'"
@@ -29,6 +31,9 @@ def _fold_char(char: str) -> str:
         return char
     if char.isspace():
         return " "
+    # "10²" dobrado viraria 102, e "½" não cabe em um caractere só.
+    if unicodedata.category(char) == "No":
+        return char
     base = "".join(c for c in unicodedata.normalize("NFKD", char) if not unicodedata.combining(c))
     folded = base.lower()
     # Só troca um por um: é o que mantém os índices alinhados com o texto original.
@@ -75,7 +80,7 @@ _CONTRACTIONS: list[tuple[re.Pattern[str], str]] = [
 
 # Grafias de chat. Só formas que não existem como palavra no outro idioma.
 _CHAT_SPELLING = {
-    "vc": "voce", "vcs": "voces", "pra": "para", "pro": "para o", "pras": "para as",
+    "naum": "nao", "vc": "voce", "vcs": "voces", "pra": "para", "pro": "para o", "pras": "para as",
     "pros": "para os", "ta": "esta", "tava": "estava", "kd": "cade", "obg": "obrigado",
     "brigado": "obrigado", "brigada": "obrigada", "vlw": "valeu", "blz": "beleza",
     "pfv": "por favor", "tb": "tambem", "tbm": "tambem", "hj": "hoje",

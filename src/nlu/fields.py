@@ -83,7 +83,10 @@ _SOMEONE_ELSE = re.compile(
 _MYSELF = lexicon.alternatives(
     r"eu|i|we|sou|estou|trabalho|ganho|recebo|gasto|pago|tenho|quero|earn|spend|pay"
 )
-_NOT_ANYMORE = re.compile(r"(?<!\w)(?:nao|not|nunca|never|deixei de ser)(?: \w+){0,2} $")
+# "Eu era CLT" e "I was unemployed" contam o que já acabou.
+_NOT_ANYMORE = re.compile(
+    r"(?<!\w)(?:nao|not|nunca|never|deixei de ser|era|estava|(?:was|were)(?! hired)|used to be)(?: \w+){0,2} $"
+)
 _ANSWER_LEAD = re.compile(
     r"^(?:(?:eu|i|sou|estou|trabalho|como|com|no|na|de|em|am|work|as|a|an|in|um|uma|for|the) )+"
 )
@@ -142,6 +145,10 @@ _ZERO_DEPENDENTS = lexicon.alternatives(
     r"|childless|just me|only me|just myself|live alone|living alone|by myself|no one depends"
     r"|nobody depends|no one relies|nobody relies"
 )
+# "não tenho filhos, mas sustento meus pais": quem ela sustenta depende dela.
+_SUPPORTS = re.compile(
+    r"^.*?(?<!\w)(?:sustento|cuido d[aeo]s?|i support|i take care of|i look after|supporting) "
+)
 _ZERO_ANSWER = re.compile(
     r"(?:nenhum|nenhuma|zero|nada|ninguem|nao tenho|nao possuo|nao|none|nobody|no one|nil"
     r"|i do not|i do not have any|not any|no|nope|n)"
@@ -167,24 +174,6 @@ def _count(word: str) -> int:
     return _COUNT_WORDS[word] if word in _COUNT_WORDS else int(word)
 
 
-def count_dependents(text: str) -> int | None:
-    """Dependentes que a frase nomeia ("um filho e uma filha"). Nunca um número solto."""
-    parts = clauses(text)
-    total = 0
-    found = False
-    for clause in parts:
-        if _TWINS.search(clause):
-            return 2
-        for match in _NUMBER_OF.finditer(clause):
-            total += _count(match["n"])
-            found = True
-        if not found and (match := _NOUN_COUNT.search(clause)):
-            total, found = int(match["n"]), True
-    if found:
-        return total
-    return 0 if any(_ZERO_DEPENDENTS.search(clause) for clause in parts) else None
-
-
 def _count_people(parts: list[str]) -> int | None:
     """ "minha esposa e 2 filhos" são três: cônjuge e pais também podem ser dependentes.
 
@@ -208,6 +197,42 @@ def _count_people(parts: list[str]) -> int | None:
     return total if relatives else None
 
 
+def _stated_total(parts: list[str]) -> int | None:
+    """ "três: esposa e dois filhos" diz o total e depois a lista; somar os dois daria seis."""
+    head = re.fullmatch(_NUMBER, parts[0]) if len(parts) > 1 else None
+    if head and _count_people(parts[1:]) == _count(head[0]):
+        return _count(head[0])
+    return None
+
+
+def _count_named(parts: list[str]) -> int | None:
+    total = 0
+    found = False
+    for clause in parts:
+        if _TWINS.search(clause):
+            return 2
+        for match in _NUMBER_OF.finditer(clause):
+            total += _count(match["n"])
+            found = True
+        if not found and (match := _NOUN_COUNT.search(clause)):
+            total, found = int(match["n"]), True
+    if found:
+        return total
+    return 0 if any(_ZERO_DEPENDENTS.search(clause) for clause in parts) else None
+
+
+def count_dependents(text: str) -> int | None:
+    """Dependentes que a frase nomeia ("um filho e uma filha"). Nunca um número solto."""
+    parts = clauses(text)
+    if (total := _stated_total(parts)) is not None:
+        return total
+    named = _count_named(parts)
+    supported = [_count_people([c[m.end() :]]) for c in parts if (m := _SUPPORTS.match(c))]
+    if any(supported):
+        return (named or 0) + sum(count or 0 for count in supported)
+    return named
+
+
 def extract_dependents(text: str) -> int | None:
     """Resposta a "quantos dependentes você tem?".
 
@@ -215,7 +240,7 @@ def extract_dependents(text: str) -> int | None:
     não falar de dinheiro nem de idade: "na verdade ganho 7 mil" não são sete dependentes.
     """
     parts = clauses(text)
-    people = _count_people(parts)
+    people = _stated_total(parts) or _count_people(parts)
     if people is not None:
         return people
     named = count_dependents(text)
@@ -228,9 +253,8 @@ def extract_dependents(text: str) -> int | None:
         return _count(rest[0]["n"]) if rest else 0
 
     for clause in parts:
-        children = len(_OWN_CHILD.findall(clause))
-        if children:
-            return children + len(re.findall(r" e (?:minha|meu) filh[oa]| and my (?:son|daughter)", clause))
+        if children := len(_OWN_CHILD.findall(clause)):
+            return children
 
     signed = re.fullmatch(r"\s*-\s?(\d{1,3})\s*", text)
     if signed:
@@ -254,16 +278,35 @@ def _has_money(text: str) -> bool:
 
 _HAS_DEBT = lexicon.alternatives(lexicon.HAS_DEBT)
 _NO_DEBT = lexicon.alternatives(lexicon.NO_DEBT)
-_NO_DEBT_ANSWER = re.compile(rf"(?:nao |no )?(?:{lexicon.NO_DEBT_ANSWER})(?: (?:nao|graças))?")
+_NO_DEBT_ANSWER = re.compile(rf"(?:nao |no |mas |but )?(?:{lexicon.NO_DEBT_ANSWER})(?: (?:nao|graças))?")
 _UNCERTAIN = lexicon.alternatives(lexicon.UNCERTAIN)
+_HAS_DEBT_ANSWER = re.compile(rf"(?:{lexicon.HAS_DEBT_ANSWER})")
+# "não estou no serasa", "I'm not in debt": a negação vale para a dívida que vem depois. Só
+# quando ela não faz parte da pista ("não paguei o cartão" já é uma dívida).
+_DENIED = re.compile(r"(?<!\w)(?:nao|not|nunca|never|nem)(?: \w+){0,2} $")
 _LEADING_YES = re.compile(
     r"(?:ah |entao |infelizmente |unfortunately )*"
     r"(?:sim|yes|yeah|yep|claro|tenho|devo|possuo|infelizmente|unfortunately|sadly"
-    r"|(?:i do|i have)(?! no\b))(?!\w)"
+    # "I don't" e "I have none" começam igual a "I do" e "I have some".
+    r"|(?:i do|i have)(?! (?:no|not|none|nothing|never|zero)\b))(?!\w)"
     # "devo informar?" pergunta sobre um dever, não admite uma dívida.
-    r"(?! (?:que|limpo|nada|nao|\w+(?:ar|er|ir))\b)"
+    r"(?! (?:que|limpo|nada|nao|nenhum\w*|zero|\w+(?:ar|er|ir))\b)"
 )
-_LEADING_NO = re.compile(r"(?:ah |hmm )*(?:nao|no|nope|nah|nunca|never|none|nenhuma|nenhum)(?!\w)(?! (?:sei|lembro|no|na)\b)")
+# "no momento sim": aqui o "no" é a preposição portuguesa. O inglês só vale sozinho ou antes
+# de uma palavra inglesa.
+_LEADING_NO = re.compile(
+    r"(?:ah |hmm )*(?:(?:nao|nope|nah|nunca|never|none|nenhuma|nenhum)(?!\w)(?! (?:sei|lembro|no|na)\b)"
+    r"|no(?:$| (?:i|we|not|never|thanks|sir|way|nothing|none)\b)|not (?:anymore|any more|at the moment"
+    r"|right now|currently|now|at all))"
+)
+# "não, só o financiamento do carro" nega e admite na mesma resposta. Perguntar de novo é
+# melhor do que dar ou tirar 200 pontos por adivinhação.
+_EXCEPT = re.compile(
+    r"^(?:mas |but )?(?:so|apenas|somente|menos|exceto|tirando|fora|just|only|except|besides)"
+    r"(?: (?:tenho|i have|for|o|a|os|as|um|uma|uns|umas|meu|minha|my|the|some))*"
+    r" (?:(?:car|auto|student|personal|home|credit) )?(?:cartao|cartoes|financiamentos?|emprestimos?"
+    r"|consignados?|parcelas?|faturas?|cards?|mortgage|loans?|installments?)(?!\w)"
+)
 
 
 def debts_statement(text: str) -> bool | None:
@@ -275,8 +318,8 @@ def debts_statement(text: str) -> bool | None:
         # "não tenho nenhuma dívida" contém "tenho nenhuma dívida": a negação vem antes.
         if _NO_DEBT.search(clause):
             answers.add(False)
-        elif _HAS_DEBT.search(clause):
-            answers.add(True)
+        elif match := _HAS_DEBT.search(clause):
+            answers.add(_DENIED.search(clause[: match.start()]) is None)
     # "sem dívidas, só o financiamento do carro que ainda pago": as duas coisas, sem adivinhar.
     return answers.pop() if len(answers) == 1 else None
 
@@ -293,10 +336,14 @@ def extract_debts(text: str) -> bool | None:
 
     stated = debts_statement(text)
     first = parts[0]
+    if stated is not True and any(_EXCEPT.match(clause) for clause in parts[1:]):
+        return None
     if stated is not None:
         return stated
     if _UNCERTAIN.search(first):
         return extract_boolean(text)
+    if _HAS_DEBT_ANSWER.fullmatch(first):
+        return True
     if any(_NO_DEBT_ANSWER.fullmatch(clause) for clause in parts):
         return False
     if clean(text) in {"s", "ss", "y"} or _LEADING_YES.match(first):
@@ -336,7 +383,7 @@ _REAL = re.compile(
 )
 _NOT_THE_CURRENCY = re.compile(r"(?:for|tempo|time|vida|na|valor)\s+real(?!\w)")
 _DIRECTION = re.compile(
-    r"(?<!\w)(?:para|pra|em|to|in|into|vs|versus|contra|against|x|por|per)(?!\w)|[/>→]|^\s*-?\s*$"
+    r"(?<!\w)(?:para|pra|pro|em|to|in|into|vs|versus|contra|against|x|por|per)(?!\w)|[/>→]|^\s*-?\s*$"
 )
 _HOW_MANY = re.compile(r"(?<!\w)(?:how many|quant[oa]s)\s+$")
 

@@ -226,3 +226,10 @@
 {"text": "I have a question", "intent": "other"}
 {"text": "wait a second", "intent": "other"}
 {"text": "could you say it in another way?", "intent": "other"}
+{"text": "stop raising my limit", "intent": "reject"}
+{"text": "no need to raise my limit", "intent": "reject"}
+{"text": "you raised my limit without asking", "intent": "explain_decision"}
+{"text": "my wife wants to raise her limit", "intent": "other"}
+{"text": "my card wasn't stolen", "intent": "other"}
+{"text": "is it possible to raise my limit?", "intent": "request_increase"}
+{"text": "I don't recognise this charge", "intent": "urgent_security"}

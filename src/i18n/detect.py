@@ -118,8 +118,8 @@ _LANGUAGE_NAMES: dict[str, Locale] = {
 }
 _NAME = "|".join(_LANGUAGE_NAMES)
 _VERB = (
-    r"speak|speaking|talk|answer|reply|respond|switch|change|continue|write|chat|use|prefer|do"
-    r"|fala|falam|fale|falar|falo|falamos|conversar|conversa|responde|responda|responder|atende"
+    r"speak|speaking|talk|talking|understand|answer|reply|respond|switch|change|continue|write|chat|use|prefer|do"
+    r"|fala|falam|fale|falar|falo|falamos|falando|entendo|entender|conversar|conversa|responde|responda|responder|atende"
     r"|muda|mude|mudar|troca|troque|trocar|continua|continuar|continue|escreve|escreva|usar"
     r"|prefiro|prefere|passa|passar|coloca|bota"
 )
@@ -129,7 +129,7 @@ _LEAD = (
     r"please|can|could|would|will|may|shall|do|let|us|we|you|i|like|want|to|just|so|ok|hi|hello|hey"
     r"|now|only|is|it|possible|por|favor|pode|podem|podemos|poderia|consegue|conseguem|da|para|eu|voce"
     r"|voces|a|gente|quero|queria|gostaria|de|vamos|sera|que|tem|como|oi|ola|entao|agora|so|somente|e|mas"
-    r"|and|but|nao|not|sabe|alguem|somebody|someone|anyone|there|here|ai|aqui|sei"
+    r"|and|but|nao|not|stop|pare|parem|parar|sabe|alguem|somebody|someone|anyone|there|here|ai|aqui|sei"
 )
 _REQUEST = re.compile(
     rf"^(?:(?:{_LEAD}) )*(?:(?:{_VERB}) )(?:\w+ ){{0,3}}?(?P<name>{_NAME})(?: (?P<rest>.*))?$"
@@ -145,7 +145,9 @@ _ABOUT_THE_LANGUAGE = re.compile(
     r"|aula|aulas|curso|class|classes|course|lesson|lessons|teacher|professor|professora|learn"
     r"|learning|study|aprender|estudar|prova|test)\b"
 )
-_NEGATED = re.compile(r"\b(?:not|nao|never|nunca)\b")
+# "O contrato está em inglês" descreve; "me mostra em inglês" pede.
+_DESCRIBES = re.compile(r"\b(?:esta|estao|e|veio|vem|is|are|was|were|came|comes|written|escrit[oa])(?: \w+){0,2} (?:in|em) $")
+_NEGATED = re.compile(r"\b(?:not|nao|never|nunca|stop|(?:para|pare|parem|parar) de)\b")
 # "vocês não falam inglês?" quer inglês; "I don't speak English" não quer.
 _YOU = re.compile(r"\b(?:you|voce|voces|alguem|anyone|someone|somebody)\b")
 
@@ -153,9 +155,11 @@ _YOU = re.compile(r"\b(?:you|voce|voces|alguem|anyone|someone|somebody)\b")
 def _requested_in(clause: str) -> Locale | None:
     if _ABOUT_THE_LANGUAGE.search(clause):
         return None
-    match = _REQUEST.match(clause) or _BARE.match(clause) or _TRAILING.search(clause)
+    match = _REQUEST.match(clause) or _BARE.match(clause)
     if match is None:
-        return None
+        match = _TRAILING.search(clause)
+        if match is None or _DESCRIBES.search(clause[: match.start("name")]):
+            return None
     language = _LANGUAGE_NAMES[match["name"]]
     before = clause[: match.start("name")]
     if _NEGATED.search(before) and not _YOU.search(before):

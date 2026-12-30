@@ -11,7 +11,7 @@ from src.nlu.control import control
 from src.nlu.fields import extract_currencies
 from src.nlu.lexicon import UNCERTAIN, alternatives
 from src.nlu.profile import FieldName, ProfileDraft, read_answer
-from src.nlu.rules import classify, is_negated, is_question
+from src.nlu.rules import classify, is_for_someone_else, is_negated, is_question
 from src.nlu.text import clean
 from src.observability.trace import decided_by
 from src.utils.text_normalizer import contains_any, normalize_text
@@ -158,13 +158,11 @@ class NaturalLanguageParser:
         missing = None, t("parser.limit_missing")
         if is_question(text) or is_negated(text) or control(text) in ("no", "cancel"):
             return missing
+        if is_for_someone_else(text):
+            return missing
         # `exchange_rate` passa: "900 dollars" cita uma moeda, e a resposta util e pedir em R$.
-        if classify(text).intent not in (
-            None,
-            "request_increase",
-            "credit_limit",
-            "exchange_rate",
-        ):
+        # `credit_limit` nao: "9 mil de limite e muito" fala do limite e nao pede nada.
+        if classify(text).intent not in (None, "request_increase", "exchange_rate"):
             return missing
 
         amount = extract_amount(text)

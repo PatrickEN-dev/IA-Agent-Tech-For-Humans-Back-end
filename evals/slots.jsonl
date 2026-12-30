@@ -237,3 +237,42 @@
 {"text": "I earn 120k a year", "lang": "en", "slot": "profile", "expected": {"renda_mensal": "10000"}}
 {"text": "I earn 5,000 dollars", "lang": "en", "slot": "profile", "expected": {}}
 {"text": "I'm retired, I get 4,000 and spend 2,000", "lang": "en", "slot": "profile", "expected": {"renda_mensal": "4000", "despesas": "2000", "tipo_emprego": "APOSENTADO"}}
+{"text": "three point five thousand", "lang": "en", "slot": "amount", "expected": "3500"}
+{"text": "ten k", "lang": "en", "slot": "amount", "expected": "10000"}
+{"text": "três vírgula cinco mil", "lang": "pt-BR", "slot": "amount", "expected": "3500"}
+{"text": "10.0000", "lang": "pt-BR", "slot": "amount", "expected": null}
+{"text": "2000 bi-weekly", "lang": "en", "slot": "amount", "expected": null}
+{"text": "2000 every two weeks", "lang": "en", "slot": "amount", "expected": null}
+{"text": "5000 a cada 15 dias", "lang": "pt-BR", "slot": "amount", "expected": null}
+{"text": "12 mil não", "lang": "pt-BR", "slot": "amount", "expected": null}
+{"text": "12 mil não, 10 mil", "lang": "pt-BR", "slot": "amount", "expected": "10000"}
+{"text": "I have 5k and want 8k", "lang": "en", "slot": "amount", "expected": "8000"}
+{"text": "5000€", "lang": "en", "slot": "amount", "expected": {"value": "5000", "currency": "EUR"}}
+{"text": "5 mil pesos", "lang": "pt-BR", "slot": "amount", "expected": {"value": "5000", "currency": "XXX"}}
+{"text": "10 porcento", "lang": "pt-BR", "slot": "amount", "expected": {"value": "10", "kind": "percent"}}
+{"text": "minha senha é 123456", "lang": "pt-BR", "slot": "amount", "expected": null}
+{"text": "certo?", "lang": "pt-BR", "slot": "control", "expected": null}
+{"text": "right?", "lang": "en", "slot": "control", "expected": null}
+{"text": "trabalho como atendente", "lang": "pt-BR", "slot": "control", "expected": null}
+{"text": "quero um humano", "lang": "pt-BR", "slot": "control", "expected": "human"}
+{"text": "no, that's right", "lang": "en", "slot": "control", "expected": null}
+{"text": "nãooo", "lang": "pt-BR", "slot": "control", "expected": "no"}
+{"text": "I don't", "lang": "en", "slot": "debts", "expected": false}
+{"text": "I have none", "lang": "en", "slot": "debts", "expected": false}
+{"text": "não estou no serasa", "lang": "pt-BR", "slot": "debts", "expected": false}
+{"text": "I'm not in debt", "lang": "en", "slot": "debts", "expected": false}
+{"text": "no momento sim", "lang": "pt-BR", "slot": "debts", "expected": true}
+{"text": "student loans", "lang": "en", "slot": "debts", "expected": true}
+{"text": "não, só o financiamento do carro", "lang": "pt-BR", "slot": "debts", "expected": null}
+{"text": "meu filho e minha filha", "lang": "pt-BR", "slot": "dependents", "expected": 2}
+{"text": "não tenho filhos, mas sustento meus pais", "lang": "pt-BR", "slot": "dependents", "expected": 2}
+{"text": "three, my wife and two kids", "lang": "en", "slot": "dependents", "expected": 3}
+{"text": "I was unemployed but now I work full time", "lang": "en", "slot": "employment", "expected": "CLT"}
+{"text": "sou MEI mas estava desempregado", "lang": "pt-BR", "slot": "employment", "expected": "MEI"}
+{"text": "peso argentino", "lang": "pt-BR", "slot": "currencies", "expected": {"amount": null, "codes": ["ARS"], "is_pair": false}}
+{"text": "minha renda não é 5 mil, é 7 mil", "lang": "pt-BR", "slot": "profile", "expected": {"renda_mensal": "7000"}}
+{"text": "my income isn't 5k, it's 7k", "lang": "en", "slot": "profile", "expected": {"renda_mensal": "7000"}}
+{"text": "pago pensão de 800", "lang": "pt-BR", "slot": "profile", "expected": {"despesas": "800"}}
+{"text": "stop talking in Portuguese", "lang": "en", "slot": "language", "expected": "en"}
+{"text": "para de falar inglês", "lang": "pt-BR", "slot": "language", "expected": "pt-BR"}
+{"text": "o contrato está em inglês", "lang": "pt-BR", "slot": "language", "expected": null}

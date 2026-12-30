@@ -27,12 +27,16 @@ _YES_UNIT = f"(?:{lexicon.YES_PT}|{lexicon.YES_EN})"
 # "pode ser no cartão?" aceita e diz onde; o "no" aqui é a preposição portuguesa.
 _YES_WHERE = r"(?:sim|pode ser|yes) (?:no|na|nos|nas|em|on|in)(?: \w+){1,3}"
 _YES = re.compile(rf"{_YES_UNIT}(?: {_YES_UNIT})*|{_YES_WHERE}")
+_ACCEPTS_WITH_A_QUESTION = re.compile(_YES_WHERE)
+# "simmm", "nãooo", "yesss": a letra repetida é ênfase, não outra palavra.
+_STRETCHED = re.compile(r"([^\W\d_])\1{2,}")
 _NO = _whole(rf"(?:nao |no )*(?:{lexicon.NO_PT}|{lexicon.NO_EN})(?: nao)?")
 _CANCEL = _whole(lexicon.CANCEL_PT, lexicon.CANCEL_EN)
 _GOODBYE = _whole(lexicon.GOODBYE_PT, lexicon.GOODBYE_EN)
 _REPEAT = _whole(lexicon.REPEAT_PT, lexicon.REPEAT_EN)
 _HUMAN_WHOLE = _whole(lexicon.HUMAN_WHOLE)
 _HUMAN = lexicon.alternatives(f"{lexicon.HUMAN_REQUEST_PT}|{lexicon.HUMAN_REQUEST_EN}")
+_MY_JOB = lexicon.alternatives(lexicon.HUMAN_IS_MY_JOB)
 _SOFT_NEGATION = lexicon.alternatives(r"nao quero|nao preciso|do not want|do not need")
 
 _COURTESY = _whole(
@@ -66,7 +70,11 @@ def _match_clause(clause: str) -> Control | None:
     for name, pattern in patterns:
         if any(pattern.fullmatch(form) for form in forms):
             return name
-    if _HUMAN.search(clause) and not _SOFT_NEGATION.search(clause):
+    if (
+        _HUMAN.search(clause)
+        and not _SOFT_NEGATION.search(clause)
+        and not _MY_JOB.search(clause)
+    ):
         return "human"
     return None
 
@@ -87,6 +95,12 @@ def _qualifies(rest: list[str]) -> bool:
     )
 
 
+def _takes_it_back(clause: str) -> bool:
+    """O "não" foi reflexo: "não, está certo", "no, that's right". "Não, por favor" recusa."""
+    polite = clause in lexicon.SOFT_YES or clause in ("por favor", "please")
+    return _match_clause(clause) == "yes" and not polite
+
+
 def is_soft_yes(text: str) -> bool:
     """ "ok", "beleza", "great": concorda, mas também só acusa recebimento."""
     parts = clauses(text)
@@ -100,6 +114,7 @@ def control(text: str) -> Control | None:
     "exit"/"quit" cancelam: em inglês as duas palavras são ditas a um formulário, não a
     uma pessoa, e cancelar é a leitura que menos custa se estiver errada.
     """
+    text = _STRETCHED.sub(r"\1", text)
     whole = clean(text)
     if whole in _SINGLE_LETTERS:
         return _SINGLE_LETTERS[whole]
@@ -119,6 +134,12 @@ def control(text: str) -> Control | None:
     later = {_match_clause(clause) for clause in rest}
     if first == "no" and "goodbye" in later:
         return "goodbye"
+    if first == "no" and any(_takes_it_back(clause) for clause in rest):
+        return None
+    if "?" in text and first in ("yes", "goodbye"):
+        # "certo?" e "só isso?" perguntam. Contar como resposta gravaria um perfil ou
+        # encerraria a conversa. "Pode ser no cartão?" já aceitou e pergunta outra coisa.
+        return first if _ACCEPTS_WITH_A_QUESTION.fullmatch(parts[0]) else None
     if first == "yes":
         if parts[0] in lexicon.SOFT_YES:
             for stronger in ("cancel", "goodbye", "no", "human"):

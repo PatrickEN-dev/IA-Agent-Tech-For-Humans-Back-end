@@ -241,3 +241,55 @@ def test_any_text_is_answered_without_crashing(message: str) -> None:
 def test_a_yes_that_carries_a_number_is_not_a_plain_yes(word: str, amount: int) -> None:
     """Um "sim, 12 mil" muda o valor da oferta: aceitar a antiga gravaria o errado."""
     assert control(f"{word}, {amount}") is None
+
+
+# ------------------------------------------------------------------ entradas da revisão
+
+REVIEW: list[tuple[str, str | None]] = [
+    # Uma pergunta não confirma nem encerra
+    ("certo?", None),
+    ("ok?", None),
+    ("sim?", None),
+    ("right?", None),
+    ("está certo isso?", None),
+    ("só isso?", None),
+    ("that's it?", None),
+    ("pode ser no cartão?", "yes"),
+    ("pode cancelar?", "cancel"),
+    # O "não" de reflexo não é uma recusa, nem um sim
+    ("não, está certo", None),
+    ("no, that's right", None),
+    ("não, por favor", "no"),
+    ("no, please", "no"),
+    ("não, obrigado", "no"),
+    # Ênfase
+    ("siiim", "yes"),
+    ("yesss", "yes"),
+    ("nãooo", "no"),
+    ("naum", "no"),
+    ("no momento sim", "yes"),
+    ("no momento não", "no"),
+    # Dizer a profissão não é pedir um atendente, e "uma pessoa" é um dependente
+    ("trabalho como atendente", None),
+    ("sou atendente de telemarketing", None),
+    ("I work as a customer service representative", None),
+    ("uma pessoa", None),
+    ("quero um humano", "human"),
+    ("I want a human", "human"),
+    ("quero falar com uma pessoa", "human"),
+    ("não quero falar com robô", "human"),
+    ("ok thanks bye", "goodbye"),
+    ("volta pro menu", "cancel"),
+    ("não cancela", None),
+]
+
+
+@pytest.mark.parametrize(("message", "expected"), REVIEW)
+def test_answers_found_in_review(message: str, expected: str | None) -> None:
+    assert control(message) == expected
+
+
+@given(st.sampled_from(["sim", "ok", "certo", "yes", "right", "pode gravar", "tudo certo"]))
+def test_a_question_mark_takes_the_yes_away(answer: str) -> None:
+    assert control(answer) == "yes"
+    assert control(f"{answer}?") is None

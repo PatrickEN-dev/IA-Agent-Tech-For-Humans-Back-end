@@ -85,3 +85,22 @@ def test_a_homograph_never_flips_the_language() -> None:
 def test_a_number_has_no_language(number: int) -> None:
     assert detect_language(str(number)) is None
     assert detect_language(f"R$ {number:,}") is None
+
+
+@pytest.mark.parametrize(
+    ("message", "locale"),
+    [
+        ("para de falar inglês", "pt-BR"),
+        ("pare de falar em inglês", "pt-BR"),
+        ("stop talking in Portuguese", "en"),
+        ("stop speaking Portuguese", "en"),
+        ("não entendo português", "en"),
+        ("I don't understand Portuguese", "en"),
+        ("me mostra meu limite em inglês", "en"),
+        ("o contrato está em inglês", None),
+        ("is the contract in English?", None),
+    ],
+)
+def test_asking_to_stop_is_asking_for_the_other(message: str, locale: str | None) -> None:
+    """ "Stop talking in Portuguese" respondia em português."""
+    assert requested_language(message) == locale

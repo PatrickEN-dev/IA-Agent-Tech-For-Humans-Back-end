@@ -15,8 +15,8 @@ from src.policy.credit_policy import EmploymentType
 
 # ------------------------------------------------------------------ vínculo
 
-# Mesma grafia nos dois idiomas, sentidos diferentes. Servem de guarda para o detector de
-# idioma e de lembrete para quem for escrever uma regra nova.
+# Mesma grafia nos dois idiomas, sentidos diferentes. Um teste garante que nenhuma delas
+# troca o idioma da conversa, e a lista lembra quem for escrever uma regra nova.
 HOMOGRAPHS = frozenset(
     "no a as me do more real time sim show top for come use data total some date late ate era"
     " fate pare".split()
@@ -65,8 +65,12 @@ MULTIPLIERS = {
     "billion": 1_000_000_000, "bn": 1_000_000_000,
 }  # fmt: skip
 
-# Só valem coladas a algarismos ou depois deles: "mi" e "k" soltos não são números.
-DIGIT_ONLY_MULTIPLIERS = frozenset({"k", "mi", "mm", "bi", "bn"})
+# Só valem depois de algarismos: "um bi" e "dois mm" por extenso são outra coisa. "dez k" e
+# "dois mi" se dizem.
+DIGIT_ONLY_MULTIPLIERS = frozenset({"mm", "bi", "bn"})
+
+# "três vírgula cinco mil", "three point five thousand"
+DECIMAL_WORDS = frozenset({"virgula", "ponto", "point"})
 
 AND_WORDS = frozenset({"e", "and"})
 HALF_WORDS = frozenset({"meio", "meia", "half"})
@@ -94,7 +98,8 @@ ID_LABELS = (
     r"protocolo|protocol|ticket|chamado|ramal|extension|ext|agencia|branch|codigo|code|pin"
     r"|matricula|cep|zip|zip code|postcode|postal code|telefone|phone|celular|cell|cellphone"
     r"|mobile|whatsapp|whats|zap|fone|tel|rg|passaporte|passport|cnpj|cpf|pis|nis|final|ending"
-    r"|ending in|ending with|last four|last 4|last digits|opcao|option|item|passo|step|pagina"
+    r"|ending in|ending with|last four|last 4|last digits|senha|password|passcode|cvv|cvc|token"
+    r"|codigo de seguranca|security code|opcao|option|item|passo|step|pagina"
     r"|page|conta numero|account number|order number|case number|case|pedido numero"
     r"|apartamento|apto|apt|apartment|bloco|quadra|lote|andar|sala|suite|flat|unit|floor"
     r"|house number|casa numero|numero da casa|flight|voo|room"
@@ -152,10 +157,13 @@ UNSUPPORTED_CURRENCIES = (
     r"|dolar(?:es)? (?:neozeland\w+|de hong kong|de singapura|de cingapura|taiwanes\w*)"
     r"|(?:chilean|colombian|uruguayan|cuban|dominican|philippine) pesos?"
     r"|pesos? (?:chilen\w+|colombian\w+|uruguai\w+|cuban\w+|dominican\w+)"
-    r"|egyptian pounds?|libras? egipcias?|pesos?"
+    r"|egyptian pounds?|libras? egipcias?"
     r"|bitcoins?|btc|rupees?|rupias?|rands|korean won|won coreano|liras?|guaranis?"
     r"|coroas? (?:sueca|norueguesa|dinamarquesa)s?|krone|krona"
+    # "peso" sem dizer de onde. O de dois países é atendido e tem nome próprio na lista acima.
+    r"|pesos?(?! (?:argentinos?|mexicanos?)(?!\w))"
 )
+UNSUPPORTED_SYMBOLS = r"[₹₿₩₽₺₪฿]"
 
 # "real" é moeda, adjetivo inglês e adjetivo português. Só conta com um vizinho que o
 # denuncie: "dólar para real", "o real hoje", "1 real". Nunca em "real time", "for real",
@@ -165,7 +173,7 @@ REAL_BEFORE = (
     r"|libra|iene|peso|dollar|pound|yen|usd|eur|gbp|jpy|and|e|ou|or|cotacao|cambio|moeda"
 )
 REAL_AFTER = (
-    r"hoje|agora|esta|vale|valendo|e|ou|para|pra|em|caiu|subiu|today|now|please|and|or|worth"
+    r"hoje|agora|esta|vale|valendo|e|ou|para|pra|pro|em|caiu|subiu|today|now|please|and|or|worth"
     r"|right|against|vs|versus|x|to|in|por|per|contra|brasileiro|tomorrow|dolar|euro|dollar"
     r"|currently|this"
 )
@@ -192,7 +200,8 @@ EMPLOYMENT_PATTERNS: list[tuple[EmploymentType, str]] = [
      r"|nao trabalho|nao estou trabalhando|estou parad[oa]|afastad[oa]|sem renda fixa"
      r"|perdi (?:o|meu) emprego|fui demitid[oa]|dona de casa|do lar"
      r"|unemployed|jobless|out of work|between jobs|no job|not employed|not working"
-     r"|do not work|do not have a job|without a job|looking for (?:a job|work)|laid off"
+     r"|do not work|do not have a job|without a job|looking for (?:a job|work)"
+     r"|(?:(?:was|got|been) )?laid off"
      r"|lost my job|homemaker|housewife|stay at home (?:mom|mum|dad|parent)"),
     ("APOSENTADO",
      r"aposentad[oa]|aposentadoria|aposentei|pensionista|beneficio do inss|recebo do inss"
@@ -255,7 +264,7 @@ RELATIVES = (
     r"|brother|sister|aunt|uncle"
 )
 DEPENDENT_NOUNS = (
-    r"filh[oa]s?|filhinh[oa]s?|crianca|criancas|dependentes?|enteados?|menores?"
+    r"filh[oa]s?|filhinh[oa]s?|crianca|criancas|dependentes?|enteados?|menores?|idos[oa]s?"
     r"|kids?|child|children|sons?|daughters?|dependents?|dependants?|stepsons?|stepdaughters?"
 )
 DEPENDENT_ADJECTIVES = r"pequen[oa]s?|menores|lind[oa]s?|small|young|little|grown|beautiful"
@@ -266,6 +275,7 @@ DEPENDENT_ADJECTIVES = r"pequen[oa]s?|menores|lind[oa]s?|small|young|little|grow
 def alternatives(pattern: str) -> re.Pattern[str]:
     """Alternativas do léxico como palavra inteira."""
     return re.compile(rf"(?<!\w)(?:{pattern})(?!\w)")
+
 
 # ------------------------------------------------------------------ verbos de mudança
 
@@ -288,7 +298,8 @@ CHANGE_VERBS = (
 )
 WISH_VERBS = (
     r"quero|queria|preciso|precisava|gostaria|desejo|pode ser|posso ter|me da"
-    r"|want|wanted|need|like|love|prefer|have|get"
+    # "I have 5k and want 8k": ter não é querer, só "can I have" é.
+    r"|want|wanted|need|like|love|prefer|(?:to|can i|could i|may i) have|get"
 )
 
 # ------------------------------------------------------------------ controle da conversa
@@ -305,7 +316,7 @@ YES_PT = (
     r"|isso|isso mesmo|isso ai|exato|exatamente|correto|certo|certinho|perfeito|otimo"
     r"|tudo certo|esta certo|esta tudo certo|esta correto|combinado|fechado|beleza|boa|show"
     r"|show de bola|top|uhum|aham|por favor|acho que sim|verdade|verdadeiro|tenho sim"
-    r"|infelizmente sim|e isso mesmo|por mim (?:ok|tudo bem|pode ser)|pode sim|esta bom|fico com esse"
+    r"|infelizmente sim|(?:no momento|agora|por enquanto) sim|e isso mesmo|por mim (?:ok|tudo bem|pode ser)|pode sim|esta bom|fico com esse"
 )
 YES_EN = (
     r"yes|yeah|yea|yes i do|yes i would|sure|sure thing|of course|certainly|definitely"
@@ -345,8 +356,8 @@ NO_EN = (
 CANCEL_PT = (
     r"cancelar|cancela|cancele|cancela (?:tudo|isso|ai)|quero cancelar|pode cancelar"
     r"|desistir|desisto|quero desistir|deixa para la|deixa quieto|deixa isso para la"
-    r"|esquece|esqueca|esquece isso|voltar|volta|quero voltar|voltar ao menu"
-    r"|voltar para o menu|voltar ao inicio|menu|parar|para|pare|quero parar|chega"
+    r"|esquece|esqueca|esquece isso|quero voltar|voltar?(?: (?:ao|para o) (?:menu|inicio|comeco))?"
+    r"|menu|parar|para|pare|quero parar|chega"
     r"|nao quero mais|nao quero continuar|mudei de ideia"
 )
 CANCEL_EN = (
@@ -360,7 +371,7 @@ GOODBYE_PT = (
     r"|(?:tchau|ate logo|ate mais) \w+|flw|falou|sair|quero sair|pode sair"
     r"|(?:pode |quero |vamos )?(?:encerrar|finalizar|terminar)"
     r"(?: (?:o |a |este |esse |essa |esta )?(?:atendimento|conversa|chat|sessao|papo))?"
-    r"|(?:e |era )?so isso|e so isso por hoje|(?:e |era )isso|por hoje e so|nada mais"
+    r"|(?:e |era )?so isso|e so isso por hoje|(?:e |era )isso|(?:isso )?e tudo|por hoje e so|nada mais"
     r"|nao preciso (?:de )?mais nada|nao preciso mais|estou (?:indo|saindo)|preciso ir|ja vou"
 )
 GOODBYE_EN = (
@@ -371,6 +382,14 @@ GOODBYE_EN = (
     r"|nothing else|log out|log me out|sign out|sign me out"
     r"|(?:end|close|finish) (?:the |this )?(?:chat|conversation|session)"
     r"|have a (?:good|nice|great) (?:day|evening|night|weekend)"
+)
+
+# "Trabalho como atendente" responde qual é o emprego; não pede para falar com um.
+HUMAN_IS_MY_JOB = (
+    r"(?:sou|era|fui|trabalho|trabalhei|trabalhava|emprego|vaga|ser|virar|profissao)(?: \w+){0,3} atendente"
+    r"|atendente (?:de|em|na|no|numa|num) (?:\w+)"
+    r"|(?:i am|i was|i work|work as|job as|being|become)(?: \w+){0,3}"
+    r" (?:agent|representative|customer (?:service|support|care)|operator)"
 )
 
 # Procurado dentro da oração: quem pede uma pessoa raramente usa só uma palavra.
@@ -391,7 +410,17 @@ HUMAN_REQUEST_EN = (
     r"|customer (?:service|support|care)|(?:call|phone|contact|reach) (?:the )?support"
     r"|(?:person|human|someone|somebody|anyone) (?:i can |to |for me to )(?:talk|speak)(?: to| with)?"
 )
-HUMAN_WHOLE = r"humano|um humano|pessoa|uma pessoa|human|a human|agent|an agent|operator|representative"
+# "Uma pessoa" sozinha não está aqui: é a resposta de quem tem um dependente.
+HUMAN_WHOLE = (
+    r"(?:um )?humano|(?:a )?human|(?:an )?agent|operator|representative|gerente|manager|supervisor"
+    r"|me transfere"
+    r"|(?:eu )?(?:quero|queria|preciso de) (?:um |uma |o )?(?:humano|pessoa|pessoa real"
+    r"|pessoa de verdade|ser humano|gerente)"
+    r"|(?:i want|i need|i would like|get me|give me) (?:a |an |the )?"
+    r"(?:human|human being|person|real person|real human|agent|manager|representative)"
+    r"|nao quero falar com (?:um |uma )?(?:robo|maquina|bot)"
+    r"|i do not want to talk to (?:a )?(?:bot|robot|machine)"
+)
 
 REPEAT_PT = (
     r"nao entendi|nao entendi (?:nada|direito|a pergunta|isso)|nao compreendi|como assim"
@@ -433,6 +462,7 @@ GREETING_EN = (
 # Palavras que cercam uma resposta sem mudar o que ela diz.
 LEADING_FILLERS = (
     r"ah|oh|entao|bom|olha|bem|hmm+|hum+|um|uh|well|so|ei|oi|ola|hey|hi|hello|ok|okay|humm+"
+    r"|obrigad[oa]|valeu|thanks|thank you"
 )
 TRAILING_FILLERS = (
     r"por favor|please|obrigad[oa]|thanks|thank you|valeu|entao|then|viu|cara|amig[oa]|moc[oa]"
@@ -482,6 +512,16 @@ NO_DEBT = (
 NO_DEBT_ANSWER = (
     r"(?:estou )?limp[oa]|quitad[oa]|quitei|(?:ja )?quitei|zero|nenhuma|nenhum|nao tenho"
     r"|nao possuo|nao ha|nunca|falso|none|nothing|not any|none at all|paid"
+    r"|(?:tenho|devo|possuo|tem) nao|i have (?:not|none|nothing)"
+)
+# "Student loans", "a mortgage", "algumas": respostas de quem tem, sem verbo nenhum.
+HAS_DEBT_ANSWER = (
+    r"(?:(?:just|only|so|apenas|somente) )?(?:(?:a|an|my|some|o|um|uma|meu|minha) )?"
+    r"(?:(?:car|auto|student|personal|home|bank|credit card|small) )?"
+    r"(?:loans?|mortgage|debts?|financiamentos?|emprestimos?|consignados?|dividas?)"
+    r"(?: (?:do|da|de|for|on|no|na)(?: \w+){1,3})?"
+    r"|(?:tenho )?(?:algum(?:as|a|ns)|muitas?|bastante|um pouco|um pouquinho|poucas)"
+    r"|(?:i (?:do )?have )?(?:some|a few|many|several|a lot|a little|a couple)"
 )
 
 # ------------------------------------------------------------------ rótulos do perfil
@@ -506,7 +546,8 @@ EXPENSE_ITEMS = (
     r"|rent|mortgage|groceries|food|utilities|electricity|power|water|gas|phone|school|tuition"
     r"|daycare|childcare|insurance|transport|transportation|fuel|gym|subscriptions?|bills?"
 )
-PAYING_VERBS = r"pago|pagando|pay|paying"
+# "Pago pensão" gasta; "recebo pensão" ganha. O verbo leva a palavra junto.
+PAYING_VERBS = r"(?:pago|pagando|pay|paying)(?: (?:a |uma )?(?:pensao(?: alimenticia)?|pension))?"
 
 NO_INCOME = (
     r"sem renda|sem salario|nao (?:tenho|possuo) (?:nenhuma )?(?:renda|salario)|nenhuma renda"
@@ -526,7 +567,7 @@ SIGNUP_REQUEST = (
     r"(?:criar|abrir|abre|crio|abro|fazer|faco) (?:(?:uma|minha|a|um|o|meu) )?(?:nova )?(?:conta|cadastro)"
     r"|(?:me|quero) cadastrar|quero me cadastrar|criar perfil|quero testar"
     r"|nao (?:tenho|possuo) (?:uma |um |nenhum |nenhuma )?(?:conta|cadastro|cpf)"
-    r"|nao sou cliente|ainda nao sou cliente|sou nov[oa](?: aqui)?|nov[oa] cliente|nova conta"
+    r"|nao sou cliente|ainda nao sou cliente|(?:ser|virar|me tornar) cliente|become a customer|sou nov[oa](?: aqui)?|nov[oa] cliente|nova conta"
     r"|sign up|signup|sign me up|register|join"
     r"|(?:create|open|make|set up|start) (?:an |a |my )?(?:new )?account|new account"
     r"|do not have (?:an |a |any )?(?:account|cpf)|not a customer|new customer"
@@ -554,7 +595,7 @@ NAME_LEAD_INS = (
     r"|nome:?|aqui e(?: o| a)?"
     r"|my (?:full )?name is|my name's|i am|i'm|call me|you can call me|it is|it's|this is|name:?"
 )
-NAME_PARTICLES = frozenset("de da do das dos e del di du van von la le y".split())
+NAME_PARTICLES = frozenset("de da do das dos e del der di du van von la le y".split())
 # Se uma destas aparece, a pessoa escreveu uma frase, não um nome.
 NOT_IN_A_NAME = frozenset(
     """
