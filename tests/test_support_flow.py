@@ -337,3 +337,64 @@ async def test_other_sentences_do_not_close_a_case(client: AsyncClient, text) ->
     talk = await talk_as(client)
     await talk.say("roubaram meu cartão")
     assert (await talk.say(text))["pending_offer"] != {"intent": "close_case"}
+
+
+# ----------------------------------------------------------- o que clientes de verdade dizem
+
+
+@pytest.mark.parametrize(
+    ("text", "says"),
+    [("tô devendo muito, me ajuda", "não renegocio dívidas"), ("perdi meu emprego", "reduzir seu limite"),
+     ("o que eu faço pra sair das dívidas?", "não renegocio dívidas"),
+     ("I lost my job", "lower your limit")],
+)  # fmt: skip
+async def test_money_trouble_is_heard_and_nothing_is_sold(client: AsyncClient, text, says) -> None:
+    data = await (await talk_as(client)).say(text)
+    assert says in data["message"] and data["pending_offer"] == {"intent": "human_handoff"}
+
+
+@pytest.mark.parametrize(
+    ("text", "service"),
+    [("qual o juros do cartão?", "juros e tarifas"), ("como abro uma conta pra minha filha?", "abertura")],
+)  # fmt: skip
+async def test_the_service_is_called_by_its_name(client: AsyncClient, text, service) -> None:
+    assert service in (await (await talk_as(client)).say(text))["message"]
+
+
+async def test_the_answers_survive_a_theft_but_are_not_offered(client: AsyncClient) -> None:
+    talk = await talk_as(client)
+    data = await talk.say("quero fazer a entrevista", "8 mil", "CLT", "perdi meu cartão")
+    assert data["pending_offer"] is None
+    assert (await talk.say("obrigada"))["pending_offer"] is None
+    data = await talk.say("quero continuar a entrevista")
+    assert data["state"] == "interview_expenses"
+
+
+@pytest.mark.parametrize(
+    ("text", "says"),
+    [("é seguro passar meu cpf aqui?", "Não é golpe"), ("é golpe isso?", "Não é golpe"),
+     ("não quero passar meu cpf", "não use o seu de verdade")],
+)  # fmt: skip
+async def test_doubts_at_the_door(client: AsyncClient, text, says) -> None:
+    talk = Talk(client, await make_client())
+    data = await talk.say(text)
+    assert says in data["message"] and data["expects"] == "cpf" and data["insight"] is None
+
+
+async def test_a_call_from_someone_else_is_still_a_scam(client: AsyncClient) -> None:
+    talk = Talk(client, await make_client())
+    data = await talk.say("me ligaram dizendo que era do banco, é golpe?")
+    assert data["insight"]["code"] == "urgent_security"
+
+
+async def test_two_subjects_before_sign_in(client: AsyncClient) -> None:
+    talk = Talk(client, await make_client())
+    await talk.say("qual meu limite e quanto ta o dolar?")
+    entered = await talk.sign_in()
+    assert "R$ 8.000,00" in entered["message"] and "1 USD =" in entered["message"]
+
+
+@pytest.mark.parametrize("text", ["obrigadaa", "Eu não entendi nada, pode explicar mais devagar?"])
+async def test_small_talk_is_not_met_with_the_menu(client: AsyncClient, text) -> None:
+    data = await (await talk_as(client)).say("qual meu limite?", text)
+    assert "Não sei se entendi" not in data["message"]

@@ -7,6 +7,7 @@ traz uma oferta. Oferecer limite a quem acabou de perder o cartão era o pior er
 import re
 from collections.abc import Sequence
 from dataclasses import replace
+from decimal import Decimal
 
 from src.conversation.actions import ActionDesk
 from src.conversation.flow import OneTurnFlow, Reply, Turn
@@ -14,10 +15,11 @@ from src.conversation.flows.credit_offers import interview_offer, review_offer
 from src.conversation.flows.decisions import HOW_LONG, asks_for_news
 from src.conversation.session import Offer, PendingRequest, State
 from src.i18n import t
+from src.nlu.amounts import extract_amount
 from src.nlu.rules import is_question
-from src.nlu.text import clauses, clean
-from src.policy.credit_policy import CREDIT_POLICY
-from src.services.decision_service import DecisionService, find_protocol
+from src.nlu.text import clauses, clean, has_digits
+from src.policy.credit_policy import CREDIT_POLICY, MAX_SCORE
+from src.services.decision_service import CreditStanding, DecisionService, find_protocol
 from src.services.insights import Insight
 from src.services.support_service import PROTOCOL_PREFIX, SupportCase, SupportService
 from src.utils import clock
@@ -28,6 +30,8 @@ _SERVICES: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
     (name, re.compile(rf"(?<!\w)(?:{words})(?!\w)"))
     for name, words in (
         ("pix", r"pix"),
+        # Antes do resto: "juros do cartão" pergunta dos juros.
+        ("fees", r"juros|tarifas?|taxas?|anuidade|custos?|interest(?: rates?)?|fees?|costs?"),
         ("credentials", r"senha|password|pin|endereco|address|telefone|celular|phone|e ?mail|cep"),
         ("invoice", r"faturas?|invoices?|card bill"),
         ("bill", r"boletos?|segunda via|bills?"),
@@ -39,7 +43,6 @@ _SERVICES: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
         ("insurance", r"seguro|insurance"),
         ("investment", r"investimentos?|poupanca|investments?|savings"),
         ("card", r"cartao|cartoes|cards?"),
-        ("fees", r"juros|tarifas?|taxas?|anuidade|custos?|interest(?: rates?)?|fees?|costs?"),
         ("branch", r"agencias?|branch|branches"),
         ("transfer", r"transfer\w*|ted|saque|sacar|deposit\w*|withdraw\w*|wire|send"),
         ("account", r"contas?|accounts?"),
@@ -101,6 +104,15 @@ _HOW_TO_IMPROVE = re.compile(
     r"|how (?:do|can|could|would) i) (?:melhor\w+|aument\w+|sub\w+|improve|raise|increase|fix)"
     r"(?: (?:isso|ele|esse score|o score|meu score|it|that|my score))?"
 )
+# Quem conta um aperto não pediu nada do menu. Oferecer mais crédito aqui seria o pior caminho.
+_HARDSHIP = re.compile(
+    r"(?<!\w)(?:(?:estou|to|muito|bem|super|ando) (?:muito |bem |super )?(?:devendo|endividad[oa]|enrolad[oa]|apertad[oa]|no vermelho)"
+    r"|(?:perdi|sem) (?:o )?(?:meu )?emprego|fui (?:demitid[oa]|mandad[oa] embora)"
+    r"|(?:sair|livrar|cheio|cheia|afundad[oa]|atolad[oa])(?: \w+){0,2} (?:de|das?|nas?|em) (?:minhas )?dividas?"
+    r"|nao (?:consigo|estou conseguindo|tenho como) pagar"
+    r"|(?:lost|losing) my job|(?:got|was|been) (?:fired|laid off)|(?:deep |drowning |heavily )?in debt|get out of debt"
+    r"|can not (?:afford|pay)(?: \w+){0,3})(?!\w)"
+)
 _FEES = re.compile(r"(?<!\w)(?:juros|tarifas?|taxas?|anuidade|interest(?: rates?)?|fees?)(?!\w)")
 _ONLY_IF = re.compile(r"(?<!\w)(?:so se|desde que|contanto que|only if|as long as|unless|sem (?:mexer|mudar))(?!\w)")
 _REQUESTS_A_LIMIT = re.compile(
@@ -121,6 +133,15 @@ def asks_if_the_score_moves(text: str) -> bool:
     return bool(asks and _SCORE_MOVES.search(said) and _REQUESTS_A_LIMIT.search(said))
 
 
+def _amount_named(text: str) -> Decimal | None:
+    """Um limite em reais citado na pergunta. O próprio score ("tenho 550") não é um."""
+    amount = extract_amount(text)
+    if amount is None or amount.kind != "absolute" or amount.period:
+        return None
+    money = amount.currency == "BRL" or (amount.currency is None and amount.value > MAX_SCORE)
+    return amount.value if money else None
+
+
 class SupportFlow(OneTurnFlow):
     name = "support"
     intents = frozenset(
@@ -132,6 +153,7 @@ class SupportFlow(OneTurnFlow):
             "unsupported_service",
             "score_info",
             "complaint",
+            "hardship",
         }
     )
     before_sign_in = frozenset({"urgent_security", "human_handoff"})
@@ -159,6 +181,9 @@ class SupportFlow(OneTurnFlow):
             return await self._score(turn)
         if turn.intent == "complaint":
             return self._complaint()
+        if turn.intent == "hardship":
+            question = t("support.offer_human")
+            return Reply.done(t("support.hardship"), offer=Offer("human_handoff", question))
         return self._not_served(turn)
 
     async def glance(self, turn: Turn) -> str | None:
@@ -189,6 +214,8 @@ class SupportFlow(OneTurnFlow):
             return "unsupported_service"
         if before == "urgent_security" and _STILL_URGENT.search(said):
             return "urgent_security"
+        if _HARDSHIP.search(said) and not has_digits(turn.text):
+            return "hardship"
         return "complaint" if _COMPLAINT.search(said) else None
 
     @staticmethod
@@ -213,11 +240,13 @@ class SupportFlow(OneTurnFlow):
         key = "support.urgent_case" if opened.created else "support.urgent_case_again"
         parts.append(t(key, protocol=opened.case.protocol))
         # Pode não ser o cliente quem abriu a proposta. E ninguém volta de um cartão roubado para
-        # terminar uma entrevista: retomá-la aqui seria uma oferta com outro nome.
+        # terminar uma entrevista: oferecê-la de volta aqui seria vender com outro nome.
         if (proposal := self._actions.open_action(session)) is not None:
             self._actions.reject(session, proposal.id)
             parts.append(t("support.proposal_closed"))
-        session.paused = None
+        # As respostas ficam guardadas, e só voltam se for a pessoa a pedir.
+        if session.paused:
+            session.paused.offered = True
         parts.append(t("support.demo_urgent"))
         return Reply.done("\n\n".join(parts))
 
@@ -343,6 +372,8 @@ class SupportFlow(OneTurnFlow):
         cpf = turn.session.cpf
         standing = await self._decisions.standing(cpf)
         simulation = await self._decisions.simulate(cpf)
+        if (wanted := _amount_named(turn.text)) is not None:
+            return await self._score_needed(cpf, standing, wanted)
         moves = [item.text for item in simulation.counterfactuals]
         if moves and _HOW_TO_IMPROVE.fullmatch(clean(turn.text)):
             return self._closing("\n\n".join(moves), interview_offer(standing))
@@ -368,6 +399,16 @@ class SupportFlow(OneTurnFlow):
         parts.append(t("support.score_moves"))
         parts.extend(moves)
         return self._closing("\n\n".join(parts), interview_offer(standing))
+
+    async def _score_needed(self, cpf: str, standing: CreditStanding, wanted: Decimal) -> Reply:
+        """ "Quanto de score preciso para ter 5 mil?": a conta é deste valor, e não a do próximo teto."""
+        if wanted <= standing.ceiling:
+            amounts = {"requested": format_brl(wanted), "ceiling": format_brl(standing.ceiling)}
+            return self._closing(t("support.score_needed", **amounts), None)
+        ways = (await self._decisions.simulate(cpf, requested=wanted)).counterfactuals
+        # "Peça menos" não responde a quem perguntou como chegar a este valor.
+        text = "\n\n".join(item.text for item in ways if item.code != "LOWER_AMOUNT")
+        return self._closing(text, interview_offer(standing))
 
     # ------------------------------------------------------------ fora do escopo
 
