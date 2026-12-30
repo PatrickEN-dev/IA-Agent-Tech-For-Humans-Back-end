@@ -1,3 +1,4 @@
+from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -63,6 +64,10 @@ class Settings(BaseSettings):
     signup_min_age_years: int = 18
     # Fracao do teto concedida na abertura da conta; o resto vem via aumento.
     signup_initial_limit_ratio: float = 0.4
+
+    # "Ganho dois salários" só vira valor com o mínimo vigente. Muda todo janeiro, por
+    # decreto, então é configuração e não constante no extrator.
+    minimum_wage: Decimal = Decimal("1621.00")
 
     # Consulta de CEP (BrasilAPI é pública e não exige chave).
     address_api_url: str = "https://brasilapi.com.br/api/cep/v2"
