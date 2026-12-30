@@ -238,6 +238,9 @@ Lista completa em [`src/data/clientes.csv`](src/data/clientes.csv). Os quatro ac
 que aparecem como personas na interface — escolhidos pelo seed por faixa de score, não
 codificados. Os testes usam uma base própria e isolada (`tests/conftest.py`).
 
+Quem entra com qualquer CPF da lista, pelo chat ou pela API, trabalha em uma cópia particular, com
+outro CPF: o que um visitante muda, nenhum outro vê.
+
 ---
 
 ## Endpoints
@@ -248,9 +251,11 @@ codificados. Os testes usam uma base própria e isolada (`tests/conftest.py`).
 | `GET` | `/health/live` e `/health/ready` | O processo responde; o banco está pronto para atender (503 se não) |
 | `POST` | `/api/unified/init` | Abre uma sessão de chat |
 | `POST` | `/api/unified/chat` | Envia uma mensagem ao orquestrador |
-| `GET` | `/api/unified/session/{id}` | Retoma a conversa após um F5 (404 se expirou) |
+| `POST` | `/api/unified/actions/{id}` | Confirma ou recusa uma proposta do assistente |
+| `GET` `DELETE` | `/api/unified/session` | Retoma a conversa após um F5 (404 se expirou), ou a encerra (sessão) |
 | `GET` | `/api/demo/personas` | Clientes de demonstração (404 fora do modo demo) |
 | `POST` | `/api/unified/demo-login` | Entra como uma persona, em uma chamada |
+| `POST` | `/api/unified/demo-reset` | Volta a cópia da persona ao ponto de partida |
 | `POST` | `/api/signup` | Cria uma conta de teste |
 | `GET` | `/api/signup/suggested-cpf` | Gera um CPF válido e livre |
 | `GET` | `/api/address/{cep}` | Consulta de CEP (BrasilAPI) |
@@ -269,6 +274,7 @@ codificados. Os testes usam uma base própria e isolada (`tests/conftest.py`).
 | `GET` | `/api/demo/metrics` e `/api/demo/evals` | Números ao vivo e o relatório de avaliação |
 
 As rotas marcadas com "sessão" leem o cabeçalho `X-Session-Id` e só enxergam a conta daquela sessão.
+Depois de `DELETE /api/me`, o CPF só abre outra conta quando a última sessão antiga já tiver vencido.
 As marcadas com JWT expõem os agentes individualmente, e o front não as usa. Tudo está documentado
 no Swagger.
 
