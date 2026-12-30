@@ -146,4 +146,5 @@ python scripts/eval_intents.py --all  # frases, com um piso por conjunto
 - [Como o projeto chegou aqui](docs/DESENVOLVIMENTO.md) e [o que vem depois](docs/PLANO-EVOLUCAO.md)
 - Em inglês: [decisões, com a opção que cada uma recusou](docs/adr/README.md), [modelo de ameaças](docs/THREAT-MODEL.md) e [runbook](docs/RUNBOOK.md)
 
-Começou em janeiro de 2026 como um desafio técnico. [Licença MIT](LICENSE).
+Começou em janeiro de 2026 como um desafio técnico. O código e as frases de teste foram escritos com assistência
+de IA, e nenhuma frase veio de um cliente de verdade. [Licença MIT](LICENSE).
