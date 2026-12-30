@@ -306,6 +306,14 @@ async def test_a_word_of_the_screen_is_explained(
     assert data["message"].startswith(explained) and data["proposed_action"] == card
 
 
+@pytest.mark.parametrize("text", ["isso é em dólar?", "o limite é em reais?", "que moeda é essa?"])
+async def test_in_portuguese_the_currency_of_the_screen_is_explained_too(client: AsyncClient, text: str) -> None:
+    """Só o inglês tinha esta resposta, e "isso é em dólar?" saía com a cotação do dólar."""
+    data = await (await talk_as(client)).say("oi", text)
+    assert data["message"].startswith(t("about.reais", locale="pt-BR")), data["message"]
+    assert "USD" in (await (await talk_as(client)).say("quanto está o dólar?"))["message"]
+
+
 @pytest.mark.parametrize("text", ["how do I dispute this?", "can I appeal?", "como contesto isso?"])
 async def test_asking_how_to_appeal_offers_a_person(client: AsyncClient, text: str) -> None:
     """Quem pergunta ainda não pediu: a resposta oferece, e o "yes" manda."""

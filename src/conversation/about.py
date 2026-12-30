@@ -63,6 +63,8 @@ _GLOSSARY: dict[Topic, re.Pattern[str]] = {
         r"|(?:what|which) currency (?:is|are) (?:this|that|it|these|those|you using)(?: in)?"
         r"|(?:is|are) (?:this|that|it|these|those|the (?:limit|amounts?|values?)) (?:in )?(?:us |american )?"
         r"(?:dollars?|usd|pounds?|gbp|euros?)"
+        r"|(?:e |mas )?(?:isso|esse valor|esses valores|(?:o|meu) limite) (?:e|esta|sao|estao) em (?:dolar(?:es)?|reais|real|euros?)(?: ou (?:em )?(?:dolar(?:es)?|reais|real|euros?))?"
+        r"|(?:em )?(?:que|qual) moeda (?:e )?(?:essa|esta|isso|esse valor)"
     ),
     "work": re.compile(
         r"(?:what (?:is|are|does)|(?:o )?que (?:e|significa)) (?:a |an |the |um |o )?(?:clt|mei)(?: mean)?"
