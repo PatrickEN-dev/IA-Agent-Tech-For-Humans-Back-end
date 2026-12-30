@@ -6,11 +6,7 @@ from src.agents.entrevista import InterviewAgent
 from src.agents.orchestrator import Orchestrator
 from src.agents.triagem import TriageAgent
 from src.config import get_settings
-from src.db.repositories import (
-    ClientRepository,
-    LimitRequestRepository,
-    ScoreLimitRepository,
-)
+from src.db.repositories import ClientRepository, DecisionRepository
 from src.i18n import t
 from src.models.schemas import (
     AddressResponse,
@@ -34,10 +30,10 @@ from src.models.schemas import (
 from src.services.address_service import AddressService
 from src.services.auth_service import AuthService, get_current_cpf
 from src.services.cpf_provider import build_cpf_provider
+from src.services.decision_service import DecisionService
 from src.services.demo_service import DemoService
 from src.services.llm_service import LLMService
 from src.services.rate_limit import limit
-from src.services.score_service import ScoreService
 from src.services.signup_service import SignupError, SignupService
 from src.utils.cpf import format_cpf
 from src.utils.formatting import format_brl
@@ -47,22 +43,21 @@ router = APIRouter()
 # Uma instancia de cada servico/agente para todo o processo: o orquestrador e os
 # endpoints diretos compartilham cache de LLM, cliente HTTP de cambio e contadores.
 client_repository = ClientRepository()
-score_limit_repository = ScoreLimitRepository()
-limit_request_repository = LimitRequestRepository()
+decision_repository = DecisionRepository()
 
-auth_service = AuthService()
+auth_service = AuthService(client_repository=client_repository)
 llm_service = LLMService()
-score_service = ScoreService(score_limit_repository)
+decision_service = DecisionService(client_repository, decision_repository)
 address_service = AddressService()
 cpf_provider = build_cpf_provider()
 signup_service = SignupService(
-    client_repository, score_service, address_service, cpf_provider
+    client_repository, address_service=address_service, cpf_provider=cpf_provider
 )
-demo_service = DemoService(client_repository, score_service)
+demo_service = DemoService(client_repository)
 
 triage_agent = TriageAgent(client_repository, auth_service, llm_service)
-credit_agent = CreditAgent(client_repository, score_service, limit_request_repository)
-interview_agent = InterviewAgent(client_repository, score_service)
+credit_agent = CreditAgent(decision_service=decision_service)
+interview_agent = InterviewAgent(decision_service=decision_service)
 exchange_agent = ExchangeAgent()
 orchestrator = Orchestrator(
     credit_agent=credit_agent,
@@ -112,7 +107,7 @@ async def request_limit_increase(
     payload: LimitIncreaseRequest,
     cpf: str = Depends(get_current_cpf),
 ) -> LimitIncreaseResponse:
-    return await credit_agent.request_increase(cpf, payload)
+    return await credit_agent.request_increase(cpf, payload, origin="api")
 
 
 @router.post("/interview/submit", response_model=InterviewResponse)
@@ -120,7 +115,7 @@ async def submit_interview(
     payload: InterviewRequest,
     cpf: str = Depends(get_current_cpf),
 ) -> InterviewResponse:
-    return await interview_agent.submit(cpf, payload)
+    return await interview_agent.submit(cpf, payload, origin="api")
 
 
 @router.get("/exchange", response_model=ExchangeRateResponse)

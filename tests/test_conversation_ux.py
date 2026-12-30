@@ -260,7 +260,9 @@ class TestPendingOffers:
         assert data["state"] == "credit_increase_flow"
 
     @pytest.mark.asyncio
-    async def test_yes_after_interview_shows_new_limit(self, client: AsyncClient) -> None:
+    async def test_yes_after_interview_shows_limit_and_new_ceiling(
+        self, client: AsyncClient
+    ) -> None:
         session_id = await authenticate(client)
         await say(client, session_id, "atualizar perfil")
         await say(client, session_id, "8000")
@@ -269,8 +271,12 @@ class TestPendingOffers:
         await say(client, session_id, "2")
         await say(client, session_id, "não")
         data = await say(client, session_id, "sim")
-        assert "novo limite" in data["message"].lower()
-        assert "R$" in data["message"]
+        assert "entrevista concluída" in data["message"].lower()
+
+        data = await say(client, session_id, "sim")
+        # A entrevista muda o teto (750 -> 666, faixa de 8.000), nunca o limite concedido.
+        assert "limite atual: r$ 5.000,00" in data["message"].lower()
+        assert "teto do score: r$ 8.000,00" in data["message"].lower()
 
 
 class TestSessionLifecycle:
