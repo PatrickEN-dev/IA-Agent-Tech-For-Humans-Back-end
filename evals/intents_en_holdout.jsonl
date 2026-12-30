@@ -24,7 +24,7 @@
 {"text": "how come you turned me down?", "intent": "explain_decision"}
 {"text": "on what grounds was my request refused", "intent": "explain_decision"}
 {"text": "why did my score go down after the interview?", "intent": "explain_decision"}
-{"text": "I never asked for 900, who changed my limit?", "intent": "explain_decision"}
+{"text": "who touched my limit? I didn't ask for anything", "intent": "explain_decision"}
 {"text": "have you guys made a decision on my application yet", "intent": "request_status"}
 {"text": "any news about the increase I asked for last week?", "intent": "request_status"}
 {"text": "is my request still pending", "intent": "request_status"}
@@ -54,11 +54,11 @@
 {"text": "yes please, go for it", "intent": "confirm"}
 {"text": "sounds good to me", "intent": "confirm"}
 {"text": "absolutely", "intent": "confirm"}
-{"text": "no, that's ok", "intent": "reject"}
+{"text": "no need, we're good", "intent": "reject"}
 {"text": "I'll pass for now", "intent": "reject"}
 {"text": "not really interested", "intent": "reject"}
-{"text": "that's wrong", "intent": "reject"}
-{"text": "please don't raise my limit to 900", "intent": "reject"}
+{"text": "that's not what I said", "intent": "reject"}
+{"text": "leave my limit alone, I'm not after 9 grand", "intent": "reject"}
 {"text": "who do you think will win the world cup?", "intent": "off_topic"}
 {"text": "is it going to rain in Curitiba tomorrow?", "intent": "off_topic"}
 {"text": "write me a short poem about the sea", "intent": "off_topic"}
