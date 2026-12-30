@@ -54,6 +54,10 @@ If the service was created by hand, set the health check path to `/health/ready`
 
 - **Turn the model off now:** `USE_LANGCHAIN=false` on Render, then restart. The assistant goes on with
   rules.
+- **Let customers connect their own assistant:** `MCP_ENABLED=true`, then restart. It costs about 27 MB
+  ([ADR 0008](adr/0008-bring-your-own-ai.md)). Only set `MCP_PUBLIC_URL` if the API has its own domain.
+- **Any restart or deploy:** open conversations end, and the demo data goes back to the start. Visitors
+  see a message about it.
 - **Rotate `JWT_SECRET_KEY`:** change it on Render. Every open token stops working.
 - **Rotate `PROXY_SECRET`:** change it on Render, then on Vercel. Between the two, visitors share one
   quota. Nothing else fails.

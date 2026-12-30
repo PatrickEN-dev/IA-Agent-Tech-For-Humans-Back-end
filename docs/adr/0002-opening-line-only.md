@@ -12,9 +12,9 @@ say "approved" above a denial, add a phone number, or drop the question at the e
 
 The model may write one short sentence that goes in front of the answer. The answer itself is
 appended by code, letter for letter (`test_fatos_saem_letra_por_letra` in
-[`tests/test_llm_gateway.py`](../../tests/test_llm_gateway.py)). The sentence is thrown away if it has
-a digit, a number word, a currency, a link, a contact, a decision word, a request for a secret, or the
-wrong language. The rules are in [`src/llm/guard.py`](../../src/llm/guard.py) and are plain code, not
+[`tests/test_llm_gateway.py`](../../tests/test_llm_gateway.py)). The sentence is thrown away unless
+every word is in a short list of courtesy words, in the customer's language. That leaves no room for a
+number, a currency, a link, a contact, a decision or a request for a secret. The rules are in [`src/llm/guard.py`](../../src/llm/guard.py) and are plain code, not
 another prompt.
 
 Answers with an amount, a decision or sign-in data never go to the model at all
