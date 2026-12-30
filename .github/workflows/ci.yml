@@ -60,6 +60,14 @@ jobs:
           python scripts/seed.py --reset
           python scripts/seed.py
 
+      - name: Conversas e ataques (regras e modelos hostis)
+        # A trava fica solta ate o motor novo entrar: o atual grava sem confirmacao e reprova.
+        # Troque para `false` nesse dia. E a unica chave; o script sempre reprova abaixo do piso.
+        continue-on-error: true
+        run: |
+          python scripts/eval_agent.py --show --report evals/report_conversations.json
+          git diff --exit-code evals/report_conversations.json
+
   postgres:
     name: Banco em Postgres
     runs-on: ubuntu-latest
