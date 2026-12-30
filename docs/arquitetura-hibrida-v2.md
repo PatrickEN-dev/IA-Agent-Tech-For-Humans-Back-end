@@ -1,6 +1,6 @@
-# Arquitetura da conversa
+# Como a conversa é montada
 
-O código decide, o modelo só ajuda a entender e a cumprimentar. Uma mensagem passa por quatro peças
+O código decide. O modelo ajuda a entender uma frase ou escreve uma cortesia. Uma mensagem passa por quatro peças
 em `src/conversation`, sempre na mesma ordem:
 
 ```
@@ -23,15 +23,29 @@ responses.py    escreve na sessão, junta os sinais da tela e monta a resposta. 
 `src/api/services.py` cria uma instância de cada peça. Um fluxo novo é uma classe com `name`,
 `intents`, `states` e `start`, mais uma linha nesse arquivo.
 
+A tela nunca lê a frase para saber o que mostrar. Ela usa os campos da resposta: `state`, `expects`,
+`pending_offer`, `proposed_action` e `available_actions`. Os estados são estes:
+
+| Fluxo | Arquivo | Estados |
+|---|---|---|
+| Login | `src/conversation/flows/auth.py` | `collecting_cpf`, `collecting_birthdate` |
+| Cadastro | `src/conversation/flows/signup.py` | `signup_name`, `signup_birthdate`, `signup_cpf`, `signup_cep` |
+| Limite, aumento e redução | `src/conversation/flows/credit.py` | `credit_increase_flow`, `credit_flow` |
+| Entrevista | `src/conversation/flows/interview.py` | `interview_income`, `interview_employment`, `interview_expenses`, `interview_dependents`, `interview_debts`, `interview_confirm` |
+| Câmbio | `src/conversation/flows/exchange.py` | `exchange_from`, `exchange_to` |
+| Por que, andamento, revisão, atendente e dados do cliente | `decisions.py`, `support.py` e `my_data.py`, na mesma pasta | Respondem em uma mensagem só |
+
+Fora de um fluxo a sessão está em `authenticated`, ou em `goodbye` depois da despedida.
+
 ## Quem decide o quê
 
 | Momento | Quem | Por quê |
 |---|---|---|
-| CPF, data, valor, moeda, sim ou não | `src/nlu` | Leitura determinística, em 0 ms e testável |
+| CPF, data, valor, moeda, sim ou não | `src/nlu` | Sem rede, e a mesma frase dá sempre a mesma leitura |
 | Intenção de uma frase clara | `src/nlu/rules.py` | Sem rede. Na dúvida, abstém |
 | Intenção que as regras não leram | modelo, pelo `LLMGateway` | Só depois do login e fora de um fluxo |
-| Limite, score, aprovação | `src/policy` e `src/services` | O modelo nunca vê nem escreve um número |
-| Frase de abertura em saudação, agradecimento, despedida e menu | modelo, conferido pelo guarda | O resto do texto é do código, letra por letra |
+| Limite, score, aprovação | `src/policy` e `src/services` | O modelo não decide nem escreve um número |
+| Frase de abertura em agradecimento, despedida e menu | modelo, conferido pelo guarda | O resto do texto é do código, letra por letra. Uma mensagem que já usou o modelo para a intenção não usa de novo |
 
 O que sai para o provedor e o que o guarda confere está em
 [llm-intent-architecture.md](llm-intent-architecture.md).
