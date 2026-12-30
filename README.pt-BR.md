@@ -95,10 +95,11 @@ Regras de palavra-chave classificam a intenção primeiro, em 0 ms e sem rede. O
 | Português | 99,6% (253/254) | 68,3% (41/60) |
 | Inglês | 100% (294/294) | 70,0% (42/60) |
 
-O número que vale é o do conjunto cego. Ele foi rotulado antes de alguém abrir as regras atuais, e
-os erros dele são contados, nunca impressos. As regras foram escritas olhando os conjuntos de
-desenvolvimento, então eles só mostram que nada regrediu. Regras e rótulos saíram do mesmo projeto:
-até o número cego é otimista.
+O número que vale é o do conjunto cego. Quem escreveu e rotulou as frases não tinha lido as regras, e
+os erros são contados, nunca impressos. As regras foram escritas olhando os conjuntos de
+desenvolvimento, então eles só mostram que nada regrediu. Duas ressalvas: 60 frases deixam uma
+margem de uns 12 pontos para cada lado, e regras e rótulos saíram do mesmo projeto, então até o
+número cego é otimista.
 
 Um rótulo errado custa mais que nenhum. Na dúvida as regras se abstêm, e a mensagem vai para o
 modelo ou para o menu.

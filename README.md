@@ -68,10 +68,11 @@ rules abstain. Measured on hand-labeled sentences:
 | English | 100% (294 of 294) | 70.0% (42 of 60) |
 | Portuguese | 99.6% (253 of 254) | 68.3% (41 of 60) |
 
-The blind set is the number to trust. It was labeled before anyone opened the current rules, and
-its mistakes are counted but never printed. The rules were written against the development sets, so
-those only show that nothing regressed. The same project wrote the rules and the labels, so even
-the blind number is optimistic.
+The blind set is the number to trust. Whoever wrote and labeled it had not read the rules, and its
+mistakes are counted but never printed. The rules were written against the development sets, so
+those only show that nothing regressed. Two caveats: 60 sentences leave a margin of about 12 points
+either way, and the same project wrote the rules and the labels, so even the blind number is
+optimistic.
 
 A wrong label costs more than no label. When the rules are unsure they abstain, and the message
 goes to the model or to the menu. Open trivia ("who discovered Brazil?") is left to the model on

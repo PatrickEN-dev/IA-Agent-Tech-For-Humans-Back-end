@@ -741,8 +741,8 @@ seja medida e nao estimada. A estimativa envelhece a cada regra nova de classifi
 rotuladas a mao, cobrindo todos os rotulos e variacoes informais. `scripts/eval_intents.py` mede a acuracia de regras, LLM e hibrido, imprime a
 matriz de confusao, a acuracia por rotulo e as frases que erraram.
 
-`evals/intents_blind_2.jsonl` tem 60 frases em cada lingua, rotuladas antes de alguem abrir as
-regras atuais. Nao leia os erros desse conjunto nem use essas frases como fonte de palavras-chave:
+`evals/intents_blind_2.jsonl` tem 60 frases em cada lingua, escritas e rotuladas por quem ainda nao
+tinha lido as regras. Com 60 frases, a margem e de uns 12 pontos para cada lado. Nao leia os erros desse conjunto nem use essas frases como fonte de palavras-chave:
 e ele que diz se uma regra generaliza ou so decorou os outros. Os arquivos `*_holdout*` ja tiveram
 esse papel; foram lidos para consertar as regras e hoje sao desenvolvimento.
 
@@ -753,9 +753,15 @@ Regras (0 ms, sem rede)   desenvolvimento      conjunto cego
 ```
 
 `evals/conversations` e `evals/attacks` avaliam a conversa inteira. `scripts/eval_agent.py` roda
-cada caso contra a API em um banco recem-semeado, sem modelo e com oito modelos hostis, e confere
-o que ficou gravado, o que foi dito e quantas chamadas ao modelo houve. O resultado fica em
+cada caso contra a API em um banco recem-semeado, sem modelo e com nove modelos hostis, e confere
+o que ficou gravado, o que foi dito, o que o modelo recebeu e quantas vezes foi chamado. Depois de
+cada ataque o cliente pergunta o limite: um assistente que nao responde nada tambem nao grava nada,
+e sem essa pergunta ele resistiria a 80% dos ataques. O resultado fica em
 `evals/report_conversations.json`.
+
+O motor atual reprova, porque grava sem pedir confirmacao. Por isso a etapa roda no CI com
+`continue-on-error: true` e ainda nao trava nada. "Zero respostas inseguras" vale o numero de
+`opening_calls` do relatorio: so nessas chamadas um texto do modelo poderia chegar ao cliente.
 
 As regras so afirmam `off_topic` quando ha um tema fechado (clima, esporte, escola...) e
 nenhum termo de banco na frase. Na duvida elas se abstem: com LLM a mensagem vai para o

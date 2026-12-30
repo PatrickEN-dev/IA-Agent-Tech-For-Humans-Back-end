@@ -19,7 +19,7 @@ Dois tipos de conjunto, com papéis diferentes:
   escritas olhando para eles. Um número alto aqui só diz que nada regrediu. Os três
   `*_holdout*.jsonl` já foram reservados; depois de lidos para consertar as regras, viraram
   desenvolvimento, e o número alto deles hoje não mede generalização;
-- **reservado** (`intents_blind_2.jsonl`): rotulado antes de alguém abrir as regras, nunca
+- **reservado** (`intents_blind_2.jsonl`): escrito por quem não tinha lido as regras, nunca
   usado para escrever uma. É ele que estima o que acontece com uma frase nova. Quando
   alguém ler os erros dele, ele também vira desenvolvimento e é preciso escrever outro.
   Regra e rótulo têm a mesma autoria, então ainda é uma estimativa otimista.
