@@ -1,7 +1,7 @@
 {
   "menu": {
     "list": "- Consultar limite de crédito\n- Solicitar aumento de limite\n- Cotação de moedas\n- Atualizar perfil financeiro",
-    "inline": "Posso te ajudar com: consultar seu limite de crédito, solicitar aumento de limite, verificar cotação de moedas ou atualizar seu perfil financeiro. O que você prefere?",
+    "inline": "Não sei se entendi bem. Posso ajudar com limite de crédito, pedido de aumento, cotação de moedas ou perfil financeiro. O que você prefere?",
     "how_can_i_help": "Como posso ajudar?\n{menu}",
     "anything_else": "Posso ajudar com mais alguma coisa?",
     "all_good": "Tudo bem! Posso ajudar com mais alguma coisa?\n{menu}",
@@ -117,7 +117,10 @@
   "offer": {
     "yes_or_no": "Não entendi bem. Você quer {intent}? Responda sim ou não.",
     "off_topic": "Com isso eu não consigo ajudar, só com assuntos do banco. Você quer {intent}? Responda sim ou não.",
-    "again": "Você quer {intent}? Responda sim ou não."
+    "again": "Você quer {intent}? Responda sim ou não.",
+    "yes_or_no_same_question": "Não entendi bem. É só responder sim ou não.",
+    "off_topic_same_question": "Com isso eu não consigo ajudar, só com assuntos do banco.",
+    "again_same_question": "É só responder sim ou não."
   },
   "credit": {
     "limit": "Seu limite atual: {limit}\nScore: {score}\nTeto do score: {ceiling}",
@@ -157,7 +160,13 @@
     "lowered": "Pronto! Seu limite passou de {before} para {after}.",
     "nothing_to_undo": "Não encontrei nenhum aumento para desfazer. Seu limite hoje é de {limit}. Para quanto você quer reduzir?",
     "offer_increase": "Quer pedir um aumento?",
-    "offer_update": "Vamos começar?"
+    "offer_update": "Vamos começar?",
+    "meant_limit": "Entendi {amount}. Por aqui, o único valor que consigo mudar é o do seu limite de crédito.",
+    "what_if": {
+      "approved": "{requested} cabe no teto do seu score, que é de {ceiling}, então seria aprovado na hora.",
+      "pending_review": "{requested} passa dos {ceiling} que aprovo sozinho, então uma pessoa analisaria o pedido. Seu limite só mudaria se ela aprovasse.",
+      "denied": "Com o seu score de hoje, {requested} não seria aprovado: o teto é de {ceiling}."
+    }
   },
   "interview": {
     "intro": "Vamos lá! São cinco perguntas rápidas. Com as respostas eu recalculo o seu score, que pode subir ou descer. O seu limite só muda se você pedir.",
@@ -330,7 +339,9 @@
       "other": "sem intenção clara: o modelo se absteve",
       "request_review": "pedir revisão humana",
       "withdraw_request": "cancelar um pedido em análise",
-      "support_status": "acompanhar um atendimento"
+      "support_status": "acompanhar um atendimento",
+      "amount_only": "um valor, sem dizer de quê",
+      "complaint": "reclamar do atendimento"
     },
     "guard": "Guarda confere a abertura",
     "guard_passed": "Só cortesia: nenhum número, decisão, link ou pedido de dados",
@@ -610,7 +621,8 @@
     "offer_review": "Quer que uma pessoa do time de crédito reveja esta decisão?",
     "review_opened": "Pronto. Uma pessoa do time de crédito vai rever o pedido de {requested}, com o protocolo {protocol}. Até ela responder, seu limite segue em {limit}.",
     "nothing_to_review": "Você não tem nenhum pedido recusado que uma pessoa possa rever.",
-    "closed": "encerrado"
+    "closed": "encerrado",
+    "no_deadline": "Não tenho um prazo para te passar. Quando houver resposta, ela aparece aqui na conversa."
   },
   "support": {
     "urgent": "Sinto muito. Vamos cuidar disso primeiro. Faça agora:\n- Bloqueie o cartão no aplicativo do seu banco.\n- Ligue para o número oficial do banco e conteste o que você não reconhece.\n- Não passe senha nem código a ninguém, nem a quem disser que é do banco.",
@@ -645,9 +657,11 @@
       "branch": "agências",
       "transfer": "transferências, saques e depósitos",
       "account": "abertura ou encerramento de conta",
-      "other": "esse serviço"
+      "other": "esse serviço",
+      "fees": "juros e tarifas"
     },
-    "no_case": "Você não tem nenhum atendimento registrado."
+    "no_case": "Você não tem nenhum atendimento registrado.",
+    "complaint": "Sinto muito que a experiência não esteja sendo boa."
   },
   "agent_access": {
     "proposal": "O assistente externo que você conectou preparou um pedido:\n\n{summary}\n\nNada mudou ainda. Só você pode confirmar, e o pedido espera a sua resposta aqui na conversa.",
@@ -663,5 +677,14 @@
       "nothing_to_raise": "O limite de hoje já é {current}, então não há aumento a pedir.",
       "would_be_denied": "Um pedido de {requested} seria recusado hoje: com o score atual, o teto é {ceiling}. Nada foi enviado ao cliente."
     }
+  },
+  "about": {
+    "who": "Sou o assistente virtual do Banco Ágil, um banco fictício criado para demonstração. Não sou uma pessoa, mas posso registrar um pedido para você falar com uma.",
+    "can": "Aqui eu ajudo com:\n{menu}",
+    "safe": "Não é golpe, e você não precisa passar nenhum dado verdadeiro.",
+    "cpf": "O CPF é o número de 11 dígitos que identifica cada cliente, e eu uso só para encontrar a conta certa.",
+    "cpf_demo": "Como isto é uma demonstração, não use o seu de verdade: escolha um cliente de demonstração ou diga \"criar conta\", que eu gero um número de teste.",
+    "birthdate": "A data de nascimento confirma que a conta é sua: é com ela e com o CPF que você entra.",
+    "cep": "Uso o CEP só para preencher cidade e estado, e ele é opcional."
   }
 }

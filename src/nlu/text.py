@@ -86,11 +86,14 @@ _CHAT_SPELLING = {
     "pfv": "por favor", "tb": "tambem", "tbm": "tambem", "hj": "hoje",
     "qto": "quanto", "qnto": "quanto", "limiti": "limite",
     "thx": "thanks", "thnx": "thanks", "pls": "please", "plz": "please",
+    "idk": "i do not know", "dunno": "do not know",
     "u": "you", "ur": "your", "wanna": "want to", "gonna": "going to", "gotta": "got to",
     "gimme": "give me", "nevermind": "never mind", "yep": "yes", "yup": "yes",
 }  # fmt: skip
 
 _WORD = re.compile(r"[^\W_]+")
+# "Simmm", "obrigadooo", "yesss": a letra repetida é ênfase, não outra palavra.
+_STRETCHED = re.compile(r"([^\W\d_])\1{2,}")
 _NAO_ABBREVIATED = re.compile(r"\bn (?=(?:quero|sei|tenho|preciso|entendi|devo|vou|e)\b)")
 
 
@@ -111,7 +114,7 @@ def clean(text: str) -> str:
 
     "I don’t want it!" -> "i do not want it"; "Tô com quanto?" -> "estou com quanto".
     """
-    folded = _spell_out(fold(_mark_accented_forms(text)))
+    folded = _spell_out(_STRETCHED.sub(r"\1", fold(_mark_accented_forms(text))))
     words = [_CHAT_SPELLING.get(word, word) for word in _WORD.findall(folded)]
     return _NAO_ABBREVIATED.sub("nao ", " ".join(words))
 

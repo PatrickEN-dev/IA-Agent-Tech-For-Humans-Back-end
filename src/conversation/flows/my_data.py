@@ -33,6 +33,9 @@ _PRACTICE = lexicon.alternatives(
 )
 
 
+_EVERYTHING = re.compile(r"(?<!\w)(?:tudo|everything|all of it|it all)(?!\w)")
+
+
 class MyDataFlow(OneTurnFlow):
     name = "my_data"
     intents = frozenset({"my_data"})
@@ -59,6 +62,12 @@ class MyDataFlow(OneTurnFlow):
         if _PRACTICE.search(clean(turn.text)):
             return Reply.done(f"{t('my_data.privacy')}\n\n{t('my_data.you_can_ask')}")
         return Reply.done(self._summary(account))
+
+    def reads(self, turn: Turn) -> str | None:
+        """ "Apaga tudo", logo depois de ver o que guardamos. Ainda pergunta antes de apagar."""
+        just_saw = turn.session.intent == self.name and turn.rules.intent is None
+        everything = _EVERYTHING.search(clean(turn.text)) is not None
+        return self.name if just_saw and everything and self._wants_to_erase(turn.text) else None
 
     @staticmethod
     def _wants_to_erase(text: str) -> bool:

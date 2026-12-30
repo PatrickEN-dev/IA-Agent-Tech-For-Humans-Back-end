@@ -43,6 +43,7 @@ from src.conversation.flows.interview_texts import (
 )
 from src.conversation.session import AgentType, Session, State
 from src.i18n import t
+from src.nlu.amounts import scan
 from src.nlu.profile import FieldName, ProfileDraft, extract_profile, is_correction, read_answer
 from src.observability.trace import add_step
 from src.policy.credit_policy import FinancialProfile
@@ -191,8 +192,10 @@ class InterviewFlow(Flow):
         if is_about_something_else(turn, asked, answer):
             return stated
         last = data.get("last")
-        if last and not answer.filled() and not answer.problems and is_correction(said):
-            # "Na verdade 7 mil", na pergunta seguinte: sem rótulo, conserta a resposta anterior.
+        # "Na verdade 7 mil", na pergunta seguinte: sem rótulo, conserta a resposta anterior. Um valor
+        # solto na pergunta do trabalho também só pode ser da renda.
+        fixes = is_correction(said) or (asked == "tipo_emprego" and bool(scan(said).found))
+        if last and not answer.filled() and not answer.problems and fixes:
             return read_answer(last, said)
         return answer
 

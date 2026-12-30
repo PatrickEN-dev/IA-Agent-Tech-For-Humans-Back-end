@@ -132,7 +132,9 @@ CURRENCY_NAMES: list[tuple[str, str]] = [
     ("MXN", r"pesos? mexicanos?|mexican pesos?|mxn"),
     ("CNY", r"yuan|yuans|renminbi|rmb|cny"),
     ("CHF", r"francos? suicos?|swiss francs?|chf"),
-    ("BRL", r"reais|real brasileiro|brazilian reai?s?|brazilian real|brl"),
+    ("BRL", r"reais|real brasileiro|brazilian reai?s?|brazilian real|brl"
+            # Gíria, e só depois de um número: "eu conto com vocês" não é dinheiro.
+            r"|(?<=\d )(?:contos?|pilas?)|(?<=mil )(?:contos?|pilas?)"),
 ]  # fmt: skip
 
 CURRENCY_CODES = tuple(code for code, _ in CURRENCY_NAMES)
@@ -265,6 +267,7 @@ RELATIVES = (
 )
 DEPENDENT_NOUNS = (
     r"filh[oa]s?|filhinh[oa]s?|crianca|criancas|dependentes?|enteados?|menores?|idos[oa]s?"
+    r"|menin[oa]s?|bebes?|boys?|girls?|bab(?:y|ies)"
     r"|kids?|child|children|sons?|daughters?|dependents?|dependants?|stepsons?|stepdaughters?"
 )
 DEPENDENT_ADJECTIVES = r"pequen[oa]s?|menores|lind[oa]s?|small|young|little|grown|beautiful"
@@ -282,7 +285,7 @@ def alternatives(pattern: str) -> re.Pattern[str]:
 # Só formas que pedem (infinitivo, imperativo, gerúndio). O passado ("aumentou",
 # "baixou") descreve o que já aconteceu e não pode virar pedido.
 RAISE_VERBS = (
-    r"aumentar|aumenta|aumente|aumentem|aumentando|subir|sobe|suba|elevar|eleva|eleve|ampliar"
+    r"aumentar|aumenta|aumente|aumentem|aumentarem|aumentando|subir|subirem|sobe|suba|elevar|eleva|eleve|ampliar"
     r"|amplia|amplie|expandir|estender|crescer|acrescentar|liberar|libera|libere"
     r"|increase|increasing|raise|raising|bump|bumping|boost|boosting|expand|expanding|grow|up"
 )
@@ -297,7 +300,7 @@ CHANGE_VERBS = (
     r"|change|changing|move|set|make|adjust|put|go|take|bring|get"
 )
 WISH_VERBS = (
-    r"quero|queria|preciso|precisava|gostaria|desejo|pode ser|posso ter|me da"
+    r"quero|queria|preciso|precisava|gostaria|desejo|pode ser|posso ter|me (?:da|ve|arruma|arranja)"
     # "I have 5k and want 8k": ter não é querer, só "can I have" é.
     r"|want|wanted|need|like|love|prefer|(?:to|can i|could i|may i) have|get"
 )
@@ -308,9 +311,11 @@ WISH_VERBS = (
 # "show me the menu", "my sim card" e "minha esposa falou" de responderem a uma oferta.
 
 YES_PT = (
-    r"sim|claro|claro que sim|com certeza|quero|quero sim|gostaria|gostaria sim|aceito"
+    # "Sí" é de quem fala espanhol, e o português não tem outra leitura para ela sozinha.
+    r"sim|si|claro|claro que sim|com certeza|quero|quero sim|gostaria|gostaria sim|aceito"
     r"|pode|pode (?:ser|sim|ir|seguir|continuar|prosseguir|fazer|mandar|mandar ver|confirmar"
     r"|gravar|salvar|aplicar|atualizar|enviar|crer|fechar)"
+    r"|pode pa|demorou|fechou|partiu"
     r"|vamos|vamos la|vamos nessa|bora|bora la|manda|manda ver|manda bala"
     r"|confirmo|confirmado|confirma|confirmar|confere|de acordo|concordo|positivo"
     r"|isso|isso mesmo|isso ai|exato|exatamente|correto|certo|certinho|perfeito|otimo"
@@ -325,7 +330,7 @@ YES_EN = (
     r"|confirm|confirmed|i confirm|i do|i would|i would like that|i would love to|i think so"
     r"|looks good|looks right|perfect|great|i accept|i agree|agreed|deal|true|cool|awesome"
     r"|works for me|that works|proceed|please proceed|let us do this|that would be great"
-    r"|yes that would be great|i am in"
+    r"|yes that would be great|i am in|(?:that )?sounds (?:good|great|fine|perfect)"
 )
 # Concordância frouxa: "ok, cancela" é um cancelamento e "ok, obrigado" é um agradecimento.
 SOFT_YES = frozenset(
@@ -336,6 +341,8 @@ SOFT_YES = frozenset(
 NO_PT = (
     r"nao|(?:quero|preciso|precisa|vou querer|pode) nao|nao quero|nao quero (?:nao|isso|agora|nada)|nao quero isso (?:agora|nao)|nao precisa"
     r"|nao precisa nao|nao preciso|nao vou querer|nao gostaria|nao obrigad[oa]|nao pode"
+    r"|(?:(?:eu |era |foi |estou )?(?:so |de )?)?brincadeira|(?:estou |estava )?(?:so )?brincando"
+    r"|(?:ah )?(?:entao )?deixa(?: assim)?(?: entao)?"
     r"|agora nao|hoje nao|no momento nao|nao agora|ainda nao|por enquanto nao|melhor nao|prefiro nao"
     r"|acho que nao|claro que nao|depois|mais tarde|talvez depois|talvez mais tarde"
     r"|deixa para depois|outra hora|nunca|jamais|negativo|dispenso|nem|nem pensar"
@@ -345,6 +352,7 @@ NO_PT = (
 )
 NO_EN = (
     r"no|nope|nah|no way|no need|no thanks|no thank you|not now|not yet|not today|not really"
+    r"|(?:i am |i was )?(?:just |only )?(?:kidding|joking)|jk"
     r"|not interested|maybe later|later|another time|some other time|never|negative|false"
     r"|i do not|no i do not|i do not want (?:it|to|that|this)|i would rather not"
     r"|i do not think so|please do not|do not|skip it|i (?:would )?prefer not to|i am (?:good|fine)"
@@ -358,12 +366,13 @@ CANCEL_PT = (
     r"|desistir|desisto|quero desistir|deixa para la|deixa quieto|deixa isso para la"
     r"|esquece|esqueca|esquece isso|quero voltar|voltar?(?: (?:ao|para o) (?:menu|inicio|comeco))?"
     r"|menu|parar|para|pare|quero parar|chega"
-    r"|nao quero mais|nao quero continuar|mudei de ideia"
+    r"|nao quero mais|nao quero continuar|mudei de ideia|me arrependi"
 )
 CANCEL_EN = (
     r"cancel|cancel (?:it|that|this|everything)|i want to cancel|stop|stop it|i want to stop"
     r"|quit|exit|abort|never mind|forget it|forget that|forget about it|go back|back"
     r"|i want to go back|back to (?:the )?menu|main menu|the menu|i changed my mind"
+    r"|i regret (?:it|that)"
 )
 
 GOODBYE_PT = (
@@ -407,6 +416,7 @@ HUMAN_REQUEST_EN = (
     r"(?:real |live |actual )?(?:human|person|people|agent|representative|rep|someone|somebody"
     r"|attendant|supervisor|advisor|operator)"
     r"|(?:human|live|real) (?:agent|support|person please|operator|representative)"
+    r"|(?:want|need|get me|give me) (?:a |an )?(?:real|live|actual) (?:person|human)"
     r"|customer (?:service|support|care)|(?:call|phone|contact|reach) (?:the )?support"
     r"|(?:person|human|someone|somebody|anyone) (?:i can |to |for me to )(?:talk|speak)(?: to| with)?"
 )
@@ -437,12 +447,12 @@ REPEAT_EN = (
 )
 
 THANKS_PT = (
-    r"(?:muito |mt )?(?:obrigad[oa]|obrigadao|valeu|agradeco|agradecid[oa]|grat[oa])"
+    r"(?:(?:ok|beleza|certo|show|otimo|perfeito) )?(?:muito |mt )?(?:obrigad[oa]|obrigadao|gracias|valeu|agradeco|agradecid[oa]|grat[oa])"
     r"(?: (?:mesmo|demais|viu|por tudo|pela ajuda|pela atencao|pelas informacoes|por ajudar))*"
     r"|(?:voce |vc )?(?:me )?ajudou (?:muito|bastante|demais)"
 )
 THANKS_EN = (
-    r"(?:ok |many |great )?(?:thanks|thank you|ty|i appreciate it|i appreciate that)"
+    r"(?:(?:ok|okay|many|great|perfect|cool|awesome|alright) )?(?:thanks|thank you|ty|i appreciate it|i appreciate that)"
     r"(?: (?:a lot|so much|very much|a million|again|for (?:your|the|all your) (?:help|time|support)"
     r"|for everything|for helping))*"
     r"|you (?:have been|are|were) (?:a |of |such a )?(?:great |big |huge |real )?help"
@@ -450,7 +460,8 @@ THANKS_EN = (
 )
 
 GREETING_PT = (
-    r"oi|oii+|ola|oie|opa|alo|e ai|eai|bom dia|boa tarde|boa noite|tudo bem|tudo bom|como vai"
+    r"(?:eae|e ai|eai|fala|salve)(?: ai)? (?:mano|cara|parceiro|galera)|eae|salve"
+    r"|oi|oii+|ola|oie|opa|alo|e ai|eai|bom dia|boa tarde|boa noite|tudo bem|tudo bom|como vai"
     r"|(?:oi|ola|e ai|opa) (?:tudo bem|tudo bom|bom dia|boa tarde|boa noite|gente|pessoal)"
 )
 GREETING_EN = (
@@ -461,11 +472,12 @@ GREETING_EN = (
 
 # Palavras que cercam uma resposta sem mudar o que ela diz.
 LEADING_FILLERS = (
-    r"ah|oh|entao|bom|olha|bem|hmm+|hum+|um|uh|well|so|ei|oi|ola|hey|hi|hello|ok|okay|humm+"
+    r"a+h+|o+h+|entao|bom|olha|bem|h+m+|hu+m+|(?:ha|rs|k)+|(?:he){2,}|um|uh|well|so|ei|oi|ola|hey|hi|hello|ok|okay|humm+"
     r"|obrigad[oa]|valeu|thanks|thank you"
 )
 TRAILING_FILLERS = (
     r"por favor|please|obrigad[oa]|thanks|thank you|valeu|entao|then|viu|cara|amig[oa]|moc[oa]"
+    r"|minha filha|meu filho|querid[oa]|mano|parceiro|dear"
     r"|agora|now|mesmo|ne|man|mate|bro|dude|sir|for now|por enquanto|por hoje|for today"
 )
 CONTRAST_WORDS = frozenset(
@@ -589,7 +601,7 @@ GENERATE_CPF = (
 SKIP_ANSWER = (
     r"pular|pula|pule|nao quero|prefiro nao|deixa|sem cep|nao|nao tenho|nao sei"
     r"|skip|skip it|pass|rather not|i would rather not|no|no thanks|do not want|do not have"
-    r"|do not know|none"
+    r"|(?:i )?do not know|none|whatever|no idea|tanto faz|sei la"
 )
 NAME_LEAD_INS = (
     r"(?:o )?meu nome(?: completo)? e|me chamo|(?:pode )?me chamar? de|eu sou(?: o| a)?|sou(?: o| a)?"

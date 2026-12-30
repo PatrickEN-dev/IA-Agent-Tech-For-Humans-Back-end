@@ -34,6 +34,12 @@ _LEAD_INS = re.compile(
     re.IGNORECASE,
 )
 
+# "Dona Maria Aparecida" virava "Prazer, Dona!". Só sai se ainda sobrar nome e sobrenome: "Seu
+# Jorge" também é o nome de alguém.
+_TITLE = re.compile(
+    r"^(?:dona|seu|senhora?|srt?a?\.?|dra?\.?|mrs?\.?|ms\.?|miss|mister)\s+(?=\S+\s+\S)", re.IGNORECASE
+)
+
 # Palavras que aparecem em pedidos ao banco e não em nome de gente. Uma basta para recusar, então
 # as que também são nome ficam de fora: "Seu" Jorge, Orson "Card", "Loan" Nguyen, "My" Tran,
 # "Sim" Wong.
@@ -92,7 +98,8 @@ def _capitalize(word: str, position: int) -> str:
 def strip_lead_in(text: str) -> str:
     """Tira a introdução: de "Meu nome é João Silva" sobra "João Silva"."""
     cleaned = " ".join(unicodedata.normalize("NFC", text or "").split())
-    return _LEAD_INS.sub("", cleaned, count=1).strip(" ,;!?")
+    name = _LEAD_INS.sub("", cleaned, count=1).strip(" ,;!?")
+    return _TITLE.sub("", name, count=1)
 
 
 def parse_person_name(text: str) -> list[str] | None:

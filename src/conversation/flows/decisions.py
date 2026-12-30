@@ -20,8 +20,9 @@ from src.conversation.flows.credit_offers import (
 from src.conversation.session import AgentType, Offer
 from src.i18n import t
 from src.models.domain import Decision
+from src.nlu.amounts import scan
 from src.nlu.rules import is_negated, is_question
-from src.nlu.text import clean
+from src.nlu.text import clauses, clean
 from src.observability.trace import add_step
 from src.policy.credit_policy import CLOSED_BY_CUSTOMER
 from src.policy.explanation import describe_score_change, explain
@@ -35,11 +36,16 @@ _JUST_WHY = re.compile(
     r"(?:(?:e|mas|and|but|ok|ué|ue|entao|so) )*"
     r"(?:(?:pode |voce pode |can you |could you )?(?:me )?(?:dizer|explicar|explica|tell me|explain)(?: me)? ?)?"
     r"(?:(?:o )?por ?que|porque|pq|why|how come|qual (?:foi )?(?:o )?motivo|what is the reason)?"
+    r"(?: (?:the hell|the heck|on earth|diabos|raios|cargas d agua))?"
     r"(?: (?:nao|not|isso|that|disso|is that|so))?"
 )
 _WHAT_CHANGES = re.compile(
     r"(?<!\w)(?:o que|oque|what|how)(?: \w+){0,3} (?:mudaria|mudar|muda|mudasse|falta|faltou|change"
     r"|changes|missing|different)(?!\w)"
+    r"|(?<!\w)(?:o que|oque|como) (?:e que )?(?:eu )?(?:faco|posso fazer|devo fazer|tenho que fazer"
+    r"|preciso(?: fazer)?)(?!\w)"
+    r"|(?<!\w)what (?:do i (?:need|have) to|can i|should i) do(?!\w)"
+    r"|(?<!\w)how (?:do|can) i get (?:it|that|there)(?!\w)"
     r"|(?<!\w)(?:o que|como|what|how)(?: \w+){0,5} (?:aprovad[oa]|aprovar|aprovem|aprovacao|approved"
     r"|approve|approval|get a yes)(?!\w)"
 )
@@ -63,6 +69,17 @@ _HOW_IS_IT = re.compile(
     r"|(?<!\w)(?:how|where) (?:is|are)|(?<!\w)(?:how|what) about) "
     r"(?:(?:o|a|os|as) )?(?:meus?|minhas?|my) (?:pedidos?|solicitac(?:ao|oes)|requests?)(?!\w)"
 )
+# "Status", "alguma novidade?", "quanto tempo demora?": só têm assunto depois de um pedido.
+_ANY_NEWS = re.compile(
+    r"(?:(?:e|e ai|and|so|entao|oi|hey|ja|tem|teve|any|some|alguma?|is there|the|o|a) )*"
+    r"(?:status|andamento|novidades?|resposta|retorno|news|updates?|progress|answer)"
+    r"(?: (?:ai|yet|agora|now|dele|disso|on (?:it|that)|do (?:meu )?pedido))*"
+)
+HOW_LONG = re.compile(
+    r"(?<!\w)(?:quanto tempo|demora\w*|qual (?:e )?o prazo|quando (?:sai|respondem|vao responder|fica pronto)"
+    r"|how (?:much )?long(?:er)?|when will (?:i|you|they|it)|quem (?:vai|e que vai) (?:olhar|ver|analisar)"
+    r"|who (?:will|is going to|would) (?:look|review|check|see))(?!\w)"
+)
 _WITHDRAW = re.compile(r"(?<!\w)(?:cancel\w*|desist\w*|retir\w+|withdraw\w*|drop|take back)(?!\w)")
 _SCORE = re.compile(r"(?<!\w)(?:scores?|pontuacao|entrevista|interview)(?!\w)")
 _DENIAL = re.compile(
@@ -73,10 +90,17 @@ _CHANGE = re.compile(
     r"(?<!\w)(?:baix\w+|caiu|diminu\w+|reduz\w*|cort\w+|mud(?:ou|aram)|alter\w+|mexeu|aument(?:ou|aram|ado)"
     r"|subi\w+|era|quem|drop\w*|lower\w*|cut|chang\w+|raised|increased|decreased|was|who|anymore)(?!\w)"
 )
+_ABOUT_A_REQUEST = frozenset(
+    {"request_increase", "explain_decision", "request_status", "request_review", "withdraw_request"}
+)
 _AFTER_A_DECISION = frozenset(
     {"request_increase", "decrease_limit", "interview", "explain_decision", "request_status",
-     "request_review", "withdraw_request"}
+     "request_review", "withdraw_request", "amount_only"}
 )  # fmt: skip
+
+
+def asks_for_news(text: str) -> bool:
+    return any(_ANY_NEWS.fullmatch(said) for said in (clean(text), *clauses(text)))
 
 
 class DecisionFlow(OneTurnFlow):
@@ -108,6 +132,9 @@ class DecisionFlow(OneTurnFlow):
         if _REVIEW.search(said) and not is_negated(turn.text):
             return "request_status" if _PROGRESS.search(said) else "request_review"
         session = turn.session
+        about_request = session.intent in _ABOUT_A_REQUEST and not session.action_in_focus
+        if about_request and (asks_for_news(turn.text) or HOW_LONG.search(said)):
+            return "request_status"
         if turn.rules.intent not in (None, "reject"):
             return None
         if _HOW_IS_IT.search(said):
@@ -116,9 +143,19 @@ class DecisionFlow(OneTurnFlow):
             return "request_status" if _PROGRESS.search(said) else "explain_decision"
         if session.action_in_focus or session.intent not in _AFTER_A_DECISION:
             return None
-        if _WHAT_CHANGES.search(said) or (said and _JUST_WHY.fullmatch(said)):
+        if _WHAT_CHANGES.search(said) or self._just_asks_why(turn.text):
             return "explain_decision"
         return None
+
+    @staticmethod
+    def _just_asks_why(text: str) -> bool:
+        """ "Que palhaçada, por que não?" ainda é só um "por quê?". Com um valor, é outro pedido."""
+        said = clean(text)
+        if said and _JUST_WHY.fullmatch(said):
+            return True
+        return not scan(text).found and any(
+            _WHY.search(clause) and _JUST_WHY.fullmatch(clause) for clause in clauses(text)
+        )
 
     # ----------------------------------------------------------------- explicar
 
@@ -146,7 +183,7 @@ class DecisionFlow(OneTurnFlow):
             score=standing.client.score,
             ceiling=format_brl(standing.ceiling),
         )
-        return _closing(text, None)
+        return _closing(text, interview_offer(standing))
 
     @staticmethod
     def _way_forward(decision: Decision, standing: CreditStanding) -> Offer | None:
@@ -173,7 +210,10 @@ class DecisionFlow(OneTurnFlow):
                 return _closing(_describe_last(asked), None)
         if waiting is not None:
             offer = withdraw_offer(waiting) if wants_out else None
-            return _closing(describe_waiting(waiting), offer)
+            text = describe_waiting(waiting)
+            if HOW_LONG.search(clean(turn.text)):
+                text = f"{text} {t('decision.no_deadline')}"
+            return _closing(text, offer)
         if wants_out:
             return _closing(t("decision.nothing_to_withdraw"), None)
 

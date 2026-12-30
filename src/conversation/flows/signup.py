@@ -67,6 +67,9 @@ _FIELD_OF_ERROR: dict[str, SignupField] = {
     "cpf_generation_failed": "cpf",
 }
 
+# "Zé" é um nome, só que pela metade.
+_NAME_CUT_SHORT = frozenset({"name_incomplete", "name_too_short"})
+
 _SAYS_NAME = lexicon.alternatives(
     r"meu nome(?: completo)? e|me chamo|my (?:full )?name is|call me"
 )
@@ -190,13 +193,16 @@ class SignupFlow(Flow):
             return
         incomplete: SignupError | None = None
         for part in _AFTER_THE_NAME.split(without_identity(turn.text)):
+            # "Wait my name is Thomas Lee": o que vem antes da apresentação não é do nome.
+            if lead := _SAYS_NAME.search(fold(part)):
+                part = part[lead.start() :]
             candidate = extract_name(strip_lead_in(part))
             if candidate is None or not self._reads_as_name(turn, part, says_name):
                 continue
             try:
                 name = self._signup.validate_name(candidate)
             except SignupError as exc:
-                incomplete = exc if exc.code == "name_incomplete" else incomplete
+                incomplete = exc if exc.code in _NAME_CUT_SHORT else incomplete
                 continue
             turn.session.flow_data(self.name)["name"] = told["name"] = name
             return

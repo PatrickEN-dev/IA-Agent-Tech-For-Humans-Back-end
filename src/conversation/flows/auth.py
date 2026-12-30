@@ -33,6 +33,7 @@ from src.utils.cpf import CPF_LENGTH
 from src.utils.formatting import format_date
 
 _MAX_AGE_YEARS = 120
+_DIGITS_OF_AN_ATTEMPT = 4
 
 # O que não vira pedido para depois do login: conversa, e o que o banco não faz.
 _NOT_A_REQUEST = frozenset(
@@ -190,7 +191,9 @@ class AuthFlow(Flow):
         digits = count_digits(without_identity(text))
         if request:
             return t("auth.ask_cpf_for_intent", intent=_label(request))
-        if 0 < digits < CPF_LENGTH:
+        # "Sou cliente há 20 anos" tem dois dígitos e nenhuma tentativa de dizer o CPF.
+        tried = digits >= _DIGITS_OF_AN_ATTEMPT or clean(text).replace(" ", "").isdigit()
+        if tried and digits < CPF_LENGTH:
             return plural("auth.cpf_incomplete", digits, expected=CPF_LENGTH)
         if digits > CPF_LENGTH:
             return t("auth.cpf_too_long", count=digits, expected=CPF_LENGTH)
@@ -198,6 +201,8 @@ class AuthFlow(Flow):
             return t("auth.birthdate_noted")
         if is_existing_customer(text) or wants_login(text):
             return t("auth.welcome_back")
+        if intent in ("confirm", "thanks"):
+            return t("auth.ask_cpf")
         if intent == "greeting":
             return t("auth.ask_cpf_greeting")
         missing = "auth.cpf_missing_demo" if _can_sign_up() else "auth.cpf_missing_friendly"

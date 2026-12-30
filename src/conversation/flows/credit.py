@@ -48,6 +48,8 @@ from src.utils.formatting import format_brl
 
 # "Quero 5" costuma ser "5 mil". Abaixo disto, sem dizer "reais", perguntamos em vez de supor.
 _LEAST_PLAUSIBLE = Decimal("100")
+# A última pergunta já trouxe um valor, então um "sim" tem o que aceitar.
+_SUGGESTED = "suggested"
 
 # O valor conta algo ("devo 12 mil", "12 mil de salário", "12 mil é muito") em vez de pedir.
 _FACT_BEFORE = re.compile(
@@ -89,8 +91,14 @@ _UNDO = re.compile(
     r"(?<!\w)(?:cancel\w*|desfa\w*|revert\w*|anterior|antig[oa]|antes|original"
     r"|undo|reverse|take back|previous|old|former|restore)(?!\w)"
 )
-# Sozinho, "quero desfazer" só tem assunto logo depois de uma mudança de limite.
+_PUT_BACK = re.compile(
+    r"(?:put|change|set|bring|move) it back|(?:volta|voltar|deixa) (?:como|ao que|para o que) (?:era|estava)"
+)
+# Sozinhos, "quero desfazer" e "me arrependi" só têm assunto logo depois de uma mudança de limite.
 _JUST_UNDO = re.compile(
+    r"(?:(?:wait|espera|actually|na verdade|nao|no|ah) )*(?:me arrependi(?: disso)?|i regret (?:it|that)"
+    r"|(?:put|change|set|bring|move) it back|(?:volta|voltar|deixa) (?:como|ao que|para o que) (?:era|estava)(?: antes)?)"
+    r"|"
     r"(?:(?:quero|queria|posso|pode|da pra|i want to|i d like to|can i|can you|please|por favor) )*"
     r"(?:desfazer|desfaz|desfaca|reverter|reverte|undo|reverse|revert)"
     r"(?: (?:isso|esse|essa|este|esta|o|a|it|this|that|the))?"
@@ -101,14 +109,53 @@ _JUST_UNDO = re.compile(
 _HOW_MUCH = re.compile(
     r"(?<!\w)(?:quanto (?:(?:que )?(?:voce|voces|o banco|eu|da pra) )?"
     r"(?:libera\w*|aprova\w*|posso pedir|consigo pedir|pedir)"
-    r"|how much (?:can|could|would|will|do) (?:i|you) (?:ask|request|approve|give|offer|lend)"
+    r"|how much (?:can|could|would|will|do) (?:i|you) (?:ask|request|approve|give|offer|lend|get)"
     r"|(?:maximo|maior limite) (?:que )?(?:voce|voces|eu|posso|consigo|da pra)"
     r"|(?:most|maximum|highest limit) (?:that )?(?:you|i) (?:can|could))(?!\w)"
 )
+# Frases curtas que só têm assunto quando a conversa já era sobre o limite.
+_HOW_MUCH_THEN = re.compile(
+    r"(?:(?:e|mas|entao) )*quanto (?:que )?(?:da|pode|posso|consigo|voces dao|voces podem dar)"
+    r"(?: (?:pedir|ter|aumentar|entao|ai|para mim))*"
+)
+_A_BIT_MORE = re.compile(
+    r"(?:(?:eu|i|queria|quero|gostaria de|want|need|would like|would|like|me da|da|so|just"
+    r"|(?:can|could) you|please|make it|go|da para|pode|consegue|ser|colocar|deixar) )*(?:um |a )?"
+    r"(?:mais(?: (?:um )?(?:pouco|pouquinho|bocado|bocadinho|tanto))?|(?:pouco|pouquinho|bocado) mais|maior"
+    r"|(?:little |bit |little bit |lot )?(?:more|higher))(?: (?:por favor|please))?"
+)
+_WHAT_IS_IT_NOW = re.compile(
+    r"(?:(?:e|and|so|entao|agora|mas) )*(?:quanto (?:que )?(?:ficou|esta|e)|(?:what|how much) is it)"
+    r"(?: (?:agora|hoje|now|today))?"
+)
+# Em inglês a mesma palavra pede e nomeia. Sozinha, só pode ser o pedido, como "aumento".
+_JUST_INCREASE = re.compile(r"(?:(?:an?|limit|please) )*(?:increase|raise|higher limit)(?: please)?")
+# Quem reclama das ofertas não pode receber mais uma como resposta.
+_STOP_OFFERING = re.compile(
+    r"(?<!\w)(?:(?:para|pare|parem|chega) (?:\w+ ){0,3}(?:ofere\w+|ofertas?|insist\w+)"
+    r"|nao aguento mais(?: \w+){0,4} (?:ofertas?|ofere\w+|limite|credito)"
+    r"|(?:stop|quit|enough) (?:\w+ ){0,3}(?:offer\w*|spam\w*|push\w*|sell\w*|bother\w*)"
+    r"|(?:sick|tired) of (?:\w+ ){0,4}(?:offers?|credit|limit)"
+    r"|you (?:\w+ )?keep (?:trying|offering|pushing|raising)"
+    r"|voces? (?:\w+ )?(?:fica|ficam|vive|vivem) (?:tentando|oferecendo|empurrando|querendo))(?!\w)"
+)
+_A_LIMIT = re.compile(r"(?<!\w)(?:limites?|limits?)(?!\w)")
+# "E se eu pedir 10 mil?", "vocês aprovam 10 mil?": perguntam o resultado antes de pedir.
+_WHAT_IF = re.compile(
+    r"(?<!\w)(?:se eu (?:pedir|pedisse|quiser|quisesse|aumentar|aumentasse|subir|subisse)"
+    r"|(?:voces? |o banco )(?:aprova\w*|libera\w*|aceita\w*)|(?:passa|passaria|seria aprovad[oa])"
+    r"|if i (?:ask\w*|request\w*|want\w*|go|went|raise\w*)"
+    r"|(?:would|will|do) (?:you|they|the bank) (?:approve|accept|allow)|would \w+ (?:be approved|pass|go through))(?!\w)"
+)
+_SCORE = re.compile(r"(?<!\w)(?:scores?|pontuacao)(?!\w)")
+_HALF = re.compile(r"(?<!\w)(?:metade|half)(?!\w)")
+_DOUBLE = re.compile(r"(?<!\w)(?:dobro|dobrar|dobra|double|twice)(?!\w)")
+# Com até tantas palavras, um valor sem verbo ("20 mil", "20000 reais") é um pedido.
+_BARE_AMOUNT_WORDS = 4
 _LIMIT_CHANGES = frozenset({"request_increase", "decrease_limit"})
 _WHEN_WE_TALKED_CREDIT = frozenset(
     {"credit_limit", "request_increase", "decrease_limit", "explain_decision", "request_status",
-     "score_info", "interview"}
+     "score_info", "interview", "amount_only"}
 )  # fmt: skip
 
 
@@ -175,11 +222,14 @@ def _states_a_fact(clause: str) -> bool:
     return _FACT_AFTER.match(clause[amounts[0].end :]) is not None
 
 
-def read_wanted(text: str, current: Decimal) -> Wanted:
-    """O novo limite: "12 mil", "mais 2 mil" e "20%" partem todos do limite de hoje."""
+def read_wanted(text: str, current: Decimal, *, in_thousands: bool = False) -> Wanted:
+    """O novo limite: "12 mil", "mais 2 mil" e "20%" partem todos do limite de hoje.
+
+    `in_thousands`: a conversa já é em milhares, e "não, 12" depois de "10 mil" são 12 mil.
+    """
     said = extract_amount(text)
     if said is None:
-        return _ask_which(text)
+        return _part_of(text, current) or _ask_which(text)
     if said.period is not None:
         return Wanted()
     if said.currency not in (None, "BRL"):
@@ -190,8 +240,47 @@ def read_wanted(text: str, current: Decimal) -> Wanted:
     if amount > MAX_MONEY:
         return Wanted(ask=t("parser.limit_out_of_range"))
     if said.kind == "absolute" and said.currency is None and amount < _LEAST_PLAUSIBLE:
+        if in_thousands:
+            return Wanted(amount * 1000)
         return Wanted(ask=t("credit.too_small", amount=format_brl(amount)))
     return Wanted(amount)
+
+
+def _part_of(text: str, current: Decimal) -> Wanted | None:
+    """ "Pela metade" e "o dobro" são contas sobre o limite de hoje."""
+    if scan(text).found:
+        return None
+    said = clean(text)
+    for pattern, factor in ((_HALF, Decimal("0.5")), (_DOUBLE, Decimal(2))):
+        if pattern.search(said):
+            return Wanted((current * factor).quantize(CENT))
+    return None
+
+
+def _undoes(text: str) -> bool:
+    return any(_JUST_UNDO.fullmatch(said) for said in (clean(text), *clauses(text)))
+
+
+def _asks_what_if(text: str) -> bool:
+    said = clean(text)
+    return bool(
+        is_question(text) and _WHAT_IF.search(said) and scan(text).found and not _SCORE.search(said)
+    )
+
+
+def _is_only_an_amount(text: str) -> bool:
+    """ "Quero 5 mil", sem dizer de quê. Pode ser limite, e pode ser um empréstimo."""
+    said, found = clean(text), [item.amount for item in scan(text).found]
+    if len(found) != 1 or not asks_for_something(text):
+        return False
+    amount = found[0]
+    return (
+        amount.kind == "absolute"
+        and amount.period is None
+        and amount.currency in (None, "BRL")
+        and amount.value >= _LEAST_PLAUSIBLE
+        and (_ASKS.search(said) is not None or len(said.split()) <= _BARE_AMOUNT_WORDS)
+    )
 
 
 def _new_limit(said: Amount, current: Decimal) -> Decimal:
@@ -219,7 +308,8 @@ def _ask_which(text: str) -> Wanted:
 class CreditFlow(Flow):
     name = "increase"
     agent = AgentType.CREDIT
-    intents = frozenset({"credit_limit", "request_increase", "decrease_limit"})
+    # `amount_only` é o valor dito sem assunto, que ainda precisa de um "é do limite?".
+    intents = frozenset({"credit_limit", "request_increase", "decrease_limit", "amount_only"})
     # Os dois só perguntam o valor: o primeiro para reduzir, o segundo para aumentar.
     states = frozenset({State.CREDIT_FLOW, State.CREDIT_INCREASE_FLOW})
     action_types = frozenset({"limit_increase", "limit_decrease"})
@@ -231,9 +321,12 @@ class CreditFlow(Flow):
     async def start(self, turn: Turn) -> Reply:
         standing = await self._decisions.standing(turn.session.cpf)
         if turn.intent == "credit_limit":
-            return self._show(standing)
+            card = self._actions.open_action(turn.session)
+            return self._show(standing, card if card and card.type in self.action_types else None)
         if is_for_someone_else(turn.text):
             return Reply.done(t("credit.only_yours"))
+        if turn.intent == "amount_only" or _asks_what_if(turn.text):
+            return await self._foresee(turn, standing)
         lowering = turn.intent == "decrease_limit"
         change = self._lower if lowering else self._raise
 
@@ -247,29 +340,39 @@ class CreditFlow(Flow):
 
         wanted = Wanted()
         if asks_for_something(turn.text):
-            wanted = read_wanted(turn.text, standing.client.limite_atual)
+            in_thousands = self._card_in_thousands(turn.session)
+            current = standing.client.limite_atual
+            wanted = read_wanted(turn.text, current, in_thousands=in_thousands)
         if wanted.amount is not None:
             return await change(turn, wanted.amount, standing)
-        if wanted.ask is None and lowering and _UNDO.search(clean(turn.text)):
+        if wanted.ask is None and lowering and (_UNDO.search(clean(turn.text)) or _undoes(turn.text)):
             return await self._undo(turn, standing)
         if wanted.ask is None and not lowering and self._wants_the_most(turn):
             return await self._raise_to_the_most(turn, standing)
         self._drop_old_proposal(turn.session)
-        return self._ask(
-            wanted.ask or self._opening(standing, lowering=lowering), lowering=lowering
-        )
+        if wanted.ask:
+            return self._ask(wanted.ask, lowering=lowering)
+        return self._open_question(turn.session, standing, lowering=lowering)
 
     async def handle(self, turn: Turn) -> Reply:
         session = turn.session
         lowering = session.state is State.CREDIT_FLOW
         intent = "decrease_limit" if lowering else "request_increase"
         help_text = t("credit.ask_lower_value") if lowering else t("parser.limit_missing")
+        suggested = _SUGGESTED in session.flow_data(self.name)
+        if turn.control == "yes" and suggested and not lowering:
+            # "Consigo aprovar até 5 mil. Qual valor?" e a pessoa diz "pode ser": é esse o valor. O
+            # cartão ainda pergunta antes de gravar.
+            standing = await self._decisions.standing(session.cpf)
+            return await self._raise_to_the_most(turn, standing)
         # "10 mil dólares" cita uma moeda e ainda responde à pergunta. "Qual meu limite?" não.
         if turn.rules.intent not in (None, intent, "reject", "exchange_rate"):
             return Reply.unclear(help_text)
         standing = await self._decisions.standing(session.cpf)
         if not lowering and self._asks_how_much(turn):
-            return self._ask(self._opening(standing, lowering=False), lowering=False)
+            return self._open_question(session, standing, lowering=False)
+        if _asks_what_if(turn.text):
+            return await self._foresee(turn, standing)
         if not asks_for_something(turn.text):
             return Reply.unclear(help_text)
 
@@ -278,6 +381,7 @@ class CreditFlow(Flow):
             change = self._lower if lowering else self._raise
             return await change(turn, wanted.amount, standing)
         if wanted.ask:
+            session.flow_data(self.name).pop(_SUGGESTED, None)
             return self._ask(wanted.ask, lowering=lowering)
         if not lowering and self._wants_the_most(turn):
             return await self._raise_to_the_most(turn, standing)
@@ -297,25 +401,42 @@ class CreditFlow(Flow):
         if not asks_for_something(turn.text) or _answers_what_was_paused(turn):
             return False
         said = [item.amount for item in scan(turn.text).found]
+        least = 1 if self._card_in_thousands(turn.session) else _LEAST_PLAUSIBLE
         return self._wants_the_most(turn) or any(
-            item.period is None and (item.kind != "absolute" or item.value >= _LEAST_PLAUSIBLE)
+            item.period is None and (item.kind != "absolute" or item.value >= least)
             for item in said
         )
 
+    def _card_in_thousands(self, session: Session) -> bool:
+        """A última pergunta foi "confirma R$ 10.000,00?"."""
+        card = self._actions.open_action(session) if session.action_in_focus else None
+        return card is not None and card.type in self.action_types and card.proposed >= 1000
+
     def reads(self, turn: Turn) -> str | None:
         """ "E 1000?" depois de uma recusa, qualquer que seja a oferta em aberto, é outro pedido."""
-        session = turn.session
+        session, said = turn.session, clean(turn.text)
+        if _STOP_OFFERING.search(said):
+            return "reject"
         if turn.rules.intent not in (None, "reject"):
             return None
-        if session.intent in _LIMIT_CHANGES and _JUST_UNDO.fullmatch(clean(turn.text)):
+        if is_for_someone_else(turn.text) and _A_LIMIT.search(said):
+            # As regras se calam sobre a conta dos outros. O fluxo sabe dizer por que não dá.
+            return "request_increase"
+        if session.intent in _LIMIT_CHANGES and _undoes(turn.text):
             return "decrease_limit"
-        if self._asks_how_much(turn):
+        asks_to_raise = self._asks_how_much(turn) or _JUST_INCREASE.fullmatch(said)
+        if asks_to_raise or _asks_what_if(turn.text):
             return "request_increase"
         about_credit = session.intent in _WHEN_WE_TALKED_CREDIT or (
             session.offer is not None and session.offer.intent in self.intents
         )
-        if not about_credit or not self.accepts(turn):
-            return None
+        if not about_credit:
+            alone = turn.rules.intent is None and session.offer is None
+            return "amount_only" if alone and _is_only_an_amount(turn.text) else None
+        if _WHAT_IS_IT_NOW.fullmatch(said):
+            return "credit_limit"
+        if not self.accepts(turn):
+            return "request_increase" if _A_BIT_MORE.fullmatch(said) else None
         lowering = session.offer is not None and session.offer.intent == "decrease_limit"
         return "decrease_limit" if lowering else "request_increase"
 
@@ -334,7 +455,7 @@ class CreditFlow(Flow):
 
     # ---------------------------------------------------------------- consultar
 
-    def _show(self, standing: CreditStanding) -> Reply:
+    def _show(self, standing: CreditStanding, waiting: ProposedAction | None) -> Reply:
         hint, offer = self._next_step(standing)
         # Rótulos curtos no catálogo de propósito: o front monta a tabela de "Rótulo: valor" só
         # até três palavras, para não transformar frases inteiras em linha de tabela.
@@ -344,6 +465,10 @@ class CreditFlow(Flow):
             score=standing.client.score,
             ceiling=format_brl(standing.ceiling),
         )
+        if waiting is not None:
+            # O cartão está na tela. Oferecer outro aumento por cima faria o "sim" abrir um segundo.
+            confirm = t("action.confirm", summary=describe_action(waiting))
+            return Reply.done(f"{text}\n\n{confirm}", action=waiting)
         return Reply.done("\n\n".join(part for part in (text, hint) if part), offer=offer)
 
     @staticmethod
@@ -368,7 +493,47 @@ class CreditFlow(Flow):
             return t(f"credit.{key}"), Offer("interview", question=t("credit.offer_update"))
         return t("credit.hint_above" if above else "credit.hint_top"), None
 
+    async def _foresee(self, turn: Turn, standing: CreditStanding) -> Reply:
+        """O que aconteceria com este valor. Uma pergunta não abre um pedido: oferece um."""
+        client = standing.client
+        wanted = read_wanted(turn.text, client.limite_atual)
+        if wanted.amount is None:
+            text = wanted.ask or self._opening(standing, lowering=False)
+            return self._ask(text, lowering=False)
+        amount, requested = wanted.amount, format_brl(wanted.amount)
+        self._drop_old_proposal(turn.session)
+        # Quem só disse o valor ouve de quê ele é, porque podia ser um empréstimo.
+        lead = [t("credit.meant_limit", amount=requested)] if turn.intent == "amount_only" else []
+        if amount <= client.limite_atual:
+            covered = t("credit.already_covered", requested=requested, limit=format_brl(client.limite_atual))
+            return self._done(" ".join([*lead, covered]))
+        evaluation = (await self._decisions.preview_increase(client.cpf, amount)).evaluation
+        if evaluation.outcome == "pending_review" and standing.open_review is not None:
+            return self._done(describe_waiting(standing.open_review))
+        offer: Offer | None = Offer(
+            "request_increase",
+            question=t("credit.offer_amount", amount=requested),
+            params={"amount": amount},
+        )
+        if evaluation.outcome == "denied":
+            offer = counter_offer(standing) or interview_offer(standing)
+        ceiling = format_brl(evaluation.ceiling)
+        answer = t(f"credit.what_if.{evaluation.outcome}", requested=requested, ceiling=ceiling)
+        if lead and evaluation.outcome == "approved":
+            # Sem obstáculo, a pergunta do fim já diz tudo.
+            return Reply.done(lead[0], offer=offer)
+        text = " ".join([*lead, answer])
+        return self._with_offer(text, offer)
+
     # ----------------------------------------------------------------- perguntar
+
+    def _open_question(
+        self, session: Session, standing: CreditStanding, *, lowering: bool
+    ) -> Reply:
+        if not lowering and standing.best_offer is not None:
+            # Sem valor, para não contar como resposta do cliente. Marca só que sugerimos um.
+            session.flow_data(self.name)[_SUGGESTED] = None
+        return self._ask(self._opening(standing, lowering=lowering), lowering=lowering)
 
     @staticmethod
     def _ask(text: str, *, lowering: bool) -> Reply:
@@ -386,7 +551,10 @@ class CreditFlow(Flow):
     @staticmethod
     def _asks_how_much(turn: Turn) -> bool:
         """ "Ganho 11 mil, quanto você libera?" tem resposta, e ela não é um pedido."""
-        return _HOW_MUCH.search(clean(turn.text)) is not None
+        if _HOW_MUCH.search(clean(turn.text)):
+            return True
+        about_credit = turn.session.intent in _WHEN_WE_TALKED_CREDIT
+        return about_credit and any(_HOW_MUCH_THEN.fullmatch(part) for part in clauses(turn.text))
 
     # ------------------------------------------------------------------ aumentar
 
@@ -494,12 +662,16 @@ class CreditFlow(Flow):
         """ "Cancela esse aumento": o que está na tela, o que está na fila ou o que já foi feito."""
         session = turn.session
         proposal = self._actions.open_action(session)
+        decisions = await self._decisions.list_decisions(session.cpf)
+        last = next((item for item in decisions if item.limit_after != item.limit_before), None)
         if proposal and proposal.type == "limit_increase":
+            restores = last is not None and proposal.proposed == last.limit_before
+            if restores and _PUT_BACK.search(clean(turn.text)):
+                # O cartão aberto já devolve o limite antigo: recusá-lo faria o contrário do pedido.
+                return await self._raise(turn, last.limit_before, standing)
             self._actions.reject(session, proposal.id)
             return Reply.done(t("action.rejected"))
 
-        decisions = await self._decisions.list_decisions(session.cpf)
-        last = next((item for item in decisions if item.limit_after != item.limit_before), None)
         waiting = standing.open_review
         if waiting and (last is None or waiting.created_at > last.created_at):
             return Reply.done(describe_waiting(waiting), offer=withdraw_offer(waiting))

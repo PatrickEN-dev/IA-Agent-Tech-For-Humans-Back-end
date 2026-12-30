@@ -25,7 +25,7 @@ from enum import Enum
 from typing import TYPE_CHECKING, Any, Literal
 
 from src.config import Settings, get_settings
-from src.i18n import Locale, detect_language, requested_language
+from src.i18n import Locale, detect_language, get_locale, requested_language
 from src.llm.redaction import mask_identity
 from src.models.credit_schemas import DecisionView
 from src.models.domain import VisitorAccount
@@ -110,6 +110,10 @@ class Offer:
     intent: str
     question: str = ""
     params: Mapping[str, Any] = field(default_factory=dict)
+    # A pergunta foi escrita neste idioma. Depois de uma troca ela não pode ser repetida como está.
+    locale: Locale = field(default_factory=get_locale)
+    # Quantas respostas seguidas não disseram sim nem não.
+    misses: int = 0
 
 
 @dataclass(frozen=True)
