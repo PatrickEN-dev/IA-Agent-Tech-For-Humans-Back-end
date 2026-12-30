@@ -155,7 +155,7 @@ class Responder:
     async def _warm(self, session: Session, text: str, turn: Turn | None) -> str:
         if turn is None or not turn.text or turn.read_by_model:
             return text
-        return await self._llm.humanize_response(
+        return await self._llm.with_opening(
             user_message=turn.text,
             technical_response=text,
             user_name=session.user_name,

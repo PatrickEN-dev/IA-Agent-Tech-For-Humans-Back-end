@@ -32,14 +32,14 @@ class LLMService:
     def __init__(self, gateway: LLMGateway | None = None) -> None:
         self.gateway = gateway or LLMGateway()
 
-    def _should_use_langchain(self) -> bool:
+    def _model_is_on(self) -> bool:
         return self.gateway.enabled
 
     def warmup(self) -> None:
         """Pré-carrega os clientes do modelo no startup, sem chamada de rede."""
         self.gateway.warmup()
 
-    async def humanize_response(
+    async def with_opening(
         self,
         user_message: str,
         technical_response: str,
@@ -52,23 +52,23 @@ class LLMService:
         `allow_llm=False` é para turnos que coletam identidade: neles o modelo não é
         chamado, nem com os dados mascarados.
         """
-        if allow_llm and self._should_use_langchain():
-            humanized = await self._humanize_with_langchain(
+        if allow_llm and self._model_is_on():
+            opened = await self._opened_by_model(
                 user_message, technical_response, user_name
             )
             # O gateway já conferiu a abertura; esta conferência é sobre o texto final, o
             # que vai para a tela, venha ele de onde vier.
-            if humanized and self._preserves_facts(technical_response, humanized):
-                return humanized
+            if opened and self._says_the_same(technical_response, opened):
+                return opened
 
-        return self._humanize_fallback(user_message, technical_response, user_name)
+        return self._opened_by_template(user_message, technical_response, user_name)
 
     @staticmethod
-    def _preserves_facts(technical: str, humanized: str) -> bool:
+    def _says_the_same(technical: str, opened: str) -> bool:
         """O texto final diz exatamente o que o código disse? Ver `src/llm/guard.py`."""
-        return check_rewrite(technical, humanized, get_locale()).passed
+        return check_rewrite(technical, opened, get_locale()).passed
 
-    async def _humanize_with_langchain(
+    async def _opened_by_model(
         self, user_message: str, technical_response: str, user_name: str | None
     ) -> str | None:
         rewrite = await self.gateway.rewrite(
@@ -79,7 +79,7 @@ class LLMService:
         )
         return rewrite.text if rewrite.status == "rewritten" else None
 
-    def _humanize_fallback(
+    def _opened_by_template(
         self, user_message: str, technical_response: str, user_name: str | None
     ) -> str:
         """Cumprimento por template, só quando o cliente cumprimentou.

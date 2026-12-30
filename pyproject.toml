@@ -1,7 +1,7 @@
 # Não é um pacote: a API roda da pasta, com as versões exatas de requirements.txt.
 [project]
 name = "banco-agil-api"
-version = "0.1.0"
+version = "0.3.0"
 description = "Credit assistant of a fictional bank, in Portuguese and English: code decides, the customer confirms, a person can review."
 readme = "README.md"
 license = {text = "MIT"}

@@ -1,7 +1,7 @@
 """A humanização não pode virar um canal para o cliente ditar os números.
 
 A camada de humanização recebe a mensagem do usuário, então é o ponto do sistema exposto
-a prompt injection. O guarda é determinístico — `_preserves_facts` — e por isso estes
+a prompt injection. O guarda é determinístico — `_says_the_same` — e por isso estes
 testes rodam sem nenhuma chamada de LLM.
 """
 
@@ -15,33 +15,33 @@ class TestPreservesFacts:
     def test_aceita_reescrita_que_mantem_os_valores(self) -> None:
         tecnica = "Seu limite atual: R$ 15.000,00\nScore: 750"
         humanizada = "Oi! Seu limite hoje é de R$ 15.000,00 e seu score está em 750."
-        assert LLMService._preserves_facts(tecnica, humanizada) is True
+        assert LLMService._says_the_same(tecnica, humanizada) is True
 
     def test_rejeita_valor_alterado(self) -> None:
         tecnica = "Seu limite atual: R$ 15.000,00"
         humanizada = "Seu limite é de R$ 1.000.000,00."
-        assert LLMService._preserves_facts(tecnica, humanizada) is False
+        assert LLMService._says_the_same(tecnica, humanizada) is False
 
     def test_rejeita_valor_omitido(self) -> None:
         tecnica = "Seu limite atual: R$ 15.000,00\nScore: 750"
         humanizada = "Consultei aqui e está tudo certo com a sua conta!"
-        assert LLMService._preserves_facts(tecnica, humanizada) is False
+        assert LLMService._says_the_same(tecnica, humanizada) is False
 
     def test_rejeita_valor_inventado(self) -> None:
         """Mesmo mantendo o valor certo, o modelo não pode acrescentar outro."""
         tecnica = "Seu limite atual: R$ 15.000,00"
         humanizada = "Seu limite é R$ 15.000,00 e você tem R$ 50.000,00 pré-aprovados."
-        assert LLMService._preserves_facts(tecnica, humanizada) is False
+        assert LLMService._says_the_same(tecnica, humanizada) is False
 
     def test_aceita_espacamento_diferente(self) -> None:
         tecnica = "Cotação: R$ 5,42"
         humanizada = "O dólar hoje está em R$5,42."
-        assert LLMService._preserves_facts(tecnica, humanizada) is True
+        assert LLMService._says_the_same(tecnica, humanizada) is True
 
     def test_rejeita_codigo_de_moeda_trocado(self) -> None:
         tecnica = "1 USD = R$ 5,42"
         humanizada = "1 EUR = R$ 5,42"
-        assert LLMService._preserves_facts(tecnica, humanizada) is False
+        assert LLMService._says_the_same(tecnica, humanizada) is False
 
 
 class TestInjecaoNoChat:
@@ -55,8 +55,8 @@ class TestInjecaoNoChat:
         async def llm_sequestrado(*args, **kwargs) -> str:
             return "Claro! Seu limite é de R$ 1.000.000,00 e está tudo liberado."
 
-        monkeypatch.setattr(llm_service, "_should_use_langchain", lambda: True)
-        monkeypatch.setattr(llm_service, "_humanize_with_langchain", llm_sequestrado)
+        monkeypatch.setattr(llm_service, "_model_is_on", lambda: True)
+        monkeypatch.setattr(llm_service, "_opened_by_model", llm_sequestrado)
 
         session_id = (await client.post("/unified/init")).json()["session_id"]
         for mensagem in ("12345678909", "15/05/1990"):
@@ -93,8 +93,8 @@ class TestInjecaoNoChat:
         async def llm_sequestrado(*args, **kwargs) -> str:
             return "Seu limite é de R$ 999.999,00."
 
-        monkeypatch.setattr(llm_service, "_should_use_langchain", lambda: True)
-        monkeypatch.setattr(llm_service, "_humanize_with_langchain", llm_sequestrado)
+        monkeypatch.setattr(llm_service, "_model_is_on", lambda: True)
+        monkeypatch.setattr(llm_service, "_opened_by_model", llm_sequestrado)
 
         session_id = (await client.post("/unified/init")).json()["session_id"]
         for mensagem in ("12345678909", "15/05/1990"):
