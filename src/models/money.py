@@ -9,7 +9,7 @@ dentro de um teto.
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Annotated
 
-from pydantic import Field, PlainSerializer
+from pydantic import Field, PlainSerializer, WithJsonSchema
 
 CENT = Decimal("0.01")
 # Mesmo teto que o chat já usa: acima disso é erro de digitação, não um pedido.
@@ -30,8 +30,9 @@ MoneyOrZero = Annotated[
     _JsonNumber,
 ]
 # Valor que o próprio sistema calculou: já nasce em centavos, e uma conversão de moeda pode
-# passar do teto que vale para o que o cliente digita.
-MoneyOut = Annotated[Decimal, _JsonNumber]
+# passar do teto que vale para o que o cliente digita. O esquema diz "número", que é o que sai no
+# JSON; o padrão do Pydantic para `Decimal` diz "número ou texto".
+MoneyOut = Annotated[Decimal, _JsonNumber, WithJsonSchema({"type": "number"})]
 
 
 def as_money(value: Decimal | int | float | str) -> Decimal:

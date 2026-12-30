@@ -318,6 +318,11 @@ class SessionStore:
         session = self._sessions.get(session_id) if session_id else None
         return session if session and not self._is_expired(session) else None
 
+    def of_customer(self, cpf: str) -> list[Session]:
+        """As sessões vivas em que este cliente está identificado."""
+        live = self._sessions.values()
+        return [each for each in live if each.cpf == cpf and not self._is_expired(each)]
+
     def touch(self, session: Session) -> None:
         session.last_activity = self.now()
 
@@ -369,17 +374,17 @@ class SessionStore:
         while len(self._retired) > self._settings.max_live_sessions:
             self._retired.popitem(last=False)
 
-    def _is_expired(self, session: Session) -> bool:
-        now = self.now()
-        if now - session.last_activity > self._settings.session_ttl_minutes * 60:
-            return True
+    def seconds_left(self, session: Session) -> float:
+        """Quanto falta para a sessão vencer, se ninguém disser mais nada nela."""
+        ends = session.last_activity + self._settings.session_ttl_minutes * 60
         # Prazo absoluto: cada mensagem renova a sessão, e sem ele uma identificação de ontem
         # ainda mudaria limite hoje.
-        signed_in_at = session.signed_in_at
-        return (
-            signed_in_at is not None
-            and now - signed_in_at > self._settings.session_max_minutes * 60
-        )
+        if session.signed_in_at is not None:
+            ends = min(ends, session.signed_in_at + self._settings.session_max_minutes * 60)
+        return ends - self.now()
+
+    def _is_expired(self, session: Session) -> bool:
+        return self.seconds_left(session) < 0
 
     def _evict_one(self) -> None:
         """Cheio: sai quem está parado há mais tempo, e antes quem nem se identificou."""

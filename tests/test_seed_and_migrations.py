@@ -126,7 +126,7 @@ def test_upgrade_and_downgrade(connection) -> None:
 
 def test_recreated_database_accepts_the_next_migration(connection) -> None:
     recreate(connection)
-    assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0001"
+    assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0002"
     upgrade(connection)
 
 
