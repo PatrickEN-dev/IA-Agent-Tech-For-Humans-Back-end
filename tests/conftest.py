@@ -67,6 +67,7 @@ from src.config import Settings, get_settings  # noqa: E402
 get_settings.cache_clear()
 
 from src.agents.cambio import ExchangeAgent  # noqa: E402
+from src.api.services import exchange_agent  # noqa: E402
 from src.conversation.session import session_store  # noqa: E402
 from src.db.seed import seed_database  # noqa: E402
 from src.db.session import dispose_engine  # noqa: E402
@@ -133,6 +134,9 @@ def _offline_exchange(monkeypatch: pytest.MonkeyPatch) -> None:
         "_get_client",
         lambda self: AsyncClient(transport=httpx.MockTransport(_fake_exchange_provider)),
     )
+    # O agente é um só no processo: sem isto, a taxa buscada em um teste responde no seguinte.
+    monkeypatch.setattr(exchange_agent, "_tables", {})
+    monkeypatch.setattr(exchange_agent, "_failed_at", {})
 
 
 @pytest.fixture
