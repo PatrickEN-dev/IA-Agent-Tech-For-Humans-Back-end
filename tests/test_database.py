@@ -10,6 +10,7 @@ Todos os processos dividiriam o mesmo Postgres, então aqui não se usa `-n`.
 
 import asyncio
 import os
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
@@ -153,6 +154,17 @@ async def test_stale_read_cannot_be_written() -> None:
         async with session_scope() as session:
             await CreditUnit(session).save_client(client, limit=Decimal(1))
     assert (await reload(client)).limite_atual == 9000
+
+
+async def test_outcome_that_changed_cannot_be_overwritten() -> None:
+    client = await make_client()
+    waiting = (await decisions.apply_increase(client.cpf, Decimal(20000))).decision
+    await reviews.reject(client.cpf, waiting.protocol, "Renda não comprovada")
+    approved = replace(waiting, outcome="approved", limit_after=Decimal(20000))
+    with pytest.raises(StaleClient):
+        async with session_scope() as session:
+            await CreditUnit(session).move_decision(waiting, approved)
+    assert (await decisions.get_decision(client.cpf, waiting.protocol)).outcome == "denied"
 
 
 async def test_readers_do_not_wait_for_a_writer(database) -> None:

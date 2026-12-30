@@ -134,6 +134,8 @@ async def test_increase_held_for_checking_says_the_real_reason(
     chat = await signed_in(client, customer, locale)
     done = await interview(chat, "8000", "CLT", "100", "0", "false")
     assert announced in done["message"]
+    # O score novo é dito uma vez só, e não em três frases seguidas.
+    assert done["message"].count("660") == 1
     held = await chat.say("quero aumentar meu limite para 8000")
     assert answered in held["message"]
     assert re.search(r"BA-\d{4}-\w{6}", held["message"])

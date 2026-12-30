@@ -111,8 +111,8 @@ class ReviewService:
                     maximum=format_brl(self._policy.analyst_authority(client.score))
                 )
 
-            # Entre o pedido e a análise o limite pode ter subido por outra decisão: aprovar
-            # nunca o reduz, e o registro encadeia no limite que valia agora há pouco.
+            # Entre o pedido e a análise o limite pode ter subido por outra decisão. O registro
+            # encadeia no que vale agora, e aprovar nunca o reduz.
             current = client.limite_atual
             granted = max(current, waiting.requested) if approved else current
             decided = replace(
@@ -129,8 +129,7 @@ class ReviewService:
                 analyst_reason=text,
             )
             await unit.save_client(client, limit=granted)
-            if not await unit.move_decision(waiting, decided):
-                raise ReviewAlreadyDecided()
+            await unit.move_decision(waiting, decided)
             return decided
 
         decision = await run_credit_unit(work)
@@ -163,8 +162,7 @@ class ReviewService:
                 decided_at=None,
             )
             await unit.save_client(client)
-            if not await unit.move_decision(denied, reopened):
-                raise ReviewNotAllowed()
+            await unit.move_decision(denied, reopened)
             return reopened
 
         return await run_credit_unit(work)
@@ -178,8 +176,7 @@ class ReviewService:
                 raise ReviewAlreadyDecided()
             closed = close_review(waiting, "WITHDRAWN_BY_CUSTOMER")
             await unit.save_client(client)
-            if not await unit.move_decision(waiting, closed):
-                raise ReviewAlreadyDecided()
+            await unit.move_decision(waiting, closed)
             return closed
 
         return await run_credit_unit(work)
