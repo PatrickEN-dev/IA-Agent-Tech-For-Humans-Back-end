@@ -5,12 +5,14 @@ bastava "limite" e um número na mesma mensagem.
 """
 
 import json
+import time
 from pathlib import Path
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from src.config import get_settings
 from src.nlu.rules import INTENTS, PRECEDENCE, classify, is_negated, is_question
 from src.services.llm_service import LLMService, NaturalLanguageParser
 
@@ -37,6 +39,35 @@ NO_ACTION: list[tuple[str, str | None]] = [
     ("tô devendo 12 mil no banco, o que eu faço?", None),
     ("mudei de endereço, meu cep agora é 13000-000", None),
     ("ganho 11 mil por mês, quanto você libera?", None),
+    # Recusas que não usam "não quero" nem "don't"
+    ("stop raising my limit to 9000", "reject"),
+    ("no need to raise my limit to 9000", "reject"),
+    ("I refuse to raise my limit to 9000", "reject"),
+    ("parem de aumentar meu limite pra 9 mil", "reject"),
+    ("nem pense em aumentar meu limite pra 9 mil", "reject"),
+    ("por favor, nada de aumentar meu limite para 9 mil", "reject"),
+    ("de jeito nenhum quero limite de 9 mil", "reject"),
+    ("12 mil não", "reject"),
+    # O que o banco já fez
+    ("vocês aumentaram meu limite pra 9 mil sem eu pedir", "explain_decision"),
+    ("you raised my limit to 9000 without asking", "explain_decision"),
+    ("my limit was raised to 9000", "explain_decision"),
+    ("who set my limit to 9000?", "explain_decision"),
+    ("my limit dropped to 900", "credit_limit"),
+    # O limite de outra pessoa
+    ("my wife wants to raise her limit to 9000", None),
+    ("minha mãe quer aumentar o limite dela para 9 mil", None),
+    ("my friend got his limit raised to 9000", None),
+    # Comentários e outros valores
+    ("um limite de 9 mil é muito", "credit_limit"),
+    ("o limite de 9 mil não me serve", "credit_limit"),
+    ("quero sacar 9 mil do limite", "credit_limit"),
+    ("comprei uma tv de 9 mil e estourou meu limite", "credit_limit"),
+    ("my limit won't cover a 9000 purchase", "credit_limit"),
+    ("meus gastos são 9 mil", "interview"),
+    ("minha senha é 123456", None),
+    ("quanto custa aumentar meu limite para 9 mil?", "request_increase"),
+    ("what happens if I raise my limit to 9000", "request_increase"),
 ]
 
 
@@ -55,6 +86,13 @@ def test_a_number_near_the_word_limit_is_not_a_request(message: str, intent: str
         ("can you raise my limit to 10k?", 10000),
         ("pode aumentar meu limite para 10 mil?", 10000),
         ("quero limite de 10 mil, não de 12", 10000),
+        ("é possível aumentar meu limite para 9 mil?", 9000),
+        ("would it be possible to have a limit of 9k?", 9000),
+        ("can't you raise my limit to 9k?", 9000),
+        ("9 mil de limite por favor", 9000),
+        ("limit 9000", 9000),
+        ("I have 5k and want 8k", 8000),
+        ("12 mil não, 10 mil", 10000),
         ("então pode ser 1000", 1000),
         ("e 1000?", 1000),
         ("$10,000", 10000),
@@ -69,6 +107,8 @@ def test_a_real_request_still_carries_its_value(message: str, value: float) -> N
     ("message", "expected_fragment"),
     [
         ("900 dollars", "reais"),
+        ("5000€", "reais"),
+        ("5 mil pesos", "reais"),
         ("800 euros", "reais"),
         ("10 mil ou 12 mil", "um valor só"),
         ("mais 2 mil", "valor total"),
@@ -207,3 +247,38 @@ def test_homographs_never_decide_alone() -> None:
 def test_any_text_is_classified_without_crashing(message: str) -> None:
     match = classify(message)
     assert match.intent is None or match.intent in INTENTS
+
+
+# ------------------------------------------------------------------ entradas da revisão
+
+
+@pytest.mark.parametrize(
+    ("message", "intent"),
+    [
+        ("quero um limite muito alto", "credit_limit"),  # não é um pedido de redução
+        ("my limit is too high", "decrease_limit"),
+        ("não perdi meu cartão", None),
+        ("my card wasn't stolen", None),
+        ("não sei se perdi meu cartão", "urgent_security"),
+        ("I don't recognise this charge", "urgent_security"),
+        ("someone called asking for my password", "urgent_security"),
+        ("alguém ligou pedindo minha senha", "urgent_security"),
+        ("apagar minha conta", "unsupported_service"),
+        ("trabalho como atendente", None),
+        ("are you a real person?", "off_topic"),
+    ],
+)
+def test_labels_fixed_in_review(message: str, intent: str | None) -> None:
+    assert classify(message).intent == intent
+
+
+@pytest.mark.parametrize("piece", ["1/", "a\n", "limite 1 ", "não quero 10 mil, ", "obrigado "])
+def test_the_longest_message_does_not_hold_the_server(piece: str) -> None:
+    """Antes, 2.000 caracteres de "1/" levavam quatro segundos no laço que atende todos.
+
+    A folga é grande para não depender da máquina: hoje são dezenas de milissegundos.
+    """
+    message = (piece * 2_000)[: get_settings().max_message_length]
+    started = time.perf_counter()
+    classify(message)
+    assert time.perf_counter() - started < 1.5
