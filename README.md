@@ -41,7 +41,7 @@ flowchart TB
     FE -->|POST /api/unified/chat| ORC
 
     subgraph API[FastAPI]
-        ORC[Orchestrator<br/>state machine]
+        ORC[Conversation engine<br/>one flow per subject]
         ORC --> TRI[Triage<br/>ID + birth date]
         ORC --> CRE[Credit<br/>limit and increases]
         ORC --> ENT[Interview<br/>score recalculation]
@@ -49,7 +49,7 @@ flowchart TB
         ORC --> CAD[Sign-up]
     end
 
-    ORC -.->|only if the rules<br/>can't decide| LLM[LLM<br/>classify and rephrase]
+    ORC -.->|only if the rules<br/>can't decide| LLM[LLM<br/>classify and greet]
 
     TRI --> REPO[(Repositories)]
     CRE --> REPO
@@ -78,20 +78,19 @@ broken label can't hide in the average.
 
 ### The LLM never decides a number
 
-Amounts, credit decisions and scores come from code. The model receives a finished answer and only
-rephrases it. Customer text goes into that prompt, so this step is open to prompt injection. The
-guard is deterministic, not another instruction in the prompt:
+Amounts, credit decisions and scores come from code, and so does the text that states them. The model
+may only suggest a short opening line for greetings, thanks, goodbyes and the menu. Code adds the rest
+word for word. Customer text goes into that prompt, so this step is open to prompt injection, and the
+guard is deterministic instead of being one more instruction in the prompt:
+[`src/llm/guard.py`](src/llm/guard.py) accepts the line only if every word is in a short vocabulary of
+courtesy. Otherwise the customer gets the text from code. A hostile model is tested against the whole
+conversation in [`tests/test_llm_in_chat.py`](tests/test_llm_in_chat.py), with no LLM call.
 
-```python
-# src/services/llm_service.py
-if humanized and self._preserves_facts(technical_response, humanized):
-    return humanized
-# otherwise, fall back to the template
-```
+### Nothing changes without a yes
 
-`_preserves_facts` extracts amounts, dates, currency codes and numbers from the technical answer. All of
-them must survive the rewrite, and no new amount may appear. This is covered by
-[`tests/test_prompt_injection.py`](tests/test_prompt_injection.py), with no LLM call.
+A request that would change the limit or the profile opens a proposal that says what will change. It
+runs once, by the button or by a typed yes, and its id is the idempotency key. How the conversation
+is put together: [docs/arquitetura-hibrida-v2.md](docs/arquitetura-hibrida-v2.md) (in Portuguese).
 
 ## Credit rules
 
