@@ -387,7 +387,6 @@
   "api": {
     "session_not_found": "Session not found",
     "persona_not_found": "Demo customer not found",
-    "cep_not_found": "Postal code (CEP) not found",
     "rate_limited": "Too many requests in a short time. Wait a few seconds and try again.",
     "internal_error": "Internal error. Please try again in a moment.",
     "sign_in_required": "Please sign in to continue."
@@ -411,7 +410,12 @@
     "persona_not_found": "Demo customer not found.",
     "sandbox_not_found": "There is no demo in progress in this conversation. Pick a customer to get started.",
     "action_gone": "This proposal was already settled or replaced by another one. Nothing changed just now.",
-    "action_expired": "This proposal expired and nothing was changed."
+    "action_expired": "This proposal expired and nothing was changed.",
+    "account_not_deletable": "This account comes with the bank's sample data, so it can't be deleted here.",
+    "scenario_not_found": "I couldn't find this scenario.",
+    "report_not_found": "The evaluation report is not available on this server.",
+    "invalid_credentials": "The CPF and date of birth don't match any account.",
+    "cep_not_found": "I couldn't find that postal code (CEP)."
   },
   "policy": {
     "reason": {
@@ -524,6 +528,10 @@
         "one": "{count} request",
         "other": "{count} requests"
       }
+    },
+    "answer": {
+      "approved": "A person on the credit team approved your request: your limit went from {limit_before} to {limit_after}.\nReason: {reason}\nProtocol: {protocol}",
+      "rejected": "A person on the credit team reviewed your request for {requested} and did not approve it. Your limit is still {limit_after}.\nReason: {reason}\nProtocol: {protocol}"
     }
   },
   "insight": {

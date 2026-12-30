@@ -1,9 +1,14 @@
 """Personas de demonstração e login em um clique."""
 
+from pathlib import Path
+
 import pytest
 from httpx import AsyncClient
 
 from src.config import get_settings
+from src.db.seed import seed_database
+
+REAL_SEED = Path(__file__).parents[1] / "src" / "data"
 
 
 @pytest.mark.asyncio
@@ -104,3 +109,17 @@ async def test_conta_criada_por_visitante_nao_e_persona(client: AsyncClient) -> 
 
     response = await client.post("/unified/demo-login", json={"persona_id": cpf})
     assert response.status_code == 404
+
+
+async def test_each_real_persona_shows_a_different_outcome(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "data_dir", REAL_SEED)
+    await seed_database(reset=True)
+    personas = (await client.get("/demo/personas")).json()["personas"]
+    assert [(p["primeiro_nome"], p["goal_code"]) for p in personas] == [
+        ("Maria", "denied"),
+        ("Camila", "approved"),
+        ("Fernanda", "review"),
+        ("Patricia", "at_ceiling"),
+    ]

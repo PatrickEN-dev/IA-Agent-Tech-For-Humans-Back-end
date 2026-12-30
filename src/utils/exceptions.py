@@ -127,12 +127,35 @@ class SandboxNotFound(DomainError):
     status_code = 404
 
 
+class AccountNotDeletable(DomainError):
+    """Um cliente do seed é de todo mundo: apagá-lo tiraria a conta dos outros visitantes."""
+
+    code = "account_not_deletable"
+    status_code = 409
+
+
+class ScenarioNotFound(DomainError):
+    code = "scenario_not_found"
+    status_code = 404
+
+
+class ReportNotFound(DomainError):
+    code = "report_not_found"
+    status_code = 404
+
+
+class CepNotFound(DomainError):
+    code = "cep_not_found"
+    status_code = 404
+
+
 class AuthenticationError(HTTPException):
     def __init__(self, remaining_attempts: int) -> None:
         super().__init__(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail={
-                "message": "Invalid CPF or birthdate",
+                "code": "invalid_credentials",
+                "message": t("error.invalid_credentials"),
                 "remaining_attempts": remaining_attempts,
             },
         )
@@ -150,7 +173,8 @@ class InvalidCPFError(HTTPException):
             # 422 literal: o nome da constante foi depreciado no Starlette recente.
             status_code=422,
             detail={
-                "message": "CPF is not valid (check digits failed)",
+                "code": "invalid_cpf",
+                "message": t("signup_error.cpf_invalid"),
                 "remaining_attempts": remaining_attempts,
             },
         )

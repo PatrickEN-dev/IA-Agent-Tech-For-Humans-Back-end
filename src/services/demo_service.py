@@ -13,12 +13,28 @@ from src.config import get_settings
 from src.db.repositories import ClientRepository
 from src.i18n import t
 from src.models.domain import Client
-from src.models.schemas import DemoPersona
-from src.policy.credit_policy import CREDIT_POLICY
+from src.models.schemas import DemoPersona, GoalCode
+from src.policy.credit_policy import CREDIT_POLICY, evaluate_increase
 from src.utils.cpf import format_cpf
 from src.utils.formatting import format_brl
 
 logger = logging.getLogger(__name__)
+
+
+# O tamanho de um pedido comum. É ele que separa quem vai ver uma recusa de quem vai ver uma
+# aprovação: um valor simbólico quase sempre cabe no teto e não mostraria diferença nenhuma.
+_TYPICAL_RAISE = Decimal("2000")
+
+
+def _goal_code(client: Client, ceiling: Decimal) -> GoalCode:
+    """O que este cliente veio mostrar, perguntado à política e não anotado à mão no seed."""
+    if client.limite_atual >= ceiling:
+        return "at_ceiling"
+    if client.score >= CREDIT_POLICY.review_min_score:
+        return "review"
+    asked = client.limite_atual + _TYPICAL_RAISE
+    outcome = evaluate_increase(client.score, client.limite_atual, asked).outcome
+    return "approved" if outcome == "approved" else "denied"
 
 
 def _profile_line(client: Client, ceiling: Decimal) -> str:
@@ -70,6 +86,7 @@ class DemoService:
                     limite_atual=client.limite_atual,
                     max_limit_for_score=ceiling,
                     perfil=_profile_line(client, ceiling),
+                    goal_code=_goal_code(client, ceiling),
                 )
             )
 

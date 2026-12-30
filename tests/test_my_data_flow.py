@@ -4,6 +4,7 @@ from decimal import Decimal
 
 import pytest
 
+from src.config import get_settings
 from src.db.models import ClientModel, LimitRequestModel, ScoreEventModel
 from src.db.repositories import ClientRepository
 from src.db.session import session_scope
@@ -146,8 +147,8 @@ async def test_the_request_and_the_cpf_in_one_sentence(raw_client) -> None:
     assert (await chat.say("15/05/1990"))["pending_offer"] == {"intent": "my_data"}
 
 
-async def test_the_fixed_data_of_the_demo_cannot_be_erased(raw_client) -> None:
-    """Fora das personas o seed também tem clientes. Eles não são do visitante."""
+async def _otto() -> str:
+    """Um cliente do seed que não é uma das quatro personas."""
     async with session_scope() as session:
         session.add(
             ClientModel(
@@ -155,7 +156,24 @@ async def test_the_fixed_data_of_the_demo_cannot_be_erased(raw_client) -> None:
                 base_score=500, limite_atual=Decimal(1000), origem="seed", is_demo_persona=False,
             )
         )  # fmt: skip
-    chat = await signed_in(raw_client, credential="28261527506 11/03/1989")
+    return "28261527506"
+
+
+async def test_erasing_the_copy_of_any_public_customer_keeps_the_original(raw_client) -> None:
+    """A lista do seed é pública. Cada visitante trabalha em uma cópia, e é ela que ele apaga."""
+    otto = await _otto()
+    chat = await signed_in(raw_client, credential=f"{otto} 11/03/1989")
+    own = chat.session.cpf or ""
+    assert own != otto
+    assert not (await chat.say("apagar meus dados", "sim"))["authenticated"]
+    assert await clients.get_by_cpf(own) is None
+    assert await clients.get_by_cpf(otto) is not None
+
+
+async def test_fixed_data_cannot_be_erased_outside_the_demo(raw_client, monkeypatch) -> None:
+    otto = await _otto()
+    monkeypatch.setattr(get_settings(), "demo_mode", False)
+    chat = await signed_in(raw_client, credential=f"{otto} 11/03/1989")
     data = await chat.say("apagar meus dados", "sim")
     assert data["authenticated"]
-    assert await clients.get_by_cpf("28261527506") is not None
+    assert await clients.get_by_cpf(otto) is not None

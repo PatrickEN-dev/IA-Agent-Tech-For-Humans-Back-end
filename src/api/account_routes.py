@@ -17,8 +17,13 @@ from src.models.schemas import (
 from src.services.rate_limit import limit
 from src.services.signup_service import SignupError
 from src.utils.cpf import format_cpf
+from src.utils.exceptions import CepNotFound
 
 router = APIRouter()
+
+
+def _refusal(error: SignupError, status_code: int) -> HTTPException:
+    return HTTPException(status_code, detail={"code": error.code, "message": error.message})
 
 
 @router.post("/triage/authenticate", response_model=AuthResponse)
@@ -37,7 +42,7 @@ async def suggested_cpf(request: Request) -> SuggestedCpfResponse:
     try:
         cpf = await signup_service.suggest_cpf()
     except SignupError as exc:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=exc.message) from exc
+        raise _refusal(exc, status.HTTP_409_CONFLICT) from exc
     return SuggestedCpfResponse(
         cpf=cpf,
         cpf_formatado=format_cpf(cpf),
@@ -50,9 +55,7 @@ async def lookup_address(cep: str) -> AddressResponse:
     """Consulta de CEP via BrasilAPI, usada pelo cadastro para preencher cidade e UF."""
     address = await address_service.lookup(cep)
     if address is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail=t("api.cep_not_found")
-        )
+        raise CepNotFound()
     return AddressResponse(
         cep=address.cep,
         logradouro=address.logradouro,
@@ -79,14 +82,8 @@ async def signup(request: Request, payload: SignupRequest) -> SignupResponse:
             cep=payload.cep,
         )
     except SignupError as exc:
-        code = (
-            status.HTTP_409_CONFLICT
-            if exc.code == "cpf_taken"
-            else 422
-        )
-        raise HTTPException(
-            status_code=code, detail={"message": exc.message, "code": exc.code}
-        ) from exc
+        taken = exc.code == "cpf_taken"
+        raise _refusal(exc, status.HTTP_409_CONFLICT if taken else 422) from exc
 
     client = result.client
     return SignupResponse(

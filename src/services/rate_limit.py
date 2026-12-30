@@ -23,11 +23,13 @@ _LIMIT_KEYS = {
     "chat": "rate_limit_chat",
     "auth": "rate_limit_auth",
     "signup": "rate_limit_signup",
+    "guard_lab": "rate_limit_guard_lab",
+    "simulate": "rate_limit_simulate",
 }
 
 
 def limit(kind: str) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
-    """Aplica o limite configurado para `kind` ("chat", "auth", "signup")."""
+    """Aplica o limite configurado para `kind` (uma chave de `_LIMIT_KEYS`)."""
 
     def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
         settings = get_settings()

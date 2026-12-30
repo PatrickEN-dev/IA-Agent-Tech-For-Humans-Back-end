@@ -7,13 +7,14 @@ está lendo, porque a decisão guarda códigos e não frases.
 
 from collections.abc import Iterable
 from datetime import datetime
+from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from src.models.domain import DecidedBy, Decision, DecisionKind, Origin, ReviewCase
 from src.models.money import Money, MoneyOut
-from src.models.schemas import InterviewRequest
-from src.policy.credit_policy import Outcome
+from src.models.schemas import MAX_MESSAGE_PAYLOAD, InterviewRequest, LocalizedRequest
+from src.policy.credit_policy import CREDIT_POLICY, Outcome
 from src.policy.explanation import Counterfactual, Factor, Simulation, explain
 
 
@@ -45,6 +46,8 @@ class DecisionView(BaseModel):
     score_before: int
     score_after: int
     ceiling: MoneyOut
+    # O fim da faixa que vai direto para uma pessoa. Nulo se o score não dá direito a ela.
+    review_limit: MoneyOut | None
     policy_version: str
     rule_id: str
     decided_by: DecidedBy
@@ -61,6 +64,16 @@ class DecisionView(BaseModel):
         return cls(**_decision_fields(decision))
 
 
+class DecisionList(BaseModel):
+    items: list[DecisionView]
+
+
+class ReviewRequest(LocalizedRequest):
+    """O cliente contesta uma recusa. O motivo é opcional; quem confere o tamanho é o serviço."""
+
+    reason: str | None = Field(default=None, max_length=MAX_MESSAGE_PAYLOAD)
+
+
 class DossierItemView(BaseModel):
     label: str
     value: str
@@ -69,6 +82,8 @@ class DossierItemView(BaseModel):
 class ReviewCaseView(DecisionView):
     customer_name: str
     dossier: list[DossierItemView]
+    # O mesmo número que o dossiê mostra por extenso, para a tela comparar com o pedido.
+    authority: MoneyOut
 
     @classmethod
     def of_case(cls, case: ReviewCase) -> "ReviewCaseView":
@@ -76,10 +91,21 @@ class ReviewCaseView(DecisionView):
             **_decision_fields(case.decision),
             customer_name=case.customer_name,
             dossier=[DossierItemView(label=i.label, value=i.value) for i in case.dossier],
+            authority=case.authority,
         )
 
 
-class SimulateRequest(BaseModel):
+class ReviewCaseList(BaseModel):
+    items: list[ReviewCaseView]
+
+
+class ReviewDecisionRequest(LocalizedRequest):
+    decision: Literal["approve", "reject"]
+    # O cliente lê este motivo. Vazio ou longo demais, quem recusa é o serviço, com o texto certo.
+    reason: str = Field(..., max_length=MAX_MESSAGE_PAYLOAD)
+
+
+class SimulateRequest(LocalizedRequest):
     requested_limit: Money | None = None
     profile: InterviewRequest | None = None
 
@@ -100,6 +126,8 @@ class SimulationView(BaseModel):
     score_after: int
     ceiling_now: MoneyOut
     ceiling_after: MoneyOut
+    # Como `ceiling_after`, vale para o score simulado.
+    review_limit: MoneyOut | None
     outcome: Outcome | None
     factors: list[FactorView]
     next_band: NextBandView | None
@@ -114,6 +142,7 @@ class SimulationView(BaseModel):
             score_after=simulation.score_after,
             ceiling_now=simulation.ceiling_now,
             ceiling_after=simulation.ceiling_after,
+            review_limit=CREDIT_POLICY.review_limit(simulation.score_after),
             outcome=simulation.outcome,
             factors=_factors(simulation.factors),
             next_band=(
@@ -159,6 +188,7 @@ def _decision_fields(decision: Decision) -> dict:
         "score_before": decision.score_before,
         "score_after": decision.score_after,
         "ceiling": decision.ceiling,
+        "review_limit": CREDIT_POLICY.review_limit(decision.score_after),
         "policy_version": decision.policy_version,
         "rule_id": decision.rule_id,
         "decided_by": decision.decided_by,

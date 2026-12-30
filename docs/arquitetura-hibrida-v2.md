@@ -107,7 +107,7 @@ humanizacao quando aplicavel. Em caso de timeout ou erro, o fallback e imediato.
 - O handler global de excecoes do FastAPI registra o traceback e devolve `{"detail": ...}` estavel
 - O bloqueio por CPF em `/triage/authenticate` expira (`AUTH_LOCKOUT_MINUTES`, 15 min por padrao):
   antes, tres erros trancavam o CPF ate o processo reiniciar
-- Um unico conjunto de agentes/servicos e instanciado em `routes.py` e injetado no orquestrador
+- Um unico conjunto de agentes/servicos e instanciado em `src/api/services.py` e injetado no orquestrador
   (antes cada agente criava seus proprios servicos, e o orquestrador instanciava um `TriageAgent`
   que nunca usava)
 

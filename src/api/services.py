@@ -24,6 +24,7 @@ from src.conversation.responses import Responder
 from src.conversation.session import session_store
 from src.conversation.sign_in import SignIn
 from src.db.repositories import ClientRepository, DecisionRepository
+from src.services.account_service import AccountService
 from src.services.address_service import AddressService
 from src.services.agent_access_service import AgentAccessService
 from src.services.auth_service import AuthService
@@ -44,6 +45,7 @@ llm_service = LLMService()
 decision_service = DecisionService()
 review_service = ReviewService(client_repository)
 support_service = SupportService()
+account_service = AccountService(client_repository)
 address_service = AddressService()
 cpf_provider = build_cpf_provider()
 signup_service = SignupService(

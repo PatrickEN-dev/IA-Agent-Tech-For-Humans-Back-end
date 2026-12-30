@@ -387,7 +387,6 @@
   "api": {
     "session_not_found": "Sessão não encontrada",
     "persona_not_found": "Persona não encontrada",
-    "cep_not_found": "CEP não encontrado",
     "rate_limited": "Muitas requisições em pouco tempo. Aguarde alguns segundos e tente novamente.",
     "internal_error": "Erro interno. Tente novamente em instantes.",
     "sign_in_required": "Entre na sua conta para continuar."
@@ -411,7 +410,12 @@
     "persona_not_found": "Cliente de demonstração não encontrado.",
     "sandbox_not_found": "Não há demonstração em andamento nesta conversa. Escolha um cliente para começar.",
     "action_gone": "Esta proposta já foi resolvida ou substituída por outra. Nada mudou agora.",
-    "action_expired": "Esta proposta venceu e nada foi alterado."
+    "action_expired": "Esta proposta venceu e nada foi alterado.",
+    "account_not_deletable": "Esta conta vem com os dados de exemplo do banco, então não pode ser apagada por aqui.",
+    "scenario_not_found": "Não encontrei este cenário.",
+    "report_not_found": "O relatório de avaliação não está disponível neste servidor.",
+    "invalid_credentials": "O CPF e a data de nascimento não correspondem a nenhuma conta.",
+    "cep_not_found": "Não encontrei esse CEP."
   },
   "policy": {
     "reason": {
@@ -524,6 +528,10 @@
         "one": "{count} pedido",
         "other": "{count} pedidos"
       }
+    },
+    "answer": {
+      "approved": "Uma pessoa do time de crédito aprovou o seu pedido: seu limite passou de {limit_before} para {limit_after}.\nMotivo: {reason}\nProtocolo: {protocol}",
+      "rejected": "Uma pessoa do time de crédito analisou o seu pedido de {requested} e não aprovou. Seu limite continua em {limit_after}.\nMotivo: {reason}\nProtocolo: {protocol}"
     }
   },
   "insight": {

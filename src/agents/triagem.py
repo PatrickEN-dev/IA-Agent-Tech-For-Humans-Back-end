@@ -1,4 +1,5 @@
 import logging
+import secrets
 
 from src.config import get_settings
 from src.db.repositories import ClientRepository
@@ -6,6 +7,7 @@ from src.models.schemas import AuthRequest, AuthResponse
 from src.services.auth_attempts import AuthAttemptTracker, auth_attempt_tracker
 from src.services.auth_service import AuthService
 from src.services.llm_service import LLMService
+from src.services.sandbox_service import SandboxService
 from src.utils.cpf import mask_cpf
 from src.utils.exceptions import (
     AuthenticationError,
@@ -28,6 +30,7 @@ class TriageAgent:
         auth_service: AuthService | None = None,
         llm_service: LLMService | None = None,
         attempt_tracker: AuthAttemptTracker | None = None,
+        sandboxes: SandboxService | None = None,
     ) -> None:
         self._settings = get_settings()
         self._attempts = attempt_tracker or auth_attempt_tracker
@@ -35,6 +38,7 @@ class TriageAgent:
             client_repository=client_repository, attempt_tracker=self._attempts
         )
         self._llm_service = llm_service or LLMService()
+        self._sandboxes = sandboxes or SandboxService(client_repository)
 
     async def authenticate(
         self, request: AuthRequest, *, visitor: str | None = None
@@ -52,7 +56,10 @@ class TriageAgent:
             # estranho quem é cliente do banco.
             raise AuthenticationError(remaining_attempts=check.remaining_attempts)
 
-        cpf = check.client.cpf
+        # Um token para a linha do seed deixaria qualquer visitante mudar a Maria de todos. Aqui não
+        # há sessão que dê nome à cópia: cada login ganha a sua, que vence sozinha depois do token.
+        own = await self._sandboxes.private_copy(check.client, secrets.token_urlsafe(32))
+        cpf = own.cpf
         token = self._auth_service.create_token(cpf)
 
         # Só regras: este pedido traz CPF e data de nascimento, e turno de identidade não vai

@@ -56,6 +56,7 @@ def to_client(row: ClientModel) -> Client:
         base_score=row.base_score,
         version=row.version,
         persona_cpf=row.persona_cpf,
+        created_at=row.criado_em,
     )
 
 
@@ -207,7 +208,7 @@ class ClientRepository:
             )
             return result.rowcount > 0  # type: ignore[attr-defined]
 
-    async def list_score_events(self, cpf: str, limit: int = 10) -> list[ScoreEvent]:
+    async def list_score_events(self, cpf: str, limit: int | None = 10) -> list[ScoreEvent]:
         async with session_scope() as session:
             return await fetch_score_events(session, cpf, limit)
 

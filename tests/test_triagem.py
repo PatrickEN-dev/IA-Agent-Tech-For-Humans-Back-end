@@ -1,6 +1,9 @@
 import pytest
 from httpx import AsyncClient
 
+from src.api.services import client_repository
+from tests.conftest import TEST_CPF
+
 
 @pytest.mark.asyncio
 async def test_authenticate_success(client: AsyncClient) -> None:
@@ -109,3 +112,41 @@ async def test_authenticate_with_exchange_intent(client: AsyncClient) -> None:
     assert response.status_code == 200
     data = response.json()
     assert data["redirect_intent"] == "exchange_rate"
+
+
+async def test_token_of_a_persona_never_writes_on_the_shared_row(client: AsyncClient) -> None:
+    """Um aumento pela API direta mudava a Maria de todos os visitantes."""
+    template = await client_repository.get_by_cpf(TEST_CPF)
+    login = {"cpf": TEST_CPF, "birthdate": "1990-05-15"}
+    tokens = [
+        (await client.post("/triage/authenticate", json=login)).json()["token"] for _ in range(2)
+    ]
+    ana, bruno = [{"Authorization": f"Bearer {token}"} for token in tokens]
+
+    raised = await client.post("/credit/request_increase", json={"new_limit": 14000}, headers=ana)
+    assert (raised.json()["status"], raised.json()["current_limit"]) == ("approved", 14000.0)
+    assert (await client.get("/credit/limit", headers=ana)).json()["current_limit"] == 14000.0
+    assert (await client.get("/credit/limit", headers=bruno)).json()["current_limit"] == 5000.0
+    assert await client_repository.get_by_cpf(TEST_CPF) == template
+
+
+@pytest.mark.parametrize(
+    ("language", "refused"),
+    [("pt-BR", "O CPF e a data de nascimento"), ("en", "The CPF and date of birth")],
+)
+async def test_refusals_have_a_code_and_the_language_of_the_reader(
+    client: AsyncClient, language, refused
+) -> None:
+    async def attempt(cpf: str):
+        body = {"cpf": cpf, "birthdate": "1990-01-01"}
+        headers = {"Accept-Language": language}
+        return await client.post("/triage/authenticate", json=body, headers=headers)
+
+    malformed = (await attempt("00000000000")).json()["detail"]
+    assert malformed["code"] == "invalid_cpf" and "CPF" in malformed["message"]
+    # Um CPF desconhecido e uma data errada respondem igual, letra por letra.
+    unknown, wrong_date = [
+        (await attempt(cpf)).json()["detail"] for cpf in ("52998224725", TEST_CPF)
+    ]
+    assert unknown == wrong_date
+    assert unknown["code"] == "invalid_credentials" and unknown["message"].startswith(refused)

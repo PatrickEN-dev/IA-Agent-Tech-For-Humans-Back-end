@@ -7,8 +7,10 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import func, select
 
+from src.config import get_settings
 from src.db.models import ClientModel, LimitRequestModel, ScoreEventModel
 from src.db.repositories import ClientRepository, SandboxRepository
+from src.db.seed import seed_database
 from src.db.session import session_scope
 from src.services.decision_service import DecisionService
 from src.services.sandbox_service import SandboxService, sandbox_key
@@ -146,11 +148,29 @@ async def test_only_personas_can_be_cloned() -> None:
         await sandboxes.reset("sem-copia")
 
 
-async def test_private_copy_only_for_personas() -> None:
+async def test_private_copy_only_for_personas(monkeypatch) -> None:
     account = await make_client()
     assert await sandboxes.private_copy(account, "s1") is account
     persona = await clients.get_by_cpf(TEST_CPF)
     assert (await sandboxes.private_copy(persona, "s2")).persona_cpf == TEST_CPF
+    # Fora da demonstração não há molde: numa cópia, o que o cliente mudasse sumiria.
+    monkeypatch.setattr(sandboxes._settings, "demo_mode", False)
+    assert await sandboxes.private_copy(persona, "s3") is persona
+
+
+async def test_every_seed_customer_is_a_template(monkeypatch) -> None:
+    """A lista inteira do seed é pública, e não só as quatro personas da tela."""
+    monkeypatch.setattr(get_settings(), "demo_persona_count", 1)
+    await seed_database(reset=True)
+    maria = await clients.get_by_cpf(TEST_CPF)
+    assert not maria.is_demo_persona
+    ana, bia = [await sandboxes.private_copy(maria, visitor) for visitor in ("ana", "bia")]
+    assert len({maria.cpf, ana.cpf, bia.cpf}) == 3
+    await decisions.apply_decrease(ana.cpf, Decimal(100))
+    assert (await clients.get_by_cpf(bia.cpf)).limite_atual == maria.limite_atual
+    assert await clients.get_by_cpf(maria.cpf) == maria
+    # Recomeçar também vale para ela.
+    assert (await sandboxes.reset("ana")).limite_atual == maria.limite_atual
 
 
 async def test_visitor_account_can_be_deleted_but_seed_cannot() -> None:

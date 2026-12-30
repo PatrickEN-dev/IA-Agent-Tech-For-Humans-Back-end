@@ -7,8 +7,11 @@ from src.api import (
     agent_routes,
     conversation_routes,
     credit_routes,
+    decision_routes,
     demo_routes,
     exchange_routes,
+    me_routes,
+    review_routes,
 )
 from src.api.services import (
     address_service,
@@ -38,6 +41,9 @@ router = APIRouter()
 router.include_router(account_routes.router)
 router.include_router(conversation_routes.router)
 router.include_router(credit_routes.router)
+router.include_router(decision_routes.router)
+router.include_router(review_routes.router)
+router.include_router(me_routes.router)
 router.include_router(exchange_routes.router)
 router.include_router(demo_routes.router)
 router.include_router(agent_routes.router)

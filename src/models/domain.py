@@ -40,12 +40,19 @@ class Client:
     base_score: int | None = None
     # Sobe a cada decisão gravada; é o que a escrita condicional compara.
     version: int = 0
-    # Preenchido só na cópia privada de uma persona.
+    # Preenchido só na cópia privada de um cliente do seed.
     persona_cpf: str | None = None
+    # Quem preenche é o banco.
+    created_at: datetime | None = None
 
     def __post_init__(self) -> None:
         if self.base_score is None:
             self.base_score = self.score
+
+    @property
+    def is_from_seed(self) -> bool:
+        """O CPF e a data dele estão no CSV do repositório: qualquer um entra, e ninguém é dono."""
+        return self.origem == "seed"
 
     @property
     def first_name(self) -> str:
@@ -128,6 +135,8 @@ class ReviewCase:
     decision: Decision
     customer_name: str
     dossier: tuple[DossierItem, ...]
+    # O maior valor que quem analisa pode aprovar, com o score de hoje.
+    authority: Decimal
 
 
 @dataclass
@@ -144,3 +153,12 @@ class ScoreEvent:
     scored: bool
     flags: tuple[str, ...] = ()
     id: int | None = None
+
+
+@dataclass(frozen=True)
+class AccountData:
+    """O cadastro, as entrevistas e as decisões de um cliente."""
+
+    client: Client
+    interviews: list[ScoreEvent]
+    decisions: list[Decision]
