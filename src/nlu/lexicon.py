@@ -157,7 +157,8 @@ UNSUPPORTED_CURRENCIES = (
     r"|(?:chilean|colombian|uruguayan|cuban|dominican|philippine) pesos?"
     r"|pesos? (?:chilen\w+|colombian\w+|uruguai\w+|cuban\w+|dominican\w+)"
     r"|egyptian pounds?|libras? egipcias?|pesos?"
-    r"|bitcoins?|btc|rupees?|rupias?|rand|won|liras?|guaranis?|coroas?|krone|krona"
+    r"|bitcoins?|btc|rupees?|rupias?|rands|korean won|won coreano|liras?|guaranis?"
+    r"|coroas? (?:sueca|norueguesa|dinamarquesa)s?|krone|krona"
 )
 
 # "real" é moeda, adjetivo inglês e adjetivo português. Só conta com um vizinho que o
@@ -251,6 +252,12 @@ OTHER_PEOPLE = (
 
 # ------------------------------------------------------------------ dependentes
 
+# Quem mais pode depender de alguém. Só conta quando a resposta é uma lista de pessoas.
+RELATIVES = (
+    r"esposa|mulher|marido|companheir[oa]|conjuge|mae|pai|avo|sogra|sogro|irmao|irma|tia|tio"
+    r"|wife|husband|spouse|partner|mother|mom|mum|father|dad|grandmother|grandma|grandfather"
+    r"|brother|sister|aunt|uncle"
+)
 DEPENDENT_NOUNS = (
     r"filh[oa]s?|filhinh[oa]s?|crianca|criancas|dependentes?|enteados?|menores?"
     r"|kids?|child|children|sons?|daughters?|dependents?|dependants?|stepsons?|stepdaughters?"
@@ -286,4 +293,279 @@ CHANGE_VERBS = (
 WISH_VERBS = (
     r"quero|queria|preciso|precisava|gostaria|desejo|pode ser|posso ter|me da"
     r"|want|wanted|need|like|love|prefer|have|get"
+)
+
+# ------------------------------------------------------------------ controle da conversa
+
+# Cada item é comparado com a oração INTEIRA, nunca procurado dentro dela. É o que impede
+# "show me the menu", "my sim card" e "minha esposa falou" de responderem a uma oferta.
+
+YES_PT = (
+    r"sim|claro|claro que sim|com certeza|quero|quero sim|gostaria|gostaria sim|aceito"
+    r"|pode|pode (?:ser|sim|ir|seguir|continuar|prosseguir|fazer|mandar|mandar ver|confirmar"
+    r"|gravar|salvar|aplicar|atualizar|enviar|crer|fechar)"
+    r"|vamos|vamos la|vamos nessa|bora|bora la|manda|manda ver|manda bala"
+    r"|confirmo|confirmado|confirma|confirmar|confere|de acordo|concordo|positivo"
+    r"|isso|isso mesmo|isso ai|exato|exatamente|correto|certo|certinho|perfeito|otimo"
+    r"|tudo certo|esta certo|esta tudo certo|esta correto|combinado|fechado|beleza|boa|show"
+    r"|show de bola|top|uhum|aham|por favor|acho que sim|verdade|verdadeiro|tenho sim"
+    r"|infelizmente sim|e isso mesmo|por mim (?:ok|tudo bem|pode ser)|pode sim|esta bom|fico com esse"
+)
+YES_EN = (
+    r"yes|yeah|yea|yes i do|yes i would|sure|sure thing|of course|certainly|definitely"
+    r"|ok|okay|okey|all right|alright|go ahead|go on|do it|please do|please|let us do it"
+    r"|let us do that|let us go|that is right|that is correct|correct|right|exactly"
+    r"|confirm|confirmed|i confirm|i do|i would|i would like that|i would love to|i think so"
+    r"|looks good|looks right|perfect|great|i accept|i agree|agreed|deal|true|cool|awesome"
+    r"|works for me|that works|proceed|please proceed|let us do this|that would be great"
+    r"|yes that would be great|i am in"
+)
+# Concordância frouxa: "ok, cancela" é um cancelamento e "ok, obrigado" é um agradecimento.
+SOFT_YES = frozenset(
+    "ok okay okey certo beleza boa show top otimo perfeito great perfect right alright cool"
+    " awesome".split()
+) | {"all right"}
+
+NO_PT = (
+    r"nao|(?:quero|preciso|precisa|vou querer|pode) nao|nao quero|nao quero (?:nao|isso|agora|nada)|nao quero isso (?:agora|nao)|nao precisa"
+    r"|nao precisa nao|nao preciso|nao vou querer|nao gostaria|nao obrigad[oa]|nao pode"
+    r"|agora nao|hoje nao|no momento nao|nao agora|ainda nao|por enquanto nao|melhor nao|prefiro nao"
+    r"|acho que nao|claro que nao|depois|mais tarde|talvez depois|talvez mais tarde"
+    r"|deixa para depois|outra hora|nunca|jamais|negativo|dispenso|nem|nem pensar"
+    r"|de jeito nenhum|nada|nao nada"
+    r"|errado|esta errado|isso esta errado|esta tudo errado|incorreto|nao esta certo"
+    r"|nao e isso|nao confere|nao confirmo|tem um erro|tem erro|que errado"
+)
+NO_EN = (
+    r"no|nope|nah|no way|no need|no thanks|no thank you|not now|not yet|not today|not really"
+    r"|not interested|maybe later|later|another time|some other time|never|negative|false"
+    r"|i do not|no i do not|i do not want (?:it|to|that|this)|i would rather not"
+    r"|i do not think so|please do not|do not|skip it|i (?:would )?prefer not to|i am (?:good|fine)"
+    r"|that is not what i (?:meant|want|wanted|asked)|i am all set"
+    r"|that is wrong|that is not right|that is not correct|that is incorrect|this is wrong"
+    r"|it is wrong|wrong|incorrect|not right|not correct|there is a mistake|there is an error"
+)
+
+CANCEL_PT = (
+    r"cancelar|cancela|cancele|cancela (?:tudo|isso|ai)|quero cancelar|pode cancelar"
+    r"|desistir|desisto|quero desistir|deixa para la|deixa quieto|deixa isso para la"
+    r"|esquece|esqueca|esquece isso|voltar|volta|quero voltar|voltar ao menu"
+    r"|voltar para o menu|voltar ao inicio|menu|parar|para|pare|quero parar|chega"
+    r"|nao quero mais|nao quero continuar|mudei de ideia"
+)
+CANCEL_EN = (
+    r"cancel|cancel (?:it|that|this|everything)|i want to cancel|stop|stop it|i want to stop"
+    r"|quit|exit|abort|never mind|forget it|forget that|forget about it|go back|back"
+    r"|i want to go back|back to (?:the )?menu|main menu|the menu|i changed my mind"
+)
+
+GOODBYE_PT = (
+    r"tchau|tchau tchau|xau|adeus|ate logo|ate mais|ate a proxima|ate amanha|ate breve"
+    r"|(?:tchau|ate logo|ate mais) \w+|flw|falou|sair|quero sair|pode sair"
+    r"|(?:pode |quero |vamos )?(?:encerrar|finalizar|terminar)"
+    r"(?: (?:o |a |este |esse |essa |esta )?(?:atendimento|conversa|chat|sessao|papo))?"
+    r"|(?:e |era )?so isso|e so isso por hoje|(?:e |era )isso|por hoje e so|nada mais"
+    r"|nao preciso (?:de )?mais nada|nao preciso mais|estou (?:indo|saindo)|preciso ir|ja vou"
+)
+GOODBYE_EN = (
+    r"bye|bye bye|goodbye|good bye|bye \w+|see you|see ya|see you (?:later|soon|tomorrow|around)"
+    r"|take care|good night|i am done|we are done|that is all|that is it"
+    r"|that is everything(?: i needed)?|that is all i needed|i am leaving(?: now)?|i have to go"
+    r"|talk soon"
+    r"|nothing else|log out|log me out|sign out|sign me out"
+    r"|(?:end|close|finish) (?:the |this )?(?:chat|conversation|session)"
+    r"|have a (?:good|nice|great) (?:day|evening|night|weekend)"
+)
+
+# Procurado dentro da oração: quem pede uma pessoa raramente usa só uma palavra.
+HUMAN_REQUEST_PT = (
+    r"atendente|atendimento humano|central de atendimento"
+    r"|(?:falar|conversar|fala) com (?:um |uma |o |a |algum |alguma )?"
+    r"(?:pessoa|humano|alguem|gerente|ser humano|gente de verdade|representante|supervisor)"
+    r"|(?:pessoa|humano|alguem|gente) (?:para |que )?(?:me atender|me atenda|falar comigo)"
+    r"|me (?:liga|ligue|ligar|ligam) alguem|alguem (?:me ligar|me liga|pode me ligar)"
+    r"|telefone (?:do|da) (?:atendimento|central|suporte)"
+    r"|me (?:transfere|transfira|passa) para (?:um |uma )?(?:pessoa|humano|alguem)"
+)
+HUMAN_REQUEST_EN = (
+    r"(?:speak|talk|chat|connect me|transfer me|put me through) (?:to|with) (?:an? |the |your |some )?"
+    r"(?:real |live |actual )?(?:human|person|people|agent|representative|rep|someone|somebody"
+    r"|attendant|supervisor|advisor|operator)"
+    r"|(?:human|live|real) (?:agent|support|person please|operator|representative)"
+    r"|customer (?:service|support|care)|(?:call|phone|contact|reach) (?:the )?support"
+    r"|(?:person|human|someone|somebody|anyone) (?:i can |to |for me to )(?:talk|speak)(?: to| with)?"
+)
+HUMAN_WHOLE = r"humano|um humano|pessoa|uma pessoa|human|a human|agent|an agent|operator|representative"
+
+REPEAT_PT = (
+    r"nao entendi|nao entendi (?:nada|direito|a pergunta|isso)|nao compreendi|como assim"
+    r"|(?:voce )?(?:pode|poderia|consegue|da para)? ?(?:repetir|repete|repita|explicar|explica"
+    r"|explique|esclarecer|reformular|falar de novo|dizer de novo)"
+    r"(?: (?:melhor|de novo|isso|a pergunta))*|de novo|hein|o que|que"
+)
+REPEAT_EN = (
+    r"what|pardon|pardon me|excuse me|sorry|come again|i do not understand"
+    r"|i did not (?:understand|get that|get it)"
+    r"|(?:can|could) you (?:please )?(?:repeat|explain|rephrase|clarify)(?: (?:that|it|the question|again))*"
+    r"|(?:please )?(?:repeat|say that again|say it again|rephrase)(?: (?:that|it|the question|please))*"
+    r"|what do you mean|again"
+)
+
+THANKS_PT = (
+    r"(?:muito |mt )?(?:obrigad[oa]|obrigadao|valeu|agradeco|agradecid[oa]|grat[oa])"
+    r"(?: (?:mesmo|demais|viu|por tudo|pela ajuda|pela atencao|pelas informacoes|por ajudar))*"
+    r"|(?:voce |vc )?(?:me )?ajudou (?:muito|bastante|demais)"
+)
+THANKS_EN = (
+    r"(?:ok |many |great )?(?:thanks|thank you|ty|i appreciate it|i appreciate that)"
+    r"(?: (?:a lot|so much|very much|a million|again|for (?:your|the|all your) (?:help|time|support)"
+    r"|for everything|for helping))*"
+    r"|you (?:have been|are|were) (?:a |of |such a )?(?:great |big |huge |real )?help"
+    r"|i am (?:very |so |really )?(?:grateful|thankful)(?: for (?:the|your) (?:help|support))?"
+)
+
+GREETING_PT = (
+    r"oi|oii+|ola|oie|opa|alo|e ai|eai|bom dia|boa tarde|boa noite|tudo bem|tudo bom|como vai"
+    r"|(?:oi|ola|e ai|opa) (?:tudo bem|tudo bom|bom dia|boa tarde|boa noite|gente|pessoal)"
+)
+GREETING_EN = (
+    r"hi|hii+|hello|hey|morning|hi there|hello there|hey there|good morning|good afternoon|good evening"
+    r"|how are you|how are you doing|how is it going|what is up|howdy|greetings"
+    r"|(?:hi|hello|hey) (?:good morning|good afternoon|good evening|everyone|bank)"
+)
+
+# Palavras que cercam uma resposta sem mudar o que ela diz.
+LEADING_FILLERS = (
+    r"ah|oh|entao|bom|olha|bem|hmm+|hum+|um|uh|well|so|ei|oi|ola|hey|hi|hello|ok|okay|humm+"
+)
+TRAILING_FILLERS = (
+    r"por favor|please|obrigad[oa]|thanks|thank you|valeu|entao|then|viu|cara|amig[oa]|moc[oa]"
+    r"|agora|now|mesmo|ne|man|mate|bro|dude|sir|for now|por enquanto|por hoje|for today"
+)
+CONTRAST_WORDS = frozenset(
+    {"mas", "porem", "contudo", "exceto", "menos", "but", "except", "however", "though", "although"}
+)
+
+# ------------------------------------------------------------------ dívidas
+
+UNCERTAIN = (
+    r"nao sei|nao lembro|nao me lembro|nao tenho certeza|talvez|acho que|depende|sei la"
+    r"|not sure|i do not know|i do not remember|maybe|i guess|it depends|no idea|who knows"
+)
+
+# "não paguei o cartão" tem um "não" e quer dizer que há dívida. Por isso o que afirma
+# vem antes do que nega, e cada lado tem verbo e objeto.
+HAS_DEBT = (
+    r"(?:ainda )?nao (?:paguei|quitei|consegui pagar|terminei de pagar)|ainda devo|ainda pago"
+    r"|(?:tenho|possuo|com|tem) (?:\w+ ){0,2}(?:dividas?|debitos?|emprestimos?|financiamentos?"
+    r"|consignados?|cartao atrasado|contas? atrasadas?|parcelas? atrasadas?|pendencias?)"
+    r"|devo (?:sim|no|na|nos|ao|para|uns|umas|cerca|muito|dinheiro|r|\d+|um|uma|dois|tres|mil)"
+    r"|(?:estou|to|ando) (?:devendo|endividad[oa]|negativad[oa]|inadimplente|no vermelho)"
+    r"|devendo|negativad[oa]|inadimplente|endividad[oa]|nome sujo|nome no (?:spc|serasa)"
+    r"|no (?:spc|serasa)|cartao atrasado|(?:contas?|parcelas?|faturas?|emprestimo) atrasad[oa]s?"
+    r"|(?:pago|pagando) (?:um |uma |o |a |meu )?(?:emprestimo|financiamento|divida|consignado)"
+    r"|divida (?:no|na|com|de)|dividas (?:no|na|com|de|sim)"
+    r"|i (?:still )?owe|in debt|still paying|paying off|behind on|past due|overdue"
+    r"|(?:have|got|with|carry) (?:\w+ ){0,3}(?:debts?|loans?|overdue bills?|unpaid bills?|arrears)"
+    r"|(?:have not|did not|not yet) (?:paid|pay|finished paying)|maxed out"
+)
+NO_DEBT = (
+    r"sem (?:nenhuma |qualquer |mais )?(?:dividas?|debitos?|emprestimos?|pendencias?)"
+    r"|nao (?:tenho|possuo|tem) (?:mais |nenhuma |nenhum |qualquer )*(?:dividas?|debitos?"
+    r"|emprestimos?|financiamentos?|pendencias?|nada (?:atrasado|em aberto))"
+    r"|nenhuma divida|nenhum emprestimo|zero dividas?|nao devo(?: nada| mais)*"
+    r"|nao (?:estou|to) (?:devendo|endividad[oa]|negativad[oa])"
+    r"|tudo (?:pago|quitado|em dia)|contas em dia|quitei tud\w+|quitei (?:as|minhas) dividas"
+    r"|(?:ja )?(?:paguei|quitei) tudo|nome limpo|nao tem nada em aberto"
+    r"|(?:no|zero|without|without any|any) (?:\w+ )?(?:debts?|loans?)|debt free"
+    r"|do not (?:have|owe)(?: any| anything| a)?(?: \w+)?(?: debts?| loans?| money)?"
+    r"|(?:all|everything is|everything|fully) paid(?: off)?|paid (?:it |them )?(?:all )?off"
+    r"|nothing (?:outstanding|overdue|owed)|never had (?:any )?debts?"
+)
+# Curtas demais para uma frase com outros assuntos; valem quando a pergunta é a dívida.
+NO_DEBT_ANSWER = (
+    r"(?:estou )?limp[oa]|quitad[oa]|quitei|(?:ja )?quitei|zero|nenhuma|nenhum|nao tenho"
+    r"|nao possuo|nao ha|nunca|falso|none|nothing|not any|none at all|paid"
+)
+
+# ------------------------------------------------------------------ rótulos do perfil
+
+INCOME_LABELS = (
+    r"ganho|ganhando|recebo|recebendo|renda|salario|remuneracao|faturo|faturamento|faturando"
+    r"|tiro|tirando|entra|entram|pro labore|pensao|aposentadoria"
+    # "I get 4,000", mas não "can I get 10k?", que pede um limite.
+    r"|(?<=i )(?<!can i )(?<!could i )(?<!may i )(?<!do i )(?<!should i )get(?= \W?\d| about| around)"
+    r"|(?<=i )(?:\w+ )?make|(?<=we )make|(?<=and )make|making|earn|earning|earnings|income"
+    r"|salary|wages?|get paid|am paid|take home|bring home|revenue|pension"
+)
+EXPENSE_LABELS = (
+    r"gasto|gastos|gastando|despesas?|custos?|comprometid[oa]|saem?|spend|spending|expenses?"
+    r"|costs?|outgoings|outgo"
+)
+# Pagar uma coisa é um item da despesa, não o total dela.
+EXPENSE_ITEMS = (
+    r"aluguel|mercado|supermercado|luz|energia|agua|internet|condominio|escola|faculdade"
+    r"|mensalidade|transporte|gasolina|combustivel|comida|alimentacao|plano de saude|farmacia"
+    r"|remedios?|telefone|cartao|prestacao|iptu|ipva|baba|academia|streaming|lazer|contas?"
+    r"|rent|mortgage|groceries|food|utilities|electricity|power|water|gas|phone|school|tuition"
+    r"|daycare|childcare|insurance|transport|transportation|fuel|gym|subscriptions?|bills?"
+)
+PAYING_VERBS = r"pago|pagando|pay|paying"
+
+NO_INCOME = (
+    r"sem renda|sem salario|nao (?:tenho|possuo) (?:nenhuma )?(?:renda|salario)|nenhuma renda"
+    r"|renda zero|nao (?:ganho|recebo) nada"
+    r"|(?:no|zero|without|without any|without an) income|do not have (?:an |any )?income"
+    r"|(?:do not|not) (?:earn|make|making|earning) anything|earn nothing"
+)
+NO_EXPENSES = (
+    r"sem (?:gastos?|despesas?)|nao (?:tenho|possuo) (?:nenhum |nenhuma )?(?:gastos?|despesas?)"
+    r"|nao gasto nada|(?:no|zero|without|without any) expenses|do not (?:have any expenses|spend anything)"
+)
+NOTHING_ANSWER = r"nada|zero|nenhum|nenhuma|nothing|none|nil|nada por enquanto|nothing (?:right now|yet)"
+
+# ------------------------------------------------------------------ cadastro
+
+SIGNUP_REQUEST = (
+    r"(?:criar|abrir|abre|crio|abro|fazer|faco) (?:(?:uma|minha|a|um|o|meu) )?(?:nova )?(?:conta|cadastro)"
+    r"|(?:me|quero) cadastrar|quero me cadastrar|criar perfil|quero testar"
+    r"|nao (?:tenho|possuo) (?:uma |um |nenhum |nenhuma )?(?:conta|cadastro|cpf)"
+    r"|nao sou cliente|ainda nao sou cliente|sou nov[oa](?: aqui)?|nov[oa] cliente|nova conta"
+    r"|sign up|signup|sign me up|register|join"
+    r"|(?:create|open|make|set up|start) (?:an |a |my )?(?:new )?account|new account"
+    r"|do not have (?:an |a |any )?(?:account|cpf)|not a customer|new customer"
+    r"|(?:i am )?new here|not registered"
+)
+ALREADY_CUSTOMER = (
+    r"ja (?:tenho|possuo|fiz|criei) (?:uma |um |minha |meu )?(?:conta|cadastro)|ja sou (?:cliente|cadastrad[oa])"
+    r"|(?:atualizar|refazer|mudar|alterar) (?:o |meu )?cadastro"
+    r"|already (?:have|created|opened|got) (?:an |my )?account|already (?:a customer|registered)"
+    r"|existing customer|i have an account"
+)
+GENERATE_CPF = (
+    r"gera|gere|gerar|inventa|inventar|qualquer um|qualquer|tanto faz|escolhe|escolha|voce escolhe"
+    r"|nao sei|nao tenho|pula|pular"
+    r"|generate|make (?:one|it) up|invent one|pick one|pick any|you (?:choose|pick|decide)|any"
+    r"|anything|whatever|do not have (?:one|it|a cpf|any)|do not know|skip"
+)
+SKIP_ANSWER = (
+    r"pular|pula|pule|nao quero|prefiro nao|deixa|sem cep|nao|nao tenho|nao sei"
+    r"|skip|skip it|pass|rather not|i would rather not|no|no thanks|do not want|do not have"
+    r"|do not know|none"
+)
+NAME_LEAD_INS = (
+    r"(?:o )?meu nome(?: completo)? e|me chamo|(?:pode )?me chamar? de|eu sou(?: o| a)?|sou(?: o| a)?"
+    r"|nome:?|aqui e(?: o| a)?"
+    r"|my (?:full )?name is|my name's|i am|i'm|call me|you can call me|it is|it's|this is|name:?"
+)
+NAME_PARTICLES = frozenset("de da do das dos e del di du van von la le y".split())
+# Se uma destas aparece, a pessoa escreveu uma frase, não um nome.
+NOT_IN_A_NAME = frozenset(
+    """
+    quero queria preciso gostaria ver meu minha meus qual quanto quando como onde porque nao sim ja
+    sou estou tenho cliente conta limite cotacao dolar cpf nome para por com sem uma um isso aqui
+    ajuda cadastro senha cartao voce eu ele ela que
+    i want would like need my your the to is are was this that what how when where why not yes
+    cancel stop account limit card help never mind already have customer name you it
+    """.split()
 )

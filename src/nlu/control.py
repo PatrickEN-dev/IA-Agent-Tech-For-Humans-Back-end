@@ -1,0 +1,129 @@
+"""As respostas que funcionam em qualquer ponto da conversa, nos dois idiomas.
+
+Um cliente em inglês não conseguia cancelar, sair nem dizer não dentro de um fluxo, e
+"that's wrong" gravava um perfil errado porque o "s" da contração contava como "sim". As
+regras aqui são estreitas de propósito:
+
+- compara a mensagem inteira ou a primeira oração, nunca uma palavra solta no meio;
+- um "sim" seguido de ressalva, número ou recusa não é um sim. Quem recebe `None` pergunta
+  de novo, que é o custo certo quando a alternativa é gravar algo que ninguém pediu.
+"""
+
+import re
+from typing import Literal
+
+from src.nlu import lexicon
+from src.nlu.text import clauses, clean
+
+Control = Literal["cancel", "yes", "no", "goodbye", "human", "repeat"]
+
+
+def _whole(*patterns: str) -> re.Pattern[str]:
+    return re.compile("|".join(patterns))
+
+
+# "sim quero", "claro pode ser", "yes go ahead": respostas em sequência, sem vírgula.
+_YES_UNIT = f"(?:{lexicon.YES_PT}|{lexicon.YES_EN})"
+# "pode ser no cartão?" aceita e diz onde; o "no" aqui é a preposição portuguesa.
+_YES_WHERE = r"(?:sim|pode ser|yes) (?:no|na|nos|nas|em|on|in)(?: \w+){1,3}"
+_YES = re.compile(rf"{_YES_UNIT}(?: {_YES_UNIT})*|{_YES_WHERE}")
+_NO = _whole(rf"(?:nao |no )*(?:{lexicon.NO_PT}|{lexicon.NO_EN})(?: nao)?")
+_CANCEL = _whole(lexicon.CANCEL_PT, lexicon.CANCEL_EN)
+_GOODBYE = _whole(lexicon.GOODBYE_PT, lexicon.GOODBYE_EN)
+_REPEAT = _whole(lexicon.REPEAT_PT, lexicon.REPEAT_EN)
+_HUMAN_WHOLE = _whole(lexicon.HUMAN_WHOLE)
+_HUMAN = lexicon.alternatives(f"{lexicon.HUMAN_REQUEST_PT}|{lexicon.HUMAN_REQUEST_EN}")
+_SOFT_NEGATION = lexicon.alternatives(r"nao quero|nao preciso|do not want|do not need")
+
+_COURTESY = _whole(
+    lexicon.THANKS_PT, lexicon.THANKS_EN, lexicon.GREETING_PT, lexicon.GREETING_EN,
+    rf"(?:{lexicon.LEADING_FILLERS})",
+)  # fmt: skip
+_LEAD = re.compile(rf"^(?:(?:{lexicon.LEADING_FILLERS}) )+(?=\w)")
+_TRAIL = re.compile(rf"(?: (?:{lexicon.TRAILING_FILLERS}))+$")
+
+# Só como mensagem inteira: uma letra no meio de uma frase não é resposta.
+_SINGLE_LETTERS: dict[str, Control] = {"s": "yes", "ss": "yes", "y": "yes", "n": "no", "nn": "no"}
+_THUMBS: dict[str, Control] = {"👍": "yes", "👌": "yes", "✅": "yes", "👎": "no", "❌": "no"}
+
+
+def _forms(clause: str) -> tuple[str, ...]:
+    """A oração como veio e sem os enfeites ("ah, então cancela por favor")."""
+    trimmed = _TRAIL.sub("", clause)
+    return clause, trimmed, _LEAD.sub("", clause), _LEAD.sub("", trimmed)
+
+
+def _match_clause(clause: str) -> Control | None:
+    forms = _forms(clause)
+    patterns: tuple[tuple[Control, re.Pattern[str]], ...] = (
+        ("cancel", _CANCEL),
+        ("goodbye", _GOODBYE),
+        ("human", _HUMAN_WHOLE),
+        ("no", _NO),
+        ("yes", _YES),
+        ("repeat", _REPEAT),
+    )
+    for name, pattern in patterns:
+        if any(pattern.fullmatch(form) for form in forms):
+            return name
+    if _HUMAN.search(clause) and not _SOFT_NEGATION.search(clause):
+        return "human"
+    return None
+
+
+def _emoji(text: str) -> Control | None:
+    symbols = {char for char in text if not char.isspace() and char not in "\ufe0f🏻🏼🏽🏾🏿"}
+    answers = {_THUMBS.get(symbol) for symbol in symbols}
+    return answers.pop() if len(answers) == 1 else None
+
+
+def _qualifies(rest: list[str]) -> bool:
+    """O que vem depois do "sim" muda o que foi aceito ("sim, mas a renda é 7 mil")."""
+    return any(
+        clause.split()[0] in lexicon.CONTRAST_WORDS
+        or clause.startswith("so que ")
+        or any(char.isdigit() for char in clause)
+        for clause in rest
+    )
+
+
+def is_soft_yes(text: str) -> bool:
+    """ "ok", "beleza", "great": concorda, mas também só acusa recebimento."""
+    parts = clauses(text)
+    return bool(parts) and parts[0] in lexicon.SOFT_YES
+
+
+def control(text: str) -> Control | None:
+    """O comando de conversa que a mensagem é, ou `None` se ela diz outra coisa.
+
+    `cancel` abandona o fluxo; `no` só recusa o que foi perguntado. "Sair" é despedida e
+    "exit"/"quit" cancelam: em inglês as duas palavras são ditas a um formulário, não a
+    uma pessoa, e cancelar é a leitura que menos custa se estiver errada.
+    """
+    whole = clean(text)
+    if whole in _SINGLE_LETTERS:
+        return _SINGLE_LETTERS[whole]
+    parts = clauses(text)
+    if not parts:
+        return _emoji(text)
+
+    # "obrigado, tchau" e "ok, cancela": a cortesia da frente não é a resposta.
+    while len(parts) > 1 and _COURTESY.fullmatch(parts[0]) and _match_clause(parts[1]):
+        parts = parts[1:]
+
+    first, rest = _match_clause(parts[0]), parts[1:]
+    if first is None:
+        # "sim sim, pode": sem vírgula a frase inteira ainda pode ser uma resposta.
+        return _match_clause(whole) if len(parts) > 1 else None
+
+    later = {_match_clause(clause) for clause in rest}
+    if first == "no" and "goodbye" in later:
+        return "goodbye"
+    if first == "yes":
+        if parts[0] in lexicon.SOFT_YES:
+            for stronger in ("cancel", "goodbye", "no", "human"):
+                if stronger in later:
+                    return stronger  # type: ignore[return-value]
+        if later & {"cancel", "no", "goodbye"} or _qualifies(rest):
+            return None
+    return first
