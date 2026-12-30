@@ -26,7 +26,8 @@
     "request_increase": "request a limit increase",
     "exchange_rate": "see the exchange rate",
     "interview": "update your financial profile",
-    "fallback": "go ahead with this"
+    "fallback": "go ahead with this",
+    "my_data": "delete your data"
   },
   "flow_label": {
     "increase": "the limit increase request",
@@ -494,5 +495,24 @@
       "scored": "Profile updated. Your score went from {score_before} to {score_after}.",
       "recorded_only": "I saved your answers. They don't change your score yet, so it stays at {score_after}."
     }
+  },
+  "my_data": {
+    "privacy": "This is a demo with made-up data. I use the CPF and date of birth only to confirm who you are, and I strip CPF, dates, e-mail, postal code and your name from the text before any call to the AI model. Credit decisions are made by code, not by the model.",
+    "you_can_ask": "You can ask \"what data do you have about me?\" or say \"delete my data\" at any time.",
+    "sign_in_first": "I'll do that as soon as I confirm who you are.",
+    "summary": "Here is what I keep about you:",
+    "line_name": "Name: {name}",
+    "line_cpf": "CPF: {cpf}",
+    "line_birthdate": "Date of birth: kept only to confirm who you are",
+    "line_email": "E-mail: {email}",
+    "line_place": "Address: {place}",
+    "line_credit": "Score {score}, limit {limit}",
+    "line_history": "Limit requests: {requests}, profile interviews: {interviews}",
+    "kept_sandbox": "This account is your own private copy of the demo customer. It is deleted when you end the conversation or after {minutes} minutes of inactivity.",
+    "kept_signup": "This account is kept so you can sign in again with the CPF and date of birth.",
+    "kept_seed": "This account is part of the demo's fixed data and can't be deleted from here.",
+    "how_to_erase": "To delete everything, say \"delete my data\".",
+    "confirm_erase": "This deletes your account, limit requests and interviews, and ends this conversation. It can't be undone. Shall I delete everything? Please answer yes or no.",
+    "erased": "Done. I deleted your account and everything in it. Thanks for stopping by! To start again, just send a message."
   }
 }

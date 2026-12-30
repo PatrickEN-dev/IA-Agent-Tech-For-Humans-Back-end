@@ -26,7 +26,8 @@
     "request_increase": "solicitar o aumento de limite",
     "exchange_rate": "ver a cotação",
     "interview": "atualizar seu perfil financeiro",
-    "fallback": "seguir com isso"
+    "fallback": "seguir com isso",
+    "my_data": "apagar os seus dados"
   },
   "flow_label": {
     "increase": "a solicitação de aumento",
@@ -494,5 +495,24 @@
       "scored": "Perfil atualizado. Seu score passou de {score_before} para {score_after}.",
       "recorded_only": "Guardei suas respostas. Elas ainda não mudam o score, que segue em {score_after}."
     }
+  },
+  "my_data": {
+    "privacy": "Este é um ambiente de demonstração, com dados fictícios. Uso o CPF e a data de nascimento só para confirmar quem é você, e retiro CPF, data, e-mail, CEP e nome do texto antes de qualquer chamada ao modelo de IA. As decisões de crédito são do código, não do modelo.",
+    "you_can_ask": "Você pode perguntar \"quais dados vocês têm sobre mim?\" ou dizer \"apagar meus dados\" quando quiser.",
+    "sign_in_first": "Faço isso assim que eu confirmar quem é você.",
+    "summary": "Isto é o que guardo sobre você:",
+    "line_name": "Nome: {name}",
+    "line_cpf": "CPF: {cpf}",
+    "line_birthdate": "Data de nascimento: guardada só para confirmar quem é você",
+    "line_email": "E-mail: {email}",
+    "line_place": "Endereço: {place}",
+    "line_credit": "Score {score}, limite {limit}",
+    "line_history": "Pedidos de limite: {requests}, entrevistas de perfil: {interviews}",
+    "kept_sandbox": "Esta conta é uma cópia só sua do cliente de demonstração. Ela é apagada quando você encerra a conversa ou depois de {minutes} minutos parada.",
+    "kept_signup": "Esta conta fica guardada para você entrar de novo com o CPF e a data de nascimento.",
+    "kept_seed": "Esta conta faz parte da base fixa da demonstração e não pode ser apagada por aqui.",
+    "how_to_erase": "Para apagar tudo, diga \"apagar meus dados\".",
+    "confirm_erase": "Isso apaga a sua conta, os pedidos de limite e as entrevistas, e encerra esta conversa. Não dá para desfazer. Posso apagar tudo? Responda sim ou não.",
+    "erased": "Pronto, apaguei a sua conta e tudo o que havia nela. Obrigado pela visita! Se quiser começar de novo, é só mandar uma mensagem."
   }
 }
