@@ -69,6 +69,14 @@ _UNDO = re.compile(
     r"(?<!\w)(?:cancel\w*|desfa\w*|revert\w*|anterior|antig[oa]|antes|original"
     r"|undo|reverse|take back|previous|old|former|restore)(?!\w)"
 )
+# Sozinho, "quero desfazer" só tem assunto logo depois de uma mudança de limite.
+_JUST_UNDO = re.compile(
+    r"(?:(?:quero|queria|posso|pode|da pra|i want to|i d like to|can i|can you|please|por favor) )*"
+    r"(?:desfazer|desfaz|desfaca|reverter|reverte|undo|reverse|revert)"
+    r"(?: (?:isso|esse|essa|este|esta|o|a|it|this|that|the))?"
+    r"(?: (?:aumento|reducao|mudanca|alteracao|increase|decrease|reduction|change))?"
+    r"(?: (?:por favor|please))?"
+)
 # "Quanto você libera?": a política sabe responder, e as regras gerais não leem como pedido.
 _HOW_MUCH = re.compile(
     r"(?<!\w)(?:quanto (?:(?:que )?(?:voce|voces|o banco|eu|da pra) )?"
@@ -77,6 +85,7 @@ _HOW_MUCH = re.compile(
     r"|(?:maximo|maior limite) (?:que )?(?:voce|voces|eu|posso|consigo|da pra)"
     r"|(?:most|maximum|highest limit) (?:that )?(?:you|i) (?:can|could))(?!\w)"
 )
+_LIMIT_CHANGES = frozenset({"request_increase", "decrease_limit"})
 _WHEN_WE_TALKED_CREDIT = frozenset(
     {"credit_limit", "request_increase", "decrease_limit", "explain_decision", "request_status",
      "score_info", "interview"}
@@ -253,6 +262,8 @@ class CreditFlow(Flow):
         session = turn.session
         if turn.rules.intent not in (None, "reject"):
             return None
+        if session.intent in _LIMIT_CHANGES and _JUST_UNDO.fullmatch(clean(turn.text)):
+            return "decrease_limit"
         if self._asks_how_much(turn):
             return "request_increase"
         about_credit = session.intent in _WHEN_WE_TALKED_CREDIT or (

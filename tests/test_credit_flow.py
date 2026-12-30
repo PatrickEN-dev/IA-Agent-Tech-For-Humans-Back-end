@@ -329,6 +329,26 @@ async def test_undo_follows_what_happened_last(client: AsyncClient) -> None:
     assert await ReviewService().list_cases(talk.customer.cpf) == []
 
 
+@pytest.mark.parametrize(
+    ("change", "undo", "confirm", "back"),
+    [
+        ("quero 12 mil de limite", "quero desfazer", "sim", "limit_decrease"),
+        ("quero baixar meu limite para 1000", "desfazer a redução", "sim", "limit_increase"),
+        ("raise my limit to 12000", "undo that", "yes", "limit_decrease"),
+        ("lower my limit to 1000", "can you undo it please", "yes", "limit_increase"),
+    ],
+)
+async def test_undo_alone_is_about_the_change_just_made(
+    client: AsyncClient, change: str, undo: str, confirm: str, back: str
+) -> None:
+    talk = await talk_as(client)
+    data = await talk.say(change, confirm, undo)
+    card = data["proposed_action"]
+    assert (card["type"], card["proposed"]) == (back, 8000), data["message"]
+    # Sem mudança nenhuma na conversa, a palavra não tem assunto.
+    assert (await (await talk_as(client)).say(undo))["proposed_action"] is None
+
+
 async def test_going_back_up_after_a_decrease_is_a_new_request(client: AsyncClient) -> None:
     talk = await talk_as(client)
     await talk.say("quero reduzir meu limite para 2 mil", "sim")
@@ -491,3 +511,18 @@ def test_a_refusal_never_asks_for_anything(amount: int, language: str) -> None:
         "en": f"don't raise my limit to {amount:,}",
     }[language]
     assert not asks_for_something(refusal)
+
+
+async def test_a_limit_that_changes_during_the_request_is_said_and_not_recorded(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A recusa é gravada sem cartão. Se o limite mudou entre a conta e a gravação, nada é gravado."""
+    talk = await talk_as(client)
+
+    async def changed(*args: object, **options: object) -> None:
+        raise LimitChanged()
+
+    monkeypatch.setattr(decision_service, "apply_increase", changed)
+    data = await talk.say("quero 60 mil de limite")
+    assert "Seu limite mudou" in data["message"] and data["state"] == "authenticated"
+    assert data["decision"] is None and await talk.decisions() == []
