@@ -245,6 +245,7 @@ codificados. Os testes usam uma base própria e isolada (`tests/conftest.py`).
 | Método | Rota | Descrição |
 |---|---|---|
 | `GET` | `/health` | Status, versão, modo demo e contadores de uso do LLM |
+| `GET` | `/health/live` e `/health/ready` | O processo responde; o banco está pronto para atender (503 se não) |
 | `POST` | `/api/unified/init` | Abre uma sessão de chat |
 | `POST` | `/api/unified/chat` | Envia uma mensagem ao orquestrador |
 | `GET` | `/api/unified/session/{id}` | Retoma a conversa após um F5 (404 se expirou) |
@@ -258,9 +259,18 @@ codificados. Os testes usam uma base própria e isolada (`tests/conftest.py`).
 | `POST` | `/api/credit/request_increase` | Solicita aumento (JWT) |
 | `POST` | `/api/interview/submit` | Envia a entrevista financeira (JWT) |
 | `GET` | `/api/exchange?from=USD&to=BRL` | Cotação (JWT) |
+| `GET` | `/api/decisions` e `/api/decisions/{protocolo}` | Decisões do cliente, com motivos e o que as mudaria (sessão) |
+| `POST` | `/api/decisions/{protocolo}/review` | Contesta uma recusa: uma pessoa analisa (sessão) |
+| `POST` | `/api/credit/simulate` | E se? A mesma política, sem gravar nada (sessão) |
+| `GET` | `/api/review/cases` | Casos em análise deste visitante (sessão) |
+| `POST` | `/api/review/cases/{protocolo}` | O analista aprova ou recusa, com motivo (sessão) |
+| `GET` `DELETE` | `/api/me/data` e `/api/me` | Leva uma cópia dos dados, ou apaga a conta (sessão) |
+| `GET` `POST` | `/api/demo/guard-lab` | Tenta passar uma resposta falsa pelo guarda (20 por minuto) |
+| `GET` | `/api/demo/metrics` e `/api/demo/evals` | Números ao vivo e o relatório de avaliação |
 
-O front usa apenas `/unified/*`, `/demo/*` e `/signup*`; os demais expõem os agentes
-individualmente e estão documentados no Swagger.
+As rotas marcadas com "sessão" leem o cabeçalho `X-Session-Id` e só enxergam a conta daquela sessão.
+As marcadas com JWT expõem os agentes individualmente, e o front não as usa. Tudo está documentado
+no Swagger.
 
 ---
 
