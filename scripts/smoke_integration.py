@@ -34,7 +34,7 @@ async def run_integration_tests():
     print("TESTES DE INTEGRACAO - AGENTE BANCARIO")
     print("=" * 70)
 
-    orchestrator = Chat()
+    chat = Chat()
     credit_agent = CreditAgent()
     interview_agent = InterviewAgent()
     exchange_agent = ExchangeAgent()
@@ -56,10 +56,10 @@ async def run_integration_tests():
             print(f"[ERRO] {name} - {e}")
             failed += 1
 
-    print("\n--- TESTES DO ORCHESTRATOR ---\n")
+    print("\n--- TESTES DA CONVERSA ---\n")
 
     async def test_init_session():
-        response = await orchestrator.init_session()
+        response = await chat.init_session()
         return (
             response.session_id is not None
             and "Banco Ágil" in response.message
@@ -69,70 +69,70 @@ async def run_integration_tests():
     await test("1. Inicialização de sessão", test_init_session)
 
     async def test_cpf_valid():
-        response = await orchestrator.init_session()
+        response = await chat.init_session()
         session_id = response.session_id
         request = UnifiedChatRequest(session_id=session_id, message="52998224725")
-        response = await orchestrator.process_message(request)
+        response = await chat.process_message(request)
         return response.state == "collecting_birthdate"
 
     await test("2. CPF válido aceito", test_cpf_valid)
 
     async def test_cpf_invalid():
-        response = await orchestrator.init_session()
+        response = await chat.init_session()
         session_id = response.session_id
         request = UnifiedChatRequest(session_id=session_id, message="123")
-        response = await orchestrator.process_message(request)
-        return "inválido" in response.message.lower()
+        response = await chat.process_message(request)
+        return response.expects == "cpf" and not response.authenticated
 
     await test("3. CPF inválido rejeitado", test_cpf_invalid)
 
     async def test_cpf_not_found():
-        response = await orchestrator.init_session()
+        response = await chat.init_session()
         session_id = response.session_id
         request = UnifiedChatRequest(session_id=session_id, message="99999999999")
-        response = await orchestrator.process_message(request)
-        return "não encontrado" in response.message.lower()
+        response = await chat.process_message(request)
+        return response.expects == "cpf" and not response.authenticated
 
     await test("4. CPF não encontrado", test_cpf_not_found)
 
     async def test_full_auth():
-        response = await orchestrator.init_session()
+        response = await chat.init_session()
         session_id = response.session_id
 
         request = UnifiedChatRequest(session_id=session_id, message="52998224725")
-        await orchestrator.process_message(request)
+        await chat.process_message(request)
 
         request = UnifiedChatRequest(session_id=session_id, message="15/05/1990")
-        response = await orchestrator.process_message(request)
+        response = await chat.process_message(request)
         return response.authenticated and response.token is not None
 
     await test("5. Autenticação completa", test_full_auth)
 
     async def test_wrong_birthdate():
-        response = await orchestrator.init_session()
+        response = await chat.init_session()
         session_id = response.session_id
 
         request = UnifiedChatRequest(session_id=session_id, message="52998224725")
-        await orchestrator.process_message(request)
+        await chat.process_message(request)
 
         request = UnifiedChatRequest(session_id=session_id, message="01/01/2000")
-        response = await orchestrator.process_message(request)
+        response = await chat.process_message(request)
         return "incorreta" in response.message.lower()
 
     await test("6. Data de nascimento incorreta", test_wrong_birthdate)
 
     async def test_credit_query():
-        response = await orchestrator.init_session()
+        response = await chat.init_session()
         session_id = response.session_id
 
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="52998224725")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="15/05/1990")
         )
 
-        response = await orchestrator.process_message(
+        response = await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="qual meu limite?")
         )
         return "limite" in response.message.lower() or "R$" in response.message
@@ -140,17 +140,17 @@ async def run_integration_tests():
     await test("7. Consulta de limite de crédito", test_credit_query)
 
     async def test_credit_increase_request():
-        response = await orchestrator.init_session()
+        response = await chat.init_session()
         session_id = response.session_id
 
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="52998224725")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="15/05/1990")
         )
 
-        response = await orchestrator.process_message(
+        response = await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="quero aumento de limite")
         )
         return response.state == "credit_increase_flow"
@@ -158,26 +158,26 @@ async def run_integration_tests():
     await test("8. Início de solicitação de aumento", test_credit_increase_request)
 
     async def test_credit_increase_approved():
-        response = await orchestrator.init_session()
+        response = await chat.init_session()
         session_id = response.session_id
 
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="52998224725")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="15/05/1990")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="aumento de limite")
         )
 
-        response = await orchestrator.process_message(
+        response = await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="1000")
         )
         # 1.000 é o teto da Maria. Nada é gravado antes do "sim".
         if response.proposed_action is None or response.decision is not None:
             return False
-        response = await orchestrator.process_message(
+        response = await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="sim")
         )
         return (
@@ -188,20 +188,20 @@ async def run_integration_tests():
     await test("9. Aumento de limite aprovado", test_credit_increase_approved)
 
     async def test_credit_increase_denied_offers_interview():
-        response = await orchestrator.init_session()
+        response = await chat.init_session()
         session_id = response.session_id
 
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="52998224725")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="15/05/1990")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="aumento de limite")
         )
 
-        response = await orchestrator.process_message(
+        response = await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="100000")
         )
         return (
@@ -215,17 +215,17 @@ async def run_integration_tests():
     )
 
     async def test_interview_flow_start():
-        response = await orchestrator.init_session()
+        response = await chat.init_session()
         session_id = response.session_id
 
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="52998224725")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="15/05/1990")
         )
 
-        response = await orchestrator.process_message(
+        response = await chat.process_message(
             UnifiedChatRequest(
                 session_id=session_id, message="quero atualizar meu perfil"
             )
@@ -235,20 +235,20 @@ async def run_integration_tests():
     await test("11. Início de entrevista", test_interview_flow_start)
 
     async def test_interview_income():
-        response = await orchestrator.init_session()
+        response = await chat.init_session()
         session_id = response.session_id
 
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="52998224725")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="15/05/1990")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="entrevista")
         )
 
-        response = await orchestrator.process_message(
+        response = await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="8000")
         )
         return response.state == "interview_employment"
@@ -256,23 +256,23 @@ async def run_integration_tests():
     await test("12. Entrevista - renda", test_interview_income)
 
     async def test_interview_employment_clt():
-        response = await orchestrator.init_session()
+        response = await chat.init_session()
         session_id = response.session_id
 
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="52998224725")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="15/05/1990")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="entrevista")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="8000")
         )
 
-        response = await orchestrator.process_message(
+        response = await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="CLT")
         )
         return response.state == "interview_expenses"
@@ -280,23 +280,23 @@ async def run_integration_tests():
     await test("13. Entrevista - emprego CLT", test_interview_employment_clt)
 
     async def test_interview_employment_mei():
-        response = await orchestrator.init_session()
+        response = await chat.init_session()
         session_id = response.session_id
 
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="52998224725")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="15/05/1990")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="entrevista")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="5000")
         )
 
-        response = await orchestrator.process_message(
+        response = await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="MEI")
         )
         return response.state == "interview_expenses"
@@ -304,23 +304,23 @@ async def run_integration_tests():
     await test("14. Entrevista - emprego MEI", test_interview_employment_mei)
 
     async def test_interview_employment_publico():
-        response = await orchestrator.init_session()
+        response = await chat.init_session()
         session_id = response.session_id
 
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="52998224725")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="15/05/1990")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="entrevista")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="12000")
         )
 
-        response = await orchestrator.process_message(
+        response = await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="servidor público")
         )
         return response.state == "interview_expenses"
@@ -328,50 +328,55 @@ async def run_integration_tests():
     await test("15. Entrevista - emprego PUBLICO", test_interview_employment_publico)
 
     async def test_interview_complete():
-        response = await orchestrator.init_session()
+        response = await chat.init_session()
         session_id = response.session_id
 
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="52998224725")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="15/05/1990")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="entrevista")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="8000")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="CLT")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="3000")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="2")
         )
 
-        response = await orchestrator.process_message(
+        response = await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="não")
         )
-        return "score" in response.message.lower()
+        if response.proposed_action is None:  # o resumo vem antes, e só o "sim" grava
+            return False
+        response = await chat.process_message(
+            UnifiedChatRequest(session_id=session_id, message="sim")
+        )
+        return response.decision is not None and response.decision.kind == "interview"
 
     await test("16. Entrevista completa", test_interview_complete)
 
     async def test_exchange_start():
-        response = await orchestrator.init_session()
+        response = await chat.init_session()
         session_id = response.session_id
 
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="52998224725")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="15/05/1990")
         )
 
-        response = await orchestrator.process_message(
+        response = await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="cotação do dólar")
         )
         return "USD" in response.message and "BRL" in response.message
@@ -379,22 +384,22 @@ async def run_integration_tests():
     await test("17. Câmbio direto quando a moeda já foi informada", test_exchange_start)
 
     async def test_exchange_complete():
-        response = await orchestrator.init_session()
+        response = await chat.init_session()
         session_id = response.session_id
 
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="52998224725")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="15/05/1990")
         )
-        response = await orchestrator.process_message(
+        response = await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="câmbio")
         )
         if response.state != "exchange_from":
             return False
 
-        response = await orchestrator.process_message(
+        response = await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="USD")
         )
         return "USD" in response.message and "BRL" in response.message
@@ -402,10 +407,10 @@ async def run_integration_tests():
     await test("18. Câmbio USD/BRL completo", test_exchange_complete)
 
     async def test_exit_command():
-        response = await orchestrator.init_session()
+        response = await chat.init_session()
         session_id = response.session_id
 
-        response = await orchestrator.process_message(
+        response = await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="tchau")
         )
         return response.state == "goodbye"
@@ -413,23 +418,23 @@ async def run_integration_tests():
     await test("19. Comando de saída", test_exit_command)
 
     async def test_redirect_acceptance():
-        response = await orchestrator.init_session()
+        response = await chat.init_session()
         session_id = response.session_id
 
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="52998224725")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="15/05/1990")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="aumento de limite")
         )
-        denied = await orchestrator.process_message(
+        denied = await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="100000")
         )
 
-        response = await orchestrator.process_message(
+        response = await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="sim")
         )
         # A recusa oferece antes o maior valor aprovável, e só sem ele a entrevista.
@@ -440,23 +445,23 @@ async def run_integration_tests():
     await test("20. Aceitar a oferta depois da recusa", test_redirect_acceptance)
 
     async def test_redirect_rejection():
-        response = await orchestrator.init_session()
+        response = await chat.init_session()
         session_id = response.session_id
 
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="52998224725")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="15/05/1990")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="aumento de limite")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="100000")
         )
 
-        response = await orchestrator.process_message(
+        response = await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="não")
         )
         return response.state == "authenticated"
@@ -528,30 +533,30 @@ async def run_integration_tests():
     print("\n--- TESTES DE CENÁRIOS REAIS ---\n")
 
     async def test_cpf_formatted():
-        response = await orchestrator.init_session()
+        response = await chat.init_session()
         session_id = response.session_id
         request = UnifiedChatRequest(session_id=session_id, message="529.982.247-25")
-        response = await orchestrator.process_message(request)
+        response = await chat.process_message(request)
         return response.state == "collecting_birthdate"
 
     await test("30. CPF com pontuação", test_cpf_formatted)
 
     async def test_cpf_with_spaces():
-        response = await orchestrator.init_session()
+        response = await chat.init_session()
         session_id = response.session_id
         request = UnifiedChatRequest(session_id=session_id, message="529 982 247 25")
-        response = await orchestrator.process_message(request)
+        response = await chat.process_message(request)
         return response.state == "collecting_birthdate"
 
     await test("31. CPF com espaços", test_cpf_with_spaces)
 
     async def test_date_written():
-        response = await orchestrator.init_session()
+        response = await chat.init_session()
         session_id = response.session_id
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="52998224725")
         )
-        response = await orchestrator.process_message(
+        response = await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="15 de maio de 1990")
         )
         return response.authenticated
@@ -559,12 +564,12 @@ async def run_integration_tests():
     await test("32. Data por extenso", test_date_written)
 
     async def test_date_with_dash():
-        response = await orchestrator.init_session()
+        response = await chat.init_session()
         session_id = response.session_id
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="52998224725")
         )
-        response = await orchestrator.process_message(
+        response = await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="15-05-1990")
         )
         return response.authenticated
@@ -572,18 +577,18 @@ async def run_integration_tests():
     await test("33. Data com traços", test_date_with_dash)
 
     async def test_natural_income():
-        response = await orchestrator.init_session()
+        response = await chat.init_session()
         session_id = response.session_id
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="52998224725")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="15/05/1990")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="entrevista")
         )
-        response = await orchestrator.process_message(
+        response = await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="ganho uns 8 mil")
         )
         return response.state == "interview_employment"
@@ -591,21 +596,21 @@ async def run_integration_tests():
     await test("34. Renda em linguagem natural", test_natural_income)
 
     async def test_natural_employment():
-        response = await orchestrator.init_session()
+        response = await chat.init_session()
         session_id = response.session_id
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="52998224725")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="15/05/1990")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="entrevista")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="6000")
         )
-        response = await orchestrator.process_message(
+        response = await chat.process_message(
             UnifiedChatRequest(
                 session_id=session_id, message="trabalho de carteira assinada"
             )
@@ -615,12 +620,12 @@ async def run_integration_tests():
     await test("35. Emprego em linguagem natural", test_natural_employment)
 
     async def test_different_client():
-        response = await orchestrator.init_session()
+        response = await chat.init_session()
         session_id = response.session_id
-        await orchestrator.process_message(
-            UnifiedChatRequest(session_id=session_id, message="71893456209")
+        await chat.process_message(
+            UnifiedChatRequest(session_id=session_id, message="83517092630")
         )
-        response = await orchestrator.process_message(
+        response = await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="22/03/1985")
         )
         return response.authenticated
@@ -628,12 +633,12 @@ async def run_integration_tests():
     await test("36. Outro cliente (João Pedro)", test_different_client)
 
     async def test_high_score_client():
-        response = await orchestrator.init_session()
+        response = await chat.init_session()
         session_id = response.session_id
-        await orchestrator.process_message(
-            UnifiedChatRequest(session_id=session_id, message="89123456789")
+        await chat.process_message(
+            UnifiedChatRequest(session_id=session_id, message="44363185910")
         )
-        response = await orchestrator.process_message(
+        response = await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="14/06/1976")
         )
         return response.authenticated
@@ -641,12 +646,12 @@ async def run_integration_tests():
     await test("37. Cliente com score alto (Patricia)", test_high_score_client)
 
     async def test_low_score_client():
-        response = await orchestrator.init_session()
+        response = await chat.init_session()
         session_id = response.session_id
-        await orchestrator.process_message(
-            UnifiedChatRequest(session_id=session_id, message="34598761254")
+        await chat.process_message(
+            UnifiedChatRequest(session_id=session_id, message="37573585209")
         )
-        response = await orchestrator.process_message(
+        response = await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="30/05/1983")
         )
         return response.authenticated
@@ -654,22 +659,22 @@ async def run_integration_tests():
     await test("38. Cliente com score baixo (Juliana)", test_low_score_client)
 
     async def test_multiple_sessions():
-        response1 = await orchestrator.init_session()
-        response2 = await orchestrator.init_session()
+        response1 = await chat.init_session()
+        response2 = await chat.init_session()
         return response1.session_id != response2.session_id
 
     await test("39. Múltiplas sessões independentes", test_multiple_sessions)
 
     async def test_session_persistence():
-        response = await orchestrator.init_session()
+        response = await chat.init_session()
         session_id = response.session_id
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="52998224725")
         )
-        response = await orchestrator.process_message(
+        response = await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="15/05/1990")
         )
-        response2 = await orchestrator.process_message(
+        response2 = await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="meu limite")
         )
         return response2.authenticated
@@ -754,15 +759,15 @@ async def run_integration_tests():
     await test("47. Entrevista - desempregado", test_interview_unemployed)
 
     async def test_available_actions():
-        response = await orchestrator.init_session()
+        response = await chat.init_session()
         session_id = response.session_id
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="52998224725")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="15/05/1990")
         )
-        response = await orchestrator.process_message(
+        response = await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="o que posso fazer?")
         )
         return len(response.available_actions) > 0
@@ -770,21 +775,21 @@ async def run_integration_tests():
     await test("48. Ações disponíveis após autenticação", test_available_actions)
 
     async def test_transition_credit_to_exchange():
-        response = await orchestrator.init_session()
+        response = await chat.init_session()
         session_id = response.session_id
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="52998224725")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="15/05/1990")
         )
-        await orchestrator.process_message(
+        await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="meu limite")
         )
-        response = await orchestrator.process_message(
+        response = await chat.process_message(
             UnifiedChatRequest(session_id=session_id, message="cotação do euro")
         )
-        return response.state == "exchange_from"
+        return "EUR" in response.message and response.state == "authenticated"
 
     await test("49. Transição crédito -> câmbio", test_transition_credit_to_exchange)
 
