@@ -29,6 +29,8 @@ class Turn:
     intent: str | None = None
     # A oferta deste fluxo que estava em aberto quando a mensagem chegou.
     offer: Offer | None = None
+    # A mensagem foi enviada antes de a última resposta sair: o cliente ainda não a tinha lido.
+    sent_unaware: bool = False
     # O turno começou identificado? Se não, nada dele vai para o modelo.
     began_signed_in: bool = field(init=False)
 
@@ -50,13 +52,15 @@ class Turn:
 
     @cached_property
     def explicit_yes(self) -> bool:
-        """Um "sim" que autoriza gravar: curto, claro e sem ressalva.
+        """Um "sim" que autoriza gravar: curto, claro, sem ressalva e dado a esta pergunta.
 
         "Ok" também quer dizer "li", e "pode ser?" devolve a pergunta. Para abrir um fluxo eles
-        bastam; para mudar um limite, não.
+        bastam; para mudar um limite, não. O segundo "sim" de um envio em dobro também não: ele
+        respondia à pergunta anterior, e confirmaria uma proposta que ninguém leu.
         """
         return (
             self.control == "yes"
+            and not self.sent_unaware
             and not is_soft_yes(self.text)
             and "?" not in self.text
             and len(self.text.split()) <= _MAX_YES_WORDS
@@ -142,6 +146,10 @@ class Flow(ABC):
         return Reply.done(
             t("menu.cancelled", flow=t(f"flow_label.{self.name}"), menu=t("menu.list"))
         )
+
+    async def declined(self, turn: Turn) -> Reply:
+        """O cliente recusou uma proposta deste fluxo, que já saiu da sessão."""
+        return Reply(t("action.rejected"))
 
     async def settled(self, turn: Turn, result: Settled) -> Reply:
         """Conta o resultado de uma ação que o cliente confirmou."""

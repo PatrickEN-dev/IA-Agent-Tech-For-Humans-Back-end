@@ -202,10 +202,22 @@ class ActionDesk:
         return Settled(action, decision)
 
 
+def describe_profile(profile: FinancialProfile) -> str:
+    """As respostas da entrevista, uma por linha, como serão gravadas."""
+    return t(
+        "interview.summary",
+        income=format_brl(profile.renda_mensal),
+        employment=t(f"employment.{profile.tipo_emprego}"),
+        expenses=format_brl(profile.despesas),
+        dependents=profile.num_dependentes,
+        debts=t("interview.yes" if profile.tem_dividas else "interview.no"),
+    )
+
+
 def describe_action(action: ProposedAction) -> str:
-    """O que será feito se o cliente confirmar, em uma linha."""
-    if action.type == "profile_update":
-        return t("action.summary.profile_update")
+    """O que será feito se o cliente confirmar. Ele lê o que confirma, sem precisar lembrar."""
+    if action.profile is not None:
+        return t("action.summary.profile_update", answers=describe_profile(action.profile))
     # Quem confirma isto não ganha um aumento, e sim um pedido na fila de uma pessoa.
     review = action.expected_outcome == "pending_review"
     return t(

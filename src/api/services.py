@@ -7,7 +7,6 @@ contadores. Fica fora dos routers para que cada um importe só daqui, e nunca um
 from src.agents.cambio import ExchangeAgent
 from src.agents.credito import CreditAgent
 from src.agents.entrevista import InterviewAgent
-from src.agents.orchestrator import Orchestrator
 from src.agents.triagem import TriageAgent
 from src.conversation.actions import ActionDesk
 from src.conversation.dispatcher import Dispatcher
@@ -17,10 +16,10 @@ from src.conversation.flows.auth import AuthFlow
 from src.conversation.flows.credit import CreditFlow
 from src.conversation.flows.decisions import DecisionFlow
 from src.conversation.flows.exchange import ExchangeFlow
+from src.conversation.flows.interview import InterviewFlow
 from src.conversation.flows.my_data import MyDataFlow
 from src.conversation.flows.signup import SignupFlow
 from src.conversation.flows.support import SupportFlow
-from src.conversation.legacy import interview_flow
 from src.conversation.responses import Responder
 from src.conversation.session import session_store
 from src.conversation.sign_in import SignIn
@@ -60,12 +59,8 @@ sandbox_service = SandboxService(client_repository)
 sign_in = SignIn(session_store, sandbox_service, auth_service)
 action_desk = ActionDesk(decision_service)
 
-orchestrator = Orchestrator(
-    interview_agent=interview_agent,
-    llm_service=llm_service,
-)
 login = AuthFlow(auth_service, client_repository, sign_in)
-# Um fluxo por linha. Mover um deles é trocar a linha.
+# Um fluxo por linha. A ordem só importa para `Flow.reads`: o primeiro que reconhece a frase a leva.
 flows: list[Flow] = [
     login,
     SignupFlow(signup_service, sign_in, login),
@@ -73,7 +68,7 @@ flows: list[Flow] = [
     CreditFlow(decision_service, action_desk),
     DecisionFlow(decision_service, review_service, action_desk),
     SupportFlow(support_service, decision_service, action_desk),
-    interview_flow(orchestrator),
+    InterviewFlow(action_desk, decision_service),
     ExchangeFlow(exchange_agent),
 ]
 responder = Responder(flows, llm=llm_service, insights=InsightService(decision_service))

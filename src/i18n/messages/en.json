@@ -156,7 +156,7 @@
     "nothing_to_undo": "I couldn't find an increase to undo. Your limit is {limit} today. What would you like to lower it to?"
   },
   "interview": {
-    "intro": "Great! I'll help you update your financial profile. With this information, we can look at better credit options for you.",
+    "intro": "Let's do it! It's five quick questions. I'll use your answers to recalculate your score, which can go up or down. Your limit only changes if you ask for it.",
     "already_noted": "I've already noted: {facts}.",
     "ask_income": "What is your monthly income?",
     "ask_employment": "What kind of work do you do? Employee, self-employed, small business owner (MEI), civil servant, retired or unemployed?",
@@ -164,10 +164,7 @@
     "ask_dependents": "How many dependents do you have?",
     "ask_debts": "Do you have any outstanding debt? (yes/no)",
     "confirm": "Please check that this is right:\n\n{summary}\n\nCan I update your profile with this information? (yes/no)",
-    "confirm_short": "Can I update your profile with this information? (yes/no)",
-    "confirm_retry": "I just need a yes or no before I save it. Please check:\n\n{summary}",
-    "restart": "No problem, let's do it again.",
-    "resume": "Let's continue. What is your monthly income?",
+    "confirm_retry": "I haven't saved anything yet. Please check:\n\n{summary}\n\nIs this right? Answer yes to save it, or tell me what to fix.",
     "summary": "Monthly income: {income}\nEmployment: {employment}\nMonthly expenses: {expenses}\nDependents: {dependents}\nOutstanding debt: {debts}",
     "yes": "yes",
     "no": "no",
@@ -181,13 +178,51 @@
     },
     "fact_with_debts": "outstanding debt",
     "fact_without_debts": "no debt",
-    "done": "Interview complete!\n\nPrevious score: {previous}\nNew score: {new}\n{change}\n\n{recommendation}\n\nWould you like to see where your limit stands?",
-    "score_up": "Your score went up {delta} points with the updated information.",
-    "score_down": "Your score went down {delta} points: the new calculation weighs the income, expenses, dependents and debt you just gave me.",
+    "done": "Interview complete!\n\nPrevious score: {previous}\nNew score: {new}",
+    "score_up": {
+      "one": "Your score went up {count} point with the updated information.",
+      "other": "Your score went up {count} points with the updated information."
+    },
+    "score_down": {
+      "one": "Your score went down {count} point with the updated information.",
+      "other": "Your score went down {count} points with the updated information."
+    },
     "score_same": "Your score stayed the same.",
     "limit_same": "Your limit stays at {limit}.",
     "room": "Your score ceiling is {ceiling}. Your limit stays at {limit} until you request an increase.",
-    "cooldown": "I saved your answers, but they don't change your score yet, so it stays at {score}: one interview counts every 30 days. The next one counts from {date}."
+    "cooldown": "I saved your answers, but they don't change your score yet, so it stays at {score}: one interview counts every 30 days. The next one counts from {date}.",
+    "intro_cooldown": "Your last interview already counts towards your score, and a new one only counts from {date}. Until then I can save your answers, but your score won't change.",
+    "intro_no_gain": "One thing before we start: with your history, even the best answers wouldn't take your limit past {top}, and your score could go down. If you'd rather stop, just say \"cancel\".",
+    "reset_hint": "To try different answers right now, use the \"Reset my demo\" button, which starts the demo from scratch.",
+    "corrected": "Corrected: {facts}.",
+    "fixing": "Sure, let's fix that.",
+    "what_is_wrong": "No problem, I haven't saved anything. What should I fix? You can just say it, like \"my income is 7 thousand\", or say \"cancel\" to leave.",
+    "expired": "It's been a while since I showed you this summary and nothing has been saved, so please check it again.",
+    "cancelled": "No problem, I cancelled the interview and didn't save anything. Can I help with anything else?\n{menu}",
+    "guess_yearly": "{said} a year comes to {value} a month. Should I use that? (yes/no)",
+    "guess_thousands": "{said} looks low for a month. Did you mean {value}? (yes/no)",
+    "too_high": "I can record up to {maximum} a month. What is the amount for one month?",
+    "too_many_dependents": "I can record up to {maximum} dependents. How many people rely on your income?",
+    "above_ceiling": "Your limit stays at {limit}: it was granted when your score was higher, and it still stands. Your score ceiling is {ceiling} today.",
+    "offer_increase": "If you like, I can raise your limit from {limit} to {proposed} now. Shall I? (yes/no)",
+    "offer_review": "If you like, I can request a limit of {proposed} instead of today's {limit}. A person on the credit team checks this amount before it takes effect. Shall I send the request? (yes/no)",
+    "about": {
+      "income": "Use your net income for a typical month: what lands in your account after deductions.",
+      "employment": "An employee (CLT) has a registered job. An MEI owns a registered one-person business in Brazil. Self-employed means you work for yourself without a company.",
+      "expenses": "Add up everything that goes out in a typical month: housing, bills, groceries, transport and instalments. A rough figure is fine.",
+      "dependents": "A dependent is someone who lives on your income, such as children, a spouse with no income or parents you support.",
+      "debts": "Count what you still have to pay off: overdue card bills, loans, financing or a bad credit record. Bills you pay on time don't count.",
+      "why": "These answers go into your score: they make up 40% of it, and the other 60% comes from your history with the bank.",
+      "score": "Your score can go up or down: 60% comes from your history and 40% from these answers. The limit you already have won't drop because of the interview.",
+      "limit": "The interview changes your score, not your limit. If the new score supports a higher limit, I'll suggest the increase and you decide.",
+      "proof": "I don't ask for proof: I use what you tell me. If an increase depends on an unusual amount, a person checks it first.",
+      "skip": "That's fine, you don't have to answer. The score needs all five answers, though, so I can't recalculate it without this one. A rough figure works, and \"cancel\" ends the interview without saving anything.",
+      "duration": {
+        "one": "It's quick: just {count} question left.",
+        "other": "It's quick: {count} short questions left."
+      }
+    },
+    "intro_complete": "That's all I need to recalculate your score, which can go up or down. Your limit only changes if you ask for it."
   },
   "employment": {
     "CLT": "employee (CLT)",
@@ -326,7 +361,8 @@
     "identity_locked": "CPF locked: the date was not even compared",
     "intent_context": "Intent read from what was just said",
     "policy_preview": "Policy preview, nothing is saved",
-    "decision_record": "Decision record"
+    "decision_record": "Decision record",
+    "interview": "Answers understood"
   },
   "guard": {
     "rule": {
@@ -517,7 +553,7 @@
     "summary": {
       "limit_increase": "Raise your limit from {current} to {proposed}.",
       "limit_decrease": "Lower your limit from {current} to {proposed}.",
-      "profile_update": "Update your financial profile with the answers you gave me.",
+      "profile_update": "Update your financial profile with these answers:\n\n{answers}",
       "limit_increase_review": "Ask the credit team to raise your limit from {current} to {proposed}."
     },
     "result": {

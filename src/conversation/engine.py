@@ -20,6 +20,7 @@ from src.models.domain import Client
 from src.observability.metrics import measure_turn
 from src.observability.trace import decided_by, identify
 from src.services.sandbox_service import SandboxService
+from src.utils import clock
 from src.utils.exceptions import SandboxNotFound
 from src.utils.formatting import format_brl
 from src.utils.logging_config import request_id_var
@@ -63,6 +64,7 @@ class ConversationEngine:
         ui_locale: Locale | None = None,
         client_message_id: str | None = None,
     ) -> ChatResponse:
+        received_at = clock.now_utc()
         async with self._locked(session_id) as known:
             # Depois da trava: o primeiro envio podia estar em andamento. Vale também para o id
             # antigo, porque o login troca o id e o reenvio da data de nascimento chega com ele.
@@ -78,7 +80,9 @@ class ConversationEngine:
                 measure_turn(request_id=request_id_var.get(), locale=locale),
             ):
                 identify(session.user_name)
-                turn = Turn(text, session)
+                last = session.messages[-1] if session.messages else None
+                unaware = last is not None and received_at < last.created_at
+                turn = Turn(text, session, sent_unaware=unaware)
                 too_long = len(text) > get_settings().max_message_length
                 if text:
                     kept = f"{text[:200]}..." if too_long else text
