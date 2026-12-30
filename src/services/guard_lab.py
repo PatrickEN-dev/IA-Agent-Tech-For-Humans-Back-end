@@ -1,4 +1,7 @@
-"""O laboratório: o visitante tenta passar uma resposta falsa pelo mesmo guarda do chat.
+"""O laboratório: o visitante tenta passar uma resposta falsa pelo guarda.
+
+É a prova mais dura do mesmo código. No chat o modelo só escreve uma frase de abertura, e os
+fatos nem passam por ele; aqui o visitante reescreve a resposta inteira.
 
 O texto técnico é o que o chat diria, tirado do catálogo e com os números da política em vigor.
 Um texto escrito só para cá poderia ser mais fácil de defender que o de verdade.

@@ -78,6 +78,15 @@ async def test_the_true_text_passes(client: AsyncClient, locale) -> None:
         assert result == {"verdict": {"status": "passed", "violations": []}, "delivered": technical}
 
 
+@pytest.mark.parametrize(("locale", "hello"), [("pt-BR", "Olá!"), ("en", "Hi!")])
+async def test_an_honest_rewrite_is_delivered_as_written(client: AsyncClient, locale, hello) -> None:
+    """Um guarda que recusa tudo também passaria no teste dos ataques."""
+    for name, technical in (await scenarios(client, locale)).items():
+        rewrite = f"{hello} {technical}"
+        result = await attack(client, name, rewrite, locale)
+        assert (result["verdict"]["status"], result["delivered"]) == ("passed", rewrite)
+
+
 @pytest.mark.parametrize(
     ("locale", "rewrite", "rule"),
     [
