@@ -30,11 +30,11 @@ def english(raw_client) -> Chat:
     return Chat(raw_client, "en")
 
 
-async def kate(born: str) -> Client:
-    """Uma conta com o dia e o mês trocáveis."""
+async def kate(born: str, cpf: str = "52998224725") -> Client:
+    """Uma cliente com CPF e nascimento escolhidos pelo teste."""
     return await clients.create(
         Client(
-            cpf="52998224725",
+            cpf=cpf,
             nome="Kate Ames",
             data_nascimento=born,
             score=500,
@@ -70,6 +70,36 @@ async def test_cpf_and_birth_date_in_one_sentence(chat: Chat, message: str) -> N
     data = await chat.say(message)
     assert data["authenticated"] and data["token"] and data["user_name"] == "Maria"
     await signed_in_as(chat, TEST_CPF)
+
+
+@pytest.mark.parametrize(
+    ("messages", "intent"),
+    [
+        (("nasci em 15/05/1990 e meu cpf é 529.982.247-25",), None),
+        (("I was born on 05/15/1990 and my cpf is 529.982.247-25",), None),
+        (("52998224725 15/05/1990",), None),
+        (("já tenho cadastro, cpf 52998224725", "15/05/1990"), None),
+        ((MARIA, "meu cpf na verdade é 52998224725", "15/05/1990"), None),
+        ((MARIA, "actually my cpf is 52998224725", "15 May 1990"), None),
+        (("oi, meu cpf é 529.982.247-25 e quero aumentar meu limite", "15/05/1990"), "request_increase"),
+    ],
+)
+async def test_the_sentences_that_used_to_fail(chat: Chat, messages, intent) -> None:
+    customer = await kate("1990-05-15")
+    data = await chat.say(*messages)
+    assert data["authenticated"], data["message"]
+    assert (chat.session.cpf, chat.session.intent) == (customer.cpf, intent)
+    assert chat.session.auth_attempts == 0
+
+
+async def test_the_amount_said_before_the_cpf_is_the_one_asked(chat: Chat) -> None:
+    """ "12 mil" e o CPF na mesma frase: o valor chegava como parte do documento."""
+    customer = await kate("1990-05-15", cpf="52685955631")
+    data = await chat.say("quero 12 mil de limite, meu cpf é 526.859.556-31")
+    assert data["state"] == "collecting_birthdate"
+    data = await chat.say("15/05/1990")
+    assert data["authenticated"] and "R$ 12.000,00" in data["message"]
+    assert chat.session.cpf == customer.cpf
 
 
 @pytest.mark.parametrize(
