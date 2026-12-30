@@ -26,7 +26,9 @@ from src.utils.logging_config import request_id_var
 logger = logging.getLogger(__name__)
 
 REQUEST_ID_HEADER = "X-Request-ID"
-_REQUEST_ID = re.compile(r"[A-Za-z0-9-]{8,64}")
+# Com pelo menos uma letra: o id é o único campo do log que não passa pela máscara, e só com
+# números e hífens caberia nele um CPF ou uma data.
+_REQUEST_ID = re.compile(r"(?=.*[A-Za-z])[A-Za-z0-9-]{8,64}")
 
 # As sondas ficam fora do limite: chegam pelo mesmo endereço de quem ataca direto, e um 429 na
 # sonda faria o provedor reiniciar um serviço que está bem.
@@ -133,7 +135,8 @@ class BodyLimitMiddleware:
             return
 
         declared = Headers(scope=scope).get("Content-Length", "0")
-        if not declared.isdecimal() or int(declared) > self.max_bytes:
+        # O teto de dígitos vem antes do `int`, que levanta erro com milhares deles.
+        if not declared.isdecimal() or len(declared) > 15 or int(declared) > self.max_bytes:
             await self._refuse(scope, receive, send)
             return
 

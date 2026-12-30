@@ -45,6 +45,26 @@ class TestBody:
         assert response.json()["detail"]["code"] == "body_too_large"
         assert len(response.content) < 500
 
+    @pytest.mark.parametrize("declared", ["9" * 16, "9" * 5000, "-1", "+2", "abc"])
+    async def test_a_nonsense_size_is_refused_and_not_a_crash(
+        self, client: AsyncClient, declared: str
+    ) -> None:
+        response = await client.post(
+            "/unified/init", content=b"{}", headers={"Content-Length": declared}
+        )
+        assert response.status_code == 413
+
+    async def test_the_limit_is_exact(self, client: AsyncClient) -> None:
+        message = b'{"message":"oi"}'
+        for extra, status in ((0, 200), (1, 413)):
+            padding = b" " * (get_settings().max_body_bytes - len(message) + extra)
+            response = await client.post(
+                "/unified/chat",
+                content=padding + message,
+                headers={"Content-Type": "application/json"},
+            )
+            assert response.status_code == status
+
     async def test_undeclared_size_is_counted(self, client: AsyncClient) -> None:
         """Sem `Content-Length`, como em um envio em pedaços."""
         sent = 0
@@ -101,11 +121,15 @@ class TestHeaders:
         assert response.status_code == 200
         assert "Content-Security-Policy" not in response.headers
 
-    @pytest.mark.parametrize("value", ["curto", "x" * 65, "abc] | forjado [x", "a" * 50_000, "é" * 10])
+    @pytest.mark.parametrize(
+        "value",
+        ["curto", "x" * 65, "abc] | forjado [x", "a" * 50_000, "é" * 10, "52998224725", "1991-02-03"],
+    )  # fmt: skip
     async def test_a_malformed_request_id_is_replaced(
         self, root_client: AsyncClient, value: str
     ) -> None:
         response = await root_client.get("/health", headers={"X-Request-ID": value.encode()})
+        assert response.headers["X-Request-ID"] != value
         assert response.headers["X-Request-ID"].isalnum()
         assert len(response.headers["X-Request-ID"]) == 12
 
@@ -200,6 +224,32 @@ class TestLogMask:
         record = logging.makeLogRecord({"msg": "conta de %s", "args": ("fulana@example.com",)})
         record.email = "fulana@example.com"
         assert "fulana" not in formatter.format(record)
+
+    @pytest.mark.parametrize("request_id", ["a12345678901", "0f8c2b1e-1234-4321-8888-12345678901a"])
+    @pytest.mark.parametrize(
+        "formatter", [SafeFormatter("[%(request_id)s] %(message)s"), JsonFormatter()]
+    )
+    def test_a_request_id_is_never_masked(
+        self, formatter: logging.Formatter, request_id: str
+    ) -> None:
+        """Onze dígitos seguidos num id sorteado são comuns: um caso em cada 240."""
+        record = logging.makeLogRecord({"msg": "cpf 11144477735", "request_id": request_id})
+        line = formatter.format(record)
+        assert request_id in line
+        assert "11144477735" not in line
+
+    def test_masked_fields_are_still_json(self) -> None:
+        fields = {
+            "cpf": 11144477735,
+            "elapsed": 0.12345678901,
+            "people": [{"email": "fulana@example.com"}],
+            "turns": 7,
+            "used": True,
+        }
+        entry = json.loads(JsonFormatter().format(logging.makeLogRecord({"msg": "m", **fields})))
+        assert entry["cpf"] == "[cpf]"
+        assert "fulana" not in str(entry["people"])
+        assert (entry["elapsed"], entry["turns"], entry["used"]) == (0.12345678901, 7, True)
 
     def test_a_loop_of_causes_ends(self) -> None:
         first, second = ValueError("a"), ValueError("b")

@@ -11,8 +11,12 @@ lembra disso. Por isso as duas proteções moram no formatador, por onde tudo pa
 
 - da exceção saem só o tipo e a pilha. O texto dela repete valores (um cadastro duplicado
   escrevia nome, nascimento e e-mail), e nome de pessoa não tem formato que se possa mascarar;
-- no resto da linha, CPF, e-mail e data de nascimento são mascarados pelo formato. É a rede de
-  baixo: quem loga um CPF continua devendo chamar `mask_cpf`.
+- na mensagem e nos campos extras, CPF, e-mail e data de nascimento são mascarados pelo formato. É
+  a rede de baixo: quem loga um CPF continua devendo chamar `mask_cpf`.
+
+A máscara olha campo por campo, e não a linha pronta. Na linha pronta ela trocava onze dígitos
+seguidos em qualquer lugar: um id de requisição em cada 240 virava "[cpf]", e procurar por ele não
+achava nada; e um número mascarado sem aspas deixava de ser JSON.
 """
 
 import json
@@ -57,6 +61,16 @@ def mask_personal_data(text: str) -> str:
     return text
 
 
+def _masked_field(value: object) -> object:
+    """O próprio valor, ou o texto mascarado quando ele tem dado pessoal."""
+    if isinstance(value, float):
+        # Uma duração tem dígitos de sobra para parecer um CPF, e CPF não é número quebrado.
+        return value
+    text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
+    masked = mask_personal_data(text)
+    return value if masked == text else masked
+
+
 def safe_traceback(error: BaseException | None) -> str:
     """A pilha de uma exceção e das que a causaram, com o tipo de cada uma e sem a mensagem."""
     parts: list[str] = []
@@ -78,12 +92,16 @@ class SafeFormatter(logging.Formatter):
     """Texto para desenvolvimento, e a base das duas proteções."""
 
     def formatException(self, ei: ExcInfo) -> str:  # noqa: N802
-        return safe_traceback(ei[1])
+        return mask_personal_data(safe_traceback(ei[1]))
+
+    def formatMessage(self, record: logging.LogRecord) -> str:  # noqa: N802
+        record.message = mask_personal_data(record.message)
+        return super().formatMessage(record)
 
     def format(self, record: logging.LogRecord) -> str:
         # Outro handler pode ter deixado aqui a pilha dele, com a mensagem da exceção.
         record.exc_text = None
-        text = mask_personal_data(super().format(record))
+        text = super().format(record)
         record.exc_text = None
         return text
 
@@ -95,20 +113,19 @@ class JsonFormatter(SafeFormatter):
             "level": record.levelname,
             "logger": record.name,
             "request_id": getattr(record, "request_id", "-"),
-            "message": record.getMessage(),
+            "message": mask_personal_data(record.getMessage()),
         }
 
         # Campos passados via `extra=` viram chaves de primeiro nível, que é o que
         # torna o log consultável (`llm_used=true`, `state=interview_income`).
         for key, value in record.__dict__.items():
             if key not in _RESERVED and key not in payload and not key.startswith("_"):
-                payload[key] = value
+                payload[key] = _masked_field(value)
 
         if record.exc_info:
             payload["exception"] = self.formatException(record.exc_info)
 
-        # Mascara depois de serializar, para pegar também o que veio em `extra`.
-        return mask_personal_data(json.dumps(payload, ensure_ascii=False, default=str))
+        return json.dumps(payload, ensure_ascii=False, default=str)
 
 
 def setup_logging(level: str = "INFO", json_logs: bool = False) -> None:
