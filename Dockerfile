@@ -3,7 +3,7 @@
 #
 # A base é fixada pelo digest: a tag é um ponteiro que muda, e o digest é o conteúdo que o CI
 # testou. O Dependabot abre um PR quando sai uma base nova.
-FROM python:3.12.16-slim-trixie@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS build
+FROM python:3.15.3-slim-trixie@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS build
 
 WORKDIR /build
 COPY requirements.txt .
@@ -11,7 +11,7 @@ COPY requirements.txt .
 RUN python -m venv --without-pip /opt/venv \
     && pip --python /opt/venv/bin/python install --no-cache-dir --only-binary=:all: -r requirements.txt
 
-FROM python:3.12.16-slim-trixie@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
+FROM python:3.15.3-slim-trixie@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
 
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONUNBUFFERED=1
