@@ -113,10 +113,13 @@ class TestPrivacidade:
             assert response.json()["redirect_intent"] == intent
         assert provider.prompts == []
 
-        response = await client.post(
-            "/triage/authenticate", json={**payload, "user_message": "x" * 400_000}
-        )
-        assert response.status_code == 422
+        # O esquema recusa o que passa do campo; o middleware, o que passa do corpo inteiro.
+        for size, status in ((20_000, 422), (400_000, 413)):
+            response = await client.post(
+                "/triage/authenticate", json={**payload, "user_message": "x" * size}
+            )
+            assert response.status_code == status
+        assert provider.prompts == []
 
 
 HOSTILE = [

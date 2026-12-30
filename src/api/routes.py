@@ -1,5 +1,4 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from slowapi.util import get_remote_address
 
 from src.agents.cambio import ExchangeAgent
 from src.agents.credito import CreditAgent
@@ -36,6 +35,7 @@ from src.services.demo_service import DemoService
 from src.services.llm_service import LLMService
 from src.services.rate_limit import limit
 from src.services.signup_service import SignupError, SignupService
+from src.services.visitor import visitor_key
 from src.utils.cpf import format_cpf
 from src.utils.formatting import format_brl
 
@@ -91,7 +91,7 @@ def _require_signup_enabled() -> None:
 @router.post("/triage/authenticate", response_model=AuthResponse)
 @limit("auth")
 async def authenticate(request: Request, payload: AuthRequest) -> AuthResponse:
-    return await triage_agent.authenticate(payload, visitor=get_remote_address(request))
+    return await triage_agent.authenticate(payload, visitor=visitor_key(request))
 
 
 # ------------------------------------------------------------------ crédito
@@ -131,7 +131,8 @@ async def get_exchange_rate(
 
 
 @router.post("/unified/init", response_model=UnifiedChatResponse)
-async def init_unified_chat() -> UnifiedChatResponse:
+@limit("init")
+async def init_unified_chat(request: Request) -> UnifiedChatResponse:
     return await orchestrator.init_session()
 
 
@@ -168,7 +169,8 @@ async def list_demo_personas() -> DemoPersonasResponse:
 
 
 @router.post("/unified/demo-login", response_model=UnifiedChatResponse)
-async def demo_login(payload: DemoLoginRequest) -> UnifiedChatResponse:
+@limit("demo")
+async def demo_login(request: Request, payload: DemoLoginRequest) -> UnifiedChatResponse:
     """Entra como uma persona em uma chamada só.
 
     O front poderia mandar CPF e data como duas mensagens de chat, mas isso exibiria o
@@ -212,7 +214,8 @@ async def suggested_cpf(request: Request) -> SuggestedCpfResponse:
 
 
 @router.get("/address/{cep}", response_model=AddressResponse)
-async def lookup_address(cep: str) -> AddressResponse:
+@limit("address")
+async def lookup_address(request: Request, cep: str) -> AddressResponse:
     """Consulta de CEP via BrasilAPI, usada pelo cadastro para preencher cidade e UF."""
     address = await address_service.lookup(cep)
     if address is None:

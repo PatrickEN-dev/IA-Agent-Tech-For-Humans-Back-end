@@ -13,7 +13,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from decimal import Decimal
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from src.i18n import t
 from src.policy.credit_policy import (
@@ -40,7 +40,7 @@ CENT = Decimal("0.01")
 def _render(key: str, params: Mapping[str, object]) -> str:
     """Texto no idioma do turno, com dinheiro e data já no formato dele."""
 
-    def display(value: object) -> object:
+    def display(value: object) -> Any:
         if isinstance(value, Decimal):
             return format_brl(value)
         if isinstance(value, datetime):

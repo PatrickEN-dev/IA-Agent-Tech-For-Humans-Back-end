@@ -222,6 +222,7 @@
     "skipped": {
       "disabled": "Model off: no key is configured",
       "budget_spent": "Today's token budget is spent: rules only until tomorrow",
+      "rate_limited": "Too many model calls this minute: rules only for now",
       "breaker_open": "Provider unstable: paused after repeated failures",
       "deadline": "This turn ran out of time for the model",
       "identity": "This turn has personal data, so nothing was sent",
@@ -280,10 +281,11 @@
     "session_not_found": "Session not found",
     "persona_not_found": "Demo customer not found",
     "cep_not_found": "Postal code (CEP) not found",
-    "rate_limited": "Too many requests in a short time. Wait a few seconds and try again.",
     "internal_error": "Internal error. Please try again in a moment."
   },
   "error": {
+    "rate_limited": "Too many requests in a short time. Try again in {seconds} s.",
+    "body_too_large": "That message is too large for me to receive. Please send a shorter one.",
     "rate_unavailable": "I couldn't get the rate from {from_currency} to {to_currency} right now. I'd rather not guess, so please try again in a few minutes.",
     "unsupported_currency": "I don't work with the currency {code} yet. I can quote BRL, USD, EUR, GBP, JPY, ARS, CNY, CHF, CAD, AUD and MXN.",
     "decision_not_found": "I couldn't find a decision with that protocol.",

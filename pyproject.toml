@@ -55,8 +55,27 @@ ignore = [
 "src/services/auth_service.py" = ["B008"]
 "src/api/routes.py" = ["B008"]
 
+[tool.mypy]
+# Só o que já passa limpo, para o CI travar o ganho em vez de listar uma dívida: a borda HTTP, a
+# política de crédito, os textos e a observabilidade. Para incluir um pacote, basta pô-lo aqui.
+files = [
+    "src/api",
+    "src/config.py",
+    "src/i18n",
+    "src/models",
+    "src/observability",
+    "src/policy",
+    "src/services/auth_service.py",
+    "src/services/rate_limit.py",
+    "src/services/visitor.py",
+    "src/utils",
+]
+follow_imports = "silent"
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 python_files = ["test_*.py"]
 python_functions = ["test_*"]

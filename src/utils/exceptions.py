@@ -1,3 +1,5 @@
+from typing import Any
+
 from fastapi import HTTPException, status
 
 from src.i18n import t
@@ -12,8 +14,10 @@ class DomainError(Exception):
 
     code = "domain_error"
     status_code = 400
+    # Cabeçalhos da resposta de erro, como o `Retry-After` de um 429.
+    headers: dict[str, str] | None = None
 
-    def __init__(self, **params: object) -> None:
+    def __init__(self, **params: Any) -> None:
         self.params = params
         super().__init__(self.code)
 

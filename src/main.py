@@ -1,15 +1,13 @@
 import logging
-import re
-import uuid
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from slowapi.errors import RateLimitExceeded
 
+from src.api.health_routes import router as health_router
+from src.api.middleware import error_response, install_middleware
 from src.api.routes import (
     address_service,
     cpf_provider,
@@ -21,15 +19,13 @@ from src.api.routes import (
 from src.config import get_settings
 from src.db.seed import seed_database
 from src.db.session import dispose_engine
-from src.i18n import negotiate_locale, t, use_locale
 from src.models.schemas import HealthResponse
-from src.services.rate_limit import limiter
+from src.services.rate_limit import check_rules
 from src.services.telemetry import telemetry
 from src.utils.exceptions import DomainError
-from src.utils.logging_config import request_id_var, setup_logging
+from src.utils.logging_config import setup_logging
 
 APP_VERSION = "0.3.0"
-REQUEST_ID_PATTERN = re.compile(r"[A-Za-z0-9-]{8,64}")
 
 logger = logging.getLogger(__name__)
 
@@ -39,10 +35,12 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     settings = get_settings()
     setup_logging(settings.log_level, json_logs=settings.json_logs)
 
-    if settings.uses_default_jwt_secret():
-        logger.warning(
-            "JWT_SECRET_KEY is using the development default; set a real secret in production"
-        )
+    if settings.jwt_secret_was_drawn:
+        logger.warning("JWT_SECRET_KEY is missing or weak: using a random one until the next restart")
+    if settings.rate_limit_enabled and not settings.proxy_secret:
+        logger.warning("PROXY_SECRET is not set: visitors behind the same proxy share one quota")
+
+    check_rules()
 
     # O disco do Render gratuito é efêmero, então o banco precisa existir a cada boot.
     # Com DEMO_RESET_ON_START a demo também volta sempre a um estado conhecido.
@@ -74,57 +72,16 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-app.state.limiter = limiter
 app.include_router(router, prefix="/api")
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=get_settings().cors_origin_list(),
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-    expose_headers=["X-Request-ID"],
-)
-
-
-@app.middleware("http")
-async def request_id_middleware(request: Request, call_next):  # type: ignore[no-untyped-def]
-    """Um id por requisição, propagado para todos os logs daquele turno.
-
-    Sem ele, investigar "a conversa do fulano travou" em um log concorrente é
-    impossível: as linhas de várias sessões se intercalam.
-    """
-    # O id do cliente só vale se tiver cara de id: ele vai para toda linha de log e para o
-    # trace, e um cabeçalho livre permitia forjar uma linha inteira.
-    received = request.headers.get("X-Request-ID", "")
-    request_id = received if REQUEST_ID_PATTERN.fullmatch(received) else uuid.uuid4().hex[:12]
-    token = request_id_var.set(request_id)
-    try:
-        with use_locale(negotiate_locale(request.headers.get("Accept-Language"))):
-            response = await call_next(request)
-    finally:
-        request_id_var.reset(token)
-    response.headers["X-Request-ID"] = request_id
-    return response
-
-
-@app.exception_handler(RateLimitExceeded)
-async def rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
-    logger.warning("Rate limit atingido em %s", request.url.path)
-    return JSONResponse(
-        status_code=429,
-        content={
-            "detail": t("api.rate_limited", negotiate_locale(request.headers.get("Accept-Language")))
-        },
-    )
+app.include_router(health_router)
+install_middleware(app, get_settings())
 
 
 @app.exception_handler(DomainError)
 async def domain_error_handler(request: Request, exc: DomainError) -> JSONResponse:
     """Um tradutor só para as regras de negócio, no lugar de um `try` por rota."""
-    with use_locale(negotiate_locale(request.headers.get("Accept-Language"))):
-        content = {"detail": {"code": exc.code, "message": exc.message}}
-    return JSONResponse(status_code=exc.status_code, content=content)
+    # O idioma já é o da requisição: `RequestContextMiddleware` o deixou no contexto.
+    return error_response(exc)
 
 
 @app.exception_handler(RequestValidationError)
@@ -136,20 +93,6 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
     """
     detail = [{key: error[key] for key in ("loc", "msg", "type")} for error in exc.errors()]
     return JSONResponse(status_code=422, content={"detail": detail})
-
-
-@app.exception_handler(Exception)
-async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
-    """Erro inesperado: registra o traceback e devolve um JSON previsivel para o front."""
-    logger.exception("Unhandled error on %s %s", request.method, request.url.path)
-    return JSONResponse(
-        status_code=500,
-        content={
-            "detail": t(
-                "api.internal_error", negotiate_locale(request.headers.get("Accept-Language"))
-            )
-        },
-    )
 
 
 @app.get("/health", response_model=HealthResponse)

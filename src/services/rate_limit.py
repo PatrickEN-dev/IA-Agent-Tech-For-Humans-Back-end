@@ -1,39 +1,123 @@
-"""Limite de requisições por IP, desligável por configuração.
+"""Limite de requisições: por visitante em toda rota, e por sessão nas que conversam.
 
-O `slowapi` exige um parâmetro `request: Request` na assinatura do endpoint para
-descobrir o IP. O decorador `limit` daqui embrulha isso e, quando
-`RATE_LIMIT_ENABLED=false`, devolve a função intacta — sem isso a suíte inteira
-receberia 429 na segunda dezena de testes.
+São três freios, e cada um cobre o ponto cego do outro:
+
+- por visitante (`src/services/visitor.py`), em toda rota, com cota menor nas caras;
+- por sessão, para quem troca de endereço no meio da conversa, e para quando o endereço do
+  visitante não chega até aqui;
+- o de chamadas ao modelo, um só para todos, em `src/llm/gateway.py`. Esse não devolve erro: o
+  assistente passa a responder só com regras.
+
+As configurações são lidas a cada requisição, e não no import: assim os testes ligam o limite
+para um caso só, e a suíte inteira não leva 429 na segunda dezena.
 """
 
+import functools
+import hashlib
+import inspect
 import logging
-from collections.abc import Callable
+import math
+from collections.abc import Awaitable, Callable
 from typing import Any
 
-from slowapi import Limiter
-from slowapi.util import get_remote_address
+from starlette.requests import HTTPConnection
 
 from src.config import get_settings
+from src.services.visitor import visitor_key
+from src.utils.exceptions import DomainError
+from src.utils.rate_window import RateWindow, parse_rule
 
 logger = logging.getLogger(__name__)
 
-limiter = Limiter(key_func=get_remote_address, enabled=get_settings().rate_limit_enabled)
+Endpoint = Callable[..., Awaitable[Any]]
 
-_LIMIT_KEYS = {
+SESSION_HEADER = "X-Session-Id"
+
+# Tipo de rota -> configuração com a regra. `default` vale para tudo, além da regra própria.
+_RULES = {
+    "default": "rate_limit_default",
     "chat": "rate_limit_chat",
     "auth": "rate_limit_auth",
     "signup": "rate_limit_signup",
+    "init": "rate_limit_init",
+    "demo": "rate_limit_demo",
+    "address": "rate_limit_address",
+    "guard_lab": "rate_limit_guard_lab",
+    "simulate": "rate_limit_simulate",
+    "session": "rate_limit_session",
 }
 
+# Uma janela por tipo e regra: mudar a regra (só os testes mudam) começa uma contagem nova.
+_windows: dict[tuple[str, str], RateWindow] = {}
 
-def limit(kind: str) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
-    """Aplica o limite configurado para `kind` ("chat", "auth", "signup")."""
 
-    def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
-        settings = get_settings()
-        if not settings.rate_limit_enabled:
-            return func
-        value = getattr(settings, _LIMIT_KEYS[kind])
-        return limiter.limit(value)(func)
+class RateLimited(DomainError):
+    """Pedidos demais. A espera, em segundos inteiros, vai no texto e no `Retry-After`."""
+
+    code = "rate_limited"
+    status_code = 429
+
+    def __init__(self, retry_after: int) -> None:
+        super().__init__(seconds=retry_after)
+        self.headers = {"Retry-After": str(retry_after)}
+
+
+def _rule(kind: str) -> str:
+    return getattr(get_settings(), _RULES[kind])
+
+
+def check_rules() -> None:
+    """Confere todas as regras no boot: um limite com erro de digitação não pode virar nenhum."""
+    for kind in _RULES:
+        parse_rule(_rule(kind))
+
+
+def reset() -> None:
+    _windows.clear()
+
+
+def enforce(kind: str, key: str) -> None:
+    """Conta um pedido de `key`, ou levanta `RateLimited`."""
+    if not get_settings().rate_limit_enabled:
+        return
+    rule = _rule(kind)
+    window = _windows.get((kind, rule))
+    if window is None:
+        window = _windows[(kind, rule)] = RateWindow(*parse_rule(rule))
+    wait = window.hit(key)
+    if wait > 0:
+        # Sem a chave: endereço e sessão identificam alguém, e o tipo basta para diagnosticar.
+        logger.warning("Rate limit reached (%s)", kind)
+        raise RateLimited(math.ceil(wait))
+
+
+def _session_key(request: HTTPConnection, arguments: dict[str, Any]) -> str | None:
+    in_body = (getattr(value, "session_id", None) for value in arguments.values())
+    session_id = next(filter(None, in_body), None) or request.headers.get(SESSION_HEADER)
+    # O resumo dá tamanho fixo a um texto que o cliente escolhe, e não guarda a credencial.
+    return hashlib.sha256(session_id.encode()).hexdigest() if session_id else None
+
+
+def limit(kind: str) -> Callable[[Endpoint], Endpoint]:
+    """Aplica a regra de `kind` ao endpoint, que precisa receber `request: Request`.
+
+    Se o pedido traz uma sessão, no corpo (`session_id`) ou no cabeçalho, conta também
+    por ela.
+    """
+
+    def decorator(func: Endpoint) -> Endpoint:
+        if "request" not in inspect.signature(func).parameters:
+            raise TypeError(f"{func.__name__} precisa de `request: Request` para ter limite")
+
+        @functools.wraps(func)
+        async def limited(*args: Any, **kwargs: Any) -> Any:
+            request = kwargs["request"]
+            enforce(kind, visitor_key(request))
+            session = _session_key(request, kwargs)
+            if session:
+                enforce("session", session)
+            return await func(*args, **kwargs)
+
+        return limited
 
     return decorator

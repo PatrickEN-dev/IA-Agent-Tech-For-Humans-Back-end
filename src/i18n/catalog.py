@@ -8,7 +8,7 @@ parâmetros: uma tradução pela metade quebra o CI, não a conversa do cliente.
 import json
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal, get_args
+from typing import Any, Literal, get_args
 
 Locale = Literal["pt-BR", "en"]
 
@@ -49,6 +49,6 @@ def t(key: str, /, locale: Locale | None = None, **params: object) -> str:
     return text.format(**params) if params else text
 
 
-def plural(key: str, count: int, /, **params: object) -> str:
+def plural(key: str, count: int, /, **params: Any) -> str:
     """Escolhe entre `key.one` e `key.other`. Os dois idiomas têm só essas duas formas."""
     return t(f"{key}.{'one' if count == 1 else 'other'}", count=count, **params)

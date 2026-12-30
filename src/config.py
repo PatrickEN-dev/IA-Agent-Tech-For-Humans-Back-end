@@ -1,11 +1,22 @@
+import secrets
 from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Self
 
+from pydantic import PrivateAttr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-DEFAULT_JWT_SECRET = "dev-secret-key-change-in-production"
+# Segredos que já estiveram escritos neste repositório: quem lê o código consegue assinar um
+# token com eles. Passam dos 32 bytes, então o tamanho sozinho não os pega.
+PUBLISHED_JWT_SECRETS = frozenset(
+    {
+        "dev-secret-key-change-in-production",
+        "your-super-secret-key-change-in-production",
+    }
+)
+# O HS256 pede uma chave do tamanho do hash, no mínimo (RFC 7518, seção 3.2).
+MIN_SECRET_BYTES = 32
 
 
 class Settings(BaseSettings):
@@ -15,9 +26,12 @@ class Settings(BaseSettings):
         case_sensitive=False,
         # Um `.env` antigo com uma variável já removida não pode impedir o boot.
         extra="ignore",
+        # O erro de validação repete a entrada inteira, e aqui ela são as chaves de API.
+        hide_input_in_errors=True,
     )
 
-    jwt_secret_key: str = DEFAULT_JWT_SECRET
+    # Vazio de propósito: na demonstração o boot sorteia um; fora dela, recusa subir.
+    jwt_secret_key: str = ""
     jwt_algorithm: str = "HS256"
     jwt_expiration_minutes: int = 15
 
@@ -36,6 +50,8 @@ class Settings(BaseSettings):
     llm_max_input_chars: int = 2000
     # Teto diário de tokens (UTC). Gasto o teto, o assistente segue só com regras.
     llm_daily_token_budget: int = 300_000
+    # Teto de chamadas por minuto, somando todos os visitantes. Passando dele, só regras.
+    llm_calls_per_minute: int = 60
     # Abaixo disto a classificação do modelo conta como abstenção.
     llm_min_confidence: float = 0.5
     llm_breaker_failures: int = 3
@@ -55,9 +71,13 @@ class Settings(BaseSettings):
     # JSON em produção (filtrável por request_id), texto alinhado em desenvolvimento.
     json_logs: bool = False
 
-    # Origens permitidas pelo CORS. "*" só faz sentido enquanto a API é pública e sem
-    # cookie; em produção com credenciais isso vira a lista de domínios do front.
-    cors_origins: str = "*"
+    # Outras origens autorizadas a chamar a API pelo navegador, separadas por vírgula. Vazio
+    # fecha o CORS: o front chama /api no próprio domínio, pelo proxy dele, e não precisa disto.
+    cors_origins: str = ""
+
+    # Segredo que só o proxy do front conhece. Com ele, o endereço do visitante que o proxy manda
+    # é aceito como chave de limite (src/services/visitor.py). Vazio: vale o endereço da conexão.
+    proxy_secret: str = ""
 
     # CSVs continuam sendo a fonte do seed (o desafio os define); o banco é o que roda.
     data_dir: Path = Path("src/data")
@@ -99,9 +119,22 @@ class Settings(BaseSettings):
     cpf_provider_timeout_seconds: float = 4.0
 
     rate_limit_enabled: bool = True
+    # Por visitante. `default` vale para toda rota, somado ao limite próprio das que têm um.
+    rate_limit_default: str = "300/minute"
     rate_limit_chat: str = "60/minute"
     rate_limit_auth: str = "10/minute"
     rate_limit_signup: str = "5/minute"
+    rate_limit_init: str = "30/minute"
+    rate_limit_demo: str = "30/minute"
+    # Cada consulta de CEP nossa é uma chamada à BrasilAPI: sem limite, seríamos um relay aberto.
+    rate_limit_address: str = "20/minute"
+    rate_limit_guard_lab: str = "20/minute"
+    # O simulador consulta a cada movimento do controle, então a folga é maior.
+    rate_limit_simulate: str = "240/minute"
+    # Por sessão, para o que o endereço não separa.
+    rate_limit_session: str = "40/minute"
+    # Maior corpo aceito. A mensagem mais longa que o schema permite cabe com folga.
+    max_body_bytes: int = 64 * 1024
 
     max_auth_attempts: int = 3
     # Janela de bloqueio por CPF no endpoint /triage/authenticate apos esgotar as tentativas.
@@ -110,6 +143,8 @@ class Settings(BaseSettings):
     max_conversation_history: int = 20
     # Mensagens maiores que isso nao sao processadas (evita custo de LLM e historico inflado).
     max_message_length: int = 2000
+
+    _jwt_secret_was_drawn: bool = PrivateAttr(default=False)
 
     @property
     def clients_csv_path(self) -> Path:
@@ -125,12 +160,35 @@ class Settings(BaseSettings):
     def llm_enabled(self) -> bool:
         return self.use_langchain and self.has_llm_api_key()
 
-    def uses_default_jwt_secret(self) -> bool:
-        return self.jwt_secret_key == DEFAULT_JWT_SECRET
+    @model_validator(mode="after")
+    def _require_real_secrets(self) -> Self:
+        """Segredo conhecido ou curto não assina token de cliente.
+
+        Na demonstração sorteia um por boot: os dados são fictícios, e um reinício já derruba as
+        sessões de qualquer jeito. Fora dela o processo não sobe, porque um aviso no log de um
+        serviço que funciona ninguém lê.
+        """
+        if self.proxy_secret and len(self.proxy_secret.encode()) < MIN_SECRET_BYTES:
+            raise ValueError(f"PROXY_SECRET precisa de pelo menos {MIN_SECRET_BYTES} bytes")
+        published = self.jwt_secret_key in PUBLISHED_JWT_SECRETS
+        if not published and len(self.jwt_secret_key.encode()) >= MIN_SECRET_BYTES:
+            return self
+        if not self.demo_mode:
+            raise ValueError(
+                f"JWT_SECRET_KEY ausente, publicada no repositorio ou menor que {MIN_SECRET_BYTES}"
+                " bytes. Gere uma com: python -c \"import secrets; print(secrets.token_urlsafe(48))\""
+            )
+        self.jwt_secret_key = secrets.token_urlsafe(48)
+        self._jwt_secret_was_drawn = True
+        return self
+
+    @property
+    def jwt_secret_was_drawn(self) -> bool:
+        """Verdadeiro quando o segredo deste processo foi sorteado, e os tokens morrem com ele."""
+        return self._jwt_secret_was_drawn
 
     def cors_origin_list(self) -> list[str]:
-        origins = [o.strip() for o in self.cors_origins.split(",") if o.strip()]
-        return origins or ["*"]
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
     def cpf_provider_enabled(self) -> bool:
         """O provedor real só entra em cena com token; sem ele, cai no mock."""

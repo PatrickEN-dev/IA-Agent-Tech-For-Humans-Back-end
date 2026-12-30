@@ -222,6 +222,7 @@
     "skipped": {
       "disabled": "Modelo desligado: não há chave configurada",
       "budget_spent": "O orçamento de tokens de hoje acabou: só regras até amanhã",
+      "rate_limited": "Muitas chamadas ao modelo neste minuto: só regras por enquanto",
       "breaker_open": "Provedor instável: em pausa depois de falhas seguidas",
       "deadline": "O tempo deste turno para o modelo acabou",
       "identity": "Há dados pessoais neste turno, então nada foi enviado",
@@ -280,10 +281,11 @@
     "session_not_found": "Sessão não encontrada",
     "persona_not_found": "Persona não encontrada",
     "cep_not_found": "CEP não encontrado",
-    "rate_limited": "Muitas requisições em pouco tempo. Aguarde alguns segundos e tente novamente.",
     "internal_error": "Erro interno. Tente novamente em instantes."
   },
   "error": {
+    "rate_limited": "Muitas requisições em pouco tempo. Tente de novo em {seconds} s.",
+    "body_too_large": "Essa mensagem é grande demais para eu receber. Mande um texto menor.",
     "rate_unavailable": "Não consegui a cotação de {from_currency} para {to_currency} agora. Prefiro não chutar um valor: tente de novo em alguns minutos.",
     "unsupported_currency": "Ainda não trabalho com a moeda {code}. Consigo cotar BRL, USD, EUR, GBP, JPY, ARS, CNY, CHF, CAD, AUD e MXN.",
     "decision_not_found": "Não encontrei nenhuma decisão com esse protocolo.",
