@@ -7,6 +7,7 @@ import pytest
 from httpx import AsyncClient
 
 from src.api.services import client_repository, decision_service, review_service
+from src.conversation.session import session_store
 from src.services.sandbox_service import SandboxService
 from src.utils import clock
 from tests.api_helpers import Visitor, everything_stored, new_visitor, sign_in
@@ -72,7 +73,8 @@ async def test_delete_leaves_nothing_behind(client: AsyncClient) -> None:
     stored = await everything_stored()
     assert ana.cpf not in str(stored)
     assert str(stored).count(bruno.cpf) >= 3
-    # A sessão acabou junto: o id não serve para mais nada.
+    # A sessão acabou junto, com a conversa: o id não serve para mais nada.
+    assert session_store.get(ana.session.id) is None
     assert (await client.get("/me/data", headers=ana.headers)).status_code == 404
     assert (await client.get("/me/data", headers=bruno.headers)).status_code == 200
 
