@@ -9,6 +9,7 @@ from collections.abc import Awaitable, Iterable
 from dataclasses import replace
 
 from src.conversation.actions import (
+    ACTION_INTENT,
     ActionDesk,
     ActionExpired,
     ActionGone,
@@ -41,7 +42,7 @@ class Dispatcher:
         llm: LLMService,
         responder: Responder,
     ) -> None:
-        flows = tuple(flows)
+        self._flows = flows = tuple(flows)
         self._by_state = {state: flow for flow in flows for state in flow.states}
         self._by_intent = {name: flow for flow in flows for name in flow.intents}
         self._by_action = {kind: flow for flow in flows for kind in flow.action_types}
@@ -71,7 +72,7 @@ class Dispatcher:
 
     async def answer(self, turn: Turn) -> Reply:
         session = turn.session
-        if session.locked:
+        if session.locked and turn.rules.intent != "urgent_security":
             return Reply(t("session.locked"))
         if not turn.text:
             return self._ask_again(session)
@@ -206,14 +207,14 @@ class Dispatcher:
         session = turn.session
         action = self._actions.open_action(session)
         if action and session.action_in_focus:
+            owner = self._by_action[action.type]
+            if turn.rules.intent in (None, "reject") and owner.accepts(turn):
+                # "Na verdade, 9 mil" e "não, 9 mil": outro valor para o mesmo pedido.
+                return await self._start(owner, ACTION_INTENT[action.type], turn)
             if turn.explicit_yes or turn.rules.intent == "reject":
                 self._responder.trace_rule(turn)
                 settle = self.confirm if turn.explicit_yes else self.reject
                 return await settle(turn, action.id)
-            owner = self._by_action[action.type]
-            if turn.rules.intent is None and session.intent and owner.accepts(turn):
-                # "Na verdade, 9 mil": outro valor para o mesmo pedido.
-                return await self._start(owner, session.intent, turn)
 
         intent = await self._understand(turn)
         if action and session.action_in_focus and intent in (None, "confirm", "off_topic"):
@@ -227,6 +228,10 @@ class Dispatcher:
 
     async def _understand(self, turn: Turn) -> str | None:
         """Regras primeiro. O modelo só lê o que elas não leram, e nunca uma frase com número."""
+        if meant := self._from_context(turn):
+            decided_by("rule")
+            add_step("intent", t("trace.intent_context"), t(f"trace.intent.{meant}"))
+            return meant
         if turn.rules.intent is not None:
             self._responder.trace_rule(turn)
             return turn.rules.intent
@@ -234,6 +239,13 @@ class Dispatcher:
             return None
         found = await self._llm.gateway.classify(turn.text, locale=turn.locale)
         return found.intent if found else None
+
+    def _from_context(self, turn: Turn) -> str | None:
+        """O que a mensagem quer dizer por causa da última resposta, se algum fluxo souber.
+
+        Vem antes das regras: "não, quero 1000 então" é uma recusa para elas, e aqui é outro pedido.
+        """
+        return next((intent for flow in self._flows if (intent := flow.reads(turn))), None)
 
     async def _answer_offer(self, turn: Turn, offer: Offer, intent: str | None) -> Reply | None:
         """Resolve a oferta em aberto, ou devolve `None` se o cliente falou de outra coisa."""

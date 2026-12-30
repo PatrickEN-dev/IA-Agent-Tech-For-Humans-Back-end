@@ -26,12 +26,17 @@
     "request_increase": "solicitar o aumento de limite",
     "exchange_rate": "ver a cotação",
     "interview": "atualizar seu perfil financeiro",
-    "fallback": "seguir com isso"
+    "fallback": "seguir com isso",
+    "decrease_limit": "reduzir seu limite",
+    "request_review": "pedir a revisão de uma pessoa",
+    "withdraw_request": "cancelar o pedido em análise",
+    "human_handoff": "falar com uma pessoa"
   },
   "flow_label": {
     "increase": "a solicitação de aumento",
     "interview": "a entrevista",
-    "exchange": "a consulta de câmbio"
+    "exchange": "a consulta de câmbio",
+    "decrease": "a redução de limite"
   },
   "auth": {
     "ask_cpf": "Para começar, me informe seu CPF (11 dígitos).",
@@ -111,7 +116,28 @@
     "pending_review": "Seu pedido de {requested} precisa da análise de uma pessoa, porque passa do que aprovo sozinho. Ele já está na fila do time de crédito, com o protocolo {protocol}. Seu limite segue em {limit} até a resposta.",
     "pending_review_declared": "O valor de {requested} cabe no seu teto, mas depende do que você declarou na entrevista, então uma pessoa vai conferir. O pedido já está na fila do time de crédito, com o protocolo {protocol}. Seu limite segue em {limit} até a resposta.",
     "review_already_open": "Você já tem um pedido de {requested} em análise desde {date}, com o protocolo {protocol}. Assim que uma pessoa responder, abrimos outro se você quiser.",
-    "denied_with_offer": "Não consigo aprovar {requested} agora. Com o seu score atual, o teto é {ceiling} e seu limite é {limit}. Posso aprovar até {offer} na hora, se você pedir."
+    "denied_with_offer": "Não consigo aprovar {requested} agora. Com o seu score atual, o teto é {ceiling} e seu limite é {limit}. Posso aprovar até {offer} na hora, se você pedir.",
+    "hint_room": "Hoje consigo aprovar até {offer} na hora. Quer pedir um aumento?",
+    "hint_review": "Seu pedido de {requested} está em análise, com o protocolo {protocol}. Posso ajudar com mais alguma coisa?",
+    "ask_value_up_to": "Seu limite é de {limit}, e hoje consigo aprovar até {offer} na hora. Qual valor você gostaria de ter como novo limite?",
+    "ask_lower": "Seu limite hoje é de {limit}. Para quanto você quer reduzir?",
+    "ask_lower_value": "Para quanto você quer reduzir seu limite? Ex: 3000 ou 3 mil.",
+    "too_small": "Entendi {amount}. Se era isso mesmo, escreva \"reais\" junto. Se eram milhares, escreva o valor inteiro, como 5000 ou 5 mil.",
+    "which_amount": "Você falou em {first} e em {second}. Qual valor devo usar?",
+    "only_yours": "Só consigo mudar o limite da sua própria conta. A outra pessoa precisa pedir na conta dela.",
+    "will_approve": "O valor cabe no teto do seu score, então vale assim que você confirmar.",
+    "will_review": "O valor passa dos {ceiling} que aprovo sozinho, então uma pessoa analisa. Seu limite só muda se ela aprovar.",
+    "will_review_declared": "O valor cabe no seu teto, mas depende do que você declarou na entrevista, então uma pessoa confere. Seu limite só muda se ela aprovar.",
+    "offer_amount": "Quer que eu aumente seu limite para {amount}?",
+    "also_interview": "Também posso atualizar seu perfil financeiro e reavaliar o score, que pode subir ou descer.",
+    "also_review": "Se você discorda, uma pessoa pode rever a decisão: é só pedir uma revisão humana.",
+    "no_room": "Seu limite de {limit} já é o maior que consigo aprovar na hora.",
+    "covered_next": "Se você quiser um valor maior, ou reduzir seu limite, é só me dizer.",
+    "nothing_to_lower": "Seu limite é de {limit}, que não é maior que {requested}. Para quanto você quer reduzir?",
+    "lower_note": "Se depois você quiser subir de novo, o pedido passa pela análise do momento.",
+    "lower_closes_review": "Seu pedido de {requested}, que está em análise, será encerrado.",
+    "lowered": "Pronto! Seu limite passou de {before} para {after}.",
+    "nothing_to_undo": "Não encontrei nenhum aumento para desfazer. Seu limite hoje é de {limit}. Para quanto você quer reduzir?"
   },
   "interview": {
     "intro": "Ótimo! Vou te ajudar a atualizar seu perfil financeiro. Com essas informações, podemos avaliar melhores opções de crédito para você.",
@@ -251,7 +277,10 @@
       "confirm": "aceitar a oferta",
       "reject": "recusar a oferta",
       "off_topic": "assunto fora do banco",
-      "other": "sem intenção clara: o modelo se absteve"
+      "other": "sem intenção clara: o modelo se absteve",
+      "request_review": "pedir revisão humana",
+      "withdraw_request": "cancelar um pedido em análise",
+      "support_status": "acompanhar um atendimento"
     },
     "guard": "Guarda confere a abertura",
     "guard_passed": "Só cortesia: nenhum número, decisão, link ou pedido de dados",
@@ -273,7 +302,10 @@
       "scored": "score recalculado",
       "recorded_only": "registrado sem mudar o score"
     },
-    "flow": "Assunto da conversa"
+    "flow": "Assunto da conversa",
+    "intent_context": "Intenção lida pelo que acabou de ser dito",
+    "policy_preview": "Prévia da política, sem gravar nada",
+    "decision_record": "Registro da decisão"
   },
   "guard": {
     "rule": {
@@ -464,7 +496,8 @@
     "summary": {
       "limit_increase": "Aumentar seu limite de {current} para {proposed}.",
       "limit_decrease": "Reduzir seu limite de {current} para {proposed}.",
-      "profile_update": "Atualizar seu perfil financeiro com as respostas que você me deu."
+      "profile_update": "Atualizar seu perfil financeiro com as respostas que você me deu.",
+      "limit_increase_review": "Pedir ao time de crédito que aumente seu limite de {current} para {proposed}."
     },
     "result": {
       "approved": "Feito! Seu limite passou de {before} para {after}.",
@@ -474,5 +507,61 @@
       "scored": "Perfil atualizado. Seu score passou de {score_before} para {score_after}.",
       "recorded_only": "Guardei suas respostas. Elas ainda não mudam o score, que segue em {score_after}."
     }
+  },
+  "decision": {
+    "headline": {
+      "limit_increase": "Pedido de aumento para {requested}, de {date} (protocolo {protocol}): {outcome}.",
+      "limit_decrease": "Em {date}, seu limite passou de {before} para {after} (protocolo {protocol}).",
+      "interview": "Entrevista de {date} (protocolo {protocol}): seu score era {score_before} e ficou em {score_after}."
+    },
+    "what_changes": "O que mudaria a resposta:",
+    "analyst_reason": "O que a pessoa que analisou escreveu: \"{reason}\"",
+    "none": "Não há nenhuma decisão registrada sobre isso. Seu limite é de {limit}, e o teto do seu score, que é {score}, é de {ceiling}.",
+    "waiting": "Seu pedido de {requested} está em análise desde {date}, com o protocolo {protocol}. Uma pessoa do time de crédito ainda não respondeu, e seu limite segue em {limit}.",
+    "no_request": "Você ainda não fez nenhum pedido de aumento.",
+    "nothing_to_withdraw": "Você não tem nenhum pedido em aberto para cancelar.",
+    "offer_withdraw": "Quer mesmo cancelar o pedido de {requested}?",
+    "withdrawn": "Pronto, cancelei o pedido de {requested} (protocolo {protocol}). Seu limite segue em {limit}.",
+    "offer_review": "Quer que uma pessoa do time de crédito reveja esta decisão?",
+    "review_opened": "Pronto. Uma pessoa do time de crédito vai rever o pedido de {requested}, com o protocolo {protocol}. Até ela responder, seu limite segue em {limit}.",
+    "nothing_to_review": "Você não tem nenhum pedido recusado que uma pessoa possa rever.",
+    "closed": "encerrado"
+  },
+  "support": {
+    "urgent": "Sinto muito. Vamos cuidar disso primeiro. Faça agora:\n- Bloqueie o cartão no aplicativo do seu banco.\n- Ligue para o número oficial do banco e conteste o que você não reconhece.\n- Não passe senha nem código a ninguém, nem a quem disser que é do banco.",
+    "urgent_case": "Registrei um caso urgente em seu nome, com o protocolo {protocol}.",
+    "urgent_case_again": "Seu caso urgente já está registrado, com o protocolo {protocol}.",
+    "proposal_closed": "Também cancelei a proposta que estava aberta. Nada mudou no seu limite.",
+    "demo_urgent": "Atenção: o Banco Ágil é uma demonstração, e nenhum cartão é bloqueado por aqui. Se isso aconteceu de verdade, fale com o seu banco agora.",
+    "identify": "Para registrar o caso em seu nome, preciso confirmar quem é você.",
+    "handoff_sign_in": "Claro, posso registrar seu pedido para falar com uma pessoa.",
+    "handoff": "Registrei seu pedido para falar com uma pessoa, com o protocolo {protocol}. Quem atender vai receber este resumo:\n{summary}",
+    "handoff_again": "Seu pedido para falar com uma pessoa já está registrado desde {date}, com o protocolo {protocol}.",
+    "summary_standing": "- Limite de {limit} e score {score}",
+    "summary_decision": "- Última decisão: protocolo {protocol}, {outcome}",
+    "demo_handoff": "Como esta é uma demonstração, não há atendente de plantão para responder agora.",
+    "offer_human": "Quer que eu registre um pedido para você falar com uma pessoa?",
+    "score": "Seu score é {score}, em uma escala de 0 a 1000. Com ele, o teto do seu limite é de {ceiling}.",
+    "score_made_of": "O histórico com o banco vale {history}% do score. A entrevista financeira vale {interview}%: renda comparada às despesas, tipo de trabalho, dependentes e dívidas em aberto.",
+    "score_factors": "De onde vêm os seus pontos:",
+    "score_factor": "- {label}: {points} de {max_points}",
+    "score_moves": "Consultar o limite ou pedir um aumento não muda o score. Só uma entrevista muda, e ele pode subir ou descer.",
+    "not_served": "Não cuido de {service} por aqui. Eu ajudo com limite de crédito, score, perfil financeiro e cotação de moedas.",
+    "service": {
+      "pix": "Pix",
+      "credentials": "senha, endereço ou contato",
+      "invoice": "fatura do cartão",
+      "bill": "boletos e pagamentos",
+      "statement": "extrato",
+      "loan": "empréstimos e financiamentos",
+      "insurance": "seguros",
+      "investment": "investimentos",
+      "card": "cartões",
+      "branch": "agências",
+      "transfer": "transferências, saques e depósitos",
+      "account": "abertura ou encerramento de conta",
+      "other": "esse serviço"
+    },
+    "no_case": "Você não tem nenhum atendimento registrado."
   }
 }

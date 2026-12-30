@@ -27,6 +27,13 @@ from src.utils.formatting import format_brl
 ActionType = Literal["limit_increase", "limit_decrease", "profile_update"]
 ExpectedOutcome = Literal["approved", "pending_review", "denied"]
 
+# A intenção que refaz cada proposta com outro valor ("na verdade, 9 mil").
+ACTION_INTENT: dict[ActionType, str] = {
+    "limit_increase": "request_increase",
+    "limit_decrease": "decrease_limit",
+    "profile_update": "interview",
+}
+
 _SETTLED_KEPT = 20
 
 
@@ -199,8 +206,10 @@ def describe_action(action: ProposedAction) -> str:
     """O que será feito se o cliente confirmar, em uma linha."""
     if action.type == "profile_update":
         return t("action.summary.profile_update")
+    # Quem confirma isto não ganha um aumento, e sim um pedido na fila de uma pessoa.
+    review = action.expected_outcome == "pending_review"
     return t(
-        f"action.summary.{action.type}",
+        "action.summary.limit_increase_review" if review else f"action.summary.{action.type}",
         current=format_brl(action.current),
         proposed=format_brl(action.proposed),
     )
