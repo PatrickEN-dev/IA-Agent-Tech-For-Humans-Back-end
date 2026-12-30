@@ -65,17 +65,24 @@ rules abstain. Measured on hand-labeled sentences:
 
 | Rules only | Development ([EN](evals/intents_en.jsonl), [PT](evals/intents.jsonl)) | [Blind set](evals/intents_blind_2.jsonl) | Blind, unlike any development sentence |
 |---|---|---|---|
-| English | 100% (294 of 294) | 70.0% (42 of 60) | 66.7% (26 of 39) |
-| Portuguese | 99.6% (254 of 255) | 68.3% (41 of 60) | 61.1% (22 of 36) |
+| English | 100% (294 of 294) | 80.0% (48 of 60) | 73.0% (27 of 37) |
+| Portuguese | 99.6% (254 of 255) | 83.3% (50 of 60) | 82.3% (28 of 34) |
 
-The last column is the number to trust. The blind set was written before its author read the rules,
-and its mistakes are counted but never printed. Its author had read the older sets, though, and 45 of
+The last column leaves out what the rules may have memorised. The blind set was written before its author read the rules,
+and its mistakes are counted but never printed. Its author had read the older sets, though, and 49 of
 the 120 sentences share 40% or more of their words with a development sentence, so the last column
 leaves those out. The rules were
 written against the development sets, so those only show that nothing regressed.
 
 Even the last column is optimistic: the same person wrote the blind set and then improved the rules,
 and with fewer than 40 sentences per language the margin is about 15 points either way.
+
+So there is a larger check. An independent pool of 640 sentences was split by line number: the odd
+lines were read to improve the rules, the even lines were not. On [the unread half](evals/pool_val.jsonl)
+the rules get 71.9% right (230 of 320), abstain on 21.6% and give a wrong label on 6.6% (21), three of
+them an action on the limit. On the half that was read they get 93.1% (298 of 320), and that gap is how
+much they learned by heart. The unread half is still slightly optimistic, because its totals decided
+which changes stayed.
 
 A wrong label costs more than no label. When the rules are unsure they abstain, and the message
 goes to the model or to the menu. Open trivia ("who discovered Brazil?") is left to the model on

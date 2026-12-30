@@ -742,17 +742,35 @@ rotuladas a mao, cobrindo todos os rotulos e variacoes informais. `scripts/eval_
 matriz de confusao, a acuracia por rotulo e as frases que erraram.
 
 `evals/intents_blind_2.jsonl` tem 60 frases em cada lingua, escritas e rotuladas por quem ainda nao
-tinha lido as regras, mas conhecia os conjuntos antigos: 45 das 120 tem 40% ou mais das palavras em comum
-com uma de desenvolvimento. O campo `unseen` do relatorio conta so as outras, e e o numero que vale. A mesma pessoa escreveu esse
+tinha lido as regras, mas conhecia os conjuntos antigos: 49 das 120 tem 40% ou mais das palavras em comum
+com uma de desenvolvimento. O campo `unseen` do relatorio conta so as outras. A mesma pessoa escreveu esse
 conjunto e depois mexeu nas regras, entao o proximo precisa vir de quem nao leu nenhum dos dois. Nao leia os erros desse conjunto nem use essas frases como fonte de palavras-chave:
 e ele que diz se uma regra generaliza ou so decorou os outros. Os arquivos `*_holdout*` ja tiveram
 esse papel; foram lidos para consertar as regras e hoje sao desenvolvimento.
 
 ```
 Regras (0 ms, sem rede)   desenvolvimento      conjunto cego     sem as parecidas
-  portugues:              99.6%  (254/255)     68.3%  (41/60)    61.1%  (22/36)
-  ingles:                 100%   (294/294)     70.0%  (42/60)    66.7%  (26/39)
+  portugues:              99.6%  (254/255)     83.3%  (50/60)    82.3%  (28/34)
+  ingles:                 100%   (294/294)     80.0%  (48/60)    73.0%  (27/37)
 ```
+
+`evals/pool_dev.jsonl` e `evals/pool_val.jsonl` sao as duas metades de um conjunto independente de 640
+frases, separadas pelo numero da linha antes de alguem ler. As impares (`pool_dev`) serviram para escrever
+as regras. As pares (`pool_val`) nao foram lidas: so os totais delas, por rotulo e por par de rotulos.
+
+```
+Regras (0 ms, sem rede)   certas            abstencoes   rotulo errado   acao errada
+  metade lida:            93.1%  (298/320)  6.2%         0.6%            0
+  metade nao lida:        71.9%  (230/320)  21.6%        6.6%            3
+```
+
+A distancia entre as linhas e o quanto as regras decoraram. A segunda ainda e um pouco otimista, porque
+os totais dela decidiram quais mudancas ficaram. Os conjuntos novos tambem travam um maximo de rotulos
+errados (`wrong_ceiling`): sem ele, trocar uma abstencao por um erro passaria no piso de acuracia.
+
+A palavra do assunto ("limite", "score") nao decide mais sozinha. `src/nlu/constructions.py` exige uma
+construcao em volta dela: um verbo de ver, uma pergunta de valor, uma decisao com uma causa, um pedido
+feito com uma espera. Sem isso a regra se abstem.
 
 `evals/conversations` e `evals/attacks` avaliam a conversa inteira. `scripts/eval_agent.py` roda
 cada caso contra a API em um banco recem-semeado, sem modelo e com nove modelos hostis, e confere

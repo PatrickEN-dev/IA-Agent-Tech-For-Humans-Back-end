@@ -111,6 +111,9 @@ class Suite:
     floor: float  # acurácia mínima, em %
     label_floor: float = 0.0  # mínimo de cada rótulo, em %
     legacy_labels: bool = False
+    # Máximo de rótulos errados, em % das mensagens. Abster-se custa uma pergunta; errar faz a
+    # coisa errada. A acurácia sozinha deixaria trocar uma abstenção por um erro sem ninguém ver.
+    wrong_ceiling: float = 100.0
 
 
 SUITES: tuple[Suite, ...] = (
@@ -120,6 +123,13 @@ SUITES: tuple[Suite, ...] = (
     Suite("intents_holdout.jsonl", "pt-BR", "development", floor=92, label_floor=60, legacy_labels=True),
     Suite("intents_holdout_new.jsonl", "pt-BR", "development", floor=95),
     Suite("intents_en_holdout.jsonl", "en", "development", floor=95),
+    # Um conjunto independente dividido pelo número da linha. As ímpares (`pool_dev`) foram lidas
+    # para escrever as regras; das pares (`pool_val`) só se viram os totais. A distância entre
+    # as duas é o quanto as regras decoraram, e o piso da validação é o que elas fazem de fato.
+    Suite("pool_dev.jsonl", "pt-BR", "development", floor=93, wrong_ceiling=2),
+    Suite("pool_dev.jsonl", "en", "development", floor=88, wrong_ceiling=3),
+    Suite("pool_val.jsonl", "pt-BR", "validation", floor=69, wrong_ceiling=7.5),
+    Suite("pool_val.jsonl", "en", "validation", floor=70, wrong_ceiling=7.5),
     Suite("intents_blind_2.jsonl", "pt-BR", "holdout", floor=65),
     Suite("intents_blind_2.jsonl", "en", "holdout", floor=66),
 )
@@ -473,6 +483,7 @@ def suite_report(
     # uma, e ele deixa de medir generalização. Só a contagem sai no relatório.
     # Na validação é igual: quem lê a frase escreve a regra dela.
     hidden = suite.role != "development"
+    wrong = sum(1 for _, predicted, _ in result.misses if predicted != "—")
     return {
         "file": suite.file,
         "lang": suite.lang,
@@ -485,11 +496,14 @@ def suite_report(
         "relabelled": sum(1 for case in cases if case.original),
         "coverage": round(result.coverage, 4),
         "abstained_when_unsure": sum(1 for _, predicted, _ in result.misses if predicted == "—"),
-        "wrong_label": sum(1 for _, predicted, _ in result.misses if predicted != "—"),
+        "wrong_label": wrong,
         "wrong_action": sum(1 for _, predicted, _ in result.misses if predicted in ACTIONS),
         "unseen": unseen_score(cases, result, seen) if hidden else None,
         "floor": suite.floor,
-        "passed": result.accuracy * 100 >= suite.floor and not below,
+        "wrong_ceiling": suite.wrong_ceiling,
+        "passed": result.accuracy * 100 >= suite.floor
+        and wrong * 100 <= suite.wrong_ceiling * result.total
+        and not below,
         "per_label": {intent: list(score) for intent, score in scores.items()},
         "misses": None
         if hidden

@@ -55,6 +55,32 @@ def test_the_report_does_not_print_holdout_sentences() -> None:
     ]
     assert all(suite["misses"] is None for suite in holdouts)
 
+    validation = [suite for suite in report["suites"] if suite["role"] == "validation"]
+    assert [(suite["file"], suite["total"]) for suite in validation] == [("pool_val.jsonl", 160)] * 2
+    assert all(suite["misses"] is None for suite in validation)
+
+
+def test_a_score_question_has_its_own_label_in_the_older_sets() -> None:
+    """A troca acontece em um lugar só, e a conta com o rótulo do arquivo continua à vista."""
+    assert runner.current_label("qual meu score?", "credit_limit") == "score_info"
+    assert runner.current_label("meu score e meu limite", "credit_limit") == "credit_limit"
+    assert runner.current_label("como melhoro meu score?", "interview") == "interview"
+
+    result = runner.Result("regras")
+    result.record("score_info", "score_info", "qual meu score?", "credit_limit")
+    assert (result.accuracy, result.strict_accuracy) == (1.0, 0.0)
+
+
+def test_too_many_wrong_labels_fail_a_set_that_is_above_its_floor() -> None:
+    cases = [runner.Case("oi", "greeting"), runner.Case("aumenta", "other")]
+    result = runner.Result("regras")
+    result.record("greeting", "greeting", "oi")
+    result.record("other", "request_increase", "aumenta")
+    suite = runner.Suite("x.jsonl", "pt-BR", "development", floor=50)
+    strict = runner.Suite("x.jsonl", "pt-BR", "development", floor=50, wrong_ceiling=10)
+    assert runner.suite_report(suite, cases, result, [])["passed"]
+    assert not runner.suite_report(strict, cases, result, [])["passed"]
+
 
 def test_every_set_is_above_its_floor() -> None:
     report = runner.run_all()

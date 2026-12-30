@@ -65,9 +65,10 @@ Por isso a tentativa de prompt injection acima não funciona — e isso é testa
 LLM nenhum.
 
 **2. O que as regras resolvem é medido.** `scripts/eval_intents.py` mede a acurácia de regras,
-LLM e híbrido em frases rotuladas à mão. No conjunto cego, só com regras, o acerto é de 68,3% em
-português (41/60) e 70,0% em inglês (42/60). Sem as frases parecidas com as que serviram para
-escrever as regras, cai para 61,1% (22/36) e 66,7% (26/39), e é esse o número que vale. O CI trava
+LLM e híbrido em frases rotuladas à mão. No conjunto cego, só com regras, o acerto é de 83,3% em
+português (50/60) e 80,0% em inglês (48/60). Sem as frases parecidas com as que serviram para
+escrever as regras, fica em 82,3% (28/34) e 73,0% (27/37). Em um conjunto maior e independente, na
+metade que ninguém leu, o acerto é de 71,9% (230/320) e o rótulo errado, de 6,6%: é esse o número que vale. O CI trava
 todos os conjuntos. Essa avaliação encontrou quatro bugs reais na primeira execução.
 
 **3. Os três desfechos de crédito acontecem de verdade.** "Aprovado" altera o limite
