@@ -123,14 +123,18 @@ async def test_yes_after_a_rate_asks_which_currency(client, accept: str) -> None
 
 
 @pytest.mark.parametrize(
-    ("messages", "code"),
-    [(["peso", "o argentino"], "ARS"), (["how much is 100 pesos?", "the Mexican one"], "MXN")],
+    ("messages", "expected"),
+    [
+        (["peso", "o argentino"], "1 ARS = 0,003571 BRL"),
+        (["quanto é 100 pesos?", "mexicano"], "100,00 MXN = R$ 27,78"),
+        (["how much is 100 pesos?", "the Mexican one"], "100.00 MXN = R$ 27.78"),
+    ],
 )
-async def test_a_bare_peso_is_asked_and_not_guessed(client, messages, code) -> None:
+async def test_a_bare_peso_is_asked_and_not_guessed(client, messages, expected) -> None:
     session_id = await authenticate(client)
     asked = await say(client, session_id, messages[0])
     assert "ARS" in asked["message"] and "MXN" in asked["message"] and " = " not in asked["message"]
-    assert f"1 {code} = " in (await say(client, session_id, messages[1]))["message"]
+    assert expected in (await say(client, session_id, messages[1]))["message"]
 
 
 @pytest.mark.parametrize(

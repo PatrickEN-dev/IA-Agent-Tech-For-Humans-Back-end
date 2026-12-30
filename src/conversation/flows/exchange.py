@@ -97,7 +97,7 @@ class ExchangeFlow(Flow):
     async def start(self, turn: Turn) -> Reply:
         asked = extract_currencies(turn.text)
         if asked.unsupported:
-            return self._not_served(turn.session, asked.unsupported)
+            return self._not_served(turn, asked.unsupported)
         last = turn.offer.params.get("last") if turn.offer else None
         if pairs := _read_pairs(turn.text, asked, last):
             return await self._quote(pairs)
@@ -115,7 +115,7 @@ class ExchangeFlow(Flow):
             return Reply.unclear(self.prompt(session).text)
         asked = self._read(turn.text, which_peso="which_peso" in data)
         if asked.unsupported:
-            return self._not_served(session, asked.unsupported)
+            return self._not_served(turn, asked.unsupported)
 
         if session.state is State.EXCHANGE_TO and asked.amount is None and not asked.is_pair:
             pairs = [Pair(HOME, code) for code in asked.codes if code != HOME]
@@ -166,10 +166,14 @@ class ExchangeFlow(Flow):
                 return replace(asked, codes=(named[0],), unsupported=None)
         return asked
 
-    def _not_served(self, session: Session, name: str) -> Reply:
+    def _not_served(self, turn: Turn, name: str) -> Reply:
         if name not in ("peso", "pesos"):
             return Reply.ask(t("exchange.not_served"), State.EXCHANGE_FROM)
-        session.flow_data(self.name)["which_peso"] = None
+        data = turn.session.flow_data(self.name)
+        data["which_peso"] = None
+        # "100 pesos" já vem com moeda, só que ainda não se sabe qual.
+        said = extract_amount(turn.text)
+        data["amount"] = said.value if said and said.kind == "absolute" else data.get("amount")
         return Reply.ask(t("exchange.which_peso"), State.EXCHANGE_FROM)
 
     async def _quote(self, pairs: Sequence[Pair]) -> Reply:
