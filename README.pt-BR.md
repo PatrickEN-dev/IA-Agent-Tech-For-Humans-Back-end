@@ -90,6 +90,12 @@ flowchart TB
 Regras de palavra-chave classificam a intenção primeiro, em 0 ms e sem rede. O modelo só
 é chamado quando elas se abstêm. Isso não é opinião — é medido:
 
+**O número que vale** vem de [220 frases](evals/intents_blind_3.jsonl) de duas pessoas que nunca viram este repositório,
+rotuladas de novo por um segundo leitor, que concordou com todas. Sem modelo, as regras acertaram 85,5% em
+português (94/110) e 78,2% em inglês (86/110), em uma medição só. Erraram o rótulo 7 vezes em 220, e
+nenhuma delas começaria uma ação. O resto elas não reconheceram, e perguntaram. Sem as frases parecidas
+com as de desenvolvimento: 80,3% (53/66) e 70,6% (48/68).
+
 | Só regras (0 ms, sem rede) | Desenvolvimento ([PT](evals/intents.jsonl), [EN](evals/intents_en.jsonl)) | [Conjunto cego](evals/intents_blind_2.jsonl) | Cego, sem frases parecidas com as de desenvolvimento |
 |---|---|---|---|
 | Português | 99,6% (254/255) | 81,7% (49/60) | 79,4% (27/34) |

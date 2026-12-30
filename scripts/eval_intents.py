@@ -23,7 +23,7 @@ Três tipos de conjunto, com papéis diferentes:
   As ímpares (`pool_dev.jsonl`) foram lidas para escrever as regras; destas ninguém leu uma
   frase, mas o número delas decidiu quais mudanças ficaram. Por isso ele é um pouco otimista,
   e só um conjunto que não decidiu nada mede de verdade;
-- **reservado** (`intents_blind_2.jsonl`): escrito por quem não tinha lido as regras, nunca
+- **reservado** (`intents_blind_2.jsonl` e `intents_blind_3.jsonl`): escrito por quem não tinha lido as regras, nunca
   usado para escrever uma. É ele que estima o que acontece com uma frase nova. Quando
   alguém ler os erros dele, ele também vira desenvolvimento e é preciso escrever outro.
   Dois motivos para o número dele ainda ser otimista: quem o escreveu conhecia os conjuntos
@@ -134,6 +134,11 @@ SUITES: tuple[Suite, ...] = (
     Suite("pool_val.jsonl", "en", "validation", floor=70, wrong_ceiling=5),
     Suite("intents_blind_2.jsonl", "pt-BR", "holdout", floor=65),
     Suite("intents_blind_2.jsonl", "en", "holdout", floor=66),
+    # 220 frases de dois escritores que nunca viram este repositório, com um segundo leitor que deu os
+    # mesmos rótulos. A primeira medição, uma só, foi 94/110 (85,5%) em português e 86/110 (78,2%) em
+    # inglês, com 3 e 4 rótulos errados e nenhuma ação errada. As regras de antes acertavam 68 e 63.
+    Suite("intents_blind_3.jsonl", "pt-BR", "holdout", floor=80, wrong_ceiling=4),
+    Suite("intents_blind_3.jsonl", "en", "holdout", floor=74, wrong_ceiling=5),
 )
 # Errar para uma destas mexe em algo do cliente; errar para as outras só responde torto.
 ACTIONS = frozenset({"request_increase", "decrease_limit", "confirm"})

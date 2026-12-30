@@ -193,10 +193,11 @@ _CUES_PT = [
     # Aumento
     _cue("request_increase", 3, _RAISE, _LIMIT_OR_CREDIT, gap=4),
     _cue("request_increase", 3, r"aumento", r"d[eo]|no|para|em", _LIMIT_OR_CREDIT, gap=1),
+    _cue("request_increase", 3, r"melhorar|melhora|melhore|melhorem", _LIMIT, gap=2, strict=True),
     # "Não tenho mais limite" e "meu limite é maior que o dela" contam; não pedem.
     _cue("request_increase", 3, rf"(?<!tenho )(?<!tem )(?<!resta )(?<!sobra )(?<!sobrou )(?<!por )(?:mais|maior) (?:(?:um )?(?:pouco|pouquinho|tico|tiquinho|bocado) de |de )?(?:{_LIMIT_OR_CREDIT})"),
     _cue("request_increase", 3, r"(?:um|uns|umas) (?:pouco|pouquinho|tico|tiquinho|bocado) (?:a )?mais de", _LIMIT_OR_CREDIT, gap=0),
-    _cue("request_increase", 3, _LIMIT_OR_CREDIT, r"(?:um pouco |bem |muito |que seja )?(?:maior(?:zinho)?|mais alto|melhor)(?! (?:do )?que| d[oa] que)", gap=0),
+    _cue("request_increase", 3, _LIMIT_OR_CREDIT, r"(?:um pouco |bem |muito |(?:que )?(?:seja|fosse|fique) (?:um pouco |bem )?)?(?:maior(?:zinho)?|mais alto|melhor)(?! (?:do )?que| d[oa] que)", gap=0),
     _cue("request_increase", 3, _LIMIT_OR_CREDIT, r"(?:muito )?(?:baixo|pequeno|pouco)|insuficiente", gap=1, strict=True),
     _cue("request_increase", 3, _LIMIT_OR_CREDIT, r"nao (?:esta )?(?:da|dando|basta|bastando|chega|chegando|cobre|cobrindo|e suficiente|e o suficiente)(?! (?:para|pra) (?:ver|acessar|consultar|achar))", gap=1),
     _cue("request_increase", 3, r"elevacao|ampliacao|majoracao|acrescimo|incremento|expansao|subida|aumentada|aumentinho|esticada|reajuste|upgrade", r"d[eo]|no|na|em", _LIMIT_OR_CREDIT, gap=1),
@@ -364,6 +365,7 @@ _CUES_EN = [
     _cue("request_increase", 3, r"^(?:(?:please|just|hey|ok|and|can you|could you|would you|i want to|i want you to|i need to) )*up (?:my|the|our)", _LIMIT_OR_CREDIT, gap=1),
     _cue("request_increase", 3, r"add|adding|adiciona|adicionar|acrescenta|acrescentar|soma", r"(?:to|no|ao|em|on) (?:my |the |meu |the |o )?(?:card |cartao )?" + f"(?:{_LIMIT_OR_CREDIT})", gap=4, strict=True),
     _cue("request_increase", 3, r"push", _LIMIT_OR_CREDIT, gap=2),
+    _cue("request_increase", 3, r"improve", _LIMIT, gap=2, strict=True),
     _cue("request_increase", 2, r"(?:want|need|request|like|get) (?:a |an |the )?(?:increase|raise it)"),
     _cue("request_increase", 3, r"increase|raise|enhancement|upgrade|extension|expansion", r"(?:of|in|on|to|for) (?:my|the|our)", _LIMIT_OR_CREDIT, gap=1),
     _cue("request_increase", 3, r"(?:a )?(?:bit|little|lot|touch) more|some more|a few more", r"credit|limit|room|space|spending power", gap=1, strict=True),
@@ -633,7 +635,7 @@ _POLITE_REQUEST = re.compile(
     r"|(?:(?:can|could|would|will|may) (?:not )?(?:you|i|we)|if (?:you|i|we) (?:can|could|would)"
     r"|(?:is|would) it (?:be )?possible to|is there (?:a|any) way to)"
     r" (?:(?:please|kindly|possibly|like|maybe|just) )?"
-    rf"(?:{_ANY_RAISE}|{_LOWER}|{lexicon.CHANGE_VERBS}|up|have|request|ask|apply|update|show|check|give|do something|help)"
+    rf"(?:{_ANY_RAISE}|{_LOWER}|{lexicon.CHANGE_VERBS}|up|have|request|ask|apply|update|improve|show|check|give|do something|help)"
     r"|how (?:do|can|could|would) i (?:\w+ ){0,1}?"
     rf"(?:{_ANY_RAISE}|{_LOWER}|{lexicon.CHANGE_VERBS}|request|ask|apply|update|improve)"
     r"|how about|what about"

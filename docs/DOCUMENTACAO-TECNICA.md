@@ -739,6 +739,16 @@ Regras (0 ms, sem rede)   desenvolvimento      conjunto cego     sem as parecida
   ingles:                 99.7%  (293/294)     80.0%  (48/60)    73.0%  (27/37)
 ```
 
+`evals/intents_blind_3.jsonl` e o que melhor estima uma frase nova. Duas pessoas que nunca viram o
+repositorio escreveram 110 frases em cada lingua, e um segundo leitor deu os mesmos rotulos a todas. Foi
+medido uma vez, com as regras prontas: antes delas o acerto era de 61,8% e 57,3%. Nao leia os erros dele.
+
+```
+Regras (0 ms, sem rede)   certas            abstencoes   rotulo errado   acao errada   sem as parecidas
+  portugues:              85.5%  (94/110)   13           3               0             80.3%  (53/66)
+  ingles:                 78.2%  (86/110)   20           4               0             70.6%  (48/68)
+```
+
 `evals/pool_dev.jsonl` e `evals/pool_val.jsonl` sao as duas metades de um conjunto independente de 640
 frases, separadas pelo numero da linha antes de alguem ler. As impares (`pool_dev`) serviram para escrever
 as regras. As pares (`pool_val`) nao foram lidas: so os totais delas, por rotulo e por par de rotulos.

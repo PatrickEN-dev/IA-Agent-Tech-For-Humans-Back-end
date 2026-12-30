@@ -33,6 +33,9 @@ _LEAD_IN = alternatives(
     r"|pode|podem|poderia|poderiam|podia|podiam|podemos|(?:se )?(?:puder|puderem|pudesse|pudessem)|se der|(?:ve|veja|ver|olha) se|posso|consegue|conseguem|consigo|conseguiria|daria|da para|tem como|teria como|(?:e|seria) possivel"
     r"|(?:tem|teria|existe|ha) (?:\w+ )?(?:jeito|forma|possibilidade|chance)|como (?:eu )?(?:faco|fazer|posso|consigo)|como|que tal"
     r"|(?:estou|estamos) (?:querendo|precisando|tentando|interessad[oa]|a fim)|a fim de|bora|vamos|aceito|topo|me (?:ve|da|de|arruma|arranja|ajuda|consegue)"
+    # "Vocês liberam mais limite?" e "tem aumento de limite pra mim?" perguntam querendo.
+    r"|voces (?:liberam|dao|aumentam|oferecem|fazem)|^tem(?: algum)? *$"
+    r"|(?:am i|are we) (?:eligible|entitled)|do (?:i|we) qualify"
     r"|por favor|favor|please|kindly"
     r"|(?:i|we) (?:\w+ )?(?:want|wanted to|need|wish|would (?:\w+ )?(?:like|love|appreciate)|deserve|require|request|am requesting|am asking for|prefer|would (?:rather|prefer))"
     # "I was wondering if you could", "if you can". Em "your site says I could" ninguém pergunta.

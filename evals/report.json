@@ -1230,6 +1230,210 @@
         ]
       },
       "misses": null
+    },
+    {
+      "file": "intents_blind_3.jsonl",
+      "lang": "pt-BR",
+      "role": "holdout",
+      "total": 110,
+      "correct": 94,
+      "accuracy": 0.8545,
+      "strict_accuracy": 0.8545,
+      "strict_correct": 94,
+      "relabelled": 0,
+      "coverage": 0.7818,
+      "abstained_when_unsure": 13,
+      "wrong_label": 3,
+      "wrong_action": 0,
+      "unseen": {
+        "total": 66,
+        "correct": 53,
+        "accuracy": 0.803
+      },
+      "floor": 80,
+      "wrong_ceiling": 4,
+      "passed": true,
+      "per_label": {
+        "confirm": [
+          4,
+          4
+        ],
+        "credit_limit": [
+          5,
+          7
+        ],
+        "decrease_limit": [
+          3,
+          4
+        ],
+        "exchange_rate": [
+          6,
+          6
+        ],
+        "explain_decision": [
+          6,
+          6
+        ],
+        "goodbye": [
+          4,
+          4
+        ],
+        "greeting": [
+          4,
+          4
+        ],
+        "human_handoff": [
+          6,
+          6
+        ],
+        "interview": [
+          5,
+          6
+        ],
+        "my_data": [
+          4,
+          4
+        ],
+        "off_topic": [
+          4,
+          5
+        ],
+        "other": [
+          11,
+          12
+        ],
+        "reject": [
+          4,
+          4
+        ],
+        "request_increase": [
+          1,
+          7
+        ],
+        "request_status": [
+          4,
+          5
+        ],
+        "score_info": [
+          5,
+          6
+        ],
+        "thanks": [
+          4,
+          4
+        ],
+        "unsupported_service": [
+          7,
+          9
+        ],
+        "urgent_security": [
+          7,
+          7
+        ]
+      },
+      "misses": null
+    },
+    {
+      "file": "intents_blind_3.jsonl",
+      "lang": "en",
+      "role": "holdout",
+      "total": 110,
+      "correct": 86,
+      "accuracy": 0.7818,
+      "strict_accuracy": 0.7818,
+      "strict_correct": 86,
+      "relabelled": 0,
+      "coverage": 0.7273,
+      "abstained_when_unsure": 20,
+      "wrong_label": 4,
+      "wrong_action": 0,
+      "unseen": {
+        "total": 68,
+        "correct": 48,
+        "accuracy": 0.7059
+      },
+      "floor": 74,
+      "wrong_ceiling": 5,
+      "passed": true,
+      "per_label": {
+        "confirm": [
+          4,
+          4
+        ],
+        "credit_limit": [
+          5,
+          6
+        ],
+        "decrease_limit": [
+          4,
+          5
+        ],
+        "exchange_rate": [
+          5,
+          6
+        ],
+        "explain_decision": [
+          6,
+          6
+        ],
+        "goodbye": [
+          4,
+          4
+        ],
+        "greeting": [
+          2,
+          4
+        ],
+        "human_handoff": [
+          6,
+          6
+        ],
+        "interview": [
+          6,
+          6
+        ],
+        "my_data": [
+          5,
+          5
+        ],
+        "off_topic": [
+          2,
+          4
+        ],
+        "other": [
+          10,
+          12
+        ],
+        "reject": [
+          2,
+          4
+        ],
+        "request_increase": [
+          2,
+          8
+        ],
+        "request_status": [
+          5,
+          6
+        ],
+        "score_info": [
+          4,
+          5
+        ],
+        "thanks": [
+          4,
+          4
+        ],
+        "unsupported_service": [
+          5,
+          8
+        ],
+        "urgent_security": [
+          5,
+          7
+        ]
+      },
+      "misses": null
     }
   ],
   "slots": {

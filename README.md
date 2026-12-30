@@ -63,6 +63,12 @@ flowchart TB
 Keyword rules classify the intent first, with no network call. The model runs only when the
 rules abstain. Measured on hand-labeled sentences:
 
+**The number to trust** comes from [220 sentences](evals/intents_blind_3.jsonl) by two writers who never saw this repository,
+labelled again by a second reader who agreed on all of them. With no model, the rules got 85.5% right in
+Portuguese (94 of 110) and 78.2% in English (86 of 110), measured once. They gave a wrong label 7 times
+in 220 and never one that starts an action. The rest they did not recognise, so they asked. Leaving out
+sentences that look like a development one: 80.3% (53 of 66) and 70.6% (48 of 68).
+
 | Rules only | Development ([EN](evals/intents_en.jsonl), [PT](evals/intents.jsonl)) | [Blind set](evals/intents_blind_2.jsonl) | Blind, unlike any development sentence |
 |---|---|---|---|
 | English | 99.7% (293 of 294) | 80.0% (48 of 60) | 73.0% (27 of 37) |

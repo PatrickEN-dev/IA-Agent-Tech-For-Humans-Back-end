@@ -38,6 +38,28 @@ def test_a_real_request_is_still_answered() -> None:
 
 
 @pytest.mark.parametrize(
+    "message",
+    [
+        "consegue melhorar meu limite?",
+        "vocês liberam mais limite?",
+        "quero que meu limite seja maior",
+        "tem aumento de limite disponível pra mim?",
+        "queria um limite maior",
+        "meu limite tá baixo, dá pra aumentar?",
+        "como faço pra aumentar meu limite?",
+        "can you improve my limit?",
+        "am I eligible for a higher limit?",
+        "do I qualify for a limit increase?",
+        "my limit is too low, can you increase it?",
+        "how can I get a higher limit?",
+    ],
+)
+def test_the_everyday_ways_of_asking_for_more(message: str) -> None:
+    """Calar é barato, mas não no pedido que quase todo visitante faz primeiro."""
+    assert classify(message).intent == "request_increase"
+
+
+@pytest.mark.parametrize(
     ("before", "asks"),
     [
         ("", True),
