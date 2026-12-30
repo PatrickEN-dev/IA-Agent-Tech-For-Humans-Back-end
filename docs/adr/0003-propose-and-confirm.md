@@ -1,7 +1,6 @@
 # 0003. Propose, confirm, apply once
 
-**Status:** accepted, 2026-12-30. The ledger side is in force. The chat side is only partly in force
-(see the end of this page).
+**Status:** accepted, 2026-12-30. In force in the ledger, in the chat and for outside assistants.
 
 ## Context
 
@@ -37,8 +36,7 @@ All in [`tests/test_decision_service.py`](../../tests/test_decision_service.py):
 In the chat, [`tests/test_money_safety_chat.py`](../../tests/test_money_safety_chat.py) proves that
 refusals, questions and loose numbers do not move the limit.
 
-## Not in force yet
-
-An explicit request with an amount ("raise it to 10,000") is still applied by the chat without a
-second step, and the chat does not send an idempotency key. The interview already asks for a
-confirmation. This changes with the new conversation engine, and this section goes away with it.
+[`tests/test_actions.py`](../../tests/test_actions.py) covers the card: five clicks decide once, an
+expired proposal writes nothing, and a limit that moved in between is proposed again.
+[`scripts/eval_agent.py`](../../scripts/eval_agent.py) repeats 91 conversations and attacks per
+language with no model and with nine hostile ones. The CI accepts zero wrong writes.

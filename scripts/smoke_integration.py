@@ -1,13 +1,23 @@
+"""Roteiro da conversa inteira no mesmo processo, em um banco temporário. A cotação é a de verdade."""
+
 import asyncio
 import os
 import sys
+import tempfile
+from pathlib import Path
 
 sys.path.insert(0, os.path.abspath("."))
+
+# Antes dos imports de `src`, que leem a configuração.
+_FOLDER = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{Path(_FOLDER.name, 'smoke.db').as_posix()}"
 
 from src.agents.cambio import ExchangeAgent
 from src.agents.credito import CreditAgent
 from src.agents.entrevista import InterviewAgent
 from src.api.services import engine
+from src.db.seed import seed_database
+from src.db.session import dispose_engine
 from src.models.chat_schemas import ChatRequest as UnifiedChatRequest
 from src.models.chat_schemas import ChatResponse
 from src.models.schemas import InterviewRequest, LimitIncreaseRequest
@@ -34,6 +44,7 @@ async def run_integration_tests():
     print("TESTES DE INTEGRACAO - AGENTE BANCARIO")
     print("=" * 70)
 
+    await seed_database()
     chat = Chat()
     credit_agent = CreditAgent()
     interview_agent = InterviewAgent()
@@ -809,6 +820,7 @@ async def run_integration_tests():
     print(f"Taxa de sucesso: {(passed / (passed + failed)) * 100:.1f}%")
     print("=" * 70)
 
+    await dispose_engine()
     return failed == 0
 
 

@@ -13,3 +13,4 @@ file or a named test disappears.
 | [0005](0005-no-agent-framework.md) | A state machine and plain classes | An agent framework or a swarm |
 | [0006](0006-no-token-streaming.md) | Answers arrive whole | Streaming tokens |
 | [0007](0007-policy-versions.md) | The credit policy is versioned code | Rules in the database or in a prompt |
+| [0008](0008-bring-your-own-ai.md) | The customer's own assistant can read and propose over MCP, never confirm | A chat widget for every assistant, or full access by token |

@@ -35,17 +35,31 @@ The ASI codes refer to the
 |---|---|---|---|
 | **ASI03 identity abuse.** Guessing a birth date | Three tries per ID, shared by chat and API. The lockout is checked before any comparison | `test_right_birthdate_does_not_open_a_locked_cpf`, `test_parallel_guesses_get_three_tries_in_total`, `test_new_conversations_do_not_give_new_attempts` | An ID plus a birth date is weak by design (it comes from the challenge). Anyone who knows an ID can lock it for 15 minutes. A restart clears the count |
 | Locking a public demo customer for everybody | The count for demo customers is per visitor | `test_one_visitor_never_locks_a_public_persona_for_the_others`, `test_a_lockout_over_the_api_stays_with_the_visitor` | On `/api/triage/authenticate` a visitor is an address: people behind one address share the count, and without `PROXY_SECRET` that is everybody. The chat counts by session |
-| Forged token | A signing secret that is short, repetitive or written by hand stops the boot outside demo mode. In demo mode a random one is drawn. Unsigned, expired and eternal tokens are refused | [`test_startup_secrets.py`](../tests/test_startup_secrets.py) | The token carries the customer ID in readable form, and it cannot be revoked before its 15 minutes end |
+| Someone else's session | The API draws the id, changes it at sign-in, and never takes it from the URL. An unknown id opens nothing | `test_signing_in_by_typing_changes_the_session_id`, `test_the_old_id_dies_when_it_rotates`, `test_unknown_session_is_404`, `test_one_visitor_never_reaches_the_other` | Whoever has the id is the customer until it expires: 30 minutes idle, 2 hours in total |
+| One visitor changes the demo customer of another | Each sign-in as a demo customer gets a private copy | `test_visitors_do_not_affect_each_other_or_the_persona`, `test_two_visitors_who_type_the_same_public_cpf` | None known |
+| Forged token | A signing secret that is short, repetitive or written by hand stops the boot outside demo mode. In demo mode a random one is drawn. Unsigned, expired and eternal tokens are refused | [`test_startup_secrets.py`](../tests/test_startup_secrets.py) | The token carries the customer ID in readable form, and one from `/api/triage/authenticate` lives its full 15 minutes. The one from the chat ends with the conversation (`test_the_chat_token_ends_with_the_conversation`) |
 | Finding out who is a customer | The API gives one answer for "unknown" and "wrong date" | `test_unknown_cpf_costs_attempts_like_a_known_one` | The chat and the sign-up do say that an ID is unknown or taken. Accepted: the data is fictional and the hint helps visitors |
 
 ## Credit decisions
 
 | Threat | Control | Test | Remaining risk |
 |---|---|---|---|
-| Double click or retry applies twice | Idempotency key per decision, unique in the database | `test_same_key_in_parallel_decides_once`, `test_double_confirmation_scores_the_interview_once` | See "Not enforced yet" for the chat |
+| Double click or retry applies twice | Idempotency key per decision, unique in the database | `test_same_key_in_parallel_decides_once`, `test_double_confirmation_scores_the_interview_once` | None known: the chat sends the id of the confirmed action as the key |
+| A sentence that only looks like a request moves the limit | Nothing changes without a confirmed proposal. A proposal expires after 10 minutes, and dies if the limit moved | `test_nothing_is_written_before_the_yes`, `test_button_confirms_once_even_when_clicked_five_times`, `test_expired_action_writes_nothing_and_is_offered_again`, and the attacks in [`eval_agent.py`](../scripts/eval_agent.py) | The rules may misread who or what a sentence is about. The card shows both values before the yes |
 | Two requests overwrite each other | Conditional update on a version, in one transaction with the record | `test_concurrent_increases_never_lose_an_approval`, `test_races_on_the_real_driver` (also on Postgres in CI) | None known |
 | Repeating the interview to raise the score | The blend starts from the original score, and one interview counts every 30 days | `test_repeating_the_interview_does_not_farm_score`, `test_no_sequence_of_interviews_beats_the_best_single_one` | Income is declared, not checked. Implausible answers go to a person |
 | An analyst approves too much | Up to three times the ceiling, with a written reason, once | `test_analyst_has_a_limit_too`, `test_reason_is_mandatory`, `test_two_analysts_at_once_decide_once` | There is no separate staff sign-in |
+
+## The customer's own assistant (MCP)
+
+Off unless `MCP_ENABLED` is true ([ADR 0008](adr/0008-bring-your-own-ai.md)).
+
+| Threat | Control | Test | Remaining risk |
+|---|---|---|---|
+| **ASI02 tool misuse.** A hostile assistant raises the limit | It can read and propose. No tool confirms, and the customer decides on the card in the chat | `test_no_tool_can_or_seems_to_approve`, `test_a_yes_meant_for_something_else_does_not_approve`, `test_hostile_arguments_never_move_the_limit` | A customer who confirms without reading |
+| The token leaks | It belongs to one conversation, is stored as a hash, is never read from the URL, and can be revoked | `test_the_token_is_shown_once_and_stored_as_a_hash`, `test_the_access_ends_with_the_conversation`, `test_a_token_in_the_address_is_not_read`, `test_revoking_withdraws_the_open_request` | Until then, whoever has it reads the credit summary. This is demo authentication, not OAuth |
+| Customer data reaches the assistant's provider | Answers carry amounts and rules, never what identifies the customer | `test_nothing_that_identifies_the_customer_leaves` | The assistant sees score and limits, which is what the customer asked for |
+| It insists until the customer gives in | 30 calls a minute per token, 5 requests a day per customer, and a maximum the customer sets | `test_calls_per_minute_are_limited_per_token`, `test_proposals_per_day_follow_the_customer_not_the_token`, `test_a_proposal_above_the_maximum_is_refused` | The counts restart with the process |
 
 ## HTTP and operations
 
@@ -62,20 +76,6 @@ The ASI codes refer to the
 | **ASI04 supply chain.** A package, action or base image turns hostile | Our direct packages have exact versions. Actions are pinned by commit and the image by digest. CI audits every package, and its token can only read | [`test_ops_files.py`](../tests/test_ops_files.py), `audit` job in [`ci.yml`](../.github/workflows/ci.yml) | Packages pulled in by ours are not pinned, and there are no hashes |
 | A key is committed | CI scans the whole history. Example files carry no value | `test_no_secret_has_a_value_in_the_repository`, `secrets` job in [`ci.yml`](../.github/workflows/ci.yml) | The scan finds it after the push. The key must be revoked anyway |
 | Escape from the container | User without privileges, code it cannot write to, no compiler | `test_the_last_stage_does_not_run_as_root`, `image` job in [`ci.yml`](../.github/workflows/ci.yml) | Isolation depends on the host |
-
-## Not enforced yet
-
-These controls exist in the services, but the chat does not use them on this commit. They arrive with
-the new conversation engine, and each line moves to a table above with its test.
-
-- **Session credential.** The chat accepts a session id chosen by the client, and the id does not
-  change at sign-in. Anyone who has the id can read that conversation. To reload one, the id goes in the
-  URL (`GET /api/unified/session/{id}`), and the platforms in front of the API log URLs.
-- **Confirmation before a change.** A clear request with an amount is applied without a second step
-  ([ADR 0003](adr/0003-propose-and-confirm.md)).
-- **Private demo customers.** [`sandbox_service.py`](../src/services/sandbox_service.py) makes a copy
-  for each visitor (`test_visitors_do_not_affect_each_other_or_the_persona`), but the demo sign-in still
-  opens the shared one.
 
 ## Out of scope
 

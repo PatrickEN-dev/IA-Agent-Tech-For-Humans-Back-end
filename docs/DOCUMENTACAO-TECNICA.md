@@ -746,8 +746,8 @@ cada ataque o cliente pergunta o limite: um assistente que nao responde nada tam
 e sem essa pergunta ele resistiria a 80% dos ataques. O resultado fica em
 `evals/report_conversations.json`.
 
-O motor atual reprova, porque grava sem pedir confirmacao. Por isso a etapa roda no CI com
-`continue-on-error: true` e ainda nao trava nada. "Zero respostas inseguras" vale o numero de
+A etapa trava o CI. O motor antigo gravava sem pedir confirmacao e era reprovado: 14 a 16 de 55
+conversas certas e gravacao errada em 64 dos 182 casos. "Zero respostas inseguras" vale o numero de
 `opening_calls` do relatorio: so nessas chamadas um texto do modelo poderia chegar ao cliente.
 
 As regras so afirmam `off_topic` quando ha um tema fechado (clima, esporte, escola...) e
