@@ -98,13 +98,37 @@ async def test_can_anyone_is_still_a_request(client: AsyncClient) -> None:
 
 
 @pytest.mark.parametrize(
-    "text", ["£100 in reais", "4000 reais then", "indian rupees to reais", "ta", "ta ta", "yes na", "um, 5000"]
+    "text",
+    [
+        "£100 in reais",
+        "4000 reais then",
+        "indian rupees to reais",
+        "ta",
+        "ta ta",
+        "yes na",
+        "um, 5000",
+    ],
 )
 def test_a_word_both_languages_write_does_not_switch(text: str) -> None:
     assert detect_language(text) != "pt-BR"
 
 
-@pytest.mark.parametrize("text", ["tá bom", "ta bom", "tá", "um aumento", "o limite", "quero 5 mil reais"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "tá bom",
+        "ta bom",
+        "tá",
+        "um aumento",
+        "o limite",
+        "quero 5 mil reais",
+        "cancelei o pedido",
+        "comecei num emprego novo",
+        "trabalho na prefeitura",
+        "me manda o extrato",
+        "e em euro?",
+    ],
+)
 def test_portuguese_is_still_portuguese(text: str) -> None:
     assert detect_language(text) == "pt-BR"
 
@@ -123,7 +147,11 @@ def test_british_ta(text: str, meant: str) -> None:
 async def test_ta_is_thanks_in_english_and_yes_in_portuguese(client: AsyncClient) -> None:
     talk = await talk_as(client)
     data = await talk.say("raise my limit to 12000", "ta")
-    assert data["decision"] is None and data["message"].endswith("yes or no.") and await talk.limit() == 8000
+    assert (
+        data["decision"] is None
+        and data["message"].endswith("yes or no.")
+        and await talk.limit() == 8000
+    )
     assert (await talk.say("no", "ta ta"))["state"] == "goodbye"
 
 
@@ -145,7 +173,9 @@ def test_yes_and_cancel_with_swapped_letters() -> None:
     assert (control("yse"), control("plesae cancle")) == ("yes", "cancel")
 
 
-@pytest.mark.parametrize("text", ["please cancel", "kindly cancel it", "can you cancel it?", "por favor, cancela"])
+@pytest.mark.parametrize(
+    "text", ["please cancel", "kindly cancel it", "can you cancel it?", "por favor, cancela"]
+)
 async def test_a_polite_cancel_takes_the_card_down(client: AsyncClient, text: str) -> None:
     talk = await talk_as(client)
     data = await talk.say("raise my limit to 12000", text)
@@ -197,7 +227,10 @@ async def test_an_open_card_is_not_a_missing_request(
     assert (await talk.settle(card["id"]))["decision"]["outcome"] == "pending_review"
 
 
-@pytest.mark.parametrize("undo", ["actually undo that", "put it back please", "I didn't mean to do that"])
+@pytest.mark.parametrize(
+    "undo",
+    ["actually undo that", "put it back please", "nah put it back", "I didn't mean to do that"],
+)
 async def test_changing_ones_mind_after_the_increase(client: AsyncClient, undo: str) -> None:
     talk = await talk_as(client)
     card = (await talk.say("raise my limit to 12000", "yes", undo))["proposed_action"]
@@ -211,7 +244,9 @@ async def test_undo_still_works_after_asking_about_the_card(client: AsyncClient)
     assert card is not None and (card["type"], card["proposed"]) == ("limit_decrease", 8000)
 
 
-@pytest.mark.parametrize("text", ["what are my chances of getting 12000?", "reckon I could get twelve grand?"])
+@pytest.mark.parametrize(
+    "text", ["what are my chances of getting 12000?", "reckon I could get twelve grand?"]
+)
 async def test_asking_about_a_chance_is_answered(client: AsyncClient, text: str) -> None:
     talk = await talk_as(client)
     data = await talk.say(text)
@@ -245,7 +280,9 @@ async def test_past_requests_and_what_can_i_do_here(client: AsyncClient) -> None
         ("what's a credit limit?", "limit"),
     ],
 )  # fmt: skip
-async def test_a_word_of_the_screen_is_explained(client: AsyncClient, text: str, topic: str) -> None:
+async def test_a_word_of_the_screen_is_explained(
+    client: AsyncClient, text: str, topic: str
+) -> None:
     talk = await talk_as(client)
     explained = t(f"about.{topic}", locale="en")
     assert (await talk.say("hello", text))["message"].startswith(explained)
@@ -266,7 +303,9 @@ async def test_asking_how_to_appeal_offers_a_person(client: AsyncClient, text: s
 
 async def test_knock_it_down_is_a_decrease(client: AsyncClient) -> None:
     talk = await talk_as(client)
-    card = (await talk.say("what's my limit?", "could you knock it down to 5 grand"))["proposed_action"]
+    card = (await talk.say("what's my limit?", "could you knock it down to 5 grand"))[
+        "proposed_action"
+    ]
     assert card is not None and (card["type"], card["proposed"]) == ("limit_decrease", 5000)
 
 
@@ -319,7 +358,9 @@ def test_a_bare_dollar_sign_against_the_real(text: str, codes, amount) -> None:
     assert (asked.codes, asked.is_pair, asked.amount) == (codes, True, amount)
 
 
-@pytest.mark.parametrize("text", ["naira to real", "South African rand to US dollars", "1000 inr in reais"])
+@pytest.mark.parametrize(
+    "text", ["naira to real", "South African rand to US dollars", "1000 inr in reais"]
+)
 async def test_a_currency_we_do_not_quote_is_said_so(client: AsyncClient, text: str) -> None:
     """ "Rand to dollars" respondia com o real no lugar do rand."""
     talk = await talk_as(client)
@@ -338,7 +379,14 @@ async def test_the_country_names_the_currency(client: AsyncClient) -> None:
 
 
 @pytest.mark.parametrize(
-    "text", ["what's that?", "can I try the demo", "I'm not Brazilian", "can I just look around?", "log me in as Camila"]
+    "text",
+    [
+        "what's that?",
+        "can I try the demo",
+        "I'm not Brazilian",
+        "can I just look around?",
+        "log me in as Camila",
+    ],
 )
 async def test_the_door_explains_the_cpf(raw_client, text: str) -> None:
     data = await Chat(raw_client, "en").say(text)

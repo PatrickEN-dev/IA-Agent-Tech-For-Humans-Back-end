@@ -54,10 +54,14 @@ _PORTUGUESE = frozenset(
 # "Reais" é o nome da moeda também em inglês ("£100 in reais"), e nós mesmos pedimos ao cliente
 # que o escreva. Sozinho, ele passava a conversa inteira para o português.
 
-# Portuguesas, mas também um "um..." de quem hesita, o "yes na" da Nigéria e o "ta" (obrigado) dos
-# britânicos. Acompanham outra palavra portuguesa; sozinhas não trocam o idioma de ninguém.
-_TOO_WEAK_ALONE = frozenset("um na o os em dos nos de da das com".split())
-_BARE_TA = re.compile(r"(?<!\w)ta(?!\w)")
+# O que parece português em uma frase inglesa: o "um..." de quem hesita, o "yes na" e o "thank you o"
+# da Nigéria, o "ta" (obrigado) dos britânicos e o endereço ditado. Só nestes lugares: "comecei em
+# um emprego novo" também só tem palavras curtas, e é português.
+_ENGLISH_USES = re.compile(
+    r"^u+m+(?=\s*(?:$|[,.…]|\d))|(?<!\w)dot com(?!\w)|^(?:ok(?:ay)? |no |cheers |oh )?ta(?:[ -]ta)?(?: x+)?[\s.!]*$"
+    r"|(?<!\w)(?:yes|no|ok|okay|thanks|thank you|please|abeg|later|hello|sorry|come)(?=,? (?:na|o+)(?!\w))"
+    r",? (?:na|o+)(?!\w)"
+)
 
 # "Marco", "Abril", "April" e "May" são nomes de gente. Só dizem o idioma perto de um
 # número ("15 de maio", "May 15").
@@ -93,14 +97,12 @@ def detect_language(text: str) -> Locale | None:
 
     O vencedor precisa de folga: "qual o limit?" e "my limite" não decidem.
     """
-    words = clean(text).split()
+    # Antes de `clean`, que abre "ta" em "esta". Com acento, "tá" é sempre português.
+    words = clean(_ENGLISH_USES.sub(" ", compose(text).lower())).split()
     is_name = _looks_like_a_name(text)
     skipped = _NAME_PARTICLES if is_name else frozenset()
     near_a_number = any(char.isdigit() for char in text)
 
-    # `clean` abre "tá" em "esta", e sem o acento a palavra pode ser a inglesa.
-    weak = _TOO_WEAK_ALONE | ({"esta"} if _BARE_TA.search(compose(text).lower()) else set())
-    certain = False
     votes: dict[Locale, int] = {"en": 0, "pt-BR": 0}
     for word in words:
         if word in skipped:
@@ -109,13 +111,9 @@ def detect_language(text: str) -> Locale | None:
             votes["en"] += 1
         elif word in _PORTUGUESE:
             votes["pt-BR"] += 1
-            certain = certain or word not in weak
         elif near_a_number and word in _MONTHS:
             votes[_MONTHS[word]] += 1
-            certain = True
 
-    if not certain:
-        votes["pt-BR"] = 0
     winner: Locale = "en" if votes["en"] > votes["pt-BR"] else "pt-BR"
     loser = votes["pt-BR" if winner == "en" else "en"]
     # Um nome com uma palavra do vocabulário ("Rosa Rate") não chega a duas.
@@ -161,7 +159,9 @@ _ABOUT_THE_LANGUAGE = re.compile(
     r"|learning|study|aprender|estudar|prova|test)\b"
 )
 # "O contrato está em inglês" descreve; "me mostra em inglês" pede.
-_DESCRIBES = re.compile(r"\b(?:esta|estao|e|veio|vem|is|are|was|were|came|comes|written|escrit[oa])(?: \w+){0,2} (?:in|em) $")
+_DESCRIBES = re.compile(
+    r"\b(?:esta|estao|e|veio|vem|is|are|was|were|came|comes|written|escrit[oa])(?: \w+){0,2} (?:in|em) $"
+)
 _NEGATED = re.compile(r"\b(?:not|nao|never|nunca|stop|(?:para|pare|parem|parar) de)\b")
 # "vocês não falam inglês?" quer inglês; "I don't speak English" não quer.
 _YOU = re.compile(r"\b(?:you|voce|voces|alguem|anyone|someone|somebody)\b")
