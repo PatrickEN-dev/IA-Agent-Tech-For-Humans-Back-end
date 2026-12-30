@@ -10,6 +10,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from starlette.requests import HTTPConnection
 
+from src.api.routes import llm_service
 from src.config import get_settings
 from src.main import app
 from src.services import rate_limit
@@ -123,6 +124,38 @@ class TestAnswer:
         assert detail["message"].startswith(text)
         assert f"{seconds} s" in detail["message"]
 
+    @pytest.mark.parametrize(("language", "text"), [("pt-BR", "Por segurança"), ("en", "For your security")])
+    async def test_a_locked_credential_says_when_to_come_back(
+        self, proxy: AsyncClient, language: str, text: str
+    ) -> None:
+        """O outro 429 da API, que não vem do limite de requisições."""
+        wrong = {"cpf": "52998224725", "birthdate": "1990-01-01"}
+        headers = {"Accept-Language": language}
+        for _ in range(3):
+            answer = await proxy.post("/triage/authenticate", json=wrong, headers=headers)
+            assert answer.status_code == 401
+        locked = await proxy.post("/triage/authenticate", json=wrong, headers=headers)
+        assert locked.status_code == 429
+        window = get_settings().auth_lockout_minutes * 60
+        assert window - 30 <= int(locked.headers["Retry-After"]) <= window
+        detail = locked.json()["detail"]
+        assert (detail["code"], detail["remaining_attempts"]) == ("too_many_attempts", 0)
+        assert detail["message"].startswith(text)
+
+    async def test_a_lockout_over_the_api_stays_with_the_visitor(self, proxy: AsyncClient) -> None:
+        """A persona é pública, então errar a data dela não pode trancá-la para o vizinho."""
+        persona = (await proxy.get("/demo/personas")).json()["personas"][0]
+        guess = {"cpf": persona["cpf"], "birthdate": "1901-01-01"}
+
+        async def attempt(visitor: str) -> int:
+            answer = await proxy.post(
+                "/triage/authenticate", json=guess, headers=from_visitor(visitor)
+            )
+            return answer.status_code
+
+        assert [await attempt("203.0.113.1") for _ in range(4)] == [401, 401, 401, 429]
+        assert await attempt("203.0.113.2") == 401
+
     async def test_every_route_has_at_least_the_default_limit(
         self, proxy: AsyncClient, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -200,6 +233,22 @@ class TestModelCalls:
         assert gateway.status()["mode"] == "full"
 
 
+    async def test_zero_calls_is_a_model_turned_off(
+        self, proxy: AsyncClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Zero deixava passar uma chamada e, um minuto depois, derrubava a sonda do Render."""
+        clock = Clock()
+        provider = FakeProvider()
+        gateway = fake_gateway(provider, clock=clock, llm_calls_per_minute=0)
+        monkeypatch.setattr(llm_service, "gateway", gateway)
+        for _ in range(3):
+            assert await gateway.classify("preciso de um help", locale="pt-BR") is None
+            ready = await proxy.get("http://test/health/ready")
+            assert (ready.status_code, ready.json()["reason"]) == (200, "rate_limited")
+            clock.now += 61
+        assert provider.prompts == []
+
+
 class TestWindow:
     def test_slides_instead_of_resetting(self) -> None:
         """Janela fixa deixaria passar o dobro: metade no fim de um minuto, metade no seguinte."""
@@ -223,6 +272,14 @@ class TestWindow:
         clock.now += 60
         assert window.hit("a") == 0
 
+    @pytest.mark.parametrize("nothing", [0, -1])
+    def test_a_limit_of_zero_never_lets_one_in(self, nothing: int) -> None:
+        clock = Clock()
+        window = RateWindow(nothing, 60, clock=clock)
+        for _ in range(3):
+            assert window.hit("a") == 60
+            clock.now += 61
+
     def test_memory_is_bounded(self) -> None:
         window = RateWindow(1, 60, clock=Clock(), max_keys=3)
         for number in range(100):
@@ -233,6 +290,14 @@ class TestWindow:
     def test_unreadable_rule_is_an_error(self, rule: str) -> None:
         with pytest.raises(ValueError, match="Limite invalido"):
             parse_rule(rule)
+
+    def test_a_misspelled_rule_stops_the_boot(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Inclusive com o limite desligado: ele volta a valer sem ninguém reler a regra."""
+        monkeypatch.setattr(get_settings(), "rate_limit_enabled", False)
+        rate_limit.check_rules()
+        monkeypatch.setattr(get_settings(), "rate_limit_session", "40/minuto")
+        with pytest.raises(ValueError, match="Limite invalido"):
+            rate_limit.check_rules()
 
     def test_an_endpoint_without_request_is_refused_at_import(self) -> None:
         async def endpoint() -> None: ...

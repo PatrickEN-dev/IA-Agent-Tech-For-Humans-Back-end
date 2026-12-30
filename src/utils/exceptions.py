@@ -161,12 +161,16 @@ class InvalidCPFError(HTTPException):
 
 
 class MaxAttemptsExceededError(HTTPException):
-    def __init__(self) -> None:
+    """Credencial bloqueada. Como todo 429 daqui, diz quando voltar e traz um `code`."""
+
+    def __init__(self, retry_after: int) -> None:
         super().__init__(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail={
-                "message": "Maximum authentication attempts exceeded",
+                "code": "too_many_attempts",
+                "message": t("auth.cpf_locked"),
                 "remaining_attempts": 0,
             },
+            headers={"Retry-After": str(retry_after)},
         )
 

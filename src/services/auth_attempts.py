@@ -13,6 +13,7 @@ o banco ou para um Redis.
 """
 
 import logging
+import math
 import time
 from dataclasses import dataclass, field
 
@@ -66,6 +67,14 @@ class AuthAttemptTracker:
 
     def remaining(self, cpf: str, visitor: str | None = None) -> int:
         return max(0, self._max_attempts - self._failures(_key(cpf, visitor)))
+
+    def seconds_locked(self, cpf: str, visitor: str | None = None) -> int:
+        """Quanto falta para o bloqueio vencer, em segundos inteiros. Zero se não há bloqueio."""
+        record = self._records.get(_key(cpf, visitor))
+        if record is None or not self.is_locked(cpf, visitor):
+            return 0
+        window = get_settings().auth_lockout_minutes * 60
+        return max(1, math.ceil(record.last_failure + window - time.monotonic()))
 
     def try_reserve(self, cpf: str, visitor: str | None = None) -> bool:
         """Gasta uma tentativa antes de comparar a credencial. Falso se já está bloqueado.

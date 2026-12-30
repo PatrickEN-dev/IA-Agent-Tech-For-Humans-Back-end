@@ -33,6 +33,8 @@ class CredentialCheck:
     remaining_attempts: int
     # Presente só quando a credencial confere.
     client: Client | None = None
+    # Em quantos segundos o bloqueio vence. Só com `locked`.
+    retry_after: int = 0
 
     @property
     def ok(self) -> bool:
@@ -73,7 +75,7 @@ class AuthService:
         cpf = strip_cpf(cpf)
         if self._attempts.is_locked(cpf):
             logger.warning("CPF %s bloqueado: credencial nem foi conferida", mask_cpf(cpf))
-            return CredentialCheck("locked", 0)
+            return CredentialCheck("locked", 0, retry_after=self._attempts.seconds_locked(cpf))
 
         if not is_valid_cpf(cpf):
             return CredentialCheck("invalid_cpf", self._attempts.register_failure(cpf))
@@ -86,7 +88,8 @@ class AuthService:
         # Daqui até o fim não há `await`: palpites simultâneos entram em fila neste ponto, e só
         # os primeiros têm a data comparada. Um banco fora do ar também não gasta tentativa.
         if not self._attempts.try_reserve(cpf, owner):
-            return CredentialCheck("locked", 0)
+            wait = self._attempts.seconds_locked(cpf, owner)
+            return CredentialCheck("locked", 0, retry_after=wait)
 
         expected = client.data_nascimento if client else _NO_BIRTHDATE
         matches = hmac.compare_digest(expected.encode(), birthdate.isoformat().encode())
