@@ -18,7 +18,7 @@ tudo e as regras eram apenas fallback por substring.
 
 ### Resultado
 - Regras resolvem a maioria das mensagens instantaneamente
-- LLM cobre as frases sem palavra-chave, com timeout de 2,5 s e fallback
+- LLM cobre as frases sem palavra-chave, com timeout de 2 s e fallback
 - Uma unica funcao (`classify_intent`) e usada pelo orquestrador e pelo agente de triagem
 
 ## Intents Suportados
@@ -54,10 +54,11 @@ classify_with_rules()                          0 ms
    |-- achou? -> retorna
    |
    v
-LLM (apenas se allow_llm e USE_LANGCHAIN com chave)     ate 2,5 s
-   |  cache LRU por mensagem normalizada (INTENT_CACHE_MAX_SIZE)
-   |  prompt de sistema com os rotulos; max_tokens=8; temperature=0
-   |  timeout -> None
+LLMGateway.classify (src/llm/gateway.py)              ate 2 s por chamada, 3 s por turno
+   |  cache por sha256 do texto inteiro + idioma + modelo + versao do prompt, com validade
+   |  corte de tamanho -> retirada de identidade -> orcamento do dia -> disjuntor
+   |  saida estruturada validada (IntentResult); fora do esquema, "other" ou duvida -> None
+   |  falhou ou estourou o tempo -> provedor reserva, se houver chave -> None
    v
 None
 ```
@@ -65,49 +66,69 @@ None
 ### Onde o LLM nao e consultado
 - Dentro de fluxos de coleta (renda, valor, moeda, sim/nao): o dado e extraido por parser; se
   falhar, apenas regras decidem se o usuario quer sair ("cancelar", "tchau", outra intencao)
-- Antes da autenticacao, quando a mensagem contem digitos (provavel CPF/data digitado errado)
+- Antes da autenticacao: e onde se digita CPF, data e nome, entao nada desses turnos sai
 
-## Prompt de Classificacao
+## Prompts
 
-```
-[system]
-Voce classifica a intencao de mensagens de clientes de um chatbot bancario (Banco Agil).
-Responda apenas com um destes rotulos, sem explicacao:
-credit_limit: consultar limite, saldo ou score
-request_increase: pedir aumento de limite
-exchange_rate: cotacao, cambio ou moedas
-interview: atualizar perfil ou dados financeiros
-greeting: saudacao
-goodbye: encerrar a conversa, despedida, "era so isso"
-confirm: aceitar uma oferta (sim, pode, quero)
-reject: recusar uma oferta (nao, depois, agora nao)
-off_topic: assunto nao bancario
-other: nao classificavel
+Ficam em `src/llm/prompts.py` e sao constantes: nenhum dado do cliente entra no papel de sistema.
+A mensagem vai no papel de usuario, como JSON, ja sem identidade. Mudou o texto de um prompt? Suba
+`PROMPT_VERSION`, que faz parte da chave do cache.
 
-[human]
-Mensagem: "{message}"
-```
+## O que sai para o provedor
 
-## Humanizacao
+`src/llm/redaction.py` troca CPF, datas, CEP, e-mail, telefone, cartao, senha e nomes por etiquetas
+com o tipo (`[CPF_1]`), nos dois idiomas. Depois dela nao sobra nenhum digito, nem o valor pedido.
 
-`humanize_response` reescreve mensagens tecnicas (autenticacao, saudacoes, recusas, despedidas)
-com um prompt de sistema que exige: manter todos os dados e perguntas, nao inventar nada,
-1 a 3 frases, sem markdown, chamar o cliente pelo primeiro nome. Timeout de 4 s; em falha,
-templates em portugues cobrem os casos comuns (CPF invalido/nao encontrado, data incorreta).
+E reducao de risco, nao garantia: um nome incomum, em minusculas e fora de contexto, passa. Por
+isso os turnos de identidade nao chamam o modelo nem com os dados mascarados.
 
-Mensagens com numeros (limite, cotacao, score) **nao** passam pelo LLM.
+## Humanizacao: o modelo so escreve a abertura
+
+O modelo sugere uma frase curta de cortesia no idioma do cliente. O texto com os fatos e anexado
+pelo codigo, letra por letra. `src/llm/guard.py` confere a frase:
+
+- **Mundo fechado.** So passa palavra de um vocabulario curto de cortesia. As listas de senha, link,
+  contato e decisao servem para explicar a recusa, nao para sustenta-la.
+- **Rejeitou?** O cliente recebe o texto do codigo e o trace registra a regra e o trecho.
+- **`check_rewrite`** usa o mesmo motor para conferir uma reescrita inteira (laboratorio da demo):
+  compara valores e nao strings, nos dois formatos, mais decisao, negacao, pergunta e idioma.
+
+Limite conhecido: o guarda compara o que a frase afirma, nao a entende. Uma recombinacao so com
+palavras do proprio texto tecnico pode mudar uma nuance. No chat isso nao acontece, porque o modelo
+nunca reescreve fatos.
+
+## Quando o provedor falha ou custa demais
+
+| Situacao | O que acontece |
+|----------|----------------|
+| Uma chamada passa de 2 s, ou o turno soma 3 s | Desiste e segue com regras e textos prontos |
+| 3 falhas seguidas | O disjuntor abre por 30 s; depois, uma chamada de teste |
+| Provedor principal fora e chave do outro presente | O outro responde no mesmo turno |
+| Orcamento de tokens do dia gasto | Modelo desligado ate a virada (UTC), dito em `status()` |
+
+Disjuntor, orcamento e cache vivem em memoria: zeram quando o servidor gratuito dorme.
 
 ## Configuracoes
 
 | Variavel | Padrao | Descricao |
 |----------|--------|-----------|
 | `USE_LANGCHAIN` | `false` | Liga o LLM (precisa de chave do provedor) |
-| `LLM_PROVIDER` | `openai` | `openai` ou `anthropic` |
-| `LLM_MODEL` | `gpt-4o-mini` | Modelo OpenAI |
-| `ANTHROPIC_MODEL` | `claude-haiku-4-5-20251001` | Modelo Anthropic |
-| `LLM_INTENT_TIMEOUT_SECONDS` | `2.5` | Timeout da classificacao |
-| `LLM_HUMANIZE_TIMEOUT_SECONDS` | `4.0` | Timeout da humanizacao |
-| `INTENT_CACHE_MAX_SIZE` | `500` | Entradas no cache LRU de intencoes |
+| `LLM_PROVIDER` | `openai` | Provedor preferido; o outro vira reserva se tiver chave |
+| `LLM_MODEL` | `gpt-6-luna` | Modelo OpenAI |
+| `ANTHROPIC_MODEL` | `claude-haiku-5-5` | Modelo Anthropic |
+| `LLM_INTENT_TIMEOUT_SECONDS` | `2.0` | Timeout por chamada de classificacao |
+| `LLM_HUMANIZE_TIMEOUT_SECONDS` | `2.0` | Timeout por chamada de abertura |
+| `LLM_TURN_DEADLINE_SECONDS` | `3.0` | Tempo somado de modelo em um turno |
+| `LLM_MAX_INPUT_CHARS` | `2000` | Corte aplicado dentro do gateway |
+| `LLM_DAILY_TOKEN_BUDGET` | `300000` | Teto de tokens por dia (UTC) |
+| `LLM_MIN_CONFIDENCE` | `0.5` | Abaixo disto conta como abstencao |
+| `LLM_BREAKER_FAILURES` | `3` | Falhas seguidas que abrem o disjuntor |
+| `LLM_BREAKER_COOLDOWN_SECONDS` | `30` | Pausa antes da chamada de teste |
+| `INTENT_CACHE_MAX_SIZE` | `500` | Entradas no cache de intencoes |
+| `INTENT_CACHE_TTL_SECONDS` | `3600` | Validade de cada entrada |
+
+O `gpt-4o-mini`, padrao antigo, sai do ar em 14/01/2027. Se ele (ou outro modelo aposentado) estiver
+configurado, o app usa o substituto indicado pelo provedor e avisa no log.
 
 ## O Que Permanece Rule-Based
 
@@ -122,14 +143,17 @@ Mensagens com numeros (limite, cotacao, score) **nao** passam pelo LLM.
 
 Todas usam `contains_word()` (palavra inteira) em vez de substring.
 
-## Custos Estimados
+## Custo
 
-| Metrica | Valor |
-|---------|-------|
-| Modelo | gpt-4o-mini |
-| Custo por classificacao via LLM | ~$0.00001 |
-| Fracao de mensagens que chegam ao LLM | minoria (regras resolvem o restante) |
-| Humanizacao (max 160 tokens de saida) | ~$0.0001 por mensagem humanizada |
+O custo de cada chamada e calculado com os tokens que o provedor informa e a tabela de precos de
+`src/llm/providers.py`, e sai no trace do turno. Precos conferidos em 30/12/2026, por milhao de tokens:
+
+| Modelo | Entrada | Saida |
+|--------|---------|-------|
+| gpt-6-luna | US$ 0,10 | US$ 0,50 |
+| claude-haiku-5-5 | US$ 0,10 | US$ 0,50 |
+
+Com o teto padrao de 300 mil tokens, o pior dia possivel custa US$ 0,15 (se todos fossem de saida).
 
 ## Testes
 
@@ -137,3 +161,5 @@ Todas usam `contains_word()` (palavra inteira) em vez de substring.
   empate -> `None`, correcoes de fronteira de palavra
 - `tests/test_conversation_ux.py`: cenarios de conversa ponta a ponta sem LLM
 - `tests/test_natural_language.py`: extratores e parser
+- `tests/test_llm_*.py`: gateway, guarda, retirada de identidade, disjuntor e adaptadores, sem rede
+- `tests/test_llm_architecture.py`: so `src/llm/providers.py` importa um SDK de modelo
