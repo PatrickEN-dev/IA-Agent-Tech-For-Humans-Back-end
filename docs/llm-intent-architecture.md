@@ -138,12 +138,12 @@ configurado, o app usa o substituto indicado pelo provedor e avisa no log.
 
 | Funcao | Arquivo | Motivo |
 |--------|---------|--------|
-| `extract_monetary_value()` | value_extractor.py | Regex e mais preciso para numeros |
-| `extract_currency_codes()` | value_extractor.py | Codigos ISO finitos; preserva a ordem ("dolar para real") |
-| `extract_employment_type()` | value_extractor.py | Vocabulario fechado |
-| `parse_boolean_response()` | text_normalizer.py | Sim/nao com negacao prevalecendo |
-| `parse_date_from_text()` | text_normalizer.py | Formatos estruturados |
-| `extract_cpf_from_text()` | text_normalizer.py | 11 digitos |
+| `extract_amount()` | nlu/amounts.py | Regex e mais preciso para numeros |
+| `extract_currencies()` | nlu/fields.py | Codigos ISO finitos; preserva a ordem ("dolar para real") |
+| `extract_employment()` | nlu/fields.py | Vocabulario fechado |
+| `extract_boolean()` | nlu/fields.py | Sim/nao com negacao prevalecendo |
+| `find_dates()` | nlu/dates.py | Formatos estruturados |
+| `extract_cpf()` | nlu/fields.py | 11 digitos |
 
 Todas usam `contains_word()` (palavra inteira) em vez de substring.
 

@@ -4,7 +4,7 @@ import pytest
 from httpx import AsyncClient
 
 from src.api.routes import client_repository
-from src.utils.profile_extractor import extract_profile
+from src.nlu.profile import extract_profile
 from tests.conftest import TEST_CPF, customer_cpf
 
 

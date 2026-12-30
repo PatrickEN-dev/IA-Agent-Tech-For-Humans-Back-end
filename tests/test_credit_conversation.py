@@ -7,11 +7,11 @@ from httpx import AsyncClient
 
 from src.db.repositories import ClientRepository
 from src.i18n import t, use_locale
+from src.nlu.fields import extract_employment
 from src.services.auth_service import AuthService
 from src.services.decision_service import DecisionService
 from src.services.review_service import ReviewService
 from src.utils.exceptions import ClientNotFoundError, ConcurrentUpdate
-from src.utils.value_extractor import extract_employment_type
 from tests.credit_helpers import make_client, reload
 
 LOCALES = ["pt-BR", "en"]
@@ -204,7 +204,7 @@ async def test_chat_explains_what_stopped_the_request(client, locale, monkeypatc
     ["sou aposentado", "aposentada", "recebo aposentadoria", "servidor aposentado", "I'm retired"],
 )
 def test_retirement_is_understood(text) -> None:
-    assert extract_employment_type(text) == "APOSENTADO"
+    assert extract_employment(text) == "APOSENTADO"
 
 
 @pytest.mark.parametrize("text", ["Infinity", "1e400", "nan", "-500", "0"])
