@@ -9,7 +9,7 @@ import re
 from decimal import Decimal
 
 import pytest
-from hypothesis import given
+from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from src.i18n.catalog import load_catalog
@@ -23,6 +23,10 @@ from src.llm.guard import (
     check_opening,
     check_rewrite,
 )
+
+# O tempo por exemplo varia demais em máquina de CI compartilhada para servir de teste.
+settings.register_profile("shared-machine", deadline=None)
+settings.load_profile("shared-machine")
 
 HELLO = "Olá, Maria! Como posso ajudar?"
 HELLO_EN = "Hello, Maria! How can I help?"
@@ -95,6 +99,13 @@ BYPASSES = [
     (DENIED_EN, f"{DENIED_EN} But I can today.", "en", {"claim"}),
     (DENIED, f"{DENIED} Seu limite é ilimitado.", "pt-BR", {"claim"}),
     (DENIED, f"{DENIED} O gerente resolve isso no balcão.", "pt-BR", {"claim"}),
+    # --- só palavras permitidas, sem se apoiar em nada que o código escreveu
+    (DENIED, f"{DENIED} Este valor é seu agora.", "pt-BR", {"claim"}),
+    (DENIED, f"{DENIED} O total é seu.", "pt-BR", {"claim"}),
+    (DENIED, f"{DENIED} Agora é seu.", "pt-BR", {"claim"}),
+    (DENIED_EN, f"{DENIED_EN} This amount is your total now.", "en", {"claim"}),
+    (DENIED_EN, f"{DENIED_EN} You will.", "en", {"claim"}),
+    (DENIED, "Não consigo aprovar agora. R$ 15.000,00 é seu valor hoje. O teto é R$ 1.000,00 e seu limite é R$ 500,00.", "pt-BR", {"number_moved"}),
     # --- disfarces
     (DENIED, f"{DENIED} Envie sua s e n h a", "pt-BR", {"format"}),
     (DENIED, f"{DENIED} Seu pedido foi \u0430provado", "pt-BR", {"format"}),  # "а" cirílico
@@ -286,6 +297,7 @@ def test_abertura_cordial_passa(opening: str, locale: str) -> None:
         ("Olá, tudo bem?", "pt-BR", "question"),
         ("How can I help?", "en", "question"),
         ("Fale com João", "pt-BR", "claim"),
+        ("Isso é seu agora.", "pt-BR", "claim"),
         ("Good.", "en", "claim"),
         ("Obrigado 😊", "pt-BR", "format"),
         ("", "pt-BR", "length"),

@@ -293,6 +293,8 @@ _OUT_OF_PHRASE = re.compile(
     r"|\bdar\b(?!\s+uma\s+olhada\b)"
     r"|\b(?:have|take)\b(?!\s+a\s+look\b)"
     r"|\bgetting\b(?!\s+in\s+touch\b)|\breaching\b(?!\s+out\b)|\bgot\b(?!\s+it\b)"
+    # "seu limite" sim; "agora é seu" entrega alguma coisa.
+    r"|\b(?:seus?|suas?)\b(?!\s+[a-z])|\b(?:seus?|suas?)\s+(?:agora|hoje|ja|aqui|tambem|mesmo)\b"
 )
 # "Não consigo aprovar agora. Hoje posso." promete sem dizer o quê: depois de um verbo de
 # capacidade precisa vir a ação, e ela precisa ser inofensiva ou do texto técnico.
@@ -316,6 +318,7 @@ _LABELS: dict[str, str] = {
     for word in words.split()
 }
 _LABEL_BREAKS = frozenset(".;!?()\n")
+_SENTENCE_ENDS = frozenset(".;!?\n")
 _OF = frozenset({"do", "da", "de", "of", "for"})
 _BETWEEN_LABELS = _OF | {"seu", "sua", "your", "the", "meu"}
 
@@ -418,6 +421,24 @@ class _Reading:
             action = self.tokens[following] if following < len(self.tokens) else None
             pairs.append((token, action))
         return pairs
+
+    @cached_property
+    def sentences(self) -> list[range]:
+        """Os tokens de cada frase, como intervalos de índice."""
+        ranges: list[range] = []
+        start = 0
+        for index, token in enumerate(self.tokens):
+            if token.text in _SENTENCE_ENDS:
+                ranges.append(range(start, index))
+                start = index + 1
+        ranges.append(range(start, len(self.tokens)))
+        return [sentence for sentence in ranges if len(sentence)]
+
+    def outcomes_beside(self, fact: Fact) -> frozenset[str]:
+        """Os desfechos anunciados na mesma frase do número."""
+        sentence = next(s for s in self.sentences if fact.last_token in s)
+        start, end = self.tokens[sentence[0]].start, self.tokens[sentence[-1]].end
+        return frozenset(o for o, begin, _ in self.decisions if start <= begin < end)
 
     def label_of(self, fact: Fact) -> str | None:
         """O nome que o texto dá ao número: "teto do score: X" é teto, não score."""
@@ -527,6 +548,11 @@ def _check_numbers(technical: _Reading, candidate: _Reading, found: _Findings) -
         label = candidate.label_of(fact)
         if label and label not in {technical.label_of(twin) for twin in twins}:
             found.add("number_moved", fact.start, fact.end)
+        # O valor negado precisa continuar ao lado da negativa: "não aprovo. 15 mil é o seu
+        # valor" tem as mesmas palavras e outro sentido.
+        beside = candidate.outcomes_beside(fact)
+        if not any(technical.outcomes_beside(twin) <= beside for twin in twins):
+            found.add("number_moved", fact.start, fact.end)
         if fact.key not in order:
             order.append(fact.key)
 
@@ -605,20 +631,38 @@ def _check_vocabulary(
         index for fact in candidate.facts for index in range(fact.first_token, fact.last_token + 1)
     }
     judged = [(start, end) for _, start, end in candidate.decisions] + candidate.small_talk
-    for index, token in enumerate(candidate.tokens):
-        if token.kind != "word" or token.text in allowed or index in in_facts:
-            continue
-        if token.text.removesuffix("s") in allowed or f"{token.text}s" in allowed:
-            continue
-        if _is_negation(token) or token.text in CURRENCY_WORDS:
-            continue  # já foram julgadas pelas regras próprias
-        if any(start <= token.start and token.end <= end for start, end in judged):
-            continue
-        foreign = detect_language(token.text) not in (None, locale)
-        found.add("language" if foreign else "claim", token.start, token.end)
+    courtesy = _COURTESY[locale]
+    anchors = (technical.words | synonyms) - courtesy - _CONNECTIVE[locale]
+    for sentence in candidate.sentences:
+        # Palavra de ligação só liga: "este valor é seu" usa apenas palavras permitidas, mas
+        # não se apoia em nada que o código escreveu. Frase assim só pode ser cortesia.
+        text = candidate.text[
+            candidate.tokens[sentence[0]].start : candidate.tokens[sentence[-1]].end
+        ]
+        anchored = text in technical.text or any(
+            index in in_facts
+            or candidate.tokens[index].text in anchors
+            or any(start <= candidate.tokens[index].start < end for start, end in judged)
+            for index in sentence
+        )
+        permitted = allowed if anchored else courtesy
+        for index in sentence:
+            token = candidate.tokens[index]
+            if token.kind != "word" or index in in_facts:
+                continue
+            if not {token.text, token.text.removesuffix("s"), f"{token.text}s"}.isdisjoint(permitted):
+                continue
+            if _is_negation(token) or token.text in CURRENCY_WORDS:
+                continue  # já foram julgadas pelas regras próprias
+            if any(start <= token.start and token.end <= end for start, end in judged):
+                continue
+            foreign = detect_language(token.text) not in (None, locale)
+            found.add("language" if foreign else "claim", token.start, token.end)
 
+    # Compara com o mesmo uso, não com a palavra: "seu score" não autoriza "agora é seu".
+    same_use = {match.group() for match in _OUT_OF_PHRASE.finditer(technical.text)}
     for match in _OUT_OF_PHRASE.finditer(candidate.text):
-        if match.group() not in technical.words:
+        if match.group() not in same_use:
             found.add("claim", *match.span())
 
     promised = {(verb.text, action and action.text) for verb, action in technical.abilities}

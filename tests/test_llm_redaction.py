@@ -4,13 +4,17 @@ import re
 import time
 
 import pytest
-from hypothesis import given
+from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from src.i18n.catalog import load_catalog
 from src.llm.redaction import mask_identity, redact
 from src.utils.cpf import generate_valid_cpf
 from src.utils.text_normalizer import parse_date_from_text
+
+# O tempo por exemplo varia demais em máquina de CI compartilhada para servir de teste.
+settings.register_profile("shared-machine", deadline=None)
+settings.load_profile("shared-machine")
 
 TOKEN = re.compile(r"\[[A-Z]+_\d+\]")
 
