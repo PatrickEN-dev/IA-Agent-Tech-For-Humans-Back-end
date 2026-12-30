@@ -109,13 +109,13 @@
       "lang": "en",
       "role": "development",
       "total": 294,
-      "correct": 293,
-      "accuracy": 0.9966,
-      "strict_accuracy": 0.9932,
-      "strict_correct": 292,
+      "correct": 294,
+      "accuracy": 1.0,
+      "strict_accuracy": 0.9966,
+      "strict_correct": 293,
       "relabelled": 1,
-      "coverage": 0.9388,
-      "abstained_when_unsure": 1,
+      "coverage": 0.9422,
+      "abstained_when_unsure": 0,
       "wrong_label": 0,
       "wrong_action": 0,
       "unseen": null,
@@ -184,7 +184,7 @@
           13
         ],
         "score_info": [
-          13,
+          14,
           14
         ],
         "thanks": [
@@ -200,13 +200,7 @@
           21
         ]
       },
-      "misses": [
-        {
-          "expected": "score_info",
-          "found": "—",
-          "text": "what score do I need for a 15k limit?"
-        }
-      ]
+      "misses": []
     },
     {
       "file": "homographs.jsonl",
@@ -828,13 +822,13 @@
       "lang": "pt-BR",
       "role": "validation",
       "total": 160,
-      "correct": 110,
-      "accuracy": 0.6875,
-      "strict_accuracy": 0.6875,
-      "strict_correct": 110,
+      "correct": 111,
+      "accuracy": 0.6937,
+      "strict_accuracy": 0.6937,
+      "strict_correct": 111,
       "relabelled": 0,
-      "coverage": 0.6375,
-      "abstained_when_unsure": 40,
+      "coverage": 0.6438,
+      "abstained_when_unsure": 39,
       "wrong_label": 10,
       "wrong_action": 1,
       "unseen": {
@@ -899,7 +893,7 @@
           6
         ],
         "request_increase": [
-          6,
+          7,
           12
         ],
         "request_status": [

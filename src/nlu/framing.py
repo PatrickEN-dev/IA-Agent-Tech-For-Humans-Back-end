@@ -263,6 +263,8 @@ def quoted_words(text: str) -> str:
 _NOT_AN_OWNER = (
     r"meus?|minhas?|cartao|cartoes|credito|conta|banco|app|aplicativo|fatura|mes|semana|dia|ano|visa|master\w*|elo|pix|cheque|saque|compra"
     r"|nubank|agil|especial|valor|mesmo|mesma|que|jeito|qual|lado|possivel|paciencia|razao|razoavel|normal|cliente|noss[oa]|serasa|spc"
+    # "What score do I need": em inglês o "do" é o auxiliar, e quem vem depois não é dono de nada.
+    r"|i|you|we|they|people|banks"
 )
 _OWNER_PT = re.compile(rf"(?<!\w)(?:limites?|score|cartao) (?:de credito )?d[ao] (?!(?:{_NOT_AN_OWNER})(?!\w))\w+")
 _NOT_AN_OWNER_EN = r"it|that|this|what|who|there|here|how|when|where|let|card|account|month|today|week|year|day|bank|one|he|she|limit|income|salary"

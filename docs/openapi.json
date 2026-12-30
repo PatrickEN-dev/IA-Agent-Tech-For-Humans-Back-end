@@ -1377,6 +1377,13 @@
             },
             "type": "array",
             "title": "Assistant Access"
+          },
+          "support_cases": {
+            "items": {
+              "$ref": "#/components/schemas/SupportCaseView"
+            },
+            "type": "array",
+            "title": "Support Cases"
           }
         },
         "type": "object",
@@ -1385,7 +1392,8 @@
           "profile",
           "interviews",
           "decisions",
-          "assistant_access"
+          "assistant_access",
+          "support_cases"
         ],
         "title": "AccountDataView"
       },
@@ -4696,6 +4704,59 @@
           "aviso"
         ],
         "title": "SuggestedCpfResponse"
+      },
+      "SupportCaseView": {
+        "properties": {
+          "protocol": {
+            "type": "string",
+            "title": "Protocol"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "handoff",
+              "security"
+            ],
+            "title": "Kind"
+          },
+          "opened_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Opened At"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "related_protocol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Related Protocol"
+          }
+        },
+        "type": "object",
+        "required": [
+          "protocol",
+          "kind",
+          "opened_at",
+          "closed_at",
+          "related_protocol"
+        ],
+        "title": "SupportCaseView"
       },
       "TraceStepView": {
         "properties": {

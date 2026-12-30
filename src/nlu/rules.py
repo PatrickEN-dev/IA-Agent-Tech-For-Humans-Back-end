@@ -221,7 +221,8 @@ _CUES_PT = [
     _cue("decrease_limit", 3, _LIMIT_OR_CREDIT, r"menor|mais baixo|alto demais", gap=1),
     _cue("decrease_limit", 3, r"menor|menos", _LIMIT, gap=0),
     _cue("decrease_limit", 3, r"devolve|devolva|devolvam|quero|queria|restaura|restaurar|volta|traz", _LIMIT, r"antigo|anterior|original|de antes|que eu tinha", gap=2, strict=True),
-    _cue("decrease_limit", 3, r"meu|esse|este", _LIMIT, r"(?:muito |bem )?(?:alto|grande) demais|muito alto", gap=1, strict=True),
+    # O dono fica de fora do trecho, para a pista começar no limite e contar como queixa do tamanho.
+    _cue("decrease_limit", 3, rf"(?:(?<=meu )|(?<=esse )|(?<=este ))(?:{_LIMIT})", r"(?:muito |bem )?(?:alto|grande) demais|muito alto", gap=1, strict=True),
     _cue("decrease_limit", 3, r"tira|tirar|tire|remove|remover|desconta", rf"(?:{_VALUE})(?: reais)?", r"d[oe]", _LIMIT, gap=1, strict=True),
     _cue("decrease_limit", 3, r"tira|tirar|tire|remove|remover|take|knock", r"um pouco|um tanto|uma parte|a bit|some", r"d[oe]|off|from|out of", _LIMIT, gap=1, strict=True),
     _cue("decrease_limit", 4, r"cancela|cancelar|cancele|desfaz|desfazer|desfaca|reverter|reverte|tira|tirar|tirem|retira|retirar|remove|remover", r"aumento", gap=2),
@@ -688,6 +689,9 @@ def _backs_off(parts: list[str]) -> bool:
     if len(said) < 2:
         return False
     last = re.sub(r"^(?:mas|but|so que|and|e) ", "", said[-1])
+    if last == "desisti" and any(framing.only_mentions(clause) for clause in said[:-1]):
+        # "Eu ia baixar o limite, mas desisti" conta a história toda: não há pedido para recusar.
+        return False
     return control(last) in ("no", "cancel") or _NOT_FOR_NOW.fullmatch(last) is not None
 
 

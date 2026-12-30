@@ -146,3 +146,22 @@ def test_a_hesitant_answer_still_carries_its_value(message: str, value: float) -
 )
 def test_what_comes_after_can_take_the_command_back(message: str, command: str | None) -> None:
     assert control(message) == command
+
+
+def test_do_i_need_is_not_an_owner() -> None:
+    """ "Score do I need" tinha a forma de "score do João", e a pergunta caía no menu."""
+    assert classify("what score do I need to get a 20000 limit?").intent == "score_info"
+    assert classify("score do João").intent is None
+
+
+@pytest.mark.parametrize(
+    ("message", "intent"),
+    [
+        ("desisti", "reject"),
+        ("quero aumentar meu limite, não, desisti", "reject"),
+        ("eu ia pedir pra baixar o limite mas desisti", None),
+        ("quase pedi aumento de limite, mas desisti", None),
+    ],
+)
+def test_giving_up_needs_a_request_to_give_up(message: str, intent: str | None) -> None:
+    assert classify(message).intent == intent
