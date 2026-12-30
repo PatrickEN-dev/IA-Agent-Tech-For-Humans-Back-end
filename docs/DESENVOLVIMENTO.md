@@ -45,7 +45,7 @@ conversas nasceu daí: ela lê o banco depois de cada caso. O motor antigo, medi
 ## O que ficou de lição
 
 - **Um número alto pode não querer dizer nada.** As regras acertam 99,6% das frases de português que serviram para
-  escrevê-las e 71,9% das que ninguém leu. O primeiro número só serve para avisar que algo quebrou.
+  escrevê-las e 71,6% das que ninguém leu. O primeiro número só serve para avisar que algo quebrou.
 - **Conferir o texto não basta.** O guarda antigo comparava os números antes e depois da reescrita. Era a pergunta
   errada, e só trocar o que o modelo podia escrever resolveu.
 - **Pedir ao modelo que se comporte não é um controle.** O que importa está em código, com um teste ao lado.

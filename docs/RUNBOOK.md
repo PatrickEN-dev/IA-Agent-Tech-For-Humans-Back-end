@@ -48,7 +48,7 @@ If the service was created by hand, set the health check path to `/health/ready`
 | `rules_only`, reason `disabled` | No key, or `USE_LANGCHAIN=false` | Expected without a key |
 | Many visitors get 429 at once | `PROXY_SECRET` is missing or different on the two sides | Steps 2, 3 and 5 of the first deploy |
 | Exchange rates are refused or old | Both providers are down | Nothing to do. The assistant says so instead of guessing |
-| First visit takes about a minute | The free plan was asleep | Expected |
+| First visit takes about 35 seconds | The free plan was asleep | Expected |
 
 ## Routine
 

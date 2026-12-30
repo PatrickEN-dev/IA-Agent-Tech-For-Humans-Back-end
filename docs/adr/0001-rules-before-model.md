@@ -28,11 +28,11 @@ the trace.
 - With the model off, the assistant keeps working. `/health/ready` then reports `rules_only`, and
   that is a normal mode, not a fault (`test_ready_describes_what_is_running` in
   [`tests/test_probes.py`](../../tests/test_probes.py)).
-- Rules generalise badly. They get 93.1% (298 of 320) on the half of a pool that was read to write them,
-  and 71.9% (230 of 320) on the half that nobody read ([`evals/report.json`](../../evals/report.json)).
+- Rules generalise badly. They get 92.8% (297 of 320) on the half of a pool that was read to write them,
+  and 71.6% (229 of 320) on the half that nobody read ([`evals/report.json`](../../evals/report.json)).
   The second number is the one to trust.
-- They would rather abstain than guess: on the unread half they give no answer to 21.6% of the sentences
-  and a wrong one to 6.6%.
+- They would rather abstain than guess: on the unread half they give no answer to 23.1% of the sentences
+  and a wrong one to 5.3%.
 - A new word can break an old sentence, so CI runs every set against its floor
   ([`scripts/eval_intents.py`](../../scripts/eval_intents.py)), and
   `test_the_published_report_matches_the_code` in

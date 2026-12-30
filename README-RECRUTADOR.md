@@ -5,7 +5,7 @@ precisa instalar nada nem entender de código para avaliar.
 
 **[Abrir a demonstração](https://ia-agent-tech-for-humans-frontend.vercel.app)**
 
-- Se ela demorar, espere cerca de um minuto: a hospedagem gratuita estava dormindo.
+- Se ela demorar, espere cerca de 35 segundos: a hospedagem gratuita estava dormindo.
 - Todos os dados são inventados. **Não digite o seu CPF**: escolha um cliente de demonstração.
 - Mexa à vontade. Você usa uma cópia só sua, e "Reiniciar minha demo" volta ao começo.
 
@@ -28,11 +28,19 @@ não concorda com uma recusa pode pedir que uma pessoa olhe.
 
 ## Quanto ele entende
 
-O teste usa 60 frases em cada língua, escritas antes de o autor ler as regras do assistente. Sem usar
-inteligência artificial, ele entendeu 50 de 60 (83,3%) em português e 48 de 60 (80,0%) em inglês. Contando só as
-frases que não se parecem com nenhuma já conhecida, foram 28 de 34 (82,4%) e 27 de 37 (73,0%). São números um
-pouco otimistas, porque o mesmo autor trabalhou nas regras depois. Quando não entende, ele mostra um menu em vez
-de adivinhar, e às vezes erra o assunto. Mesmo assim, não muda o limite sem a confirmação do cliente.
+O teste mais honesto usa 110 frases em cada língua, de dois autores que nunca viram este projeto. A tabela conta
+as que ele entendeu sem usar inteligência artificial:
+
+| Frases | Português | Inglês |
+|---|---|---|
+| De quem nunca viu o projeto | 94 de 110 (85,5%) | 87 de 110 (79,1%) |
+| Dessas, as que não se parecem com nenhuma já conhecida | 53 de 66 (80,3%) | 49 de 68 (72,1%) |
+| De um teste menor, de um autor que depois trabalhou nas regras | 49 de 60 (81,7%) | 48 de 60 (80,0%) |
+| Dessas, as que não se parecem com nenhuma já conhecida | 27 de 34 (79,4%) | 27 de 37 (73,0%) |
+
+Na primeira medição, a única feita às cegas, o inglês da primeira linha era 86 de 110 (78,2%). Quando não entende,
+o assistente mostra um menu em vez de adivinhar, e às vezes erra o assunto. Mesmo assim, não muda o limite sem a
+confirmação do cliente.
 
 ## Perguntas para a entrevista
 

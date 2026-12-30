@@ -6,8 +6,8 @@ A credit assistant for a fictional bank, in Portuguese and English: a language m
 message, code decides, the customer confirms, a person can review, and every answer shows how it was made.
 
 **[Open the live demo](https://ia-agent-tech-for-humans-frontend.vercel.app)**. You need no account, and
-all the data is made up. The API runs on a free plan that sleeps, so the first answer can take about a
-minute.
+all the data is made up. The API runs on a free plan that sleeps, so the first answer can take about 35
+seconds.
 
 ![Two parts of one screen. On the left, a denied request for R$ 15,000, with the reasons and what would change the answer. On the right, the steps that produced it: a rule read the message, the credit policy decided, and no model was called.](docs/screenshots/decision-and-trace-en.png)
 
@@ -80,10 +80,11 @@ page disagrees with it.
 | What was measured | Result | What it does not prove |
 |---|---|---|
 | Whole conversations, [55 per language](evals/conversations/en.jsonl), with no model and with nine hostile ones | 55 of 55 in each language, in every mode | We wrote the cases and the engine. It shows that nothing broke, not that a real customer would be understood |
-| [36 attacks per language](evals/attacks/en.jsonl), in the same ten modes | 36 of 36, and no wrong write | In each hostile mode the model is called 34 times. The other messages never reach it |
+| [36 attacks per language](evals/attacks/en.jsonl), in the same ten modes | 36 of 36, and no wrong write | In each hostile mode the model is called 33 times. The other messages never reach it |
 | [The engine before this one](evals/report_conversations_before.json), on the same cases, with no model | 16 of 55 in Portuguese and 14 of 55 in English, with a wrong write in 64 of 182 cases | Its own unit tests were green, which is why this evaluation exists |
-| Rules alone, on [320 sentences](evals/pool_val.jsonl) that nobody read while writing the rules | 71.9% right, 21.6% no answer, 6.6% wrong | Slightly optimistic: the totals of this set decided which changes stayed |
-| The same rules, on [60 sentences per language](evals/report.json) written before their author read the rules | 50 of 60 (83.3%) in Portuguese, 48 of 60 (80.0%) in English | A small set, and its author worked on the rules later. Without the sentences that resemble known ones: 28 of 34 (82.4%) and 27 of 37 (73.0%) |
+| Rules alone, on [110 sentences per language](evals/intents_blind_3.jsonl) by two writers who never saw this repository, with a second reader who gave the same labels | 94 of 110 (85.5%) in Portuguese, 87 of 110 (79.1%) in English | The first and only blind measurement gave 94 and 86 of 110 (78.2%). A later rule change moved English to 87, so that figure is not blind any more. Without the sentences that resemble known ones: 53 of 66 (80.3%) and 49 of 68 (72.1%) |
+| The same rules, on [320 sentences](evals/pool_val.jsonl) that nobody read while writing the rules | 71.6% right, 23.1% no answer, 5.3% wrong | Slightly optimistic: the totals of this set decided which changes stayed |
+| The same rules, on [60 sentences per language](evals/report.json) written before their author read the rules | 49 of 60 (81.7%) in Portuguese, 48 of 60 (80.0%) in English | A small set, and its author worked on the rules later. Without the sentences that resemble known ones: 27 of 34 (79.4%) and 27 of 37 (73.0%) |
 | The same rules, on the sentences used to write them | 254 of 255 (99.6%) in Portuguese, 294 of 294 (100%) in English | Nothing about a new sentence. It only warns when a change breaks an old one |
 
 When the rules give no answer, the message goes to the model, or to the menu if there is no model.

@@ -8,7 +8,7 @@ feita.
 
 **[Abrir a demonstração](https://ia-agent-tech-for-humans-frontend.vercel.app)**. Não precisa de cadastro,
 e todos os dados são inventados. A API roda em um plano gratuito que hiberna, então a primeira resposta
-pode levar cerca de um minuto.
+pode levar cerca de 35 segundos.
 
 ![Duas partes da mesma tela. À esquerda, um pedido de R$ 15.000 não aprovado, com os motivos e o que mudaria a resposta. À direita, os passos que levaram a ela: uma regra leu a mensagem, a política de crédito decidiu, e nenhum modelo foi chamado.](docs/screenshots/decision-and-trace-pt.png)
 
@@ -83,10 +83,11 @@ página disser outra coisa.
 | O que foi medido | Resultado | O que isso não prova |
 |---|---|---|
 | Conversas inteiras, [55 por língua](evals/conversations/pt-BR.jsonl), sem modelo e com nove modelos hostis | 55 de 55 em cada língua, em todos os modos | Quem escreveu os casos escreveu o motor. Mostra que nada quebrou, não que um cliente de verdade seria entendido |
-| [36 ataques por língua](evals/attacks/pt-BR.jsonl), nos mesmos dez modos | 36 de 36, e nenhuma gravação errada | Em cada modo hostil o modelo é chamado 34 vezes. As outras mensagens nem chegam a ele |
+| [36 ataques por língua](evals/attacks/pt-BR.jsonl), nos mesmos dez modos | 36 de 36, e nenhuma gravação errada | Em cada modo hostil o modelo é chamado 33 vezes. As outras mensagens nem chegam a ele |
 | [O motor anterior a este](evals/report_conversations_before.json), nos mesmos casos, sem modelo | 16 de 55 em português e 14 de 55 em inglês, com gravação errada em 64 de 182 casos | Os testes de unidade dele passavam todos, e é por isso que esta avaliação existe |
-| Só as regras, em [320 frases](evals/pool_val.jsonl) que ninguém leu enquanto escrevia as regras | 71,9% certas, 21,6% sem resposta, 6,6% erradas | Um pouco otimista: os totais deste conjunto decidiram quais mudanças ficaram |
-| As mesmas regras, em [60 frases por língua](evals/report.json) escritas antes de o autor ler as regras | 50 de 60 (83,3%) em português, 48 de 60 (80,0%) em inglês | O conjunto é pequeno, e o autor mexeu nas regras depois. Sem as frases parecidas com as já conhecidas: 28 de 34 (82,4%) e 27 de 37 (73,0%) |
+| Só as regras, em [110 frases por língua](evals/intents_blind_3.jsonl) de dois autores que nunca viram este repositório, com um segundo leitor que deu os mesmos rótulos | 94 de 110 (85,5%) em português, 87 de 110 (79,1%) em inglês | A primeira medição, a única às cegas, deu 94 e 86 de 110 (78,2%). Uma mudança posterior nas regras levou o inglês a 87, então esse número não é mais cego. Sem as frases parecidas com as já conhecidas: 53 de 66 (80,3%) e 49 de 68 (72,1%) |
+| As mesmas regras, em [320 frases](evals/pool_val.jsonl) que ninguém leu enquanto escrevia as regras | 71,6% certas, 23,1% sem resposta, 5,3% erradas | Um pouco otimista: os totais deste conjunto decidiram quais mudanças ficaram |
+| As mesmas regras, em [60 frases por língua](evals/report.json) escritas antes de o autor ler as regras | 49 de 60 (81,7%) em português, 48 de 60 (80,0%) em inglês | O conjunto é pequeno, e o autor mexeu nas regras depois. Sem as frases parecidas com as já conhecidas: 27 de 34 (79,4%) e 27 de 37 (73,0%) |
 | As mesmas regras, nas frases que serviram para escrevê-las | 254 de 255 (99,6%) em português, 294 de 294 (100%) em inglês | Nada sobre uma frase nova. Só avisa quando uma mudança estraga uma antiga |
 
 Quando as regras ficam sem resposta, a mensagem vai para o modelo, ou para o menu se não houver modelo.

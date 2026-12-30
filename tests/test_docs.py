@@ -35,6 +35,11 @@ _PROOF_LINK = re.compile(r"\[`(test_\w+)`\]\((tests/\w+\.py)\)")
 _SHARE = re.compile(r"(\d+(?:[.,]\d+)?)\s?%")
 _COUNT = re.compile(r"(?<![\d.,/])(\d+)(?: of | de |/)(\d+)(?![\d.,/]*\d)")
 
+# A primeira medição do `intents_blind_3`, em português e em inglês, com as frases inéditas ao lado. Está no
+# relatório do commit 48024d7. As regras mudaram depois, e só este número foi medido às cegas: ele não
+# acompanha o relatório de hoje, e os documentos continuam a citá-lo.
+FIRST_BLIND = {(94, 110), (86, 110), (53, 66), (48, 68)}
+
 # Nomes em maiúsculas que não são configuração nossa nem estão em `src`.
 _FRONT_SETTINGS = {"BACKEND_URL", "NEXT_PUBLIC_"}
 
@@ -214,7 +219,7 @@ class Measured:
         return sum(cell["wrong_writes"] for cell in cells), sum(cell["total"] for cell in cells)
 
     def counts(self) -> set[tuple[int, int]]:
-        found = {self.wrong_writes_before()}
+        found = {self.wrong_writes_before()} | FIRST_BLIND
         for report in (self.now, self.before):
             found |= {(cell["passed"], cell["total"]) for cell in self.cells(report)}
         for suite in self.suites:
@@ -257,8 +262,10 @@ def test_the_first_page_states_the_measured_results(path: Path, measured: Measur
         for cell in measured.cells(measured.now, mode):
             assert (cell["passed"], cell["total"]) in said
             assert cell["wrong_writes"] == 0
-    assert {mode["model_calls"] for mode in hostile} == {34}
-    assert f"34 {times}" in text
+    (calls,) = {mode["model_calls"] for mode in hostile}
+    assert f" {calls} {times}" in text
+    # O número de hoje pode subir. O que foi medido às cegas fica escrito ao lado dele.
+    assert f"86 {of} 110" in text
 
     portuguese_before, english_before, *_ = measured.cells(measured.before)
     for cell in (portuguese_before, english_before):
@@ -275,7 +282,7 @@ def test_the_first_page_states_the_measured_results(path: Path, measured: Measur
 def test_the_table_of_sentence_sets_matches_the_report(measured: Measured) -> None:
     languages = {"Português": {"pt-BR"}, "Inglês": {"en"}, "As duas": {"pt-BR", "en"}}
     rows = [row for row in _rows(TECHNICAL) if row[0].endswith(".jsonl`")]
-    assert len(rows) == 6
+    assert len(rows) == 8
     for file, _reader, language, right, silent, wrong in rows:
         suites = [
             suite
@@ -288,6 +295,9 @@ def test_the_table_of_sentence_sets_matches_the_report(measured: Measured) -> No
         assert right == f"{shown}% ({correct} de {total})"
         assert int(silent) == sum(suite["abstained_when_unsure"] for suite in suites)
         assert int(wrong) == sum(suite["wrong_label"] for suite in suites)
+    pool = [suite for suite in measured.suites if suite["file"] == "pool_val.jsonl"]
+    wrong, actions = (sum(suite[key] for suite in pool) for key in ("wrong_label", "wrong_action"))
+    assert f"Das {wrong} erradas, {actions} " in _read(TECHNICAL)
 
 
 def test_the_cost_page_uses_the_real_prices() -> None:
