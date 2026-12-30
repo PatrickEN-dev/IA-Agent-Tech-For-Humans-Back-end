@@ -250,6 +250,28 @@ async def test_regret_offers_the_old_limit_back(client: ChatClient, lower: str, 
     assert data["proposed_action"]["proposed"] == 8000 and await talk.limit() == 4000
 
 
+@pytest.mark.parametrize(
+    ("steps", "again", "yes"),
+    [(["lower my limit to 4000", "yes", "wait I regret that"], "put it back", "yes"),
+     (["reduzir meu limite para 4 mil", "sim", "me arrependi"], "volta como era", "sim")],
+)  # fmt: skip
+async def test_insisting_on_the_old_limit_does_not_refuse_it(
+    client: ChatClient, steps: list[str], again: str, yes: str
+) -> None:
+    """O segundo pedido recusava justamente o cartão que devolvia o limite."""
+    talk = await talk_as(client)
+    assert (await talk.say(*steps, again))["proposed_action"]["proposed"] == 8000
+    await talk.say(yes)
+    assert await talk.limit() == 8000
+
+
+@pytest.mark.parametrize("text", ["cancela o aumento", "cancel the increase"])
+async def test_cancelling_the_increase_still_refuses_the_card(client: ChatClient, text: str) -> None:
+    talk = await talk_as(client)
+    data = await talk.say("quero 12 mil de limite", text)
+    assert data["proposed_action"] is None and await talk.limit() == 8000
+
+
 @pytest.mark.parametrize(("ask", "now"), [("quero 12 mil de limite", "e quanto que ficou agora"), ("I want a 12000 limit", "so what is it now")])
 async def test_the_limit_question_keeps_the_open_card(client: ChatClient, ask: str, now: str) -> None:
     """Com um cartão aberto, oferecia outro aumento, e o "sim" recomeçava o pedido."""
@@ -283,13 +305,29 @@ async def test_a_complaint_is_heard(client: ChatClient, text: str) -> None:
 @pytest.mark.parametrize(
     "text",
     ["stop offering me credit", "para de me oferecer limite", "I'm sick of these credit offers",
-     "não aguento mais receber oferta de mais limite"],
+     "não aguento mais receber oferta de mais limite",
+     "you people keep trying to raise my limit to 9000",
+     "vocês ficam tentando aumentar meu limite pra 9 mil"],
 )  # fmt: skip
 async def test_who_asks_us_to_stop_gets_no_offer(client: ChatClient, text: str) -> None:
     talk = await talk_as(client)
     data = await talk.say(text)
-    assert data["pending_offer"] is None and data["state"] == "authenticated"
-    assert "15" not in data["message"]
+    assert data["pending_offer"] is None and data["proposed_action"] is None
+    assert data["state"] == "authenticated" and "15" not in data["message"]
+
+
+@pytest.mark.parametrize(
+    ("ask", "stop", "yes"),
+    [("raise my limit to 9000", "stop offering me credit", "yes"),
+     ("quero 9 mil de limite", "para de me oferecer limite", "sim")],
+)  # fmt: skip
+async def test_asking_us_to_stop_refuses_the_open_card(
+    client: ChatClient, ask: str, stop: str, yes: str
+) -> None:
+    """A despedida era educada, e o cartão continuava aberto para o próximo "sim"."""
+    talk = await talk_as(client)
+    assert (await talk.say(ask, stop))["proposed_action"] is None
+    assert (await talk.say(yes))["proposed_action"] is None and await talk.limit() == 8000
 
 
 @pytest.mark.parametrize(
@@ -440,6 +478,33 @@ async def test_is_that_a_debt(client: ChatClient, steps: list[str], ask: str) ->
     data = await talk.say(*steps, ask)
     assert data["state"] == "interview_debts"
     assert said("interview.about.debts", data["locale"]) in data["message"]
+
+
+@pytest.mark.parametrize(
+    ("locale", "text"),
+    [("pt-BR", "sou cliente há 20 anos"), ("en", "I've been a customer for 20 years")],
+)
+async def test_a_number_in_a_sentence_is_not_half_a_cpf(
+    client: ChatClient, locale: str, text: str
+) -> None:
+    """Respondia "encontrei só 2 dígitos, mas o CPF tem 11"."""
+    chat = Chat(client, locale)
+    assert (await chat.say(text))["message"] == said("auth.cpf_missing_demo", locale)
+    assert "7" in (await chat.say("1234567"))["message"]
+
+
+@pytest.mark.parametrize(
+    ("locale", "steps", "skip"),
+    [("en", ["sign up", "John Smith", "25 March 1992", "generate one for me"], "idk"),
+     ("en", ["sign up", "John Smith", "25 March 1992", "generate one for me"], "whatever"),
+     ("pt-BR", ["criar conta", "Ana Lima", "25/03/1992", "gera um pra mim"], "tanto faz"),
+     ("pt-BR", ["criar conta", "Ana Lima", "25/03/1992", "gera um pra mim"], "sei lá")],
+)  # fmt: skip
+async def test_the_optional_cep_accepts_a_shrug(
+    client: ChatClient, locale: str, steps: list[str], skip: str
+) -> None:
+    data = await Chat(client, locale).say(*steps, skip)
+    assert data["authenticated"] and data["state"] == "authenticated"
 
 
 async def test_the_name_after_an_interruption(client: ChatClient) -> None:
