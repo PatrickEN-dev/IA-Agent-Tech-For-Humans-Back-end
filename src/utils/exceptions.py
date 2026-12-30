@@ -22,6 +22,31 @@ class DomainError(Exception):
         return t(f"error.{self.code}", **self.params)
 
 
+class ClientNotFoundError(DomainError):
+    """O cliente não existe mais, como a cópia de uma demonstração que já terminou."""
+
+    code = "client_not_found"
+    status_code = 404
+
+
+class InvalidAmount(DomainError):
+    """O valor não é dinheiro que se possa pedir: negativo, zero, infinito ou fora da faixa.
+
+    O schema já recusa isso na borda HTTP. Os serviços conferem de novo porque o chat e o MCP
+    chegam neles sem passar pelo schema, e uma redução para -500 virava um limite negativo.
+    """
+
+    code = "invalid_amount"
+    status_code = 422
+
+
+class InvalidProfile(DomainError):
+    """Respostas de entrevista que não existem: renda negativa, vínculo fora da lista."""
+
+    code = "invalid_profile"
+    status_code = 422
+
+
 class RateUnavailable(DomainError):
     """Nenhum provedor respondeu e não há cotação real nem de referência para o par."""
 
@@ -63,8 +88,22 @@ class ReviewReasonRequired(DomainError):
     status_code = 422
 
 
+class ReviewReasonTooLong(DomainError):
+    """Cortar o texto em silêncio gravaria um motivo que a pessoa não escreveu."""
+
+    code = "review_reason_too_long"
+    status_code = 422
+
+
 class ReviewAlreadyDecided(DomainError):
-    code = "review_already_decided"
+    code = "already_decided"
+    status_code = 409
+
+
+class ReviewAboveAuthority(DomainError):
+    """O analista também tem um limite: sem ele, contestar uma recusa liberaria qualquer valor."""
+
+    code = "above_authority"
     status_code = 409
 
 
@@ -127,10 +166,3 @@ class MaxAttemptsExceededError(HTTPException):
             },
         )
 
-
-class ClientNotFoundError(HTTPException):
-    def __init__(self, cpf: str) -> None:
-        super().__init__(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Client not found: {cpf[:3]}***",
-        )

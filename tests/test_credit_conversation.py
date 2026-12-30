@@ -5,6 +5,8 @@ import re
 import pytest
 from httpx import AsyncClient
 
+from src.db.repositories import ClientRepository
+from src.services.auth_service import AuthService
 from src.services.review_service import ReviewService
 from src.utils.value_extractor import extract_employment_type
 from tests.credit_helpers import make_client, reload
@@ -115,6 +117,42 @@ async def test_second_interview_is_told_it_does_not_count(client, locale, expect
     assert expected in second["message"]
     assert second["redirect_suggestion"] is None
     assert (await reload(customer)).score == score
+
+
+@pytest.mark.parametrize(
+    ("locale", "announced", "answered"),
+    [
+        ("pt-BR", "despesas declaradas são muito baixas", "cabe no seu teto, mas depende"),
+        ("en", "expenses you declared are very low", "fits within your ceiling, but it depends"),
+    ],
+)
+async def test_increase_held_for_checking_says_the_real_reason(
+    client, locale, announced, answered
+) -> None:
+    """A entrevista anunciava teto de 8.000 e o pedido de 8.000 "passava do que aprovo sozinho"."""
+    customer = await make_client(score=500, limit="2000")
+    chat = await signed_in(client, customer, locale)
+    done = await interview(chat, "8000", "CLT", "100", "0", "false")
+    assert announced in done["message"]
+    held = await chat.say("quero aumentar meu limite para 8000")
+    assert answered in held["message"]
+    assert re.search(r"BA-\d{4}-\w{6}", held["message"])
+
+
+@pytest.mark.parametrize(
+    ("locale", "text"), [("pt-BR", "Não encontrei esta conta"), ("en", "couldn't find this account")]
+)
+async def test_api_explains_an_account_that_is_gone(client, locale, text) -> None:
+    """O token de uma demonstração sobrevive à cópia, e a resposta citava parte do CPF."""
+    customer = await make_client()
+    token = AuthService().create_token(customer.cpf)
+    await ClientRepository().delete_visitor(customer.cpf)
+    headers = {"Authorization": f"Bearer {token}", "Accept-Language": locale}
+    response = await client.get("/credit/limit", headers=headers)
+    assert response.status_code == 404
+    detail = response.json()["detail"]
+    assert detail["code"] == "client_not_found" and text in detail["message"]
+    assert customer.cpf[:3] not in response.text
 
 
 @pytest.mark.parametrize(

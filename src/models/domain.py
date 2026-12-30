@@ -9,7 +9,12 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from src.policy.credit_policy import Declaration, FinancialProfile, Outcome
+from src.policy.credit_policy import (
+    CLOSED_BY_CUSTOMER,
+    Declaration,
+    FinancialProfile,
+    Outcome,
+)
 
 DecisionKind = Literal["limit_increase", "limit_decrease", "interview"]
 DecidedBy = Literal["policy", "analyst"]
@@ -85,8 +90,7 @@ class Decision:
             self.kind == "limit_increase"
             and self.outcome == "denied"
             and self.decided_by == "policy"
-            and "WITHDRAWN_BY_CUSTOMER" not in self.reason_codes
-            and "SUPERSEDED_BY_DECREASE" not in self.reason_codes
+            and CLOSED_BY_CUSTOMER.isdisjoint(self.reason_codes)
         )
 
 

@@ -17,6 +17,7 @@ from src.policy.credit_policy import (
     CREDIT_POLICY,
     FLAG_EXPENSES_IMPLAUSIBLE,
     FLAG_INCOME_JUMP,
+    FLAG_LATEST_LOWER,
     POLICY_VERSION,
 )
 from src.policy.explanation import explain
@@ -26,6 +27,8 @@ from src.utils.exceptions import (
     ClientNotFoundError,
     DecisionNotFound,
     IdempotencyConflict,
+    InvalidAmount,
+    InvalidProfile,
     LimitChanged,
 )
 from tests.credit_helpers import (
@@ -136,6 +139,37 @@ async def test_double_confirmation_scores_the_interview_once() -> None:
     assert (await reload(client)).score == expected
 
 
+async def test_a_burst_of_decisions_ends_in_one_consistent_story() -> None:
+    """Pedir, reduzir, fazer entrevista e consultar, tudo junto."""
+    for _ in range(4):
+        client = await make_client()
+        await asyncio.gather(
+            service.apply_increase(client.cpf, Decimal(20000)),
+            service.apply_decrease(client.cpf, Decimal(3000)),
+            service.apply_interview(client.cpf, answers("9000", despesas="2000")),
+            service.apply_increase(client.cpf, Decimal(12000)),
+            service.standing(client.cpf),
+            service.simulate(client.cpf, Decimal(9000)),
+        )
+        after = await reload(client)
+        history = list(reversed(await service.list_decisions(client.cpf)))
+        limit = Decimal(8000)
+        for decision in history:
+            assert decision.limit_before == limit
+            limit = decision.limit_after
+        # Cada registro subiu a versão uma vez: nenhum foi gravado por fora da fila.
+        assert (after.limite_atual, after.version) == (limit, len(history))
+
+
+async def test_many_customers_at_once(own_pool) -> None:
+    """Mais gente do que conexões no pool: quem chega depois espera, não quebra."""
+    customers = [await make_client() for _ in range(40)]
+    results = await asyncio.gather(
+        *(service.apply_increase(client.cpf, Decimal(9000)) for client in customers)
+    )
+    assert {result.decision.outcome for result in results} == {"approved"}
+
+
 # --------------------------------------------------------------- idempotência
 
 
@@ -244,6 +278,27 @@ def test_protocol_format_and_year_in_brasilia() -> None:
         assert not set(code) & set("01OILU")
 
 
+async def test_approved_increase_closes_a_waiting_one_it_already_covers() -> None:
+    """João pediu 12.000 com teto de 8.000, a entrevista levou o teto a 15.000 e ele pediu 15.000.
+
+    O pedido antigo ficava aberto, segurava a única vaga da fila e respondia "12.000 em análise"
+    a quem já tinha 15.000.
+    """
+    client = await make_client(score=620, limit="5000")
+    waiting = (await service.apply_increase(client.cpf, Decimal(12000))).decision
+    await service.apply_interview(client.cpf, answers("9000", despesas="700"))
+
+    # Um aumento menor que o pedido não o resolve.
+    await service.apply_increase(client.cpf, Decimal(9000))
+    assert (await service.standing(client.cpf)).open_review.protocol == waiting.protocol
+
+    assert (await service.apply_increase(client.cpf, Decimal(15000))).decision.outcome == "approved"
+    closed = await service.get_decision(client.cpf, waiting.protocol)
+    assert (closed.outcome, closed.reason_codes[-1]) == ("denied", "SUPERSEDED_BY_INCREASE")
+    assert not closed.can_request_review and explain(closed).counterfactuals == ()
+    assert (await service.apply_increase(client.cpf, Decimal(20000))).status == "created"
+
+
 # -------------------------------------------------------------------- redução
 
 
@@ -328,7 +383,7 @@ async def test_thirty_day_cooldown_boundary(monkeypatch) -> None:
     early = await service.apply_interview(client.cpf, answers("6000", despesas="2000"))
     assert not early.scored
     assert (early.decision.outcome, early.decision.rule_id) == (
-        "already_covered",
+        "recorded_only",
         "I2-INTERVIEW-COOLDOWN",
     )
     assert early.next_interview_at == first.next_interview_at
@@ -365,6 +420,29 @@ async def test_contradicting_declaration_during_the_cooldown_raises_a_flag() -> 
     assert stored.declaration.flags == (FLAG_EXPENSES_IMPLAUSIBLE,)
     offers = {c.code: c.params for c in explain(stored).counterfactuals}
     assert offers["LOWER_AMOUNT"]["amount"] == 5000
+
+
+async def test_answers_that_undercut_the_score_send_the_increase_to_a_person() -> None:
+    """Declarou folga para subir de faixa e, dias depois, contou que está endividado."""
+    client = await make_client(score=500, limit="2000")
+    await service.apply_interview(client.cpf, answers("6000", despesas="450"))
+    second = await service.apply_interview(client.cpf, answers("6000", despesas="4000", dividas=True))
+    assert not second.scored
+    assert second.decision.reason_codes == ("INTERVIEW_COOLDOWN", FLAG_LATEST_LOWER)
+
+    increase = (await service.apply_increase(client.cpf, Decimal(8000))).decision
+    assert (increase.outcome, increase.reason_codes) == ("pending_review", (FLAG_LATEST_LOWER,))
+    # O que o histórico já sustentava continua na hora.
+    assert (await service.apply_increase(client.cpf, Decimal(5000))).decision.outcome == "approved"
+
+
+async def test_worse_answers_that_do_count_are_not_a_contradiction(monkeypatch) -> None:
+    client = await make_client(score=500, limit="2000")
+    travel_to(monkeypatch, DAY_ONE)
+    await service.apply_interview(client.cpf, answers("6000", despesas="450"))
+    travel_to(monkeypatch, DAY_ONE + timedelta(days=30))
+    later = await service.apply_interview(client.cpf, answers("5000", despesas="2500"))
+    assert (later.decision.outcome, later.decision.reason_codes) == ("scored", ("INTERVIEW_SCORED",))
 
 
 # -------------------------------------------------------- consulta e simulação
@@ -411,6 +489,58 @@ async def test_standing_tells_what_is_worth_offering() -> None:
 
 
 # ----------------------------------------------------- valores que não existem
+
+NOT_MONEY = ["-500", "0", "-0.01", "1e30", "NaN", "Infinity", "-Infinity", "0.005", "1000000.01"]
+
+
+@pytest.mark.parametrize("raw", NOT_MONEY)
+async def test_service_refuses_what_is_not_money(raw: str) -> None:
+    """O chat e o MCP chegam aqui sem passar pelo schema: reduzir para -500 gravava -500."""
+    client = await make_client()
+    actions = (
+        service.apply_increase,
+        service.apply_decrease,
+        service.preview_increase,
+        service.simulate,
+    )
+    for action in actions:
+        with pytest.raises(InvalidAmount):
+            await action(client.cpf, Decimal(raw))
+    assert (await reload(client)).limite_atual == 8000
+    assert await count_decisions(client.cpf) == 0
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        answers("-5000"),
+        # Dividia por zero: a fórmula usa despesas + 1.
+        answers(despesas="-1"),
+        answers("NaN"),
+        answers("1000.555"),
+        answers(despesas="1e30"),
+        answers("1000000.01"),
+        answers(emprego="ASTRONAUTA"),
+        answers(dependentes=-1),
+        answers(dependentes=21),
+    ],
+    ids=str,
+)
+async def test_service_refuses_answers_that_cannot_exist(bad) -> None:
+    client = await make_client(score=500, limit="2000")
+    with pytest.raises(InvalidProfile):
+        await service.apply_interview(client.cpf, bad)
+    with pytest.raises(InvalidProfile):
+        await service.simulate(client.cpf, None, bad)
+    assert await clients.list_score_events(client.cpf) == []
+
+
+async def test_answers_are_stored_in_canonical_form() -> None:
+    client = await make_client(score=500, limit="2000")
+    result = await service.apply_interview(client.cpf, answers("5000.5", "clt", "2000"))
+    stored = await service.get_decision(client.cpf, result.decision.protocol)
+    assert stored.declaration.profile == answers("5000.50", "CLT", "2000.00")
+
 
 
 @pytest.mark.parametrize(

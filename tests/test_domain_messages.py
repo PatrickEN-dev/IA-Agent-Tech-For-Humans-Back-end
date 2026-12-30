@@ -2,6 +2,7 @@
 
 import json
 import re
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,7 @@ from src.policy import credit_policy
 from src.policy.explanation import Reason
 from src.utils import exceptions
 from src.utils.exceptions import DomainError
+from src.utils.formatting import format_date
 
 MESSAGES = Path(__file__).parents[1] / "src" / "i18n" / "messages"
 DOMAIN_SECTIONS = ("policy", "review", "insight", "error")
@@ -76,6 +78,19 @@ def test_every_domain_error_has_a_text(error) -> None:
         with use_locale(locale):
             assert filled.message and "{" not in filled.message
         assert 400 <= filled.status_code < 600
+
+
+@pytest.mark.parametrize(
+    ("day", "pt", "en"),
+    [
+        # Em inglês, "05/02/2027" é 2 de maio.
+        (date(2027, 2, 5), "05/02/2027", "5 February 2027"),
+        (date(2027, 12, 12), "12/12/2027", "12 December 2027"),
+        (date(2027, 1, 29), "29/01/2027", "29/01/2027"),
+    ],
+)
+def test_date_cannot_be_read_as_another_one(day, pt, en) -> None:
+    assert (format_date(day, "pt-BR"), format_date(day, "en")) == (pt, en)
 
 
 def test_reason_is_written_in_the_language_of_who_asks() -> None:

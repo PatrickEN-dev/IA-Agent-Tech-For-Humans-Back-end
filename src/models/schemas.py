@@ -4,7 +4,12 @@ from typing import Literal
 from pydantic import BaseModel, EmailStr, Field
 
 from src.models.money import Money, MoneyOrZero, MoneyOut
-from src.policy.credit_policy import EmploymentType, LimitStanding, Outcome
+from src.policy.credit_policy import (
+    MAX_DEPENDENTS,
+    EmploymentType,
+    LimitStanding,
+    RequestOutcome,
+)
 
 # Teto absoluto do payload; o limite "amigavel" (max_message_length) e tratado no orquestrador
 # com uma resposta de chat, nao com erro 422.
@@ -45,7 +50,7 @@ class LimitIncreaseRequest(BaseModel):
 class LimitIncreaseResponse(BaseModel):
     cpf: str
     requested_limit: MoneyOut
-    status: Outcome
+    status: RequestOutcome
     # Limite depois da decisao: muda quando o pedido e aprovado.
     current_limit: MoneyOut
     max_limit_for_score: MoneyOut
@@ -61,7 +66,7 @@ class InterviewRequest(BaseModel):
     renda_mensal: MoneyOrZero
     tipo_emprego: EmploymentType
     despesas: MoneyOrZero
-    num_dependentes: int = Field(..., ge=0, le=20)
+    num_dependentes: int = Field(..., ge=0, le=MAX_DEPENDENTS)
     tem_dividas: bool
 
 

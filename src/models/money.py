@@ -42,11 +42,12 @@ def as_money(value: Decimal | int | float | str) -> Decimal:
     """
     try:
         amount = Decimal(str(value))
+        if not amount.is_finite():
+            raise ValueError(f"valor monetario nao finito: {value!r}")
+        # Um valor absurdo (1e30) não cabe na precisão e estoura aqui, não na conversão acima.
+        cents = amount.quantize(CENT)
     except InvalidOperation as exc:
         raise ValueError(f"valor monetario invalido: {value!r}") from exc
-    if not amount.is_finite():
-        raise ValueError(f"valor monetario nao finito: {value!r}")
-    cents = amount.quantize(CENT)
     if cents != amount:
         raise ValueError(f"valor monetario com fracao de centavo: {value!r}")
     return cents

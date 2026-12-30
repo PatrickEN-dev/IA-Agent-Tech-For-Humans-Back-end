@@ -98,8 +98,13 @@
     "idempotency_conflict": "Esta confirmação já foi usada em outro pedido. Comece um novo, por favor.",
     "limit_changed": "Seu limite mudou depois que montei esta proposta, então não apliquei nada. Peça de novo para eu refazer a conta.",
     "concurrent_update": "Outra operação na sua conta estava em andamento, e nada foi alterado. Tente de novo em instantes.",
+    "client_not_found": "Não encontrei esta conta. Se era uma demonstração, ela já terminou: é só começar outra.",
+    "invalid_amount": "Não consigo usar esse valor. Preciso de um valor maior que zero, com no máximo duas casas decimais e dentro da faixa que eu aceito.",
+    "invalid_profile": "Alguma resposta não faz sentido para mim. Confira a renda, as despesas, o tipo de trabalho e o número de dependentes.",
     "review_reason_required": "Escreva o motivo da decisão. O cliente vai ler.",
-    "review_already_decided": "Este pedido já foi encerrado.",
+    "review_reason_too_long": "O motivo passou de {maximum} caracteres. Resuma, por favor.",
+    "already_decided": "Este pedido já foi encerrado.",
+    "above_authority": "Este valor passa da sua alçada: com o score de hoje, você pode aprovar até {maximum}.",
     "review_already_open": "Você já tem um pedido em análise. Espere a resposta dele para abrir outro.",
     "review_not_allowed": "Esta decisão não pode ser enviada para análise humana.",
     "persona_not_found": "Cliente de demonstração não encontrado.",
@@ -124,6 +129,7 @@
     "hint_above": "Seu limite foi concedido com um score maior que o de hoje e continua valendo. Por enquanto, não consigo aprovar um aumento na hora.",
     "hint_above_interview": "Seu limite foi concedido com um score maior que o de hoje e continua valendo. Se quiser, posso atualizar seu perfil financeiro e reavaliar o score. Vamos?",
     "pending_review": "Seu pedido de {requested} precisa da análise de uma pessoa, porque passa do que aprovo sozinho. Ele já está na fila do time de crédito, com o protocolo {protocol}. Seu limite segue em {limit} até a resposta.",
+    "pending_review_declared": "O valor de {requested} cabe no seu teto, mas depende do que você declarou na entrevista, então uma pessoa vai conferir. O pedido já está na fila do time de crédito, com o protocolo {protocol}. Seu limite segue em {limit} até a resposta.",
     "review_already_open": "Você já tem um pedido de {requested} em análise desde {date}, com o protocolo {protocol}. Assim que uma pessoa responder, abrimos outro se você quiser.",
     "denied_with_offer": "Não consigo aprovar {requested} agora. Com o seu score atual, o teto é {ceiling} e seu limite é {limit}. Posso aprovar até {offer} na hora, se você pedir."
   },
@@ -184,6 +190,7 @@
       "DECLARED_INCOME_IMPLAUSIBLE": "A renda declarada foge do comum. Um aumento que dependa dela passa por uma pessoa.",
       "DECLARED_EXPENSES_IMPLAUSIBLE": "As despesas declaradas são muito baixas para a renda. Um aumento que dependa delas passa por uma pessoa.",
       "DECLARED_INCOME_JUMP": "A renda declarada é mais de 50% maior que a da entrevista anterior. Um aumento que dependa dela passa por uma pessoa.",
+      "LATEST_ANSWERS_LOWER": "As respostas mais recentes sustentam um teto menor que o de hoje. Um aumento que dependa da entrevista passa por uma pessoa.",
       "LIMIT_ABOVE_INCOME_MULTIPLE": "O valor passa de {income_multiple} vezes a renda declarada.",
       "CUSTOMER_LOWERED_LIMIT": "Você pediu para reduzir o seu limite.",
       "NOTHING_TO_LOWER": "Seu limite é de {limit}, que não é maior que o valor pedido.",
@@ -193,6 +200,7 @@
       "ANALYST_APPROVED": "Uma pessoa do time de crédito analisou e aprovou o pedido.",
       "ANALYST_REJECTED": "Uma pessoa do time de crédito analisou e não aprovou o pedido.",
       "SUPERSEDED_BY_DECREASE": "Você reduziu o limite depois deste pedido, então ele foi encerrado.",
+      "SUPERSEDED_BY_INCREASE": "Um aumento aprovado depois deste pedido já cobre o valor, então ele foi encerrado.",
       "WITHDRAWN_BY_CUSTOMER": "Você cancelou este pedido."
     },
     "factor": {
@@ -209,19 +217,19 @@
       "CLEAR_DEBTS": "Sem dívidas em aberto, seu score iria a {target_score} e {requested} seria aprovado na hora.",
       "INTERVIEW_LATER": "Uma entrevista conta para o score a cada 30 dias. A sua próxima conta a partir de {date}.",
       "SCORE_FOR_APPROVAL": {
-        "reachable": "Com score {target_score} (hoje é {score}), {requested} seria aprovado na hora. Uma entrevista com {interview_points} pontos ou mais, de {interview_max}, e renda a partir de {min_income} chega lá.",
-        "later": "Com score {target_score} (hoje é {score}), {requested} seria aprovado na hora. Uma nova entrevista pode chegar lá, mas a próxima só conta a partir de {date}.",
-        "unreachable": "Seria preciso score {target_score} (hoje é {score}) para aprovar {requested} na hora. Nem a melhor entrevista possível chega lá: ela levaria seu score a {best_score}."
+        "reachable": "Com um score de {target_score} (hoje é {score}), {requested} seria aprovado na hora. Uma entrevista com {interview_points} pontos ou mais, de {interview_max}, e renda a partir de {min_income} chega lá.",
+        "later": "Com um score de {target_score} (hoje é {score}), {requested} seria aprovado na hora. Uma nova entrevista pode chegar lá, mas a próxima só conta a partir de {date}.",
+        "unreachable": "Seria preciso um score de {target_score} (hoje é {score}) para aprovar {requested} na hora. Nem a melhor entrevista possível chega lá: ela levaria seu score a {best_score}."
       },
       "SCORE_FOR_REVIEW": {
-        "reachable": "Com score {target_score} (hoje é {score}), {requested} iria direto para uma pessoa analisar. Uma entrevista com {interview_points} pontos ou mais, de {interview_max}, chega lá.",
-        "later": "Com score {target_score} (hoje é {score}), {requested} iria direto para uma pessoa analisar. Uma nova entrevista pode chegar lá, mas a próxima só conta a partir de {date}.",
-        "unreachable": "Seria preciso score {target_score} (hoje é {score}) para {requested} ir direto para uma pessoa analisar. Nem a melhor entrevista possível chega lá: ela levaria seu score a {best_score}."
+        "reachable": "Com um score de {target_score} (hoje é {score}), {requested} iria direto para uma pessoa analisar. Uma entrevista com {interview_points} pontos ou mais, de {interview_max}, chega lá.",
+        "later": "Com um score de {target_score} (hoje é {score}), {requested} iria direto para uma pessoa analisar. Uma nova entrevista pode chegar lá, mas a próxima só conta a partir de {date}.",
+        "unreachable": "Seria preciso um score de {target_score} (hoje é {score}) para {requested} ir direto para uma pessoa analisar. Nem a melhor entrevista possível chega lá: ela levaria seu score a {best_score}."
       },
       "NEXT_BAND": {
-        "reachable": "Com score {target_score} (hoje é {score}), seu teto passaria de {ceiling} para {next_limit}. Uma entrevista com {interview_points} pontos ou mais, de {interview_max}, chega lá.",
-        "later": "Com score {target_score} (hoje é {score}), seu teto passaria de {ceiling} para {next_limit}. Uma nova entrevista pode chegar lá, mas a próxima só conta a partir de {date}.",
-        "unreachable": "Com score {target_score} (hoje é {score}), seu teto passaria de {ceiling} para {next_limit}. Nem a melhor entrevista possível chega lá: ela levaria seu score a {best_score}."
+        "reachable": "Com um score de {target_score} (hoje é {score}), seu teto passaria de {ceiling} para {next_limit}. Uma entrevista com {interview_points} pontos ou mais, de {interview_max}, chega lá.",
+        "later": "Com um score de {target_score} (hoje é {score}), seu teto passaria de {ceiling} para {next_limit}. Uma nova entrevista pode chegar lá, mas a próxima só conta a partir de {date}.",
+        "unreachable": "Com um score de {target_score} (hoje é {score}), seu teto passaria de {ceiling} para {next_limit}. Nem a melhor entrevista possível chega lá: ela levaria seu score a {best_score}."
       }
     },
     "moved": {
@@ -255,7 +263,10 @@
     "dossier": {
       "requested": "Valor pedido",
       "limit": "Limite no pedido",
-      "score": "Score",
+      "limit_now": "Limite hoje",
+      "score": "Score no pedido",
+      "score_now": "Score hoje",
+      "authority": "Você pode aprovar até",
       "income": "Renda declarada",
       "expenses": "Despesas declaradas",
       "employment": "Tipo de trabalho",

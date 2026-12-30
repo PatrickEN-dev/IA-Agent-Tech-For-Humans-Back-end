@@ -31,20 +31,16 @@ def as_json(view) -> dict:
     return json.loads(view.model_dump_json())
 
 
-@pytest.mark.parametrize(
-    ("locale", "label"),
-    [("pt-BR", "Histórico com o banco"), ("en", "History with the bank")],
-)
-async def test_decision_json(locale, label) -> None:
+@pytest.mark.parametrize("locale", ["pt-BR", "en"])
+async def test_decision_json(locale) -> None:
     client = await make_client(score=315, limit="500")
     decision = (await decisions.apply_increase(client.cpf, Decimal("20000.50"))).decision
     with use_locale(locale):
         body = as_json(DecisionView.of(decision))
     assert body.keys() == DECISION_KEYS
     assert (body["requested"], body["limit_before"], body["ceiling"]) == (20000.5, 500, 1000)
-    assert body["factors"] == [
-        {"code": "history", "label": label, "points": 315, "max_points": 1000}
-    ]
+    # Cliente do seed, sem entrevista: não há composição do score para mostrar.
+    assert body["factors"] == []
     assert body["counterfactuals"][0].keys() == {"code", "text", "reachable"}
     assert body["created_at"].endswith("Z")
     assert body["can_request_review"] is True
@@ -67,7 +63,10 @@ async def test_interview_decision_has_no_amount() -> None:
     client = await make_client(score=500, limit="2000")
     decision = (await decisions.apply_interview(client.cpf, answers())).decision
     body = as_json(DecisionView.of(decision))
-    assert (body["kind"], body["requested"]) == ("interview", None)
+    assert (body["kind"], body["outcome"], body["requested"]) == ("interview", "scored", None)
+    assert body["factors"][0] == {
+        "code": "history", "label": "Histórico com o banco", "points": 300, "max_points": 600
+    }  # fmt: skip
     assert abs(sum(factor["points"] for factor in body["factors"]) - body["score_after"]) <= 1
 
 

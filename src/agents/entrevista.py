@@ -1,11 +1,10 @@
 import logging
 
-from src.db.repositories import ClientRepository, DecisionRepository
 from src.i18n import t
 from src.models.domain import Origin
 from src.models.schemas import InterviewRequest, InterviewResponse
 from src.policy.credit_policy import CREDIT_POLICY, FinancialProfile
-from src.policy.explanation import describe_score_change
+from src.policy.explanation import Reason, describe_score_change
 from src.services.decision_service import DecisionService, InterviewResult
 from src.utils import clock
 from src.utils.cpf import mask_cpf
@@ -22,15 +21,8 @@ class InterviewAgent:
     crédito que o cliente não consegue entender é decisão que o banco não consegue defender.
     """
 
-    def __init__(
-        self,
-        client_repository: ClientRepository | None = None,
-        decision_service: DecisionService | None = None,
-        decision_repository: DecisionRepository | None = None,
-    ) -> None:
-        self._decisions = decision_service or DecisionService(
-            client_repository, decision_repository
-        )
+    def __init__(self, decision_service: DecisionService | None = None) -> None:
+        self._decisions = decision_service or DecisionService()
 
     async def submit(
         self,
@@ -78,10 +70,15 @@ class InterviewAgent:
             return t("interview.cooldown", date=next_date, score=current)
 
         head_key = "same" if current == previous else "up" if current > previous else "down"
-        room_key = "room" if decision.ceiling > decision.limit_after else "limit_same"
+        has_room = decision.ceiling > decision.limit_after
+        room_key = "room" if has_room else "limit_same"
         sentences = [
             t(f"interview.head_{head_key}", previous=previous, new=current),
             describe_score_change(previous, current, profile),
             t(f"interview.{room_key}", limit=limit, ceiling=format_brl(decision.ceiling)),
         ]
+        if has_room and decision.declaration is not None:
+            # Dito agora, e não na hora do pedido: anunciar um teto novo e depois mandar para
+            # análise o valor que cabe nele parece uma armadilha.
+            sentences += [Reason(flag).text for flag in decision.declaration.flags]
         return " ".join(sentence for sentence in sentences if sentence)

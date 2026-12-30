@@ -29,8 +29,13 @@ POLICY_VERSION = "2027.1"
 
 MIN_SCORE = 0
 MAX_SCORE = 1000
+MAX_DEPENDENTS = 20
 
-Outcome = Literal["approved", "already_covered", "pending_review", "denied"]
+# O desfecho de um pedido de limite e, na entrevista, se ela contou para o score.
+RequestOutcome = Literal["approved", "already_covered", "pending_review", "denied"]
+Outcome = Literal[
+    "approved", "already_covered", "pending_review", "denied", "scored", "recorded_only"
+]
 LimitStanding = Literal["below_ceiling", "at_ceiling", "above_ceiling"]
 EmploymentType = Literal[
     "CLT", "FORMAL", "PUBLICO", "APOSENTADO", "AUTONOMO", "MEI", "DESEMPREGADO"
@@ -51,7 +56,19 @@ RULE_INTERVIEW_COOLDOWN = "I2-INTERVIEW-COOLDOWN"
 FLAG_INCOME_IMPLAUSIBLE = "DECLARED_INCOME_IMPLAUSIBLE"
 FLAG_EXPENSES_IMPLAUSIBLE = "DECLARED_EXPENSES_IMPLAUSIBLE"
 FLAG_INCOME_JUMP = "DECLARED_INCOME_JUMP"
-DECLARATION_FLAGS = (FLAG_INCOME_IMPLAUSIBLE, FLAG_EXPENSES_IMPLAUSIBLE, FLAG_INCOME_JUMP)
+FLAG_LATEST_LOWER = "LATEST_ANSWERS_LOWER"
+DECLARATION_FLAGS = (
+    FLAG_INCOME_IMPLAUSIBLE,
+    FLAG_EXPENSES_IMPLAUSIBLE,
+    FLAG_INCOME_JUMP,
+    FLAG_LATEST_LOWER,
+)
+
+# Pedidos que terminaram por um ato do cliente. Não houve recusa: não há o que contestar nem o
+# que contornar.
+CLOSED_BY_CUSTOMER = frozenset(
+    {"WITHDRAWN_BY_CUSTOMER", "SUPERSEDED_BY_DECREASE", "SUPERSEDED_BY_INCREASE"}
+)
 
 
 @dataclass(frozen=True)
@@ -156,6 +173,8 @@ class CreditPolicy:
     # Acima do teto e até 1,5x dele, com histórico suficiente, quem decide é uma pessoa.
     review_multiplier: Decimal = Decimal("1.5")
     review_min_score: int = 600
+    # Até onde vai a alçada de quem analisa, em vezes o teto de hoje.
+    analyst_multiplier: Decimal = Decimal("3")
 
     # -------------------------------------------------------------- proteções
 
@@ -200,6 +219,10 @@ class CreditPolicy:
             ),
             None,
         )
+
+    def analyst_authority(self, score: int) -> Decimal:
+        """O maior valor que uma pessoa pode aprovar para este score."""
+        return self.ceiling_for(score) * self.analyst_multiplier
 
     def standing(self, score: int, current_limit: Decimal) -> LimitStanding:
         """Onde o limite está em relação ao teto de hoje.
@@ -283,6 +306,15 @@ class CreditPolicy:
         if previous_income is not None and income > previous_income * self.max_income_jump:
             flags.append(FLAG_INCOME_JUMP)
         return tuple(flags)
+
+    def undercuts(self, *, score: int, base_score: int, profile: FinancialProfile) -> bool:
+        """Se estas respostas sustentariam um teto menor que o de hoje.
+
+        Importa para uma entrevista que não conta: o score segue apoiado na anterior, que o
+        próprio cliente acabou de desmentir.
+        """
+        latest = self.ceiling_for(self.score_after(base_score, profile))
+        return latest < self.ceiling_for(score)
 
 
 CREDIT_POLICY = CreditPolicy()

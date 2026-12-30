@@ -15,13 +15,15 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from src.db.repositories import ClientRepository, DecisionRepository
+from src.db.repositories import DecisionRepository
 from src.db.unit_of_work import CreditUnit, run_credit_unit
 from src.models.domain import Client, Decision, DecisionKind, Origin, ScoreEvent
-from src.models.money import as_money
+from src.models.money import MAX_MONEY, as_money
 from src.policy.credit_policy import (
     CREDIT_POLICY,
     DECLARATION_FLAGS,
+    FLAG_LATEST_LOWER,
+    MAX_DEPENDENTS,
     RULE_INTERVIEW_COOLDOWN,
     RULE_INTERVIEW_SCORED,
     CreditPolicy,
@@ -40,6 +42,8 @@ from src.utils.exceptions import (
     ClientNotFoundError,
     DecisionNotFound,
     IdempotencyConflict,
+    InvalidAmount,
+    InvalidProfile,
     LimitChanged,
 )
 
@@ -62,6 +66,34 @@ def new_protocol(moment: datetime | None = None) -> str:
     year = clock.to_br_date(moment or clock.now_utc()).year
     code = "".join(secrets.choice(_PROTOCOL_ALPHABET) for _ in range(_PROTOCOL_LENGTH))
     return f"BA-{year}-{code}"
+
+
+def _checked_amount(value: Decimal) -> Decimal:
+    """Um valor que dá para pedir como limite, em centavos inteiros."""
+    try:
+        amount = as_money(value)
+    except ValueError as exc:
+        raise InvalidAmount() from exc
+    if not 0 < amount <= MAX_MONEY:
+        raise InvalidAmount()
+    return amount
+
+
+def _checked_profile(profile: FinancialProfile, policy: CreditPolicy) -> FinancialProfile:
+    """As respostas em forma canônica. A fórmula não tem o que fazer com renda negativa."""
+    try:
+        income, expenses = as_money(profile.renda_mensal), as_money(profile.despesas)
+    except ValueError as exc:
+        raise InvalidProfile() from exc
+    employment = profile.tipo_emprego.upper()
+    if (
+        not 0 <= income <= MAX_MONEY
+        or not 0 <= expenses <= MAX_MONEY
+        or employment not in policy.employment_points
+        or not 0 <= profile.num_dependentes <= MAX_DEPENDENTS
+    ):
+        raise InvalidProfile()
+    return replace(profile, renda_mensal=income, despesas=expenses, tipo_emprego=employment)
 
 
 @dataclass(frozen=True)
@@ -101,6 +133,8 @@ class CreditStanding:
     interview_can_help: bool
     next_interview_at: datetime | None
     declaration: Declaration | None
+    # As últimas respostas, tenham elas contado para o score ou não.
+    latest_profile: FinancialProfile | None
     open_review: Decision | None
 
 
@@ -131,11 +165,9 @@ def _in_force(events: list[ScoreEvent]) -> _InForce | None:
 class DecisionService:
     def __init__(
         self,
-        client_repository: ClientRepository | None = None,
         decision_repository: DecisionRepository | None = None,
         policy: CreditPolicy = CREDIT_POLICY,
     ) -> None:
-        self._clients = client_repository or ClientRepository()
         self._decisions = decision_repository or DecisionRepository()
         self._policy = policy
 
@@ -154,7 +186,8 @@ class DecisionService:
     async def standing(self, cpf: str) -> CreditStanding:
         async def read(unit: CreditUnit) -> CreditStanding:
             client = await self._require_client(unit, cpf, for_update=False)
-            current = _in_force(await unit.score_events(cpf))
+            events = await unit.score_events(cpf)
+            current = _in_force(events)
             declaration = current.declaration if current else None
             available_from = self._next_interview(current)
             helps = self._policy.interview_can_raise(
@@ -176,6 +209,7 @@ class DecisionService:
                 interview_can_help=helps and available_from is None,
                 next_interview_at=available_from,
                 declaration=declaration,
+                latest_profile=events[0].profile if events else None,
                 open_review=await unit.open_review(cpf),
             )
 
@@ -183,6 +217,7 @@ class DecisionService:
 
     async def preview_increase(self, cpf: str, requested: Decimal) -> IncreasePreview:
         """A resposta que a confirmação daria, sem gravar."""
+        requested = _checked_amount(requested)
         standing = await self.standing(cpf)
         client = standing.client
         return IncreasePreview(
@@ -198,6 +233,10 @@ class DecisionService:
         profile: FinancialProfile | None = None,
     ) -> Simulation:
         """E se? A mesma política da decisão real, com os dados de hoje e sem gravar."""
+        if requested is not None:
+            requested = _checked_amount(requested)
+        if profile is not None:
+            profile = _checked_profile(profile, self._policy)
         standing = await self.standing(cpf)
         client = standing.client
         return simulate(
@@ -227,7 +266,7 @@ class DecisionService:
         `expected_limit` é o limite que o cliente viu ao confirmar. Se ele mudou no meio, a
         confirmação valia para outra pergunta, e nada é gravado.
         """
-        requested = as_money(requested)
+        requested = _checked_amount(requested)
 
         async def work(unit: CreditUnit) -> DecisionResult:
             replayed = await self._replay(unit, cpf, idempotency_key, "limit_increase", requested)
@@ -239,12 +278,12 @@ class DecisionService:
             current = _in_force(await unit.score_events(cpf))
             evaluation = self._evaluate(client, requested, current.declaration if current else None)
 
-            if evaluation.outcome == "pending_review":
-                waiting = await unit.open_review(cpf)
-                if waiting is not None:
-                    return DecisionResult(waiting, "already_open")
+            waiting = await unit.open_review(cpf)
+            if evaluation.outcome == "pending_review" and waiting is not None:
+                return DecisionResult(waiting, "already_open")
 
-            new_limit = requested if evaluation.outcome == "approved" else client.limite_atual
+            approved = evaluation.outcome == "approved"
+            new_limit = requested if approved else client.limite_atual
             decision = self._decision(
                 client,
                 "limit_increase",
@@ -256,6 +295,10 @@ class DecisionService:
                 key=idempotency_key,
             )
             await unit.save_client(client, limit=new_limit)
+            if approved and waiting is not None and waiting.requested <= new_limit:
+                # O teto subiu enquanto o pedido esperava. Se ele ficasse aberto, seguraria a
+                # única vaga da fila por um valor que o cliente já tem.
+                await unit.move_decision(waiting, close_review(waiting, "SUPERSEDED_BY_INCREASE"))
             return DecisionResult(await unit.add_decision(decision))
 
         return self._log(await run_credit_unit(work))
@@ -274,7 +317,7 @@ class DecisionService:
         Um aumento que ainda esperava análise é encerrado junto. Sem isso, a aprovação dele
         dias depois desfaria em silêncio a última vontade do cliente.
         """
-        requested = as_money(requested)
+        requested = _checked_amount(requested)
 
         async def work(unit: CreditUnit) -> DecisionResult:
             replayed = await self._replay(unit, cpf, idempotency_key, "limit_decrease", requested)
@@ -319,6 +362,7 @@ class DecisionService:
         Uma entrevista conta a cada 30 dias. As outras ficam registradas, com os alertas que
         levantarem, e voltam explicadas em vez de recusadas.
         """
+        profile = _checked_profile(profile, self._policy)
 
         async def work(unit: CreditUnit) -> InterviewResult:
             replayed = await self._replay(unit, cpf, idempotency_key, "interview", None)
@@ -335,6 +379,10 @@ class DecisionService:
             )
             previous_income = current.event.profile.renda_mensal if current else None
             flags = self._policy.declaration_flags(profile, previous_income)
+            if not scored and self._policy.undercuts(
+                score=client.score, base_score=client.base_score, profile=profile
+            ):
+                flags = (*flags, FLAG_LATEST_LOWER)
 
             await unit.save_client(client, score=new_score)
             event = await unit.add_score_event(
@@ -351,7 +399,7 @@ class DecisionService:
                 )
             )
             evaluation = Evaluation(
-                outcome="approved" if scored else "already_covered",
+                outcome="scored" if scored else "recorded_only",
                 rule_id=RULE_INTERVIEW_SCORED if scored else RULE_INTERVIEW_COOLDOWN,
                 reason_codes=("INTERVIEW_SCORED" if scored else "INTERVIEW_COOLDOWN", *flags),
                 ceiling=self._policy.ceiling_for(new_score),
@@ -381,7 +429,7 @@ class DecisionService:
     async def _require_client(unit: CreditUnit, cpf: str, *, for_update: bool = True) -> Client:
         client = await unit.client(cpf, for_update=for_update)
         if client is None:
-            raise ClientNotFoundError(cpf)
+            raise ClientNotFoundError()
         return client
 
     @staticmethod

@@ -26,7 +26,6 @@ LATER = datetime(2027, 1, 29, 12, tzinfo=UTC)
 PATRICIA_LIMIT = Decimal(50000)
 
 
-
 @st.composite
 def refusable_cases(draw) -> tuple:
     """Clientes comuns pedindo um pouco acima do que têm: onde as contrafactuais aparecem."""
@@ -156,12 +155,15 @@ def test_promised_interview_really_gets_there(case) -> None:
         assert simulate(base, base, current, requested, declared).outcome == "approved"
 
 
-@given(scores, st.none() | profiles)
+def test_score_without_an_interview_is_not_broken_down() -> None:
+    """O seed só traz o score pronto: dividi-lo em fatores seria inventar."""
+    assert score_factors(720, None) == ()
+    assert simulate(720, 720, Decimal(8000), Decimal(20000)).factors == ()
+
+
+@given(scores, profiles)
 def test_factors_add_up_to_the_score(base, declared) -> None:
     total = sum(factor.points for factor in score_factors(base, declared))
-    if declared is None:
-        assert total == base
-        return
     if CREDIT_POLICY.interview_points(declared).total == 0:
         # O piso em zero absorve o que faltaria: só aqui a soma fica abaixo do score.
         assert total <= CREDIT_POLICY.score_after(base, declared) + 1

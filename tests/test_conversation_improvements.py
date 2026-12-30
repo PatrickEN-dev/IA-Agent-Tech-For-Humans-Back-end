@@ -161,7 +161,7 @@ class TestFlowHelp:
 
 class TestInterviewFeedback:
     @pytest.mark.asyncio
-    async def test_result_explains_score_direction_and_updates_limit_column(
+    async def test_result_explains_score_direction_and_keeps_the_limit(
         self, client: AsyncClient
     ) -> None:
         session_id = await authenticate(client)

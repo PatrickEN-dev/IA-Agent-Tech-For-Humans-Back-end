@@ -1,6 +1,5 @@
 import logging
 
-from src.db.repositories import ClientRepository, DecisionRepository
 from src.i18n import t
 from src.models.domain import Decision, Origin
 from src.models.schemas import (
@@ -8,6 +7,7 @@ from src.models.schemas import (
     LimitIncreaseRequest,
     LimitIncreaseResponse,
 )
+from src.policy.credit_policy import RULE_DECLARED_DATA
 from src.services.decision_service import CreditStanding, DecisionResult, DecisionService
 from src.utils import clock
 from src.utils.cpf import mask_cpf
@@ -24,15 +24,8 @@ class CreditAgent:
     decide e grava é o `DecisionService`; aqui só se escolhe o que dizer.
     """
 
-    def __init__(
-        self,
-        client_repository: ClientRepository | None = None,
-        decision_service: DecisionService | None = None,
-        decision_repository: DecisionRepository | None = None,
-    ) -> None:
-        self._decisions = decision_service or DecisionService(
-            client_repository, decision_repository
-        )
+    def __init__(self, decision_service: DecisionService | None = None) -> None:
+        self._decisions = decision_service or DecisionService()
 
     async def get_limit(self, cpf: str) -> CreditLimitResponse:
         standing = await self._decisions.standing(cpf)
@@ -90,6 +83,9 @@ class CreditAgent:
         if result.status == "already_open":
             key = "review_already_open"
             params["date"] = format_date(clock.to_br_date(decision.created_at))
+        elif decision.outcome == "pending_review" and decision.rule_id == RULE_DECLARED_DATA:
+            # O valor cabe no teto que acabamos de anunciar. O que falta é conferir a entrevista.
+            key = "pending_review_declared"
         elif decision.outcome == "denied" and standing.best_offer is not None:
             key = "denied_with_offer"
             params["offer"] = format_brl(standing.best_offer)

@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 
 from src.i18n import t
 from src.policy.credit_policy import (
+    CLOSED_BY_CUSTOMER,
     CREDIT_POLICY,
     FLAG_INCOME_JUMP,
     CreditPolicy,
@@ -34,9 +35,6 @@ if TYPE_CHECKING:
     from src.models.domain import Decision
 
 CENT = Decimal("0.01")
-
-# O próprio cliente encerrou o pedido: não há recusa para contornar.
-CLOSED_BY_CUSTOMER = frozenset({"WITHDRAWN_BY_CUSTOMER", "SUPERSEDED_BY_DECREASE"})
 
 
 def _render(key: str, params: Mapping[str, object]) -> str:
@@ -135,11 +133,11 @@ def score_factors(
 ) -> tuple[Factor, ...]:
     """Decompõe o score em parcelas na escala do próprio score.
 
-    Sem entrevista, o banco só conhece o histórico, e é só ele que aparece: preencher os
-    outros fatores com zero diria que o cliente foi mal em algo que ninguém perguntou.
+    Sem entrevista não há o que decompor: o score veio pronto do histórico, e qualquer divisão
+    dele seria inventada.
     """
     if profile is None:
-        return (Factor("history", Decimal(base_score), Decimal(1000)),)
+        return ()
 
     points = policy.interview_points(profile)
     history = Decimal(policy.history_weight) / 10
