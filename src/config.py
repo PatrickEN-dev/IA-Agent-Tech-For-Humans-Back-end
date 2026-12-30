@@ -131,7 +131,7 @@ class Settings(BaseSettings):
     rate_limit_guard_lab: str = "20/minute"
     # O simulador consulta a cada movimento do controle, então a folga é maior.
     rate_limit_simulate: str = "240/minute"
-    # Por sessão, para o que o endereço não separa.
+    # Mensagens por sessão de chat, para o que o endereço não separa.
     rate_limit_session: str = "40/minute"
     # Maior corpo aceito. A mensagem mais longa que o schema permite cabe com folga.
     max_body_bytes: int = 64 * 1024

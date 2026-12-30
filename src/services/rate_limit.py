@@ -1,4 +1,4 @@
-"""Limite de requisições: por visitante em toda rota, e por sessão nas que conversam.
+"""Limite de requisições: por visitante em toda rota, e por sessão no chat.
 
 São três freios, e cada um cobre o ponto cego do outro:
 
@@ -46,6 +46,10 @@ _RULES = {
     "simulate": "rate_limit_simulate",
     "session": "rate_limit_session",
 }
+
+# Tipos que também contam pela sessão. O simulador fica fora: ele leva a sessão no cabeçalho e
+# consulta a cada movimento do controle, o que gastaria a cota de quem só quer conversar.
+_PER_SESSION = frozenset({"chat"})
 
 # Uma janela por tipo e regra: mudar a regra (só os testes mudam) começa uma contagem nova.
 _windows: dict[tuple[str, str], RateWindow] = {}
@@ -101,8 +105,7 @@ def _session_key(request: HTTPConnection, arguments: dict[str, Any]) -> str | No
 def limit(kind: str) -> Callable[[Endpoint], Endpoint]:
     """Aplica a regra de `kind` ao endpoint, que precisa receber `request: Request`.
 
-    Se o pedido traz uma sessão, no corpo (`session_id`) ou no cabeçalho, conta também
-    por ela.
+    Nos tipos de `_PER_SESSION`, conta também pela sessão, que vem no corpo ou no cabeçalho.
     """
 
     def decorator(func: Endpoint) -> Endpoint:
@@ -113,7 +116,7 @@ def limit(kind: str) -> Callable[[Endpoint], Endpoint]:
         async def limited(*args: Any, **kwargs: Any) -> Any:
             request = kwargs["request"]
             enforce(kind, visitor_key(request))
-            session = _session_key(request, kwargs)
+            session = _session_key(request, kwargs) if kind in _PER_SESSION else None
             if session:
                 enforce("session", session)
             return await func(*args, **kwargs)

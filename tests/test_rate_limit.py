@@ -8,6 +8,7 @@ from collections.abc import Iterator
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from starlette.requests import HTTPConnection
 
 from src.config import get_settings
 from src.main import app
@@ -94,8 +95,6 @@ class TestVisitors:
         ],
     )
     def test_one_subscriber_is_one_key(self, first: str, second: str, same: bool) -> None:
-        from starlette.requests import HTTPConnection
-
         def key(address: str) -> str:
             headers = [
                 (name.lower().encode(), value.encode())
@@ -161,6 +160,20 @@ class TestSession:
 
         assert [await say(session_id, n) for n in range(5)] == [200, 200, 200, 429, 429]
         assert await say(other, 9) == 200
+
+    async def test_other_routes_do_not_spend_the_chat_quota(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """O simulador consulta a cada movimento do controle, com a sessão no cabeçalho."""
+        monkeypatch.setattr(get_settings(), "rate_limit_session", "1/minute")
+
+        @limit("simulate")
+        async def simulate(request: HTTPConnection) -> str:
+            return "ok"
+
+        headers = [(b"x-session-id", b"uma-sessao")]
+        request = HTTPConnection({"type": "http", "headers": headers, "client": ("203.0.113.1", 1)})
+        assert [await simulate(request=request) for _ in range(5)] == ["ok"] * 5
 
     async def test_an_address_lookup_is_limited(
         self, proxy: AsyncClient, monkeypatch: pytest.MonkeyPatch
