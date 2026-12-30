@@ -235,10 +235,11 @@ class DecisionFlow(OneTurnFlow):
         return _describe_last(last) if last else t("decision.no_request")
 
     async def _withdraw(self, turn: Turn) -> Reply:
-        """Só um "sim" à pergunta encerra o pedido. Um palpite do modelo ou um "sim, espera" não."""
+        """Só um "sim" claro encerra o pedido. Um "ok", um palpite do modelo ou um "sim, espera" não."""
         if turn.offer is None:
             return await self._status(turn)
-        if not turn.plain_yes:
+        # "Ok" também quer dizer "li", e aqui ele tirava o pedido da fila. Encerrar não tem volta.
+        if not turn.explicit_yes:
             standing = await self._decisions.standing(turn.session.cpf)
             if standing.open_review is None:
                 return await self._status(turn)

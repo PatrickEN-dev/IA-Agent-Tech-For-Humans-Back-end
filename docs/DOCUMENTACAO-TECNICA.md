@@ -418,7 +418,7 @@ SQLAlchemy 2 async: `aiosqlite` local, `asyncpg` em producao, selecionado por
 | `score_limits` | Faixas de score e o teto de limite de cada uma |
 | `limit_requests` | Cada pedido de aumento, com status, motivo e o score do momento |
 | `score_events` | Historico de mudanca de score, com a origem (entrevista, manual) |
-| `support_cases` | Pedidos de atendimento humano e casos urgentes |
+| `support_cases` | Pedidos de atendimento humano e casos urgentes, abertos ou encerrados pelo cliente |
 | `agent_tokens` / `agent_calls` | Acesso dado a um assistente externo e o que ele fez |
 
 ### Camada de repositorios

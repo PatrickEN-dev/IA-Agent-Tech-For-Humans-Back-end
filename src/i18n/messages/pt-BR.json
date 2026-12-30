@@ -34,7 +34,9 @@
     "explain_decision": "explicar uma decisão",
     "request_status": "ver o andamento do seu pedido",
     "score_info": "falar do seu score",
-    "urgent_security": "registrar um caso urgente"
+    "urgent_security": "registrar um caso urgente",
+    "close_case": "encerrar seu caso",
+    "support_status": "acompanhar seu atendimento"
   },
   "flow_label": {
     "increase": "a solicitação de aumento",
@@ -342,7 +344,8 @@
       "withdraw_request": "cancelar um pedido em análise",
       "support_status": "acompanhar um atendimento",
       "amount_only": "um valor, sem dizer de quê",
-      "complaint": "reclamar do atendimento"
+      "complaint": "reclamar do atendimento",
+      "close_case": "encerrar um atendimento"
     },
     "guard": "Guarda confere a abertura",
     "guard_passed": "Só cortesia: nenhum número, decisão, link ou pedido de dados",
@@ -664,7 +667,14 @@
       "fees": "juros e tarifas"
     },
     "no_case": "Você não tem nenhum atendimento registrado.",
-    "complaint": "Sinto muito que a experiência não esteja sendo boa."
+    "complaint": "Sinto muito que a experiência não esteja sendo boa.",
+    "no_open_case": "Você não tem nenhum atendimento aberto.",
+    "case_closed_on": "O caso {protocol} foi encerrado em {date}.",
+    "offer_close": "Quer encerrar o caso {protocol}?",
+    "closed": {
+      "handoff": "Pronto, encerrei seu pedido para falar com uma pessoa (protocolo {protocol}). Se precisar de novo, é só pedir.",
+      "security": "Pronto, encerrei o caso urgente {protocol}. Se aparecer algo que você não reconhece, me avise na hora que eu abro outro."
+    }
   },
   "agent_access": {
     "proposal": "O assistente externo que você conectou preparou um pedido:\n\n{summary}\n\nNada mudou ainda. Só você pode confirmar, e o pedido espera a sua resposta aqui na conversa.",

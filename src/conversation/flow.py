@@ -5,6 +5,7 @@ troca de assunto no meio, oferta e proposta em aberto, trace e resposta. O fluxo
 dele: recebe um `Turn`, devolve uma `Reply`.
 """
 
+import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from functools import cached_property
@@ -21,10 +22,26 @@ from src.i18n import Locale, t
 from src.models.domain import Decision
 from src.nlu.control import Control, control, is_plain_yes, is_soft_yes
 from src.nlu.rules import RuleMatch, classify
+from src.nlu.text import clean
 from src.services.insights import Insight
 
 # "Sim, pode confirmar" ainda é curto. Uma frase maior costuma trazer uma condição junto.
 _MAX_YES_WORDS = 5
+
+
+def _echo(verbs: str, objects: str) -> re.Pattern[str]:
+    return re.compile(
+        rf"(?:(?:sim|yes|isso|pode|podem|quero|please|go ahead and) )*(?:{verbs})"
+        rf"(?: (?:sim|isso|esse|este|o|meu|the|my|it|this|{objects}))*(?: (?:por favor|please))?"
+    )
+
+
+# "Quer encerrar o caso?" e a pessoa diz "pode encerrar". Fora daqui a mesma frase é uma despedida,
+# e "pode cancelar" abandona o que estiver aberto: o contrário do que ela respondeu.
+_OFFER_ECHO = {
+    "close_case": _echo(r"encerr(?:a|ar|e)|fech(?:a|ar|e)|close", "caso|atendimento|case"),
+    "withdraw_request": _echo(r"cancel(?:a|ar|e)?|withdraw", "pedido|request"),
+}
 
 
 @dataclass
@@ -66,6 +83,13 @@ class Turn:
         return "?" not in self.text and is_plain_yes(self.text, repeating=echo)
 
     @cached_property
+    def repeats_the_offer(self) -> bool:
+        """Respondeu com o verbo da pergunta que estava aberta."""
+        offer = self.offer or self.session.offer
+        echo = _OFFER_ECHO.get(offer.intent) if offer else None
+        return echo is not None and echo.fullmatch(clean(self.text)) is not None
+
+    @cached_property
     def explicit_yes(self) -> bool:
         """Um "sim" que autoriza gravar: curto, claro, sem ressalva e dado a esta pergunta.
 
@@ -73,6 +97,8 @@ class Turn:
         bastam; para mudar um limite, não. O segundo "sim" de um envio em dobro também não: ele
         respondia à pergunta anterior, e confirmaria uma proposta que ninguém leu.
         """
+        if self.repeats_the_offer:
+            return not self.sent_unaware and "?" not in self.text
         return (
             self.plain_yes
             and not self.sent_unaware

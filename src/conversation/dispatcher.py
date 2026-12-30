@@ -199,6 +199,9 @@ class Dispatcher:
             return reply
         if turn.control == "human" and (reply := await self._open(turn, "human_handoff")):
             return reply
+        if session.offer and turn.repeats_the_offer:
+            decided_by("rule")
+            return await self._start(self._by_intent[session.offer.intent], session.offer.intent, turn)
         if turn.control == "goodbye":
             decided_by("rule")
             return await self._goodbye(session)

@@ -34,7 +34,9 @@
     "explain_decision": "explain a decision",
     "request_status": "check on your request",
     "score_info": "go over your score",
-    "urgent_security": "open an urgent case"
+    "urgent_security": "open an urgent case",
+    "close_case": "close your case",
+    "support_status": "check on your support case"
   },
   "flow_label": {
     "increase": "the limit increase request",
@@ -342,7 +344,8 @@
       "withdraw_request": "cancel a request under review",
       "support_status": "check on a support case",
       "amount_only": "an amount, without saying what for",
-      "complaint": "complain about the service"
+      "complaint": "complain about the service",
+      "close_case": "close a support case"
     },
     "guard": "Guard checks the opening line",
     "guard_passed": "Courtesy only: no number, decision, link or request for data",
@@ -664,7 +667,14 @@
       "fees": "interest or fees"
     },
     "no_case": "You have no support case on record.",
-    "complaint": "I'm sorry this hasn't been a good experience."
+    "complaint": "I'm sorry this hasn't been a good experience.",
+    "no_open_case": "You have no open support case.",
+    "case_closed_on": "Case {protocol} was closed on {date}.",
+    "offer_close": "Would you like to close case {protocol}?",
+    "closed": {
+      "handoff": "Done, I closed your request to talk to a person (protocol {protocol}). If you need one again, just ask.",
+      "security": "Done, I closed urgent case {protocol}. If you see anything you don't recognise, tell me right away and I'll open another one."
+    }
   },
   "agent_access": {
     "proposal": "The outside assistant you connected has prepared a request:\n\n{summary}\n\nNothing has changed yet. Only you can confirm it, and it is waiting for your answer here in the chat.",

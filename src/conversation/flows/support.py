@@ -5,6 +5,7 @@ traz uma oferta. Oferecer limite a quem acabou de perder o cartão era o pior er
 """
 
 import re
+from collections.abc import Sequence
 from dataclasses import replace
 
 from src.conversation.actions import ActionDesk
@@ -14,7 +15,7 @@ from src.conversation.flows.decisions import HOW_LONG, asks_for_news
 from src.conversation.session import Offer, PendingRequest, State
 from src.i18n import t
 from src.nlu.rules import is_question
-from src.nlu.text import clean
+from src.nlu.text import clauses, clean
 from src.policy.credit_policy import CREDIT_POLICY
 from src.services.decision_service import DecisionService, find_protocol
 from src.services.insights import Insight
@@ -49,11 +50,37 @@ _CASE_STATUS = re.compile(
     r"(?<!\w)(?:(?:status|andamento|situacao|resposta|novidade)(?: \w+){0,3} (?:atendimento|caso|chamado)"
     r"|(?:status|update|news|progress)(?: \w+){0,3} (?:case|ticket))(?!\w)"
 )
+_CASE = r"casos?|atendimentos?|chamados?|cases?|tickets?"
+_ANY_CASE = re.compile(
+    rf"(?<!\w)(?:tenho|tem|existe|ha|have|got|is there|are there)(?: \w+){{0,3}} (?:{_CASE})(?!\w)"
+    rf"|(?<!\w)(?:saber|falar|ver|consultar|sobre|cade|know|about|check|see)(?: \w+){{0,2}} (?:meus?|my) (?:{_CASE})(?!\w)"
+    rf"|^(?:(?:e|and|o|os|cade) )*(?:meus?|my) (?:{_CASE})$"
+)
+# Quem encerra cita o caso. "Já resolvi", sem dizer o quê, só tem assunto depois de um.
+_CLOSE = r"encerr\w+|fech\w+|cancel\w*|finaliz\w+|desist\w+|clos\w+|withdraw|drop"
+_NO_LONGER = r"nao (?:preciso|precisa|quero)(?: \w+)? mais|nao (?:preciso|precisa)|nao vou mais precisar|do not need|no longer need"
+_CLOSES_A_CASE = re.compile(
+    # "Cancela e quero falar com um atendente" pede um, não o dispensa.
+    rf"(?<!\w)(?:{_CLOSE})(?: (?!fal\w+|cham\w+|quero|talk|speak|want)\w+){{0,4}} (?:{_CASE}|atendente|protocolo at|at \d{{4}})(?!\w)"
+    rf"|(?<!\w)(?:{_NO_LONGER})(?: \w+){{0,4}} (?:{_CASE}|atendente|humano|pessoa|alguem|agent|person|human)(?: anymore| mais)?$"
+)
+_FOUND_THE_CARD = re.compile(
+    r"(?<!\w)(?:(?:achei|encontrei|apareceu)(?: \w+){0,2} cartao|o? ?cartao (?:apareceu|estava (?:no|na|em|comigo))"
+    r"|found(?: \w+){0,2} card|(?:have|got)(?: \w+){0,2} card back|(?:my|the) card (?:turned up|was in)"
+    r"|(?:alarme falso|false alarm)|nao (?:era|foi) (?:um |uma )?(?:golpe|fraude|roubo)"
+    r"|(?:was|is) not (?:a )?(?:scam|fraud|theft|stolen))(?!\w)"
+)
+_SOLVED = re.compile(
+    r"(?:(?:ja|agora|pronto|obrigad[oa]|tudo|esta|foi|it|is|i|have|has|been|all|now|thanks) )*"
+    r"(?:resolvi(?:do)?|resolveu|solucionad[oa]|resolved|solved|fixed|sorted(?: out)?)"
+    r"(?: (?:ja|agora|aqui|isso|tudo|it|now|already|obrigad[oa]|thanks))*"
+)
 # "E agora?" e "bloqueia pra mim", logo depois do aviso de roubo.
 _STILL_URGENT = re.compile(
     r"(?<!\w)(?:bloque\w+|block(?:ed|ing)?|e agora|(?:o )?que (?:eu )?(?:faco|devo fazer)"
     r"|what (?:do|should) i do|now what)(?!\w)"
 )
+_ABOUT_A_PERSON = re.compile(r"(?<!\w)(?:atendente|humano|pessoa|agent|person|human)(?!\w)")
 _PHONE = re.compile(r"(?<!\w)(?:telefone|numero|whatsapp|phone|number)(?!\w)")
 # Sem um pedido na frase. Responder com o menu a quem está reclamando só piora.
 _COMPLAINT = re.compile(
@@ -101,6 +128,7 @@ class SupportFlow(OneTurnFlow):
             "urgent_security",
             "human_handoff",
             "support_status",
+            "close_case",
             "unsupported_service",
             "score_info",
             "complaint",
@@ -116,9 +144,14 @@ class SupportFlow(OneTurnFlow):
         self._actions = actions
 
     async def start(self, turn: Turn) -> Reply:
+        if turn.intent == "close_case":
+            return await self._close(turn)
         if turn.intent == "urgent_security":
             return await self._urgent(turn)
         if turn.intent == "human_handoff":
+            # "Não preciso mais do atendente" cita um atendente, e abria o caso outra vez.
+            if turn.session.cpf is not None and _CLOSES_A_CASE.search(clean(turn.text)):
+                return await self._close(turn)
             return await self._handoff(turn)
         if turn.intent == "support_status":
             return await self._status(turn)
@@ -135,9 +168,13 @@ class SupportFlow(OneTurnFlow):
         if (find_protocol(turn.text) or "").startswith(PROTOCOL_PREFIX):
             return "support_status"
         said, before = clean(turn.text), turn.session.intent
-        if _CASE_STATUS.search(said):
+        waiting = before in ("human_handoff", "support_status", "close_case")
+        if _CLOSES_A_CASE.search(said) or (not is_question(turn.text) and _FOUND_THE_CARD.search(said)):
+            return "close_case"
+        if (waiting or before == "urgent_security") and self._says_solved(turn.text):
+            return "close_case"
+        if _CASE_STATUS.search(said) or _ANY_CASE.search(said):
             return "support_status"
-        waiting = before in ("human_handoff", "support_status")
         if waiting and (
             asks_for_news(turn.text) or HOW_LONG.search(said) or _PHONE.search(said)
         ):
@@ -153,6 +190,10 @@ class SupportFlow(OneTurnFlow):
         if before == "urgent_security" and _STILL_URGENT.search(said):
             return "urgent_security"
         return "complaint" if _COMPLAINT.search(said) else None
+
+    @staticmethod
+    def _says_solved(text: str) -> bool:
+        return any(_SOLVED.fullmatch(clause) for clause in clauses(text))
 
     # ----------------------------------------------------------------- urgência
 
@@ -234,15 +275,64 @@ class SupportFlow(OneTurnFlow):
 
     async def _status(self, turn: Turn) -> Reply:
         cases = await self._cases.list_cases(turn.session.cpf)
-        if not cases:
-            return self._closing(t("support.no_case"), None)
-        parts = [
-            t("support.urgent_case_again", protocol=case.protocol)
-            if case.kind == "security"
-            else self._describe_handoff(case)
-            for case in cases
+        asked = find_protocol(turn.text)
+        shown = [case for case in cases if case.protocol == asked if not case.is_open] or [
+            case for case in cases if case.is_open
         ]
-        return self._closing("\n\n".join([*parts, t("support.demo_handoff")]), None)
+        if not shown:
+            return self._closing(self._none_open(cases), None)
+        parts = [self._describe(case) for case in shown]
+        if any(case.is_open for case in shown):
+            parts.append(t("support.demo_handoff"))
+        return self._closing("\n\n".join(parts), None)
+
+    def _describe(self, case: SupportCase) -> str:
+        if case.closed_at is not None:
+            closed = format_date(clock.to_br_date(case.closed_at))
+            return t("support.case_closed_on", protocol=case.protocol, date=closed)
+        if case.kind == "security":
+            return t("support.urgent_case_again", protocol=case.protocol)
+        return self._describe_handoff(case)
+
+    def _none_open(self, cases: Sequence[SupportCase]) -> str:
+        if not cases:
+            return t("support.no_case")
+        return f"{t('support.no_open_case')} {self._describe(cases[0])}"
+
+    # ----------------------------------------------------------------- encerrar
+
+    async def _close(self, turn: Turn) -> Reply:
+        """Encerra só com um "sim" claro à pergunta que diz qual caso é. "Ok" não basta."""
+        cpf = turn.session.cpf
+        cases = await self._cases.list_cases(cpf)
+        waiting = [case for case in cases if case.is_open]
+        offered = turn.offer.params["protocol"] if turn.offer and turn.offer.params else None
+        case = next((each for each in waiting if each.protocol == offered), None)
+        if case is None:
+            case = self._which_to_close(turn.text, waiting)
+        if case is None:
+            return self._closing(self._none_open(cases), None)
+        if not (case.protocol == offered and turn.explicit_yes):
+            question = t("support.offer_close", protocol=case.protocol)
+            offer = Offer("close_case", question, {"protocol": case.protocol})
+            return self._closing(self._describe(case), offer)
+
+        await self._cases.close_case(cpf, case.protocol)
+        parts = [t(f"support.closed.{case.kind}", protocol=case.protocol)]
+        parts.extend(self._describe(other) for other in waiting if other is not case)
+        return self._closing("\n\n".join(parts), None)
+
+    @staticmethod
+    def _which_to_close(text: str, waiting: Sequence[SupportCase]) -> SupportCase | None:
+        """O caso citado pelo protocolo ou pelo assunto. Sem nenhum dos dois, o mais recente."""
+        asked, said = find_protocol(text), clean(text)
+        about_theft = _FOUND_THE_CARD.search(said) is not None
+        about_a_person = _ABOUT_A_PERSON.search(said) is not None
+        by_subject = {"security": about_theft, "handoff": about_a_person}
+        return next(
+            (each for each in waiting if each.protocol == asked),
+            next((each for each in waiting if by_subject[each.kind]), next(iter(waiting), None)),
+        )
 
     # -------------------------------------------------------------------- score
 

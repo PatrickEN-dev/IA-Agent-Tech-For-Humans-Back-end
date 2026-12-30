@@ -190,6 +190,18 @@ async def test_withdrawing_asks_first(client: AsyncClient, language, ask, cancel
     assert "Você cancelou este pedido" in status and "recusado" not in status
 
 
+@pytest.mark.parametrize("vague", ["ok", "beleza"])
+async def test_ok_does_not_withdraw(client: AsyncClient, vague) -> None:
+    """ "Ok" também quer dizer "li", e tirava da fila um pedido que a pessoa queria manter."""
+    talk = await talk_as(client)
+    await talk.say("quero 20 mil de limite", "sim", "cancela meu pedido")
+    data = await talk.say(vague)
+    assert len(await reviews.list_cases(talk.customer.cpf)) == 1
+    assert data["pending_offer"] == {"intent": "withdraw_request"}
+    await talk.say("pode cancelar")
+    assert await reviews.list_cases(talk.customer.cpf) == []
+
+
 async def test_a_guess_of_the_model_does_not_withdraw(client: AsyncClient, monkeypatch) -> None:
     """O modelo pode ler um "sim" onde não há. Encerrar um pedido exige a palavra do cliente."""
     talk = await talk_as(client)

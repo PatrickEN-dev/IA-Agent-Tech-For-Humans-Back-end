@@ -210,11 +210,21 @@ class SupportCaseModel(Base):
     # A decisão de crédito mais recente, para quem atender já saber do que se trata.
     related_protocol: Mapped[str | None] = mapped_column(String(20), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
+    # Quando o cliente disse que não precisa mais. Vazio enquanto o caso está aberto.
+    closed_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
 
     __table_args__ = (
         UniqueConstraint("protocol", name="uq_support_cases_protocol"),
-        # Quem repete o pedido recebe o mesmo protocolo, e não uma fila de casos iguais.
-        UniqueConstraint("cpf_cliente", "kind", name="uq_support_cases_kind"),
+        # Quem repete o pedido recebe o mesmo protocolo, e não uma fila de casos iguais. Depois de
+        # encerrado ele fica no histórico, e o próximo pedido abre outro.
+        Index(
+            "uq_support_cases_open",
+            "cpf_cliente",
+            "kind",
+            unique=True,
+            sqlite_where=text("closed_at IS NULL"),
+            postgresql_where=text("closed_at IS NULL"),
+        ),
     )
 
 

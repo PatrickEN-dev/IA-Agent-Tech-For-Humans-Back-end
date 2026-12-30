@@ -256,3 +256,84 @@ async def test_a_persona_can_be_helped_too(client: ChatClient) -> None:
     data = await say(client, session_id, "quero falar com um atendente")
     [case] = await support_service.list_cases(customer_cpf(client, session_id))
     assert case.protocol in data["message"]
+
+
+# ------------------------------------------------------------------------- encerrar
+
+
+@pytest.mark.parametrize(
+    ("ask", "close", "vague", "yes", "done"),
+    [("quero falar com um atendente", "não preciso mais do atendente", "ok", "sim", "encerrei"),
+     ("quero falar com um atendente", "já resolvi, pode fechar o chamado", "beleza", "sim", "encerrei"),
+     ("roubaram meu cartão", "achei o cartão, estava no bolso", "ok", "sim", "encerrei"),
+     ("roubaram meu cartão", "não era golpe não, era minha irmã", "ok", "pode encerrar sim", "encerrei"),
+     ("I want to talk to a person", "I don't need an agent anymore", "ok", "yes", "I closed"),
+     ("my card was stolen", "false alarm, I found my card", "ok", "yes", "I closed")],
+)  # fmt: skip
+async def test_the_customer_can_close_a_case(
+    client: AsyncClient, ask, close, vague, yes, done
+) -> None:
+    """Sem isto o caso ficava aberto para sempre, e dispensar o atendente abria outro."""
+    talk = await talk_as(client)
+    await talk.say(ask)
+    asked = await talk.say(close)
+    [case] = await talk.cases()
+    assert asked["pending_offer"] == {"intent": "close_case"} and case.protocol in asked["message"]
+    assert (await talk.say(vague))["pending_offer"] == {"intent": "close_case"}
+    assert [each.is_open for each in await talk.cases()] == [True]
+    closed = await talk.say(yes)
+    assert done in closed["message"] and case.protocol in closed["message"]
+    assert [each.is_open for each in await talk.cases()] == [False]
+
+
+async def test_a_closed_case_makes_room_for_another(client: AsyncClient) -> None:
+    talk = await talk_as(client)
+    await talk.say("quero falar com um atendente", "não preciso mais do atendente", "sim")
+    [old] = await talk.cases()
+    status = (await talk.say("tem algum caso aberto?"))["message"]
+    assert "nenhum atendimento aberto" in status and old.protocol in status
+    assert "foi encerrado" in (await talk.say(old.protocol))["message"]
+    again = await talk.say("quero falar com um atendente")
+    new, known = await talk.cases()
+    assert known == old and new.is_open and new.protocol in again["message"]
+
+
+async def test_the_sentence_says_which_case(client: AsyncClient) -> None:
+    """Com dois abertos, achar o cartão fala do urgente, e o outro continua valendo."""
+    talk = await talk_as(client)
+    await talk.say("roubaram meu cartão", "quero falar com um atendente")
+    handoff, theft = await talk.cases()
+    data = await talk.say("achei o cartão", "sim")
+    assert theft.protocol in data["message"] and handoff.protocol in data["message"]
+    assert [(each.kind, each.is_open) for each in await talk.cases()] == [
+        ("handoff", True), ("security", False)
+    ]  # fmt: skip
+
+
+@pytest.mark.parametrize("answer", ["pode encerrar", "encerra", "pode fechar sim"])
+async def test_the_verb_of_the_question_is_an_answer(client: AsyncClient, answer) -> None:
+    """ "Pode encerrar" também é uma despedida, e apagava a demonstração em vez de fechar o caso."""
+    talk = await talk_as(client)
+    data = await talk.say("quero falar com um atendente", "não preciso mais do atendente", answer)
+    assert data["authenticated"] is True and "encerrei" in data["message"]
+    assert (await talk.say("pode encerrar"))["state"] == "goodbye"
+
+
+async def test_no_does_not_close(client: AsyncClient) -> None:
+    talk = await talk_as(client)
+    await talk.say("quero falar com um atendente", "cancela o atendimento", "não")
+    assert [each.is_open for each in await talk.cases()] == [True]
+
+
+@pytest.mark.parametrize("text", ["fecha esse caso", "não preciso de um atendente", "close my ticket"])
+async def test_closing_without_a_case_opens_none(client: AsyncClient, text) -> None:
+    talk = await talk_as(client)
+    await talk.say(text)
+    assert await talk.cases() == []
+
+
+@pytest.mark.parametrize("text", ["I have a credit card", "cancela isso e quero falar com um atendente"])
+async def test_other_sentences_do_not_close_a_case(client: AsyncClient, text) -> None:
+    talk = await talk_as(client)
+    await talk.say("roubaram meu cartão")
+    assert (await talk.say(text))["pending_offer"] != {"intent": "close_case"}
