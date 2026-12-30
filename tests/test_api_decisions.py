@@ -8,6 +8,7 @@ from httpx import AsyncClient
 
 from src.api.services import decision_service, review_service
 from src.config import get_settings
+from src.conversation.session import session_store
 from tests.api_helpers import Visitor, everything_stored, new_visitor
 from tests.credit_helpers import answers, reload
 from tests.test_credit_schemas import DECISION_KEYS
@@ -250,6 +251,23 @@ async def test_answer_arrives_in_the_chat(client: AsyncClient, decision, outcome
     assert visitor.session.revision == revision + 1
 
 
+async def test_answer_never_lands_in_the_conversation_of_another_customer(
+    client: AsyncClient,
+) -> None:
+    """O visitante trocou de persona na mesma sessão enquanto a decisão era gravada."""
+    visitor = await new_visitor()
+    protocol = await ask(visitor, 20000)
+    other = await new_visitor()
+    async with visitor.session.lock:
+        deciding = asyncio.create_task(decide(client, visitor, protocol))
+        while (await reload(visitor.client)).limite_atual != 20000:
+            await asyncio.sleep(0.01)
+        visitor.session.start_over()
+        visitor.session.identify(other.cpf, other.client.nome, ())
+    assert (await deciding).status_code == 200
+    assert visitor.session.messages == []
+
+
 async def test_refused_decision_says_nothing_in_the_chat(client: AsyncClient) -> None:
     visitor = await new_visitor()
     protocol = await ask(visitor, 20000)
@@ -327,3 +345,42 @@ async def test_review_does_not_exist_outside_the_demo(
     assert contested.status_code == 404
     # A decisão continua sendo do cliente.
     assert (await client.get("/decisions", headers=visitor.headers)).status_code == 200
+
+
+# --------------------------------------------------------------- de ponta a ponta
+
+
+async def test_two_visitors_of_one_persona_from_the_login_to_the_answer(
+    client: AsyncClient,
+) -> None:
+    """Só HTTP: dois visitantes entram como a mesma persona, e só um pede e decide."""
+    persona = next(
+        item
+        for item in (await client.get("/demo/personas")).json()["personas"]
+        if item["goal_code"] == "review"
+    )
+    login = {"persona_id": persona["id"], "locale": "en"}
+    ana, bruno = [
+        {"X-Session-Id": (await client.post("/unified/demo-login", json=login)).json()["session_id"]}
+        for _ in range(2)
+    ]
+    # O pedido entra pelo serviço: a conversa até ele é assunto dos testes do chat.
+    cpf = session_store.get(ana["X-Session-Id"]).cpf
+    protocol = (await decision_service.apply_increase(cpf, Decimal(20000))).decision.protocol
+
+    assert (await client.get("/review/cases", headers=bruno)).json() == {"items": []}
+    body = {"decision": "approve", "reason": "Good payment history"}
+    url = f"/review/cases/{protocol}"
+    assert (await client.post(url, json=body, headers=bruno)).status_code == 404
+    assert (await client.post(url, json=body, headers=ana)).status_code == 200
+
+    last = (await client.get("/unified/session", headers=ana)).json()["messages"][-1]
+    assert "Good payment history" in last["content"]
+    assert (last["decision"]["protocol"], last["decision"]["outcome"]) == (protocol, "approved")
+
+    assert (await client.get("/decisions", headers=bruno)).json() == {"items": []}
+    limits = [
+        (await client.get("/me/data", headers=who)).json()["profile"]["current_limit"]
+        for who in (ana, bruno)
+    ]
+    assert limits == [20000.0, persona["limite_atual"]]

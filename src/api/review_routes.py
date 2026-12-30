@@ -36,16 +36,24 @@ async def decide_case(
 ) -> ReviewCaseView:
     answer_in_language_of(payload)
     decide = review_service.approve if payload.decision == "approve" else review_service.reject
-    _tell_the_customer(session, await decide(cpf, protocol, payload.reason))
+    await _tell_the_customer(session, cpf, await decide(cpf, protocol, payload.reason))
     return ReviewCaseView.of_case(await review_service.get_case(cpf, protocol))
 
 
-def _tell_the_customer(session: Session, decision: Decision) -> None:
+async def _tell_the_customer(session: Session, cpf: str, decision: Decision) -> None:
     """Põe a resposta na conversa, que é onde o cliente a espera.
 
     A tela consulta a conversa enquanto há um caso aberto. O texto sai no idioma da conversa, que
     pode não ser o da tela do analista.
     """
+    # Espera o turno em andamento, para a resposta não cair entre a pergunta e a resposta dele. Na
+    # espera o visitante pode ter trocado de persona, e a conversa nova não é deste cliente.
+    async with session.lock:
+        if session.cpf == cpf:
+            _add_answer(session, decision)
+
+
+def _add_answer(session: Session, decision: Decision) -> None:
     with use_locale(session.locale):
         text = t(
             f"review.answer.{'approved' if decision.outcome == 'approved' else 'rejected'}",
