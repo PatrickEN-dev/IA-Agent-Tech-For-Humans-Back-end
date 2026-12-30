@@ -10,8 +10,9 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
 from src.api.middleware import DRAIN_BYTES, install_middleware
-from src.api.routes import demo_service
 from src.config import Settings, get_settings
+from src.services.address_service import AddressService
+from src.services.demo_service import DemoService
 from src.utils.logging_config import (
     JsonFormatter,
     RequestIdFilter,
@@ -153,7 +154,7 @@ class TestCrash:
     async def test_answer_and_log_say_nothing_about_the_customer(
         self, client: AsyncClient, log: io.StringIO, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        monkeypatch.setattr(demo_service, "list_personas", _fail)
+        monkeypatch.setattr(DemoService, "list_personas", _fail)
         response = await client.get("/demo/personas", headers={"X-Request-ID": "trace-1234"})
         assert response.status_code == 500
         assert response.json() == {"detail": "Erro interno. Tente novamente em instantes."}
@@ -175,9 +176,7 @@ class TestCrash:
     async def test_the_path_is_logged_without_its_values(
         self, client: AsyncClient, log: io.StringIO, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        from src.api.routes import address_service
-
-        monkeypatch.setattr(address_service, "lookup", _fail)
+        monkeypatch.setattr(AddressService, "lookup", _fail)
         assert (await client.get("/address/01310100")).status_code == 500
         assert "/address/{cep}" in log.getvalue()
         assert "01310100" not in log.getvalue()

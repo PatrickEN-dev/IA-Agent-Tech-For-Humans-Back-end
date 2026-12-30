@@ -27,7 +27,7 @@ the trace.
 
 - With the model off, the assistant keeps working. `/health/ready` then reports `rules_only`, and
   that is a normal mode, not a fault (`test_ready_describes_what_is_running` in
-  [`tests/test_health.py`](../../tests/test_health.py)).
+  [`tests/test_probes.py`](../../tests/test_probes.py)).
 - Rules generalise badly. In [`evals/report.json`](../../evals/report.json), when this was written,
   the development sets were at 100% because the rules were written against them. The held-out sets
   were at 87% and 41% in Portuguese and 48% in English. The held-out numbers are the honest ones.
