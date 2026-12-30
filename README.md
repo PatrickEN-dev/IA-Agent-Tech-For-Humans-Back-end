@@ -61,20 +61,24 @@ flowchart TB
 ### Rules first, LLM second
 
 Keyword rules classify the intent first, with no network call. The model runs only when the
-rules abstain. Measured on two hand-labeled sets:
+rules abstain. Measured on hand-labeled sentences:
 
-| Rules only | [Development set](evals/intents.jsonl) | [Held-out set](evals/intents_holdout.jsonl) |
+| Rules only | Development ([EN](evals/intents_en.jsonl), [PT](evals/intents.jsonl)) | [Blind set](evals/intents_blind_2.jsonl) |
 |---|---|---|
-| Accuracy | 99.0% (101 of 102) | 83.3% (45 of 54) |
-| Coverage | 93.1% (7 abstentions) | 57.4% (23 abstentions) |
+| English | 100% (294 of 294) | 70.0% (42 of 60) |
+| Portuguese | 99.6% (253 of 254) | 68.3% (41 of 60) |
 
-The rules were written against the first set. The second was labeled before the off-topic rules
-existed and is made of hard cases: off-topic questions, and banking questions that look off-topic.
-None of those banking questions is turned away as off-topic. Open trivia ("who discovered Brazil?")
-is left to the model on purpose, because no keyword list covers general knowledge.
+The blind set is the number to trust. It was labeled before anyone opened the current rules, and
+its mistakes are counted but never printed. The rules were written against the development sets, so
+those only show that nothing regressed. The same project wrote the rules and the labels, so even
+the blind number is optimistic.
 
-CI fails if accuracy drops on either set, or if any single label falls below its floor, so one
-broken label can't hide in the average.
+A wrong label costs more than no label. When the rules are unsure they abstain, and the message
+goes to the model or to the menu. Open trivia ("who discovered Brazil?") is left to the model on
+purpose, because no keyword list covers general knowledge.
+
+CI fails if accuracy drops on any set. On the main development sets it also fails if a single label
+falls below its floor, so one broken label can't hide in the average.
 
 ### The LLM never decides a number
 

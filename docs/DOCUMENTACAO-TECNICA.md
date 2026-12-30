@@ -727,27 +727,32 @@ seja medida e nao estimada. A estimativa envelhece a cada regra nova de classifi
 
 ## Avaliacao do classificador
 
-`evals/intents.jsonl` tem 102 frases rotuladas a mao, cobrindo os 10 rotulos e variacoes
-informais. `scripts/eval_intents.py` mede a acuracia de regras, LLM e hibrido, imprime a
+`evals/intents.jsonl` (portugues) e `evals/intents_en.jsonl` (ingles) tem 254 e 294 frases
+rotuladas a mao, cobrindo todos os rotulos e variacoes informais. `scripts/eval_intents.py` mede a acuracia de regras, LLM e hibrido, imprime a
 matriz de confusao, a acuracia por rotulo e as frases que erraram.
 
-`evals/intents_holdout.jsonl` tem 54 frases reservadas, rotuladas antes de as regras de
-`off_topic` existirem. Nao use essas frases como fonte de palavras-chave: e esse conjunto que
-diz se uma regra generaliza ou so decorou o primeiro.
+`evals/intents_blind_2.jsonl` tem 60 frases em cada lingua, rotuladas antes de alguem abrir as
+regras atuais. Nao leia os erros desse conjunto nem use essas frases como fonte de palavras-chave:
+e ele que diz se uma regra generaliza ou so decorou os outros. Os arquivos `*_holdout*` ja tiveram
+esse papel; foram lidos para consertar as regras e hoje sao desenvolvimento.
 
 ```
-Regras (0 ms, sem rede)   desenvolvimento      reservado
-  acuracia:               99.0%  (101/102)     83.3%  (45/54)
-  cobertura:              93.1%                57.4%
-  off_topic:              87.5%  (7/8)         65.0%  (13/20)
+Regras (0 ms, sem rede)   desenvolvimento      conjunto cego
+  portugues:              99.6%  (253/254)     68.3%  (41/60)
+  ingles:                 100%   (294/294)     70.0%  (42/60)
 ```
+
+`evals/conversations` e `evals/attacks` avaliam a conversa inteira. `scripts/eval_agent.py` roda
+cada caso contra a API em um banco recem-semeado, sem modelo e com oito modelos hostis, e confere
+o que ficou gravado, o que foi dito e quantas chamadas ao modelo houve. O resultado fica em
+`evals/report_conversations.json`.
 
 As regras so afirmam `off_topic` quando ha um tema fechado (clima, esporte, escola...) e
 nenhum termo de banco na frase. Na duvida elas se abstem: com LLM a mensagem vai para o
 modelo, sem LLM o cliente ve o menu. Conhecimento geral fica sempre para o LLM.
 
 Sem `--llm` o script nao faz nenhuma chamada externa, entao roda no CI, que trava a acuracia
-nos dois conjuntos (`--fail-under`) e um piso por rotulo (`--fail-under-label`). O piso existe
+em todos os conjuntos (`--fail-under`) e um piso por rotulo (`--fail-under-label`). O piso existe
 porque `off_topic` ficou em 0/8 com a media passando na trava de 90%. A primeira execucao
 encontrou quatro bugs reais de classificacao — o mais grave deles, "boa tarde" sendo
 interpretado como aceitar a oferta pendente.

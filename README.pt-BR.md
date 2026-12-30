@@ -90,19 +90,23 @@ flowchart TB
 Regras de palavra-chave classificam a intenção primeiro, em 0 ms e sem rede. O modelo só
 é chamado quando elas se abstêm. Isso não é opinião — é medido:
 
-| Só regras (0 ms, sem rede) | [Desenvolvimento](evals/intents.jsonl) | [Reservado](evals/intents_holdout.jsonl) |
+| Só regras (0 ms, sem rede) | Desenvolvimento ([PT](evals/intents.jsonl), [EN](evals/intents_en.jsonl)) | [Conjunto cego](evals/intents_blind_2.jsonl) |
 |---|---|---|
-| Acurácia | 99,0% (101/102) | 83,3% (45/54) |
-| Cobertura | 93,1% (7 abstenções) | 57,4% (23 abstenções) |
+| Português | 99,6% (253/254) | 68,3% (41/60) |
+| Inglês | 100% (294/294) | 70,0% (42/60) |
 
-As regras foram escritas olhando o primeiro conjunto. O segundo foi rotulado antes de as regras
-de `off_topic` existirem e só tem caso difícil: perguntas fora do assunto e perguntas de banco que
-parecem fora do assunto. Nenhuma pergunta de banco é recusada como `off_topic`.
+O número que vale é o do conjunto cego. Ele foi rotulado antes de alguém abrir as regras atuais, e
+os erros dele são contados, nunca impressos. As regras foram escritas olhando os conjuntos de
+desenvolvimento, então eles só mostram que nada regrediu. Regras e rótulos saíram do mesmo projeto:
+até o número cego é otimista.
+
+Um rótulo errado custa mais que nenhum. Na dúvida as regras se abstêm, e a mensagem vai para o
+modelo ou para o menu.
 
 Conhecimento geral ("quem descobriu o Brasil?") fica para o LLM de propósito: nenhuma lista de
 palavras cobre isso sem errar no resto.
 
-O CI trava a acurácia nos dois conjuntos e também um piso por rótulo, porque a média esconde um
+O CI trava a acurácia em todos os conjuntos e também um piso por rótulo nos principais, porque a média esconde um
 rótulo inteiro errado. A avaliação já encontrou bugs reais: "boa tarde" e "pode repetir?" eram
 lidos como *aceitar a oferta pendente*.
 

@@ -48,7 +48,10 @@ def test_the_report_does_not_print_holdout_sentences() -> None:
     """Ver a frase que errou é o primeiro passo para escrever a regra dela."""
     report = runner.run_all()
     holdouts = [suite for suite in report["suites"] if suite["role"] == "holdout"]
-    assert len(holdouts) == 3
+    assert [(suite["file"], suite["lang"], suite["total"]) for suite in holdouts] == [
+        ("intents_blind_2.jsonl", "pt-BR", 60),
+        ("intents_blind_2.jsonl", "en", 60),
+    ]
     assert all(suite["misses"] is None for suite in holdouts)
 
 
@@ -72,5 +75,4 @@ def test_holdout_sentences_are_not_in_the_development_sets() -> None:
 
     development = [suite.file for suite in runner.SUITES if suite.role == "development"]
     holdout = [suite.file for suite in runner.SUITES if suite.role == "holdout"]
-    # A frase do crítico está no conjunto reservado antigo e na lista de homógrafos.
-    assert texts(development) & texts(holdout) == {"perdi meu cartão no show ontem"}
+    assert texts(development) & texts(holdout) == set()

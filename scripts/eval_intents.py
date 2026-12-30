@@ -16,11 +16,13 @@ Uso:
 Dois tipos de conjunto, com papéis diferentes:
 
 - **desenvolvimento** (`intents*.jsonl`, `homographs.jsonl`, `slots.jsonl`): as regras foram
-  escritas olhando para eles. Um número alto aqui só diz que nada regrediu;
-- **reservado** (`*_holdout*.jsonl`): rotulado antes de as regras existirem, nunca usado
-  para escrever uma. É ele que estima o que acontece com uma frase nova, e o piso dele é
-  baixo porque o número é baixo. Regra e rótulo têm a mesma autoria, então ainda é uma
-  estimativa otimista.
+  escritas olhando para eles. Um número alto aqui só diz que nada regrediu. Os três
+  `*_holdout*.jsonl` já foram reservados; depois de lidos para consertar as regras, viraram
+  desenvolvimento, e o número alto deles hoje não mede generalização;
+- **reservado** (`intents_blind_2.jsonl`): rotulado antes de alguém abrir as regras, nunca
+  usado para escrever uma. É ele que estima o que acontece com uma frase nova. Quando
+  alguém ler os erros dele, ele também vira desenvolvimento e é preciso escrever outro.
+  Regra e rótulo têm a mesma autoria, então ainda é uma estimativa otimista.
 
 Sem `--llm` o script não faz nenhuma chamada externa, então roda no CI.
 """
@@ -92,10 +94,14 @@ SUITES: tuple[Suite, ...] = (
     Suite("intents.jsonl", "pt-BR", "development", floor=97, label_floor=80),
     Suite("intents_en.jsonl", "en", "development", floor=97, label_floor=80),
     Suite("homographs.jsonl", "mixed", "development", floor=95),
-    Suite("intents_holdout.jsonl", "pt-BR", "holdout", floor=83, label_floor=60, legacy_labels=True),
-    Suite("intents_holdout_new.jsonl", "pt-BR", "holdout", floor=30),
-    Suite("intents_en_holdout.jsonl", "en", "holdout", floor=42),
+    Suite("intents_holdout.jsonl", "pt-BR", "development", floor=92, legacy_labels=True),
+    Suite("intents_holdout_new.jsonl", "pt-BR", "development", floor=95),
+    Suite("intents_en_holdout.jsonl", "en", "development", floor=95),
+    Suite("intents_blind_2.jsonl", "pt-BR", "holdout", floor=65),
+    Suite("intents_blind_2.jsonl", "en", "holdout", floor=66),
 )
+# Errar para uma destas mexe em algo do cliente; errar para as outras só responde torto.
+ACTIONS = frozenset({"request_increase", "decrease_limit", "confirm"})
 SLOTS_FILE = "slots.jsonl"
 SLOTS_FLOOR = 97.0
 
@@ -164,9 +170,12 @@ def _read_jsonl(path: Path) -> list[tuple[int, dict[str, Any]]]:
         ]
 
 
-def load_cases(path: Path) -> list[Case]:
+def load_cases(path: Path, lang: str | None = None) -> list[Case]:
+    """`lang` separa as línguas de um arquivo que tem as duas."""
     cases: list[Case] = []
     for line_number, data in _read_jsonl(path):
+        if lang and data.get("lang", lang) != lang:
+            continue
         intent = data["intent"]
         if intent not in VALID_LABELS:
             raise ValueError(f"linha {line_number}: rótulo desconhecido {intent!r}")
@@ -409,6 +418,7 @@ def suite_report(suite: Suite, cases: list[Case], result: Result) -> dict[str, A
         "coverage": round(result.coverage, 4),
         "abstained_when_unsure": sum(1 for _, predicted, _ in result.misses if predicted == "—"),
         "wrong_label": sum(1 for _, predicted, _ in result.misses if predicted != "—"),
+        "wrong_action": sum(1 for _, predicted, _ in result.misses if predicted in ACTIONS),
         "floor": suite.floor,
         "passed": result.accuracy * 100 >= suite.floor and not below,
         "per_label": {intent: list(score) for intent, score in scores.items()},
@@ -424,7 +434,7 @@ def suite_report(suite: Suite, cases: list[Case], result: Result) -> dict[str, A
 def run_all() -> dict[str, Any]:
     suites = []
     for suite in SUITES:
-        cases = load_cases(EVALS / suite.file)
+        cases = load_cases(EVALS / suite.file, suite.lang if suite.lang != "mixed" else None)
         [result] = asyncio.run(evaluate(cases, False, legacy_labels=suite.legacy_labels))
         suites.append(suite_report(suite, cases, result))
     slots = evaluate_slots(load_slots(EVALS / SLOTS_FILE))
@@ -439,13 +449,17 @@ def run_all() -> dict[str, Any]:
     }
 
 
+def _title(suite: dict[str, Any]) -> str:
+    return f"{suite['file']} {suite['lang']}" if suite["role"] == "holdout" else suite["file"]
+
+
 def print_report(report: dict[str, Any]) -> None:
-    print(f"{'conjunto':<28} {'papel':<12} {'acurácia':>9}  {'piso':>5}  {'absteve':>7} {'errou':>5}")
+    print(f"{'conjunto':<32} {'papel':<12} {'acurácia':>9}  {'piso':>5}  {'absteve':>7} {'errou':>5} {'ação':>5}")
     for suite in report["suites"]:
         mark = " " if suite["passed"] else "!"
         print(
-            f"{mark}{suite['file']:<27} {suite['role']:<12} {suite['accuracy']:>8.1%}  "
-            f"{suite['floor']:>4.0f}%  {suite['abstained_when_unsure']:>7} {suite['wrong_label']:>5}"
+            f"{mark}{_title(suite):<31} {suite['role']:<12} {suite['accuracy']:>8.1%}  "
+            f"{suite['floor']:>4.0f}%  {suite['abstained_when_unsure']:>7} {suite['wrong_label']:>5} {suite['wrong_action']:>5}"
         )
         if suite["strict_accuracy"] != suite["accuracy"]:
             print(f"   (estrita, sem refinar `other`: {suite['strict_accuracy']:.1%})")
@@ -454,7 +468,7 @@ def print_report(report: dict[str, Any]) -> None:
     slots = report["slots"]
     mark = " " if slots["passed"] else "!"
     print(
-        f"{mark}{slots['file']:<27} {'development':<12} {slots['accuracy']:>8.1%}  "
+        f"{mark}{slots['file']:<31} {'development':<12} {slots['accuracy']:>8.1%}  "
         f"{slots['floor']:>4.0f}%  valores errados: {slots['wrong_values']}"
     )
     for miss in slots["misses"]:

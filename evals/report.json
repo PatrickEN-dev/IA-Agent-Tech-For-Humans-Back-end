@@ -4,152 +4,60 @@
       "file": "intents.jsonl",
       "lang": "pt-BR",
       "role": "development",
-      "total": 195,
-      "correct": 195,
-      "accuracy": 1.0,
-      "strict_accuracy": 1.0,
-      "coverage": 0.9487,
+      "total": 254,
+      "correct": 253,
+      "accuracy": 0.9961,
+      "strict_accuracy": 0.9961,
+      "coverage": 0.9449,
       "abstained_when_unsure": 0,
-      "wrong_label": 0,
+      "wrong_label": 1,
+      "wrong_action": 0,
       "floor": 97,
       "passed": true,
       "per_label": {
         "confirm": [
-          12,
-          12
-        ],
-        "credit_limit": [
-          16,
-          16
-        ],
-        "decrease_limit": [
-          9,
-          9
-        ],
-        "exchange_rate": [
-          12,
-          12
-        ],
-        "explain_decision": [
-          10,
-          10
-        ],
-        "goodbye": [
-          10,
-          10
-        ],
-        "greeting": [
-          10,
-          10
-        ],
-        "human_handoff": [
-          6,
-          6
-        ],
-        "interview": [
-          13,
-          13
-        ],
-        "my_data": [
-          6,
-          6
-        ],
-        "off_topic": [
-          8,
-          8
-        ],
-        "other": [
-          10,
-          10
-        ],
-        "reject": [
-          16,
-          16
-        ],
-        "request_increase": [
-          16,
-          16
-        ],
-        "request_status": [
-          7,
-          7
-        ],
-        "score_info": [
-          8,
-          8
-        ],
-        "thanks": [
-          5,
-          5
-        ],
-        "unsupported_service": [
-          10,
-          10
-        ],
-        "urgent_security": [
-          11,
-          11
-        ]
-      },
-      "misses": []
-    },
-    {
-      "file": "intents_en.jsonl",
-      "lang": "en",
-      "role": "development",
-      "total": 235,
-      "correct": 235,
-      "accuracy": 1.0,
-      "strict_accuracy": 1.0,
-      "coverage": 0.9404,
-      "abstained_when_unsure": 0,
-      "wrong_label": 0,
-      "floor": 97,
-      "passed": true,
-      "per_label": {
-        "confirm": [
-          11,
-          11
+          14,
+          14
         ],
         "credit_limit": [
           18,
           18
         ],
         "decrease_limit": [
-          10,
-          10
+          11,
+          11
         ],
         "exchange_rate": [
-          16,
-          16
+          12,
+          12
         ],
         "explain_decision": [
           13,
           13
         ],
         "goodbye": [
-          9,
-          9
+          13,
+          13
         ],
         "greeting": [
-          7,
-          7
+          10,
+          10
         ],
         "human_handoff": [
+          10,
+          10
+        ],
+        "interview": [
+          17,
+          17
+        ],
+        "my_data": [
           8,
           8
         ],
-        "interview": [
-          16,
-          16
-        ],
-        "my_data": [
-          7,
-          7
-        ],
         "off_topic": [
-          11,
-          11
+          12,
+          12
         ],
         "other": [
           14,
@@ -160,16 +68,16 @@
           20
         ],
         "request_increase": [
-          22,
-          22
+          20,
+          20
         ],
         "request_status": [
-          9,
-          9
+          11,
+          11
         ],
         "score_info": [
-          9,
-          9
+          11,
+          12
         ],
         "thanks": [
           8,
@@ -180,8 +88,108 @@
           13
         ],
         "urgent_security": [
+          18,
+          18
+        ]
+      },
+      "misses": [
+        {
+          "expected": "score_info",
+          "found": "credit_limit",
+          "text": "score 480 é ruim?"
+        }
+      ]
+    },
+    {
+      "file": "intents_en.jsonl",
+      "lang": "en",
+      "role": "development",
+      "total": 294,
+      "correct": 294,
+      "accuracy": 1.0,
+      "strict_accuracy": 1.0,
+      "coverage": 0.9422,
+      "abstained_when_unsure": 0,
+      "wrong_label": 0,
+      "wrong_action": 0,
+      "floor": 97,
+      "passed": true,
+      "per_label": {
+        "confirm": [
           14,
           14
+        ],
+        "credit_limit": [
+          20,
+          20
+        ],
+        "decrease_limit": [
+          12,
+          12
+        ],
+        "exchange_rate": [
+          16,
+          16
+        ],
+        "explain_decision": [
+          17,
+          17
+        ],
+        "goodbye": [
+          12,
+          12
+        ],
+        "greeting": [
+          7,
+          7
+        ],
+        "human_handoff": [
+          11,
+          11
+        ],
+        "interview": [
+          20,
+          20
+        ],
+        "my_data": [
+          9,
+          9
+        ],
+        "off_topic": [
+          14,
+          14
+        ],
+        "other": [
+          17,
+          17
+        ],
+        "reject": [
+          25,
+          25
+        ],
+        "request_increase": [
+          28,
+          28
+        ],
+        "request_status": [
+          13,
+          13
+        ],
+        "score_info": [
+          13,
+          13
+        ],
+        "thanks": [
+          10,
+          10
+        ],
+        "unsupported_service": [
+          15,
+          15
+        ],
+        "urgent_security": [
+          21,
+          21
         ]
       },
       "misses": []
@@ -197,6 +205,7 @@
       "coverage": 0.36,
       "abstained_when_unsure": 0,
       "wrong_label": 0,
+      "wrong_action": 0,
       "floor": 95,
       "passed": true,
       "per_label": {
@@ -246,15 +255,16 @@
     {
       "file": "intents_holdout.jsonl",
       "lang": "pt-BR",
-      "role": "holdout",
+      "role": "development",
       "total": 54,
-      "correct": 47,
-      "accuracy": 0.8704,
-      "strict_accuracy": 0.7037,
-      "coverage": 0.7037,
-      "abstained_when_unsure": 7,
+      "correct": 52,
+      "accuracy": 0.963,
+      "strict_accuracy": 0.7963,
+      "coverage": 0.7963,
+      "abstained_when_unsure": 2,
       "wrong_label": 0,
-      "floor": 83,
+      "wrong_action": 0,
+      "floor": 92,
       "passed": true,
       "per_label": {
         "confirm": [
@@ -274,7 +284,7 @@
           2
         ],
         "off_topic": [
-          13,
+          18,
           20
         ],
         "other": [
@@ -290,20 +300,32 @@
           3
         ]
       },
-      "misses": null
+      "misses": [
+        {
+          "expected": "off_topic",
+          "found": "—",
+          "text": "quem descobriu o Brasil"
+        },
+        {
+          "expected": "off_topic",
+          "found": "—",
+          "text": "qual a distância da Terra até a Lua"
+        }
+      ]
     },
     {
       "file": "intents_holdout_new.jsonl",
       "lang": "pt-BR",
-      "role": "holdout",
+      "role": "development",
       "total": 22,
-      "correct": 9,
-      "accuracy": 0.4091,
-      "strict_accuracy": 0.4091,
-      "coverage": 0.6364,
-      "abstained_when_unsure": 8,
-      "wrong_label": 5,
-      "floor": 30,
+      "correct": 22,
+      "accuracy": 1.0,
+      "strict_accuracy": 1.0,
+      "coverage": 1.0,
+      "abstained_when_unsure": 0,
+      "wrong_label": 0,
+      "wrong_action": 0,
+      "floor": 95,
       "passed": true,
       "per_label": {
         "credit_limit": [
@@ -311,7 +333,7 @@
           1
         ],
         "decrease_limit": [
-          2,
+          3,
           3
         ],
         "explain_decision": [
@@ -319,60 +341,61 @@
           2
         ],
         "human_handoff": [
-          0,
+          2,
           2
         ],
         "interview": [
-          0,
+          1,
           1
         ],
         "my_data": [
-          1,
+          2,
           2
         ],
         "request_status": [
-          0,
+          2,
           2
         ],
         "score_info": [
-          0,
+          2,
           2
         ],
         "thanks": [
-          1,
+          2,
           2
         ],
         "unsupported_service": [
-          1,
+          2,
           2
         ],
         "urgent_security": [
-          1,
+          3,
           3
         ]
       },
-      "misses": null
+      "misses": []
     },
     {
       "file": "intents_en_holdout.jsonl",
       "lang": "en",
-      "role": "holdout",
+      "role": "development",
       "total": 71,
-      "correct": 34,
-      "accuracy": 0.4789,
-      "strict_accuracy": 0.4789,
-      "coverage": 0.5211,
-      "abstained_when_unsure": 29,
-      "wrong_label": 8,
-      "floor": 42,
+      "correct": 71,
+      "accuracy": 1.0,
+      "strict_accuracy": 1.0,
+      "coverage": 0.9296,
+      "abstained_when_unsure": 0,
+      "wrong_label": 0,
+      "wrong_action": 0,
+      "floor": 95,
       "passed": true,
       "per_label": {
         "confirm": [
-          1,
+          3,
           3
         ],
         "credit_limit": [
-          4,
+          5,
           5
         ],
         "decrease_limit": [
@@ -384,11 +407,11 @@
           4
         ],
         "explain_decision": [
-          1,
+          4,
           4
         ],
         "goodbye": [
-          0,
+          2,
           2
         ],
         "greeting": [
@@ -396,19 +419,19 @@
           2
         ],
         "human_handoff": [
-          1,
+          3,
           3
         ],
         "interview": [
-          2,
+          4,
           4
         ],
         "my_data": [
-          1,
+          2,
           2
         ],
         "off_topic": [
-          2,
+          5,
           5
         ],
         "other": [
@@ -416,15 +439,203 @@
           5
         ],
         "reject": [
-          2,
+          5,
           5
         ],
         "request_increase": [
-          1,
+          6,
           6
         ],
         "request_status": [
+          3,
+          3
+        ],
+        "score_info": [
+          3,
+          3
+        ],
+        "thanks": [
+          2,
+          2
+        ],
+        "unsupported_service": [
+          4,
+          4
+        ],
+        "urgent_security": [
+          5,
+          5
+        ]
+      },
+      "misses": []
+    },
+    {
+      "file": "intents_blind_2.jsonl",
+      "lang": "pt-BR",
+      "role": "holdout",
+      "total": 60,
+      "correct": 41,
+      "accuracy": 0.6833,
+      "strict_accuracy": 0.6833,
+      "coverage": 0.7333,
+      "abstained_when_unsure": 13,
+      "wrong_label": 6,
+      "wrong_action": 2,
+      "floor": 65,
+      "passed": true,
+      "per_label": {
+        "confirm": [
+          2,
+          2
+        ],
+        "credit_limit": [
+          1,
+          4
+        ],
+        "decrease_limit": [
+          2,
+          3
+        ],
+        "exchange_rate": [
+          4,
+          4
+        ],
+        "explain_decision": [
           0,
+          4
+        ],
+        "goodbye": [
+          1,
+          1
+        ],
+        "greeting": [
+          1,
+          1
+        ],
+        "human_handoff": [
+          3,
+          3
+        ],
+        "interview": [
+          2,
+          3
+        ],
+        "my_data": [
+          2,
+          3
+        ],
+        "off_topic": [
+          2,
+          2
+        ],
+        "other": [
+          3,
+          4
+        ],
+        "reject": [
+          4,
+          4
+        ],
+        "request_increase": [
+          3,
+          6
+        ],
+        "request_status": [
+          1,
+          3
+        ],
+        "score_info": [
+          2,
+          3
+        ],
+        "thanks": [
+          2,
+          2
+        ],
+        "unsupported_service": [
+          2,
+          4
+        ],
+        "urgent_security": [
+          4,
+          4
+        ]
+      },
+      "misses": null
+    },
+    {
+      "file": "intents_blind_2.jsonl",
+      "lang": "en",
+      "role": "holdout",
+      "total": 60,
+      "correct": 42,
+      "accuracy": 0.7,
+      "strict_accuracy": 0.7,
+      "coverage": 0.7667,
+      "abstained_when_unsure": 11,
+      "wrong_label": 7,
+      "wrong_action": 3,
+      "floor": 66,
+      "passed": true,
+      "per_label": {
+        "confirm": [
+          2,
+          2
+        ],
+        "credit_limit": [
+          0,
+          4
+        ],
+        "decrease_limit": [
+          2,
+          3
+        ],
+        "exchange_rate": [
+          4,
+          4
+        ],
+        "explain_decision": [
+          2,
+          4
+        ],
+        "goodbye": [
+          1,
+          1
+        ],
+        "greeting": [
+          1,
+          1
+        ],
+        "human_handoff": [
+          3,
+          3
+        ],
+        "interview": [
+          2,
+          3
+        ],
+        "my_data": [
+          3,
+          3
+        ],
+        "off_topic": [
+          2,
+          2
+        ],
+        "other": [
+          3,
+          4
+        ],
+        "reject": [
+          3,
+          4
+        ],
+        "request_increase": [
+          4,
+          6
+        ],
+        "request_status": [
+          2,
           3
         ],
         "score_info": [
@@ -440,8 +651,8 @@
           4
         ],
         "urgent_security": [
-          0,
-          5
+          4,
+          4
         ]
       },
       "misses": null
