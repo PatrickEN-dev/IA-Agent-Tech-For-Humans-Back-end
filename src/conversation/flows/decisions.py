@@ -18,7 +18,14 @@ from src.conversation.flows.credit_offers import (
     review_offer,
     withdraw_offer,
 )
-from src.conversation.session import AgentType, Offer
+from src.conversation.flows.situation import (
+    is_a_denial,
+    is_it_final,
+    next_steps,
+    why_not_more,
+)
+from src.conversation.questions import asks_if_final, asks_what_now, asks_why_not_more
+from src.conversation.session import AgentType, Offer, State
 from src.i18n import t
 from src.models.domain import Decision
 from src.nlu.amounts import scan
@@ -27,7 +34,12 @@ from src.nlu.text import clauses, clean
 from src.observability.trace import add_step
 from src.policy.credit_policy import CLOSED_BY_CUSTOMER
 from src.policy.explanation import describe_score_change, explain
-from src.services.decision_service import CreditStanding, DecisionService, find_protocol
+from src.services.decision_service import (
+    CreditStanding,
+    DecisionService,
+    find_protocol,
+    requested_amount,
+)
 from src.services.review_service import MAX_REASON_LENGTH, ReviewService
 from src.utils import clock
 from src.utils.formatting import format_brl, format_date
@@ -119,6 +131,15 @@ _AFTER_A_DECISION = frozenset(
     {"request_increase", "decrease_limit", "interview", "explain_decision", "request_status",
      "request_review", "withdraw_request", "amount_only"}
 )  # fmt: skip
+# Depois destes assuntos, "e agora?" e "é o máximo?" não falam do limite. E listar aumentos a quem
+# acabou de contar um roubo ou um aperto seria vender em cima do problema.
+_ANOTHER_SUBJECT = frozenset(
+    {"exchange_rate", "my_data", "urgent_security", "human_handoff", "support_status",
+     "unsupported_service", "hardship"}
+)  # fmt: skip
+_TALKS_ABOUT_THE_LIMIT = frozenset(
+    {State.AUTHENTICATED, State.CREDIT_FLOW, State.CREDIT_INCREASE_FLOW}
+)
 
 
 def _disagrees(text: str) -> bool:
@@ -161,7 +182,7 @@ class DecisionFlow(OneTurnFlow):
     async def glance(self, turn: Turn) -> str | None:
         if turn.intent != "request_status":
             return None
-        standing = await self._decisions.standing(turn.session.cpf)
+        standing = await self._decisions.standing(turn.session.customer)
         if standing.open_review is None:
             return await self._last_request(turn)
         return describe_waiting(standing.open_review, standing.client.limite_atual)
@@ -193,6 +214,40 @@ class DecisionFlow(OneTurnFlow):
             return "explain_decision"
         return None
 
+    async def aside(self, turn: Turn) -> str | None:
+        session = turn.session
+        card = self._actions.open_action(session) if session.action_in_focus else None
+        if card is None and (
+            session.intent in _ANOTHER_SUBJECT or session.state not in _TALKS_ABOUT_THE_LIMIT
+        ):
+            return None
+        waiting = card is not None or session.offer is not None or session.state is not State.AUTHENTICATED
+        # "Só isso?" embaixo do resumo da entrevista pergunta se acabou, e não por que o valor é baixo.
+        shows_an_amount = waiting and (card is None or card.type != "profile_update")
+        # Sem nada em aberto, o que as regras já leem como "por quê?" traz a decisão gravada.
+        why = (waiting or turn.rules.intent != "explain_decision") and asks_why_not_more(
+            turn.text, shows_an_amount=shows_an_amount
+        )
+        final = asks_if_final(turn.text)
+        # Com um cartão na tela o próximo passo é ele, e repeti-lo já diz o que o "sim" faz.
+        now = card is None and session.state is State.AUTHENTICATED and asks_what_now(turn.text)
+        if not (why or final or now):
+            return None
+
+        standing = await self._decisions.standing(session.customer)
+        last = next(iter(await self._decisions.list_decisions(session.customer)), None)
+        if last is not None:
+            add_step("tool", t("trace.decision_record"), last.protocol)
+        if final:
+            return is_it_final(standing, last, card)
+        if now:
+            return next_steps(_describe_last(last) if last else None, standing, last)
+        if card is None and last is not None and is_a_denial(last):
+            return _describe(last)
+        if card is None and standing.open_review is not None:
+            return describe_waiting(standing.open_review, standing.client.limite_atual)
+        return why_not_more(standing, card)
+
     @staticmethod
     def _just_asks_why(text: str) -> bool:
         """ "Que palhaçada, por que não?" ainda é só um "por quê?". Com um valor, é outro pedido."""
@@ -206,10 +261,10 @@ class DecisionFlow(OneTurnFlow):
     # ----------------------------------------------------------------- explicar
 
     async def _explain(self, turn: Turn) -> Reply:
-        cpf, said = turn.session.cpf, clean(turn.text)
+        cpf, said = turn.session.customer, clean(turn.text)
         standing = await self._decisions.standing(cpf)
         if protocol := find_protocol(turn.text):
-            decision = await self._decisions.get_decision(cpf, protocol)
+            decision: Decision | None = await self._decisions.get_decision(cpf, protocol)
         else:
             decision = _asked_about(said, await self._decisions.list_decisions(cpf))
         if decision is None:
@@ -246,7 +301,7 @@ class DecisionFlow(OneTurnFlow):
 
     async def _status(self, turn: Turn) -> Reply:
         session = turn.session
-        standing = await self._decisions.standing(session.cpf)
+        standing = await self._decisions.standing(session.customer)
         waiting = standing.open_review
         wants_out = _WITHDRAW.search(clean(turn.text)) is not None
         proposal = self._actions.open_action(session)
@@ -254,10 +309,10 @@ class DecisionFlow(OneTurnFlow):
             self._actions.reject(session, proposal.id)
             return Reply.done(t("action.rejected"))
         if protocol := find_protocol(turn.text):
-            asked = await self._decisions.get_decision(session.cpf, protocol)
+            asked = await self._decisions.get_decision(session.customer, protocol)
             if not asked.is_open_review:
                 return _closing(_describe_last(asked), None)
-        if _gives_up(turn) and (raised := await self._raised_since(session.cpf, waiting)):
+        if _gives_up(turn) and (raised := await self._raised_since(session.customer, waiting)):
             # O último assunto é o aumento que acabou de valer, e não um pedido mais antigo na fila.
             text = _headline(raised)
             if waiting is None:
@@ -285,7 +340,7 @@ class DecisionFlow(OneTurnFlow):
         return None if older or last.limit_before <= 0 else last
 
     async def _last_request(self, turn: Turn) -> str:
-        decisions = await self._decisions.list_decisions(turn.session.cpf)
+        decisions = await self._decisions.list_decisions(turn.session.customer)
         last = next((item for item in decisions if item.kind == "limit_increase"), None)
         return _describe_last(last) if last else t("decision.no_request")
 
@@ -300,17 +355,17 @@ class DecisionFlow(OneTurnFlow):
         if turn.offer is None:
             return await self._status(turn)
         # "Ok" também quer dizer "li", e aqui ele tirava o pedido da fila. Encerrar não tem volta.
-        standing = await self._decisions.standing(turn.session.cpf)
+        standing = await self._decisions.standing(turn.session.customer)
         limit = standing.client.limite_atual
         if not turn.explicit_yes:
             waiting = standing.open_review
             if waiting is None:
                 return await self._status(turn)
             return _closing(describe_waiting(waiting, limit), withdraw_offer(waiting))
-        closed = await self._reviews.withdraw(turn.session.cpf, turn.offer.params["protocol"])
+        closed = await self._reviews.withdraw(turn.session.customer, turn.offer.params["protocol"])
         text = t(
             "decision.withdrawn",
-            requested=format_brl(closed.requested),
+            requested=format_brl(requested_amount(closed)),
             protocol=closed.protocol,
             limit=format_brl(limit),
         )
@@ -321,7 +376,7 @@ class DecisionFlow(OneTurnFlow):
     # -------------------------------------------------------------------- rever
 
     async def _request_review(self, turn: Turn) -> Reply:
-        cpf = turn.session.cpf
+        cpf = turn.session.customer
         standing = await self._decisions.standing(cpf)
         if standing.open_review is not None:
             text = describe_waiting(standing.open_review, standing.client.limite_atual)
@@ -346,7 +401,7 @@ class DecisionFlow(OneTurnFlow):
             decisions = await self._decisions.list_decisions(cpf)
             protocol = find_protocol(turn.text) or self._last_denied(decisions, standing)
             if protocol is None and (reviewed := _last_kept_by_a_person(decisions)):
-                requested = format_brl(reviewed.requested)
+                requested = format_brl(requested_amount(reviewed))
                 text = t("decision.already_reviewed", requested=requested, protocol=reviewed.protocol)
                 return _closing(text, counter_offer(standing))
             if protocol is not None and (is_question(turn.text) or _disagrees(turn.text)):
@@ -362,7 +417,7 @@ class DecisionFlow(OneTurnFlow):
         opened = await self._reviews.request_review(cpf, protocol, reason)
         text = t(
             "decision.review_opened",
-            requested=format_brl(opened.requested),
+            requested=format_brl(requested_amount(opened)),
             protocol=opened.protocol,
             limit=format_brl(standing.client.limite_atual),
         )
@@ -375,7 +430,7 @@ class DecisionFlow(OneTurnFlow):
             (
                 item.protocol
                 for item in decisions
-                if item.can_request_review and item.requested > limit
+                if item.can_request_review and requested_amount(item) > limit
             ),
             None,
         )

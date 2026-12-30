@@ -7,8 +7,9 @@ aqui: precisa gravar várias coisas juntas ou nenhuma, e vive em `unit_of_work.p
 import logging
 from collections.abc import Sequence
 from datetime import datetime
+from typing import Any
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import ColumnElement, CursorResult, Result, delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,14 +17,12 @@ from src.db.models import (
     ClientModel,
     LimitRequestModel,
     ScoreEventModel,
-    ScoreLimitModel,
 )
 from src.db.session import session_scope
 from src.models.domain import Client, Decision, ScoreEvent
 from src.policy.credit_policy import (
     Declaration,
     FinancialProfile,
-    ScoreBand,
 )
 from src.utils import clock
 from src.utils.cpf import mask_cpf, strip_cpf
@@ -35,6 +34,12 @@ SANDBOX_ORIGIN = "sandbox"
 
 class ClientAlreadyExists(Exception):
     """O CPF (ou a sessão, no caso de uma cópia de persona) já tem um cliente."""
+
+
+def rows_changed(result: Result[Any]) -> int:
+    """Quantas linhas um UPDATE ou DELETE tocou. A sessão promete menos do que devolve neles."""
+    assert isinstance(result, CursorResult)
+    return result.rowcount
 
 
 # --------------------------------------------------------------- conversões
@@ -111,8 +116,8 @@ def to_decision(row: LimitRequestModel, event: ScoreEventModel | None) -> Decisi
     return Decision(
         protocol=row.protocol,
         cpf=row.cpf_cliente,
-        kind=row.kind,  # type: ignore[arg-type]
-        outcome=row.status_pedido,  # type: ignore[arg-type]
+        kind=row.kind,
+        outcome=row.status_pedido,
         requested=row.novo_limite_solicitado,
         limit_before=row.limite_atual,
         limit_after=row.limit_after,
@@ -123,9 +128,9 @@ def to_decision(row: LimitRequestModel, event: ScoreEventModel | None) -> Decisi
         policy_version=row.policy_version,
         rule_id=row.rule_id,
         reason_codes=tuple(row.reason_codes),
-        origin=row.origin,  # type: ignore[arg-type]
+        origin=row.origin,
         created_at=row.data_hora_solicitacao,
-        decided_by=row.decided_by,  # type: ignore[arg-type]
+        decided_by=row.decided_by,
         decided_at=row.decided_at,
         analyst_reason=row.analyst_reason,
         customer_reason=row.customer_reason,
@@ -135,7 +140,9 @@ def to_decision(row: LimitRequestModel, event: ScoreEventModel | None) -> Decisi
     )
 
 
-async def fetch_decisions(session: AsyncSession, *where, limit: int | None = None) -> list[Decision]:  # type: ignore[no-untyped-def]
+async def fetch_decisions(
+    session: AsyncSession, *where: ColumnElement[bool], limit: int | None = None
+) -> list[Decision]:
     """Decisões com a entrevista de cada uma, da mais recente para a mais antiga."""
     stmt = (
         select(LimitRequestModel, ScoreEventModel)
@@ -206,7 +213,7 @@ class ClientRepository:
                     ClientModel.cpf == strip_cpf(cpf), ClientModel.origem != "seed"
                 )
             )
-            return result.rowcount > 0  # type: ignore[attr-defined]
+            return rows_changed(result) > 0
 
     async def list_score_events(self, cpf: str, limit: int | None = 10) -> list[ScoreEvent]:
         async with session_scope() as session:
@@ -216,16 +223,6 @@ class ClientRepository:
         async with session_scope() as session:
             stmt = select(func.count()).where(ScoreEventModel.cpf_cliente == strip_cpf(cpf))
             return int(await session.scalar(stmt) or 0)
-
-
-class ScoreLimitRepository:
-    async def read_all(self) -> tuple[ScoreBand, ...]:
-        async with session_scope() as session:
-            stmt = select(ScoreLimitModel).order_by(ScoreLimitModel.score_min)
-            return tuple(
-                ScoreBand(row.score_min, row.score_max, row.limite)
-                for row in (await session.scalars(stmt)).all()
-            )
 
 
 class DecisionRepository:
@@ -300,14 +297,14 @@ class SandboxRepository:
                 .where(ClientModel.sandbox_key == key)
                 .values(sandbox_expires_at=expires_at)
             )
-            return result.rowcount > 0  # type: ignore[attr-defined]
+            return rows_changed(result) > 0
 
     async def delete(self, key: str) -> bool:
         async with session_scope() as session:
             result = await session.execute(
                 delete(ClientModel).where(ClientModel.sandbox_key == key)
             )
-            return result.rowcount > 0  # type: ignore[attr-defined]
+            return rows_changed(result) > 0
 
     async def purge(self, *, keep_newest: int) -> int:
         """Apaga as vencidas e, se ainda sobrarem demais, as que estão há mais tempo paradas."""
@@ -328,7 +325,7 @@ class SandboxRepository:
             ).all()
             if idle:
                 await session.execute(delete(ClientModel).where(ClientModel.cpf.in_(idle)))
-            return expired.rowcount + len(idle)  # type: ignore[attr-defined]
+            return rows_changed(expired) + len(idle)
 
     async def count(self) -> int:
         async with session_scope() as session:

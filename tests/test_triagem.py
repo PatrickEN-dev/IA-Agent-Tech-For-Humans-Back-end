@@ -123,7 +123,8 @@ async def test_token_of_a_persona_never_writes_on_the_shared_row(client: AsyncCl
     ]
     ana, bruno = [{"Authorization": f"Bearer {token}"} for token in tokens]
 
-    raised = await client.post("/credit/request_increase", json={"new_limit": 14000}, headers=ana)
+    order = {"new_limit": 14000, "confirm": True}
+    raised = await client.post("/credit/request_increase", json=order, headers=ana)
     assert (raised.json()["status"], raised.json()["current_limit"]) == ("approved", 14000.0)
     assert (await client.get("/credit/limit", headers=ana)).json()["current_limit"] == 14000.0
     assert (await client.get("/credit/limit", headers=bruno)).json()["current_limit"] == 5000.0

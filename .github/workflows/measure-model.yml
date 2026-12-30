@@ -1,0 +1,58 @@
+name: Medir um modelo de verdade
+
+# Só roda quando alguém com permissão de escrita pede, porque gasta dinheiro. Não há gatilho de
+# push nem de pull request, então o código de um fork nunca chega perto da chave.
+on:
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: "Provedor. A chave dele precisa estar nos secrets do repositório"
+        required: true
+        type: choice
+        options: [openai, anthropic]
+        default: openai
+      max_usd:
+        description: "Teto de gasto em dólar. Atingido o teto, a medição para"
+        required: true
+        type: string
+        default: "0.50"
+
+permissions:
+  contents: read
+
+# Duas medições ao mesmo tempo gastariam dois tetos.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  measure:
+    name: Frases e conversas
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements.txt
+      # A chave só existe neste passo. O prazo menor que o do job deixa tempo para o envio abaixo.
+      - name: Medir
+        timeout-minutes: 11
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          LLM_PROVIDER: ${{ inputs.provider }}
+          MAX_USD: ${{ inputs.max_usd }}
+        run: python scripts/eval_intents.py --llm --max-usd "$MAX_USD" --out model-report
+      # Mesmo se parou no meio: o que já foi pago está no `.log`, e dá para continuar dele.
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: model-report
+          path: model-report/
+          if-no-files-found: ignore

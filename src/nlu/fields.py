@@ -230,8 +230,8 @@ def _count_named(parts: list[str]) -> int | None:
         for match in _NUMBER_OF.finditer(clause):
             total += _count(match["n"])
             found = True
-        if not found and (match := _NOUN_COUNT.search(clause)):
-            total, found = int(match["n"]), True
+        if not found and (after_noun := _NOUN_COUNT.search(clause)):
+            total, found = int(after_noun["n"]), True
     if found:
         return total
     return 0 if any(_ZERO_DEPENDENTS.search(clause) for clause in parts) else None

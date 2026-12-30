@@ -31,6 +31,13 @@ from src.utils.cpf import is_valid_cpf, mask_cpf, strip_cpf
 logger = logging.getLogger(__name__)
 
 CpfStatus = Literal["regular", "suspensa", "titular_falecido", "pendente", "desconhecida"]
+# Os códigos de situação cadastral do Serpro.
+_STATUS_BY_CODE: dict[str, CpfStatus] = {
+    "0": "regular",
+    "2": "suspensa",
+    "3": "titular_falecido",
+    "4": "pendente",
+}
 
 
 @dataclass
@@ -143,12 +150,7 @@ class SerproCpfProvider:
 
         raw_situation = payload.get("situacao")
         situation = raw_situation if isinstance(raw_situation, dict) else {}
-        status: CpfStatus = {
-            "0": "regular",
-            "2": "suspensa",
-            "3": "titular_falecido",
-            "4": "pendente",
-        }.get(str(situation.get("codigo", "")).strip(), "desconhecida")
+        status = _STATUS_BY_CODE.get(str(situation.get("codigo", "")).strip(), "desconhecida")
 
         return CpfVerification(
             cpf=normalized,

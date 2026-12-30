@@ -241,16 +241,17 @@ async def test_the_assistant_does_not_keep_the_session_alive(client: ChatClient)
 # --------------------------------------------------------------------- desligado
 
 
-@pytest.mark.parametrize("method", ["GET", "POST", "DELETE"])
-async def test_switched_off_the_routes_do_not_exist(
-    client: ChatClient, monkeypatch: pytest.MonkeyPatch, method: str
+@pytest.mark.parametrize(("method", "status"), [("GET", 204), ("POST", 404), ("DELETE", 404)])
+async def test_switched_off_there_is_nothing_to_offer(
+    client: ChatClient, monkeypatch: pytest.MonkeyPatch, method: str, status: int
 ) -> None:
+    """A tela faz o GET em toda conversa, e um 404 aparecia como erro no console do site no ar."""
     session_id = await authenticate(client)
     monkeypatch.setattr(get_settings(), "mcp_enabled", False)
     body = {"max_amount": 5000} if method == "POST" else None
     headers = as_customer(client, session_id)
     response = await client.request(method, "/agent-access", json=body, headers=headers)
-    assert response.status_code == 404
+    assert response.status_code == status
 
 
 def test_switched_off_is_the_default_and_the_package_is_not_imported() -> None:

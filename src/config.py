@@ -5,7 +5,15 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal, Self
 
-from pydantic import NonNegativeInt, PositiveInt, PrivateAttr, model_validator
+from pydantic import (
+    AliasChoices,
+    Field,
+    NonNegativeInt,
+    PositiveInt,
+    PrivateAttr,
+    field_validator,
+    model_validator,
+)
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # O HS256 pede uma chave do tamanho do hash, no mínimo (RFC 7518, seção 3.2).
@@ -46,7 +54,11 @@ class Settings(BaseSettings):
     jwt_algorithm: Literal["HS256", "HS384", "HS512"] = "HS256"
     jwt_expiration_minutes: PositiveInt = 15
 
-    use_langchain: bool = False
+    # Liga o modelo, se houver chave. `USE_LANGCHAIN` é o nome antigo, de quando o adaptador era o
+    # assunto. A implantação ainda o usa, então os dois valem; com os dois, ganha o novo.
+    llm_enabled: bool = Field(
+        default=False, validation_alias=AliasChoices("llm_enabled", "use_langchain")
+    )
     # Provedor preferido. O outro entra como reserva quando a chave dele também existe.
     llm_provider: Literal["openai", "anthropic"] = "openai"
     llm_model: str = "gpt-6-luna"
@@ -54,9 +66,9 @@ class Settings(BaseSettings):
 
     # Tempo por chamada, e o teto somado de todas as chamadas de um mesmo turno. O teto é
     # menor que a soma para que um provedor pendurado não custe duas esperas inteiras.
-    llm_intent_timeout_seconds: float = 2.0
+    llm_intent_timeout_seconds: float = 3.0
     llm_humanize_timeout_seconds: float = 2.0
-    llm_turn_deadline_seconds: float = 3.0
+    llm_turn_deadline_seconds: float = 4.0
     # Corte aplicado dentro do gateway, para nenhum chamador conseguir esquecer dele.
     llm_max_input_chars: int = 2000
     # Teto diário de tokens (UTC). Gasto o teto, o assistente segue só com regras.
@@ -109,8 +121,8 @@ class Settings(BaseSettings):
     # Cada visitante trabalha em uma cópia da persona, com prazo renovado a cada mensagem. O
     # máximo de cópias vivas limita o disco; passando dele, saem as paradas há mais tempo. É o mesmo de
     # `max_live_sessions`: menor que ele, a conta sumia de conversas que ainda estavam abertas.
-    sandbox_ttl_minutes: int = 60
-    sandbox_max_live: int = 500
+    sandbox_ttl_minutes: PositiveInt = 60
+    sandbox_max_live: PositiveInt = 500
 
     # Auto-cadastro: score inicial de quem se cadastra sem entrevista.
     signup_enabled: bool = True
@@ -150,15 +162,15 @@ class Settings(BaseSettings):
     # Maior corpo aceito. A mensagem mais longa que o schema permite cabe com folga.
     max_body_bytes: PositiveInt = 64 * 1024
 
-    max_auth_attempts: int = 3
+    max_auth_attempts: PositiveInt = 3
     # Janela de bloqueio por CPF no endpoint /triage/authenticate apos esgotar as tentativas.
-    auth_lockout_minutes: int = 15
-    session_ttl_minutes: int = 30
+    auth_lockout_minutes: PositiveInt = 15
+    session_ttl_minutes: PositiveInt = 30
     # Prazo desde o login, que atividade nenhuma renova.
-    session_max_minutes: int = 120
-    max_live_sessions: int = 500
+    session_max_minutes: PositiveInt = 120
+    max_live_sessions: PositiveInt = 500
     # Uma proposta não confirmada vence: o cliente decide sobre o que acabou de ler.
-    action_ttl_minutes: int = 10
+    action_ttl_minutes: PositiveInt = 10
     # O trace de cada turno vai na resposta. Só vale no modo de demonstração.
     trace_public: bool = True
 
@@ -193,8 +205,44 @@ class Settings(BaseSettings):
     def has_llm_api_key(self) -> bool:
         return bool(self.openai_api_key or self.anthropic_api_key)
 
-    def llm_enabled(self) -> bool:
-        return self.use_langchain and self.has_llm_api_key()
+    def has_model(self) -> bool:
+        """Ligado e com chave: o assistente vai tentar chamar um modelo."""
+        return self.llm_enabled and self.has_llm_api_key()
+
+    @field_validator("database_url")
+    @classmethod
+    def _require_an_async_address(cls, url: str) -> str:
+        """Quem hospeda Postgres entrega `postgres://...?sslmode=require`, e assim ele não abre aqui.
+
+        O boot já parava, mas em um erro do driver que não citava a variável. A mensagem não repete
+        o endereço, porque a senha do banco vai dentro dele.
+        """
+        if not url.startswith(("postgresql+asyncpg://", "sqlite+aiosqlite://")):
+            raise ValueError(
+                "DATABASE_URL precisa comecar com postgresql+asyncpg:// (ou sqlite+aiosqlite://)."
+                " Troque so o comeco do endereco que o provedor deu"
+            )
+        options = url.partition("?")[2]
+        if "sslmode=" in options or "channel_binding=" in options:
+            raise ValueError(
+                "DATABASE_URL traz sslmode ou channel_binding, que o asyncpg nao le."
+                " Tire os dois e, se o banco exige TLS, termine com ?ssl=require"
+            )
+        return url
+
+    @model_validator(mode="after")
+    def _keep_a_copy_for_every_session(self) -> Self:
+        """Com menos cópias do que conversas, a conta some no meio da conversa de alguém.
+
+        Subia assim, sem aviso, e só aparecia com a demonstração cheia.
+        """
+        if self.demo_mode and self.sandbox_max_live < self.max_live_sessions:
+            raise ValueError(
+                f"SANDBOX_MAX_LIVE ({self.sandbox_max_live}) nao pode ser menor que"
+                f" MAX_LIVE_SESSIONS ({self.max_live_sessions}). Use o mesmo valor nos dois, ou"
+                " apague as duas variaveis para voltar ao padrao"
+            )
+        return self
 
     @model_validator(mode="after")
     def _require_real_secrets(self) -> Self:

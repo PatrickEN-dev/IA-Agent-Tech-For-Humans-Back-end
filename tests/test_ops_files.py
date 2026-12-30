@@ -44,14 +44,33 @@ class TestSettings:
         settings = Settings(_env_file=ROOT / ".env.example")
         assert settings.demo_mode
         assert settings.jwt_secret_was_drawn
-        assert not settings.llm_enabled()
+        assert not settings.has_model()
         assert settings.cors_origin_list() == []
+
+    @pytest.mark.parametrize(
+        ("variables", "on"),
+        [
+            ({"USE_LANGCHAIN": "true"}, True),
+            ({"LLM_ENABLED": "true"}, True),
+            ({"LLM_ENABLED": "false", "USE_LANGCHAIN": "true"}, False),
+            ({"LLM_ENABLED": "true", "USE_LANGCHAIN": "false"}, True),
+            ({}, False),
+        ],
+    )
+    def test_the_old_name_of_the_model_switch_still_works(
+        self, _clean_environment: None, monkeypatch: pytest.MonkeyPatch, variables: dict, on: bool
+    ) -> None:
+        """A implantação usa o nome antigo. Sem ele, o modelo se desligaria em silêncio."""
+        monkeypatch.delenv("USE_LANGCHAIN", raising=False)
+        for name, value in variables.items():
+            monkeypatch.setenv(name, value)
+        assert Settings(_env_file=None).llm_enabled is on
 
     def test_the_example_shows_the_defaults(self, _clean_environment: None) -> None:
         """Quem copia o exemplo não pode acabar com um limite diferente do que o código adota."""
         example, default = Settings(_env_file=ROOT / ".env.example"), Settings(_env_file=None)
         # O que a demonstração liga de propósito, e o segredo, que é sorteado.
-        different = {"use_langchain", "demo_reset_on_start", "jwt_secret_key"}
+        different = {"llm_enabled", "demo_reset_on_start", "jwt_secret_key"}
         optional = {"openai_api_key", "anthropic_api_key", "serpro_api_token"}
         for name in Settings.model_fields.keys() - different - optional:
             assert getattr(example, name) == getattr(default, name), name

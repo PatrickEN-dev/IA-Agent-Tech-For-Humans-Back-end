@@ -47,7 +47,7 @@ async def test_request_limit_increase_approved(
     response = await client.post(
         "/credit/request_increase",
         headers={"Authorization": f"Bearer {valid_token}"},
-        json={"new_limit": 12000.0},
+        json={"new_limit": 12000.0, "confirm": True},
     )
     assert response.status_code == 200
     data = response.json()
@@ -65,7 +65,7 @@ async def test_request_limit_increase_same_limit(
     response = await client.post(
         "/credit/request_increase",
         headers={"Authorization": f"Bearer {valid_token}"},
-        json={"new_limit": 5000.0},
+        json={"new_limit": 5000.0, "confirm": True},
     )
     assert response.status_code == 200
     data = response.json()
@@ -80,7 +80,7 @@ async def test_request_limit_increase_invalid_amount(
     response = await client.post(
         "/credit/request_increase",
         headers={"Authorization": f"Bearer {valid_token}"},
-        json={"new_limit": -1000.0},
+        json={"new_limit": -1000.0, "confirm": True},
     )
     assert response.status_code == 422
 
@@ -89,6 +89,6 @@ async def test_request_limit_increase_invalid_amount(
 async def test_request_limit_increase_unauthorized(client: AsyncClient) -> None:
     response = await client.post(
         "/credit/request_increase",
-        json={"new_limit": 20000.0},
+        json={"new_limit": 20000.0, "confirm": True},
     )
     assert response.status_code == 401

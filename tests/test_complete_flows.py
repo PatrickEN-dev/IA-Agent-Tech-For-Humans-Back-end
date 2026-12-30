@@ -67,7 +67,7 @@ class TestCreditAgent:
         response = await client.post(
             "/credit/request_increase",
             headers={"Authorization": f"Bearer {valid_token}"},
-            json={"new_limit": 0},
+            json={"new_limit": 0, "confirm": True},
         )
         assert response.status_code == 422
 
@@ -78,7 +78,7 @@ class TestCreditAgent:
         response = await client.post(
             "/credit/request_increase",
             headers={"Authorization": f"Bearer {valid_token}"},
-            json={"new_limit": 1000000},
+            json={"new_limit": 1000000, "confirm": True},
         )
         data = response.json()
         assert data["status"] == "denied"
@@ -91,7 +91,7 @@ class TestCreditAgent:
         response = await client.post(
             "/credit/request_increase",
             headers={"Authorization": f"Bearer {valid_token}"},
-            json={"new_limit": 5000},
+            json={"new_limit": 5000, "confirm": True},
         )
         data = response.json()
         # Pedir o que ja se tem nao e um aumento aprovado: contava como aprovacao na trilha.
@@ -112,6 +112,7 @@ class TestInterviewAgent:
                 "despesas": 3000.0,
                 "num_dependentes": 1,
                 "tem_dividas": False,
+                "confirm": True,
             },
         )
         assert response.status_code == 200
@@ -129,6 +130,7 @@ class TestInterviewAgent:
                 "despesas": 2000.0,
                 "num_dependentes": 0,
                 "tem_dividas": False,
+                "confirm": True,
             },
         )
         assert response.status_code == 200
@@ -148,6 +150,7 @@ class TestInterviewAgent:
                 "despesas": 5000.0,
                 "num_dependentes": 2,
                 "tem_dividas": False,
+                "confirm": True,
             },
         )
         assert response.status_code == 200
@@ -167,6 +170,7 @@ class TestInterviewAgent:
                 "despesas": 4500.0,
                 "num_dependentes": 3,
                 "tem_dividas": True,
+                "confirm": True,
             },
         )
         assert response.status_code == 200
@@ -186,6 +190,7 @@ class TestInterviewAgent:
                 "despesas": 500.0,
                 "num_dependentes": 0,
                 "tem_dividas": False,
+                "confirm": True,
             },
         )
         assert response.status_code == 200
@@ -203,6 +208,7 @@ class TestInterviewAgent:
                 "despesas": 8000.0,
                 "num_dependentes": 5,
                 "tem_dividas": False,
+                "confirm": True,
             },
         )
         assert response.status_code == 200

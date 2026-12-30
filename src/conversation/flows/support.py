@@ -9,10 +9,18 @@ from collections.abc import Sequence
 from dataclasses import replace
 from decimal import Decimal
 
-from src.conversation.actions import ActionDesk
+from src.conversation.actions import ActionDesk, describe_action
 from src.conversation.flow import OneTurnFlow, Reply, Turn
 from src.conversation.flows.credit_offers import interview_offer, review_offer
 from src.conversation.flows.decisions import HOW_LONG, asks_for_news
+from src.conversation.flows.situation import recap
+from src.conversation.questions import (
+    asks_for_a_recap,
+    asks_for_my_manager,
+    asks_for_our_phone,
+    asks_what_now,
+    asks_who_my_manager_is,
+)
 from src.conversation.session import Offer, PendingRequest, State
 from src.i18n import t
 from src.nlu.amounts import extract_amount
@@ -179,6 +187,9 @@ class SupportFlow(OneTurnFlow):
             # "Não preciso mais do atendente" cita um atendente, e abria o caso outra vez.
             if turn.session.cpf is not None and _CLOSES_A_CASE.search(clean(turn.text)):
                 return await self._close(turn)
+            # Mesmo com a oferta de uma pessoa na tela: perguntar pelo número não é dizer "sim" a ela.
+            if asks_for_our_phone(turn.text):
+                return await self._no_phone(turn)
             return await self._handoff(turn)
         if turn.intent == "support_status":
             return await self._status(turn)
@@ -199,6 +210,8 @@ class SupportFlow(OneTurnFlow):
             return "support_status"
         said, before = clean(turn.text), turn.session.intent
         waiting = before in ("human_handoff", "support_status", "close_case")
+        if asks_for_my_manager(turn.text) or (not waiting and asks_for_our_phone(turn.text)):
+            return "human_handoff"
         if _CLOSES_A_CASE.search(said) or (not is_question(turn.text) and _FOUND_THE_CARD.search(said)):
             return "close_case"
         if (waiting or before == "urgent_security") and self._says_solved(turn.text):
@@ -222,6 +235,31 @@ class SupportFlow(OneTurnFlow):
         if _HARDSHIP.search(said) and not has_digits(turn.text):
             return "hardship"
         return "complaint" if _COMPLAINT.search(said) else None
+
+    async def aside(self, turn: Turn) -> str | None:
+        session = turn.session
+        if asks_who_my_manager_is(turn.text):
+            return t("support.no_manager")
+        if asks_for_a_recap(turn.text):
+            cpf = session.customer
+            return recap(
+                session,
+                await self._decisions.standing(cpf),
+                await self._decisions.list_decisions(cpf),
+                await self._cases.list_cases(cpf),
+                self._actions.open_action(session),
+            )
+        if session.state is not State.AUTHENTICATED or not asks_what_now(turn.text):
+            return None
+        if session.intent == "hardship":
+            return t("next.hardship")
+        if session.intent not in ("human_handoff", "support_status") or session.offer is not None:
+            return None
+        cases = await self._cases.list_cases(session.customer)
+        waiting = next((case for case in cases if case.is_open and case.kind == "handoff"), None)
+        if waiting is None:
+            return None
+        return f"{self._describe(waiting)} {t('support.demo_handoff')}\n\n{t('next.case')}"
 
     @staticmethod
     def _says_solved(text: str) -> bool:
@@ -303,13 +341,30 @@ class SupportFlow(OneTurnFlow):
         offer = review_offer(last, standing) if last else None
         return self._closing("\n\n".join(parts), offer)
 
+    async def _no_phone(self, turn: Turn) -> Reply:
+        """Pediu o número, e não uma pessoa. Dizemos que não há um, e o caso só abre se ele quiser."""
+        session, text = turn.session, t("support.no_phone")
+        if session.cpf is None:
+            question = None if session.locked else _SIGN_IN_QUESTION.get(session.state)
+            return Reply(f"{text}\n\n{t(question)}" if question else text)
+        cases = await self._cases.list_cases(session.cpf)
+        known = next((case for case in cases if case.is_open and case.kind == "handoff"), None)
+        if known is not None:
+            return self._closing(f"{text}\n\n{self._describe_handoff(known)}", None)
+        card = self._actions.open_action(session)
+        if card is not None and card.type != "profile_update":
+            # O "sim" que vem em seguida é do cartão. Quem quiser a pessoa pede com as palavras dele.
+            confirm = t("action.confirm", summary=describe_action(card))
+            return Reply.done(f"{text} {t('support.ask_for_a_person')}\n\n{confirm}", action=card)
+        return Reply.done(text, offer=Offer("human_handoff", question=t("support.offer_human")))
+
     @staticmethod
     def _describe_handoff(case: SupportCase) -> str:
         since = format_date(clock.to_br_date(case.created_at))
         return t("support.handoff_again", protocol=case.protocol, date=since)
 
     async def _status(self, turn: Turn) -> Reply:
-        cases = await self._cases.list_cases(turn.session.cpf)
+        cases = await self._cases.list_cases(turn.session.customer)
         asked = find_protocol(turn.text)
         shown = [case for case in cases if case.protocol == asked if not case.is_open] or [
             case for case in cases if case.is_open
@@ -317,6 +372,8 @@ class SupportFlow(OneTurnFlow):
         if not shown:
             return self._closing(self._none_open(cases), None)
         parts = [self._describe(case) for case in shown]
+        if asks_for_our_phone(turn.text):
+            parts.insert(0, t("support.no_phone"))
         if any(case.is_open for case in shown):
             parts.append(t("support.demo_handoff"))
         return self._closing("\n\n".join(parts), None)
@@ -338,7 +395,7 @@ class SupportFlow(OneTurnFlow):
 
     async def _close(self, turn: Turn) -> Reply:
         """Encerra só com um "sim" claro à pergunta que diz qual caso é. "Ok" não basta."""
-        cpf = turn.session.cpf
+        cpf = turn.session.customer
         cases = await self._cases.list_cases(cpf)
         waiting = [case for case in cases if case.is_open]
         offered = turn.offer.params["protocol"] if turn.offer and turn.offer.params else None
@@ -375,7 +432,7 @@ class SupportFlow(OneTurnFlow):
         if asks_if_the_score_moves(turn.text):
             # A dúvida é uma só. O score inteiro, com os pontos, esconderia a resposta no meio.
             return self._closing(t("support.score_moves"), None)
-        cpf = turn.session.cpf
+        cpf = turn.session.customer
         standing = await self._decisions.standing(cpf)
         simulation = await self._decisions.simulate(cpf)
         if (wanted := _amount_named(turn.text)) is not None:
@@ -409,8 +466,8 @@ class SupportFlow(OneTurnFlow):
     async def _score_needed(self, cpf: str, standing: CreditStanding, wanted: Decimal) -> Reply:
         """ "Quanto de score preciso para ter 5 mil?": a conta é deste valor, e não a do próximo teto."""
         if wanted <= standing.ceiling:
-            amounts = {"requested": format_brl(wanted), "ceiling": format_brl(standing.ceiling)}
-            return self._closing(t("support.score_needed", **amounts), None)
+            requested, ceiling = format_brl(wanted), format_brl(standing.ceiling)
+            return self._closing(t("support.score_needed", requested=requested, ceiling=ceiling), None)
         ways = (await self._decisions.simulate(cpf, requested=wanted)).counterfactuals
         # "Peça menos" não responde a quem perguntou como chegar a este valor.
         text = "\n\n".join(item.text for item in ways if item.code != "LOWER_AMOUNT")

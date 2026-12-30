@@ -244,6 +244,7 @@ class AgentAccessService:
                 # O cartão que o cliente abriu não é trocado por um que ele não pediu.
                 raise CustomerIsDeciding()
             preview = await self._checked_preview(access.cpf, amount)
+            approved = preview.evaluation.outcome == "approved"
             if self._proposals.hit(access.cpf) > 0:
                 raise TooManyProposals()
             action = self._actions.propose(
@@ -251,7 +252,8 @@ class AgentAccessService:
                 "limit_increase",
                 current=preview.limit_before,
                 proposed=preview.requested,
-                expected_outcome=preview.evaluation.outcome,  # type: ignore[arg-type]
+                # Uma recusa ou um valor já coberto não passam da linha de cima.
+                expected_outcome="approved" if approved else "pending_review",
                 origin="external_agent",
             )
             await self._tell_the_customer(session, action)

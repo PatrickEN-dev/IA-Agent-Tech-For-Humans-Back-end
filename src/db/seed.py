@@ -40,7 +40,7 @@ class SeedError(RuntimeError):
 
 def _read_csv(path: Path) -> list[dict[str, str]]:
     if not path.exists():
-        raise SeedError(f"CSV de seed ausente: {path}")
+        raise SeedError(f"CSV de seed ausente: {path}. Confira DATA_DIR: o padrao e src/data")
     with open(path, encoding="utf-8", newline="") as f:
         rows = list(csv.DictReader(f))
     if not rows:

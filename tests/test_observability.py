@@ -67,7 +67,7 @@ class TestTelemetria:
 
         data = (await root_client.get("/health")).json()
         assert data["turns_total"] == 2
-        # Com USE_LANGCHAIN=false, nenhum turno custa uma chamada ao modelo.
+        # Com LLM_ENABLED=false, nenhum turno custa uma chamada ao modelo.
         assert data["llm_turns_total"] == 0
         assert data["llm_turn_ratio"] == 0.0
 

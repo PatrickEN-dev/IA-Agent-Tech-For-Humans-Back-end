@@ -59,9 +59,12 @@ Se a frase não passa, o cliente recebe o texto do código e o registro do turno
 valor, decisão ou dado de cadastro nem chega ao modelo, e quem barra é o próprio gateway, para nenhum chamador
 poder esquecer.
 
-O laboratório da página "Como funciona" usa o mesmo motor para comparar um texto inteiro com o original.
-Ali há um limite conhecido: o guarda compara valores, decisões e negações, e não entende a frase. Tirar o "úteis"
-de "2 dias úteis" passa. No chat isso não acontece, porque o modelo não reescreve respostas.
+Comparar um texto inteiro com o original é outra pergunta, em [`rewrite_guard.py`](../src/llm/rewrite_guard.py).
+Quem a faz é o laboratório da página "Como funciona", onde o visitante escreve no lugar do modelo, e o próprio chat,
+como última conferência do texto que vai para a tela. As duas usam as mesmas regras
+([`guard_rules.py`](../src/llm/guard_rules.py)). No laboratório há um limite conhecido: o guarda compara valores,
+decisões e negações, e não entende a frase. Tirar o "úteis" de "2 dias úteis" passa. No chat isso não acontece,
+porque o modelo não reescreve respostas.
 
 ## Quando o provedor falha
 
@@ -81,13 +84,13 @@ modelo está ligado e, se não, por quê.
 
 | Variável | Padrão | O que é |
 |---|---|---|
-| `USE_LANGCHAIN` | `false` | Liga o modelo. O nome vem do adaptador que fala com os provedores |
+| `LLM_ENABLED` | `false` | Liga o modelo, se houver chave. O nome antigo, `USE_LANGCHAIN`, continua valendo |
 | `LLM_PROVIDER` | `openai` | O preferido. O outro vira reserva se tiver chave |
 | `LLM_MODEL` | `gpt-6-luna` | Modelo da OpenAI |
 | `ANTHROPIC_MODEL` | `claude-haiku-5-5` | Modelo da Anthropic |
-| `LLM_INTENT_TIMEOUT_SECONDS` | `2.0` | Espera por uma leitura |
+| `LLM_INTENT_TIMEOUT_SECONDS` | `3.0` | Espera por uma leitura |
 | `LLM_HUMANIZE_TIMEOUT_SECONDS` | `2.0` | Espera por uma abertura |
-| `LLM_TURN_DEADLINE_SECONDS` | `3.0` | Espera somada em uma mensagem |
+| `LLM_TURN_DEADLINE_SECONDS` | `4.0` | Espera somada em uma mensagem |
 | `LLM_MIN_CONFIDENCE` | `0.5` | Abaixo disto conta como "não entendi". É a confiança que o modelo declara, e não uma medida |
 | `LLM_MAX_INPUT_CHARS` | `2000` | Corte da mensagem, dentro do gateway |
 | `LLM_CALLS_PER_MINUTE` | `60` | Chamadas por minuto, somando todos os visitantes |
@@ -101,8 +104,17 @@ Um modelo aposentado que ainda esteja configurado é trocado pelo substituto, co
 ## O que falta medir
 
 O repositório prova o que um modelo hostil **não** consegue fazer. Ele não diz o quanto um modelo de verdade
-entende as mensagens que sobram das regras, nem como soam as aberturas que ele escreve. O primeiro dá para medir
-com `python scripts/eval_intents.py --llm` e uma chave. Nenhum resultado disso está publicado.
+entende as mensagens que sobram das regras, nem como soam as aberturas que ele escreve.
+
+O primeiro se mede com um comando e uma chave, em `OPENAI_API_KEY` ou `ANTHROPIC_API_KEY`:
+`python scripts/eval_intents.py --llm --max-usd 0.50`. Ele pergunta ao modelo as 1.670 frases dos conjuntos, roda as
+conversas e os ataques com o mesmo juiz dos modelos hostis e grava, na pasta `model` dentro de `evals`, um relatório com
+a data, o modelo, as chamadas, os tokens, o custo, a latência (p50 e p95) e os totais de cada conjunto, sem nenhuma
+frase. O gasto para no teto, e uma medição interrompida continua de onde parou, sem pagar de novo. No GitHub, é o workflow
+[`measure-model.yml`](../.github/workflows/measure-model.yml), que só roda quando alguém pede. **Ainda não existe
+nenhum resultado:** até aqui o comando só rodou contra um servidor falso, em
+[`test_model_eval.py`](../tests/test_model_eval.py), que confere a conta, o teto e a retomada, e não a qualidade de
+modelo nenhum. As aberturas continuam sem medida: saber se elas soam bem depende de alguém ler.
 
 ## Onde isto é conferido
 
@@ -110,6 +122,7 @@ com `python scripts/eval_intents.py --llm` e uma chave. Nenhum resultado disso e
   [`test_llm_in_chat.py`](../tests/test_llm_in_chat.py): a conversa inteira com um modelo falso no lugar do real
 - [`test_llm_gateway.py`](../tests/test_llm_gateway.py): prazos, reserva, orçamento, cache e formato
 - [`test_llm_guard.py`](../tests/test_llm_guard.py): todo furo já encontrado no guarda virou um caso
+- [`test_model_eval.py`](../tests/test_model_eval.py): a medição com um modelo de verdade, menos o modelo
 - [`test_llm_redaction.py`](../tests/test_llm_redaction.py): o que não pode sair
 - `test_so_os_adaptadores_importam_um_sdk_de_modelo`, em
   [`test_llm_architecture.py`](../tests/test_llm_architecture.py): a porta é uma só

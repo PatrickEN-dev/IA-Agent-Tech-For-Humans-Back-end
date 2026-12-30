@@ -21,6 +21,7 @@ from collections import OrderedDict
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
+from decimal import Decimal
 from enum import Enum
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -34,7 +35,7 @@ from src.utils.cpf import format_cpf
 
 if TYPE_CHECKING:
     from src.conversation.actions import ProposedAction
-    from src.models.chat_schemas import ChatResponse
+    from src.models.chat_schemas import ChatResponse, InsightView, TraceView
 
 
 class AgentType(str, Enum):
@@ -144,7 +145,8 @@ class Message:
     created_at: datetime
     locale: Locale
     decision: DecisionView | None = None
-    trace: dict[str, Any] | None = None
+    insight: "InsightView | None" = None
+    trace: "TraceView | None" = None
 
 
 @dataclass
@@ -190,6 +192,8 @@ class Session:
     # A última pergunta foi "confirma?". Sem isto, um "sim" dito a outra coisa minutos depois
     # confirmaria o pedido que ficou aberto na tela.
     action_in_focus: bool = False
+    # O valor de que a última resposta falou, para "quanto é isso em dólar?".
+    amount: Decimal | None = None
     # Ações já confirmadas: o mesmo id devolve a decisão que existe.
     settled: dict[str, "ProposedAction"] = field(default_factory=dict)
     # Aviso para a próxima resposta (ex.: "sua sessão anterior expirou").
@@ -202,6 +206,13 @@ class Session:
     @property
     def signed_in(self) -> bool:
         return self.cpf is not None
+
+    @property
+    def customer(self) -> str:
+        """O CPF de quem está identificado, para o que só existe depois do login."""
+        if self.cpf is None:
+            raise RuntimeError("Este assunto só abre depois do login")
+        return self.cpf
 
     @property
     def sandboxed(self) -> bool:
@@ -234,7 +245,8 @@ class Session:
         *,
         message_id: str | None = None,
         decision: DecisionView | None = None,
-        trace: dict[str, Any] | None = None,
+        insight: "InsightView | None" = None,
+        trace: "TraceView | None" = None,
     ) -> Message:
         """Guarda a mensagem já sem CPF e sem data de nascimento."""
         message = Message(
@@ -244,6 +256,7 @@ class Session:
             created_at=clock.now_utc(),
             locale=self.locale,
             decision=decision,
+            insight=insight,
             trace=trace,
         )
         self.messages.append(message)

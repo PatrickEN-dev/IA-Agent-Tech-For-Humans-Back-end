@@ -1,13 +1,16 @@
 """O gateway com provedores falsos: o que sai, o que volta e o que acontece quando falha."""
 
 import asyncio
+import threading
 import time
 
 import pytest
 
+from src.api.routes import llm_service
 from src.i18n import use_locale
 from src.llm.gateway import cache_key, truncate
 from src.llm.prompts import CLASSIFY_SYSTEM, OPENING_SYSTEM
+from src.main import app
 from src.observability.trace import TurnTrace, start_trace
 from tests.llm_fakes import Clock, FakeProvider, fake_gateway
 
@@ -489,3 +492,43 @@ async def test_trace_sai_no_idioma_do_turno() -> None:
         "Model suggests an opening line",
         "Guard checks the opening line",
     ]
+
+
+class TestPartida:
+    async def test_enquanto_o_modelo_carrega_as_regras_atendem(self) -> None:
+        """Na primeira versão no ar, a porta só abria depois do import do adaptador: 16 s a mais."""
+        release = threading.Event()
+
+        class Slow(FakeProvider):
+            def warmup(self) -> None:
+                assert release.wait(timeout=10)
+
+        provider = Slow()
+        gateway = fake_gateway(provider)
+        loading = asyncio.create_task(gateway.warmup())
+        await asyncio.sleep(0.05)  # o laço de eventos segue livre enquanto a outra linha espera
+        assert gateway.status()["reason"] == "loading" and not gateway.enabled
+        assert await gateway.classify("queria resolver um negócio", locale="pt-BR") is None
+        assert provider.prompts == []
+
+        release.set()
+        await loading
+        assert gateway.enabled
+        assert await gateway.classify("queria resolver um negócio", locale="pt-BR") is not None
+
+    async def test_um_adaptador_que_nao_carrega_nao_derruba_a_partida(self) -> None:
+        class Broken(FakeProvider):
+            def warmup(self) -> None:
+                raise ImportError("sem o pacote")
+
+        gateway = fake_gateway(Broken())
+        await gateway.warmup()
+        assert gateway.status()["reason"] != "loading"
+
+    async def test_o_servidor_abre_sem_esperar_o_modelo(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        release = asyncio.Event()
+        monkeypatch.setattr(llm_service, "warmup", release.wait)
+        async with asyncio.timeout(5), app.router.lifespan_context(app):
+            assert not release.is_set()

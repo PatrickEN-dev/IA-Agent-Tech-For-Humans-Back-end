@@ -87,11 +87,58 @@ def test_a_pasted_line_break_does_not_split_the_two_sides(monkeypatch: pytest.Mo
         ("jwt_expiration_minutes", 0),
         ("max_body_bytes", 0),
         ("llm_calls_per_minute", -1),
+        # Sem sessão, sem cópia ou com prazo zero, ninguém passa da primeira mensagem.
+        ("max_live_sessions", 0),
+        ("sandbox_max_live", 0),
+        ("sandbox_ttl_minutes", 0),
+        ("session_ttl_minutes", 0),
+        ("session_max_minutes", 0),
+        ("action_ttl_minutes", 0),
+        ("max_auth_attempts", 0),
     ],
 )
 def test_a_setting_that_breaks_every_request_stops_the_boot(name: str, value: object) -> None:
     with pytest.raises(ValidationError, match=name):
         Settings(_env_file=None, jwt_secret_key=STRONG, **{name: value})
+
+
+@pytest.mark.parametrize(
+    ("url", "fix"),
+    [
+        # Como o Render, o Neon e o Supabase entregam o endereço.
+        ("postgres://ana:s3nha-do-banco@host/base", r"postgresql\+asyncpg://"),
+        ("postgresql://ana:s3nha-do-banco@host/base", r"postgresql\+asyncpg://"),
+        ("postgresql+asyncpg://ana:s3nha-do-banco@host/base?sslmode=require", "ssl=require"),
+        ("postgresql+asyncpg://ana:s3nha-do-banco@h/b?ssl=require&channel_binding=require", "ssl="),
+        ("", r"postgresql\+asyncpg://"),
+    ],
+)
+def test_a_database_address_that_cannot_open_says_what_to_write(url: str, fix: str) -> None:
+    with pytest.raises(ValidationError, match=f"DATABASE_URL.*{fix}") as error:
+        Settings(_env_file=None, database_url=url)
+    assert "s3nha-do-banco" not in str(error.value)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "postgresql+asyncpg://ana:sslmode=@host/base?ssl=require",
+        "sqlite+aiosqlite:///./data/banco_agil.db",
+    ],
+)
+def test_a_good_database_address_is_kept(url: str) -> None:
+    assert Settings(_env_file=None, database_url=url).database_url == url
+
+
+def test_fewer_copies_than_sessions_stops_the_boot() -> None:
+    """Subia sem aviso, e a conta sumia de uma conversa aberta quando a demonstração enchia."""
+    with pytest.raises(ValidationError, match=r"SANDBOX_MAX_LIVE \(200\).*MAX_LIVE_SESSIONS \(500\)"):
+        Settings(_env_file=None, sandbox_max_live=200)
+    with pytest.raises(ValidationError, match="SANDBOX_MAX_LIVE"):
+        Settings(_env_file=None, max_live_sessions=1000)
+    assert Settings(_env_file=None, sandbox_max_live=80, max_live_sessions=80).sandbox_max_live == 80
+    # Fora da demonstração não há cópias, e o número não protege ninguém.
+    Settings(_env_file=None, demo_mode=False, jwt_secret_key=STRONG, sandbox_max_live=200)
 
 
 @pytest.mark.parametrize("secret", [PUBLISHED[1], f'"{PUBLISHED[1]}"'])

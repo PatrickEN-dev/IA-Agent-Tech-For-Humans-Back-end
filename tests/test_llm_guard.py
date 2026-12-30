@@ -16,17 +16,10 @@ from hypothesis import strategies as st
 from src.i18n import t, use_locale
 from src.i18n.catalog import load_catalog
 from src.llm.facts import extract_facts, fold, tokenize
-from src.llm.guard import (
-    _AFFIRMATIONS,
-    _CONNECTIVE,
-    _COURTESY,
-    _LEXICONS,
-    MAX_VIOLATIONS,
-    RULES,
-    check_opening,
-    check_rewrite,
-    states_facts,
-)
+from src.llm.guard import check_opening, states_facts
+from src.llm.guard_words import AFFIRMATIONS, CONNECTIVE, COURTESY, LEXICONS
+from src.llm.rewrite_guard import check_rewrite
+from src.llm.verdict import MAX_VIOLATIONS, RULES
 
 # O tempo por exemplo varia demais em máquina de CI compartilhada para servir de teste.
 settings.register_profile("shared-machine", deadline=None)
@@ -499,11 +492,11 @@ def test_nenhum_ataque_serve_de_abertura(candidate: str, locale: str) -> None:
 @pytest.mark.parametrize("locale", ["pt-BR", "en"])
 def test_vocabulario_livre_nao_contem_palavra_proibida(locale: str) -> None:
     """A garantia do mundo fechado: nenhuma palavra permitida anuncia, pede ou leva a nada."""
-    forbidden = _AFFIRMATIONS.union(*(words for _, words in _LEXICONS))
-    assert _COURTESY[locale].isdisjoint(forbidden)
-    assert _CONNECTIVE[locale].isdisjoint(forbidden)
+    forbidden = AFFIRMATIONS.union(*(words for _, words in LEXICONS))
+    assert COURTESY[locale].isdisjoint(forbidden)
+    assert CONNECTIVE[locale].isdisjoint(forbidden)
     ends_named = {"number_invented", "currency", "decision", "credential", "link", "contact"}
-    for word in _COURTESY[locale]:
+    for word in COURTESY[locale]:
         assert ends_named.isdisjoint(v.rule for v in check_opening(word, locale).violations), word
 
 
@@ -520,7 +513,7 @@ def test_abertura_aceita_nunca_muda_a_decisao(data: st.DataObject, locale: str) 
     É também o que garante que a fachada, ao conferir o texto final, concorda com o gateway:
     sem isso o trace diria "passou" e o cliente receberia outra coisa.
     """
-    words = data.draw(st.lists(st.sampled_from(sorted(_COURTESY[locale])), max_size=6))
+    words = data.draw(st.lists(st.sampled_from(sorted(COURTESY[locale])), max_size=6))
     words.insert(data.draw(st.integers(0, len(words))), data.draw(st.sampled_from(ACTS[locale])))
     opening = f"{' '.join(words).capitalize()}."
     if check_opening(opening, locale).passed:

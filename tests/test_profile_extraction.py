@@ -34,7 +34,7 @@ class TestExtrator:
         assert draft.despesas == 3000.0
         assert draft.num_dependentes == 2
         assert draft.tem_dividas is False
-        assert draft.is_complete
+        assert draft.missing() == []
 
     def test_valores_sao_ancorados_no_rotulo(self) -> None:
         """"ganho 8 mil, gasto 3 mil": cada número vai para o campo do seu rótulo."""

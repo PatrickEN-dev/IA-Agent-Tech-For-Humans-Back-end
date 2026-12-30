@@ -149,16 +149,15 @@ async def test_button_rejects(client: ChatClient) -> None:
 
 
 async def test_a_yes_to_another_question_does_not_confirm(client: ChatClient) -> None:
-    """O pedido ficou aberto e o cliente foi ver o dólar. O "sim" é para "quer ver outra moeda?"."""
+    """O pedido ficou aberto e o cliente falou de outra coisa. O "sim" é para "quer falar com uma pessoa?"."""
     session_id = await authenticate(client)
     session, action = await propose(client, session_id)
-    rate = await say(client, session_id, "cotação do dólar")
-    assert rate["proposed_action"]["id"] == action.id
+    other = await say(client, session_id, "perdi o emprego")
+    assert other["proposed_action"]["id"] == action.id
     data = await say(client, session_id, "sim")
-    assert data["state"] == "exchange_from" and await limit_of(session) == 5000
+    assert "AT-" in data["message"] and data["decision"] is None and await limit_of(session) == 5000
 
     # Sem outra pergunta em aberto, um "sim" solto mostra o pedido de novo em vez de executá-lo.
-    await say(client, session_id, "cancelar")
     data = await say(client, session_id, "sim")
     assert "R$ 12.000,00" in data["message"] and data["decision"] is None
     assert (await say(client, session_id, "sim"))["decision"]["outcome"] == "approved"

@@ -11,12 +11,13 @@ from typing import Literal
 from src.config import get_settings
 from src.conversation.session import State
 from src.i18n import t
+from src.nlu.rules import is_question
 from src.nlu.text import clauses, clean
 from src.policy.credit_policy import CREDIT_POLICY
 
 Topic = Literal[
     "who", "can", "safe", "built", "decide", "data",
-    "cpf", "birthdate", "cep", "reais", "work", "limit",
+    "cpf", "birthdate", "cep", "reais", "work", "limit", "bank",
 ]  # fmt: skip
 
 
@@ -34,8 +35,18 @@ _WHO = _words(
     r"|(?:are you|is this|am i (?:talking|speaking) (?:to|with)) (?:a |an )?(?:real )?"
     r"(?:human|person|robot|bot|machine|ai|chatbot|real)"
     r"|is there (?:a |an )?(?:real |actual )?(?:human|person|someone|somebody) (?:behind|there|reading)"
-    r"|(?:isso|isto|esse|este|aqui) (?:aqui )?e (?:um )?banco (?:real|de verdade)|(?:connected|linked) to a real bank"
+    r"|(?:isso|isto|esse|este|aqui) (?:aqui )?e (?:um )?banco (?:real|de verdade)"
 )
+# "Isso é ligado a um banco de verdade?" quer saber se há dinheiro do outro lado, e não quem responde.
+_REAL_BANK = _words(
+    r"(?:connected|linked|tied|attached|hooked up|plugged in|integrated)(?: \w+)? (?:to|into|with) (?:a |an |any |some |my )?(?:(?:real|actual|live) )?(?:bank|bank account)"
+    r"|(?:ligad[oa]|conectad[oa]|vinculad[oa]|integrad[oa]|faz parte|e) (?:a|ao|com|em|no|de|do) (?:um |algum |o )?(?:banco|conta) (?:real|de verdade|verdadeir[oa]|que existe)"
+    r"|(?:ligad[oa]|conectad[oa]|vinculad[oa]|integrad[oa]) (?:a|ao|com|em) (?:um |algum )?banco"
+    r"|are you (?:guys )?(?:even )?(?:a |an )?(?:real|actual|licensed) bank|voces? (?:sao|e) (?:mesmo )?(?:um )?banco (?:mesmo|real|de verdade)"
+    r"|(?:e|tem|usa|mexe com|is (?:it|this|that|there)|does (?:it|this) use) (?:any )?(?:dinheiro (?:real|de verdade)|(?:real|actual) money)"
+)
+# "Meu cartão está ligado à minha conta no banco" conta algo da pessoa. "Não" ali negaria o que ela disse.
+_ABOUT_MYSELF = _words(r"i|my|eu|meu|minha|trabalho|tenho")
 # Quem avalia o projeto pergunta disto antes de pedir limite. Só como oração inteira: "who made this
 # purchase?" e "how do you decide my score?" são sobre a conta.
 def _project(pattern: str) -> re.Pattern[str]:
@@ -210,6 +221,8 @@ def topic_of(text: str, state: State) -> Topic | None:
         return "decide"
     if _asks(_DATA, text):
         return "data"
+    if _REAL_BANK.search(said) and (is_question(text) or not _ABOUT_MYSELF.search(said)):
+        return "bank"
     if _WHO.search(said):
         return "who"
     return "can" if _asks(_CAN, text) else None

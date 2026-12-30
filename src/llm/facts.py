@@ -62,7 +62,10 @@ _TOKEN = re.compile(
 
 
 def tokenize(folded: str) -> list[Token]:
-    return [Token(m.lastgroup, m.group(), m.start(), m.end()) for m in _TOKEN.finditer(folded)]
+    return [
+        Token(m.lastgroup or "other", m.group(), m.start(), m.end())
+        for m in _TOKEN.finditer(folded)
+    ]
 
 
 @dataclass(frozen=True)
@@ -228,10 +231,10 @@ def _read_quantity(tokens: list[Token], start: int) -> tuple[Decimal | str, int]
             if following not in _HUNDRED and not (following in _SCALES and len(following) > 2):
                 return None
         elif word in _CONNECTORS and last_kind in ("small", "scale"):
-            following = tokens[index + 1] if index + 1 < len(tokens) else None
-            if following is None or not (following.kind == "num" or following.text in NUMBER_WORDS):
+            after = tokens[index + 1] if index + 1 < len(tokens) else None
+            if after is None or not (after.kind == "num" or after.text in NUMBER_WORDS):
                 break
-            if following.kind == "num" and last_kind != "scale":
+            if after.kind == "num" and last_kind != "scale":
                 break
             index += 1
             continue

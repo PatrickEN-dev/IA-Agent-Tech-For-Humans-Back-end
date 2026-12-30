@@ -237,7 +237,9 @@ _TRACE = (
     _Rule("NUMBER", r"(?:R\$|US\$|\$)\s?-?\d[\d.,]*"),
     *_NUMBERED_RULES,
 )
-_COMPILED = {rules: _compile(rules) for rules in (_OUTBOUND, _TRACE)}
+_COMPILED: dict[tuple[_Rule, ...], tuple[re.Pattern[str], list[_Rule]]] = {
+    rules: _compile(rules) for rules in (_OUTBOUND, _TRACE)
+}
 
 
 def _refine(kind: str, value: str) -> str:
@@ -274,7 +276,8 @@ def _apply(text: str, rules: tuple[_Rule, ...], names: Iterable[str], keep: froz
         return chr(mark)
 
     def replace(match: re.Match[str]) -> str:
-        index = int(match.lastgroup[1:])
+        # Toda alternativa do padrão é um grupo com nome (`r0`, `r1`...), então sempre há um.
+        index = int(str(match.lastgroup)[1:])
         value = match.group(f"v{index}")
         kind = _refine(ordered[index].kind, value)
         return match.group() if kind in keep else match.group(f"p{index}") + tag(kind, value)

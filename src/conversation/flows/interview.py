@@ -16,6 +16,7 @@ from src.conversation.actions import ActionDesk, ProposedAction, Settled, descri
 from src.conversation.flow import Flow, Reply, Turn
 from src.conversation.flows.interview_reading import (
     FIELDS,
+    MONEY_FIELDS,
     Guess,
     approves,
     find_doubt,
@@ -25,6 +26,7 @@ from src.conversation.flows.interview_reading import (
     question_about,
     question_about_offer,
     read_fix,
+    reads_dollars_as_reais,
     refuses_to_save,
     statements,
     to_fix,
@@ -80,7 +82,7 @@ class InterviewFlow(Flow):
         data = session.flow_data(self.name)
         heard = extract_profile(statements(turn.text))
         doubt = self._take(data, heard, turn.text)
-        standing = await self._decisions.standing(_customer(session))
+        standing = await self._decisions.standing(session.customer)
         lead = [intro(standing, session, complete=not missing(data))]
         known = facts(data, ProfileDraft.FIELDS)
         if known and missing(data):
@@ -110,7 +112,7 @@ class InterviewFlow(Flow):
             return Reply.ask(ask_for(guess.field), STATE_OF[guess.field])
         if asked is None:
             action = self._propose(session)
-            text = t("interview.confirm_retry", summary=describe_profile(action.profile))
+            text = t("interview.confirm_retry", summary=describe_profile(action.answers))
             return replace(Reply.unclear(text), action=action)
         return Reply.unclear(explain_question(asked, turn.text))
 
@@ -174,10 +176,8 @@ class InterviewFlow(Flow):
             parts.append(t("menu.anything_else"))
             return Reply.done(paragraphs(parts), decision=decision)
         key = "offer_review" if increase.expected_outcome == "pending_review" else "offer_increase"
-        amounts = {"limit": increase.current, "proposed": increase.proposed}
-        parts.append(
-            t(f"interview.{key}", **{name: format_brl(value) for name, value in amounts.items()})
-        )
+        limit, proposed = (format_brl(value) for value in increase.limits)
+        parts.append(t(f"interview.{key}", limit=limit, proposed=proposed))
         return Reply.done(paragraphs(parts), action=increase, decision=decision)
 
     # ---------------------------------------------------------------- leitura
@@ -213,6 +213,8 @@ class InterviewFlow(Flow):
         changed = [
             name for name in heard.filled() if before.get(name) not in (None, data.get(name))
         ]
+        if reads_dollars_as_reais(turn.text) and (money := _money_heard(heard)):
+            lead.append(t("interview.read_in_reais", facts=facts(data, money)))
         extra = [name for name in heard.filled() if name != asked and name not in changed]
         if changed:
             lead.append(t("interview.corrected", facts=facts(data, changed)))
@@ -257,7 +259,7 @@ class InterviewFlow(Flow):
             _drop_card(session)
             return Reply.ask(paragraphs([*lead, ask_for(left[0])]), STATE_OF[left[0]])
         action = self._propose(session)
-        summary = t("interview.confirm", summary=describe_profile(action.profile))
+        summary = t("interview.confirm", summary=describe_profile(action.answers))
         return Reply(
             paragraphs([*lead, summary]), state=State.INTERVIEW_CONFIRM, action=action
         )
@@ -312,7 +314,7 @@ class InterviewFlow(Flow):
         Não a quem declarou dívida ou gasta mais do que ganha: sugerir mais crédito a quem já está
         apertado serve à meta do banco, não ao cliente. Quem quiser ainda pode pedir.
         """
-        cpf = _customer(session)
+        cpf = session.customer
         standing = await self._decisions.standing(cpf)
         amount = standing.best_offer or standing.ceiling
         if is_stretched(standing.latest_profile) or amount <= standing.client.limite_atual:
@@ -340,9 +342,8 @@ class InterviewFlow(Flow):
         _drop_card(session)
 
 
-def _customer(session: Session) -> str:
-    assert session.cpf is not None, "A entrevista só abre depois do login"
-    return session.cpf
+def _money_heard(heard: ProfileDraft) -> list[FieldName]:
+    return [name for name in MONEY_FIELDS if getattr(heard, name) is not None]
 
 
 def _drop_card(session: Session) -> None:

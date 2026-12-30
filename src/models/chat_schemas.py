@@ -130,7 +130,10 @@ class MessageView(BaseModel):
     role: Literal["user", "assistant"]
     content: str
     created_at: datetime
+    # O idioma em que esta mensagem foi escrita: a conversa pode ter mudado de idioma depois.
+    locale: Locale
     decision: DecisionView | None = None
+    insight: InsightView | None = None
     trace: TraceView | None = None
 
 

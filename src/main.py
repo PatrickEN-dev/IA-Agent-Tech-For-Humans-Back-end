@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -64,16 +65,18 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         "Starting %s v%s (llm=%s, model=%s, demo=%s, cpf_provider=%s)",
         app.title,
         APP_VERSION,
-        settings.llm_enabled(),
+        settings.has_model(),
         llm_service.gateway.status()["model"],
         settings.demo_mode,
         settings.cpf_provider,
     )
 
-    llm_service.warmup()
+    warmup = asyncio.create_task(llm_service.warmup())
     async with mcp_channel(app):
         yield
 
+    # O import que já começou termina na linha dele; aqui só se deixa de esperar por ele.
+    warmup.cancel()
     await exchange_agent.aclose()
     await address_service.aclose()
     await cpf_provider.aclose()

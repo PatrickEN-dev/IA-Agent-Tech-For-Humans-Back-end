@@ -25,6 +25,8 @@ from sqlalchemy import (
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from src.db.types import Money, UtcDateTime
+from src.models.domain import AgentCallOutcome, CaseKind, DecidedBy, DecisionKind, Origin
+from src.policy.credit_policy import Outcome
 from src.utils import clock
 
 
@@ -144,7 +146,7 @@ class LimitRequestModel(Base):
     cpf_cliente: Mapped[str] = mapped_column(
         String(11), ForeignKey("clients.cpf", ondelete="CASCADE"), nullable=False
     )
-    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    kind: Mapped[DecisionKind] = mapped_column(String(20), nullable=False)
     data_hora_solicitacao: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
 
     # Limite antes e depois. Entre decisões seguidas do mesmo cliente, um encadeia no outro.
@@ -152,7 +154,7 @@ class LimitRequestModel(Base):
     limit_after: Mapped[Decimal] = mapped_column(Money, nullable=False)
     # Nulo na entrevista, que não pede valor nenhum.
     novo_limite_solicitado: Mapped[Decimal | None] = mapped_column(Money, nullable=True)
-    status_pedido: Mapped[str] = mapped_column(String(20), nullable=False)
+    status_pedido: Mapped[Outcome] = mapped_column(String(20), nullable=False)
 
     policy_version: Mapped[str] = mapped_column(String(20), nullable=False)
     rule_id: Mapped[str] = mapped_column(String(40), nullable=False)
@@ -168,9 +170,9 @@ class LimitRequestModel(Base):
     # Alertas que valiam sobre ela, inclusive os levantados por declarações posteriores.
     declaration_flags: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
 
-    origin: Mapped[str] = mapped_column(String(20), nullable=False)
+    origin: Mapped[Origin] = mapped_column(String(20), nullable=False)
     idempotency_key: Mapped[str | None] = mapped_column(String(80), nullable=True)
-    decided_by: Mapped[str] = mapped_column(String(20), nullable=False)
+    decided_by: Mapped[DecidedBy] = mapped_column(String(20), nullable=False)
     # Nulo enquanto o pedido espera uma pessoa.
     decided_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
     analyst_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
@@ -206,7 +208,7 @@ class SupportCaseModel(Base):
     cpf_cliente: Mapped[str] = mapped_column(
         String(11), ForeignKey("clients.cpf", ondelete="CASCADE"), nullable=False
     )
-    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    kind: Mapped[CaseKind] = mapped_column(String(20), nullable=False)
     # A decisão de crédito mais recente, para quem atender já saber do que se trata.
     related_protocol: Mapped[str | None] = mapped_column(String(20), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
@@ -269,7 +271,7 @@ class AgentCallModel(Base):
         Integer, ForeignKey("agent_tokens.id", ondelete="CASCADE"), nullable=False
     )
     tool: Mapped[str] = mapped_column(String(64), nullable=False)
-    outcome: Mapped[str] = mapped_column(String(10), nullable=False)
+    outcome: Mapped[AgentCallOutcome] = mapped_column(String(10), nullable=False)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False, default=utcnow)
 
     __table_args__ = (Index("ix_agent_calls_token_id", "token_id"),)

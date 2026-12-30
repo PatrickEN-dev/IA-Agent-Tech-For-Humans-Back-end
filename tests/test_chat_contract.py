@@ -95,6 +95,18 @@ async def test_decision_is_in_the_answer_and_in_the_history(
     assert datetime.fromisoformat(decision["created_at"]).tzinfo is not None
 
 
+async def test_the_tip_and_the_language_survive_a_reload(client: ChatClient) -> None:
+    """A dica embaixo da resposta sumia depois de um F5, e a tela não sabia em que idioma ela estava."""
+    data = await as_persona(client, "en")
+    assert data["insight"] is not None
+    other = {"session_id": data["session_id"], "message": "qual é o meu limite?", "locale": "pt-BR"}
+    answer = (await client.post("/unified/chat", json=other)).json()
+    history = {item["id"]: item for item in (await snapshot(client, data["session_id"]))["messages"]}
+    first, last = history[data["message_id"]], history[answer["message_id"]]
+    assert first["insight"] == data["insight"] and first["locale"] == "en"
+    assert last["insight"] == answer["insight"] and last["locale"] == answer["locale"] == "pt-BR"
+
+
 async def test_open_card_is_repeated_until_it_is_settled(client: ChatClient, words) -> None:
     talk = await talk_as(client)
     card = (await talk.say(words["raise"]))["proposed_action"]
@@ -215,7 +227,7 @@ async def test_guard_is_ok_only_when_the_text_reached_the_customer(
     for opening in ("Que bom te ver por aqui!", "Seu limite agora é de R$ 90.000,00!"):
         talk = await talk_as(client)
         monkeypatch.setattr(llm_service, "gateway", fake_gateway(FakeProvider(opening=opening)))
-        data = await talk.say("obrigado")
+        data = await talk.say("não, obrigado")
         guard = [step["status"] for step in data["trace"]["steps"] if step["kind"] == "guard"]
         statuses.append(("ok" in guard, data["message"].startswith(opening)))
     assert statuses == [(True, True), (False, False)]
@@ -247,6 +259,6 @@ async def test_what_is_off_is_not_here(client: ChatClient, monkeypatch) -> None:
     talk = await talk_as(client)
     headers = {"X-Session-Id": talk.session_id}
     monkeypatch.setattr(get_settings(), "mcp_enabled", False)
-    assert (await client.get("/agent-access", headers=headers)).status_code == 404
+    assert (await client.get("/agent-access", headers=headers)).status_code == 204
     monkeypatch.setattr(get_settings(), "demo_mode", False)
     assert (await client.get("/review/cases", headers=headers)).status_code == 404

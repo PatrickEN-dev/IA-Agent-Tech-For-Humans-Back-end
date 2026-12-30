@@ -247,7 +247,8 @@
         "other": "It's quick: {count} short questions left."
       }
     },
-    "intro_complete": "That's all I need to recalculate your score, which can go up or down. Your limit only changes if you ask for it."
+    "intro_complete": "That's all I need to recalculate your score, which can go up or down. Your limit only changes if you ask for it.",
+    "read_in_reais": "I read that in Brazilian reais: {facts}. If you meant dollars, tell me the amount in reais and I'll correct it."
   },
   "employment": {
     "CLT": "employee (CLT)",
@@ -274,7 +275,8 @@
     "published": "Published at: {timestamp} (Brasília time, UTC-3)",
     "another": "Would you like to see another currency?",
     "not_sold": "I don't buy or sell currency here, I only show the rate.",
-    "no_forecast": "I don't forecast exchange rates. What I have is the rate right now."
+    "no_forecast": "I don't forecast exchange rates. What I have is the rate right now.",
+    "estimate": "This is an estimate: it uses the reference rate above, with no fees or taxes. Your limit is still in Brazilian reais."
   },
   "parser": {
     "income_negative": "Income can't be negative. What is your monthly income?",
@@ -320,8 +322,10 @@
     "llm_error": "{model} failed ({error})",
     "skipped": {
       "disabled": "Model off: no key is configured",
+      "loading": "The server just woke up and is still loading the model: rules only for now",
       "budget_spent": "Today's token budget is spent: rules only until tomorrow",
       "breaker_open": "Provider unstable: paused after repeated failures",
+      "digits": "The message has a number, and a number can be an ID: only the code read it",
       "deadline": "This turn ran out of time for the model",
       "identity": "This turn has personal data, so nothing was sent",
       "greeted": "The reply already starts with a courtesy",
@@ -693,7 +697,11 @@
       "security": "Done, I closed urgent case {protocol}. If you see anything you don't recognise, tell me right away and I'll open another one."
     },
     "hardship": "I'm sorry, that is hard. I can't renegotiate debts or give financial advice here. What I can do is lower your limit, if that helps you keep spending under control.",
-    "score_needed": "With your score today, {requested} already fits within your ceiling, which is {ceiling}."
+    "score_needed": "With your score today, {requested} already fits within your ceiling, which is {ceiling}.",
+    "heard_anger": "I can see this has made you angry, and you deserve a straight answer.",
+    "no_phone": "There is no phone number, WhatsApp or e-mail: everything happens here in this conversation. What I can do is record a request for you to talk to a person, with a reference number.",
+    "ask_for_a_person": "If you'd like one, say \"I want to talk to a person\".",
+    "no_manager": "No manager looks after your account: everything happens here in this conversation. If you need a person, say \"I want to talk to a person\" and I'll record the request."
   },
   "agent_access": {
     "proposal": "The outside assistant you connected has prepared a request:\n\n{summary}\n\nNothing has changed yet. Only you can confirm it, and it is waiting for your answer here in the chat.",
@@ -725,7 +733,8 @@
     "model_on": "The model connected now is {model}, and the line under each answer says whether it was used.",
     "model_off": "No model is connected right now, so every answer comes from the rules.",
     "decide": "The credit policy decides. It is code, and the AI model has no say in it. Your score sets a ceiling: a request up to it is approved right away, one a little above it goes to a person if the score is {score} or higher, and the rest is denied, with the reason. Nothing changes until you confirm.",
-    "data": "What you write is kept only while this conversation lasts."
+    "data": "What you write is kept only while this conversation lasts.",
+    "bank": "No. Banco Ágil is fictional and isn't connected to any real bank: the data is made up, and no real money moves here."
   },
   "two_subjects": {
     "one_at_a_time": "You asked for more than one thing, so let's take them one at a time. When we finish this one, just ask me to {others}.",
@@ -742,6 +751,64 @@
       "request_status": "check on your request",
       "score_info": "explain your score",
       "unsupported_service": "help with the other matter"
+    }
+  },
+  "small_talk": {
+    "can": "What I can help with is your credit limit, a limit increase, exchange rates and your financial profile. Where would you like to start?",
+    "affection": "That's kind of you! I'm only a program, but it's nice to read.",
+    "personal": "I'm a program, so I have no private life to tell you about.",
+    "sum": "{sum} = {result}. There you go.",
+    "by_zero": "Nothing can be divided by zero, not even at a bank.",
+    "afraid": "That's a common worry, and it's hard to do anything here by accident. Before any change I show you what will happen, and nothing goes through without your \"yes\". If you confirm an increase and change your mind, say \"undo the increase\" and I'll prepare the way back. Just take your time before lowering your limit: raising it again goes through the credit check once more."
+  },
+  "next": {
+    "you_can": "What you can do now:",
+    "raise": "ask for a limit of up to {offer}, which I can approve on the spot",
+    "review": "ask for a person on the credit team to review the decision",
+    "interview": "update your financial profile, which can move your score up or down",
+    "none": "With today's numbers, I don't see a way to a higher limit. The limit you have still stands.",
+    "none_until": "With today's numbers, I don't see a way to a higher limit. The limit you have still stands, and a new interview counts towards your score again from {date}.",
+    "nothing_asked": "You have no request on record, and your limit stays at {limit}.",
+    "just_wait": "There is nothing else you need to do: the answer shows up here in the conversation. If you change your mind, just say \"cancel my request\".",
+    "in_force": "It's already in effect, and there is nothing left to do. If you'd like your previous limit back, say \"undo\".",
+    "case": "There is nothing else you need to do. If you no longer need a person, say \"close my case\".",
+    "hardship": "There are two things I can do here: lower your limit, if that helps you keep spending under control, or record a request for you to talk to a person."
+  },
+  "final": {
+    "card": "Not yet. Nothing has been done so far: this only counts after your \"yes\", and you can still change the amount or say no.",
+    "waiting": "Not yet, a person still has to answer.",
+    "denied": "For {requested}, with today's numbers, yes: asking for the same amount now would get the same answer.",
+    "denied_by_a_person": "For the request of {requested}, yes: a person on the credit team has already looked at it, and it won't be reviewed again. You can make another request whenever you like.",
+    "limit": "It isn't final. Your limit today is {limit}, and it only changes if you ask for it and confirm."
+  },
+  "why_not_more": {
+    "card": "{proposed} is the amount in your request. With your score of {score}, the highest limit I can approve on the spot is {ceiling}. If you'd like a different amount, just tell me.",
+    "card_held": "{proposed} is the amount in your request. The highest limit I can approve on the spot is {offer}. From there to your ceiling, {ceiling}, the answer depends on what you declared in the interview, so a person checks it. If you'd like a different amount, just tell me.",
+    "card_declared": "{proposed} is the amount in your request, and it fits within your ceiling of {ceiling}. But it depends on what you declared in the interview, so I can't approve it on the spot: a person checks it.",
+    "card_review": "{proposed} is the amount in your request, and it's already above the {ceiling} I can approve on the spot with your score of {score}. That's why it goes to a person.",
+    "limit": "Your limit is {limit} because it only goes up when you ask and confirm: I never change it on my own. With your score of {score}, the ceiling today is {ceiling}.",
+    "at_ceiling": "Your limit is {limit}, and the ceiling for your score of {score} is {ceiling}. That's why I can't approve more on the spot."
+  },
+  "recap": {
+    "today": "What you did today:",
+    "nothing": "You haven't requested or changed anything today. Your limit is {limit} and your score is {score}.",
+    "now": "Your limit is now {limit} and your score is {score}.",
+    "earlier": "Before these, {count} more records from today",
+    "asked": "Asked for a limit of {requested}: {outcome} (reference {protocol})",
+    "lowered": "Lowered your limit from {before} to {after}",
+    "interview": "Updated your financial profile: your score went from {before} to {after}",
+    "interview_saved": "Updated your financial profile: your score stayed at {after}",
+    "interview_open": "Started a financial interview and didn't finish it, so nothing from it has been saved",
+    "card": "Waiting for you to confirm: {summary}",
+    "case": {
+      "handoff": {
+        "open": "Asked to talk to a person (reference {protocol})",
+        "closed": "Asked to talk to a person and later closed the request (reference {protocol})"
+      },
+      "security": {
+        "open": "Reported a security problem (reference {protocol})",
+        "closed": "Reported a security problem and later closed the case (reference {protocol})"
+      }
     }
   }
 }

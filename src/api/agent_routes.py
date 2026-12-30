@@ -1,6 +1,6 @@
 """O cliente cria, vê e revoga o acesso do assistente dele. O assistente entra por `/mcp`."""
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 
 from src.api.conversation_routes import CurrentCustomer, CurrentSession
 from src.api.services import agent_access_service
@@ -15,12 +15,13 @@ from src.services.agent_access_service import AccessStatus
 
 
 def require_mcp_enabled() -> None:
-    """404 e não 403: desligado, o recurso não existe, e a tela não o oferece."""
+    """404 e não 403: desligado, não há o que criar nem revogar."""
     if not get_settings().mcp_enabled:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
 
 
-router = APIRouter(prefix="/agent-access", dependencies=[Depends(require_mcp_enabled)])
+router = APIRouter(prefix="/agent-access")
+_ONLY_WHEN_ON = [Depends(require_mcp_enabled)]
 
 
 async def _fields(cpf: str, found: AccessStatus | None) -> dict:
@@ -38,7 +39,7 @@ async def _fields(cpf: str, found: AccessStatus | None) -> dict:
     }
 
 
-@router.post("", response_model=AgentAccessCreated)
+@router.post("", response_model=AgentAccessCreated, dependencies=_ONLY_WHEN_ON)
 async def create_agent_access(
     payload: AgentAccessRequest, session: CurrentSession, cpf: CurrentCustomer
 ) -> AgentAccessCreated:
@@ -47,11 +48,20 @@ async def create_agent_access(
     return AgentAccessCreated(token=token, **await _fields(cpf, created))
 
 
-@router.get("", response_model=AgentAccessView)
-async def read_agent_access(session: CurrentSession, cpf: CurrentCustomer) -> AgentAccessView:
+@router.get(
+    "",
+    response_model=AgentAccessView,
+    responses={204: {"description": "The MCP server is switched off, so there is nothing to offer"}},
+)
+async def read_agent_access(
+    session: CurrentSession, cpf: CurrentCustomer
+) -> AgentAccessView | Response:
+    """A tela pergunta isto em toda conversa. Um 404 apareceria como erro no console do navegador."""
+    if not get_settings().mcp_enabled:
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
     return AgentAccessView(**await _fields(cpf, await agent_access_service.status(session)))
 
 
-@router.delete("", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("", status_code=status.HTTP_204_NO_CONTENT, dependencies=_ONLY_WHEN_ON)
 async def revoke_agent_access(session: CurrentSession, _cpf: CurrentCustomer) -> None:
     await agent_access_service.revoke(session)

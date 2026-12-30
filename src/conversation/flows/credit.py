@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from itertools import pairwise
 
-from src.agents.credito import describe_increase
+from src.agents.credito import describe_increase, what_happens
 from src.conversation.actions import (
     ActionDesk,
     ProposedAction,
@@ -38,12 +38,12 @@ from src.nlu.amounts import Amount, extract_amount, scan
 from src.nlu.rules import is_for_someone_else, is_negated, is_question, only_mentions_a_change
 from src.nlu.text import clauses, clean
 from src.observability.trace import add_step
-from src.policy.credit_policy import RULE_DECLARED_DATA, Evaluation
 from src.services.decision_service import (
     CreditStanding,
     DecisionResult,
     DecisionService,
     find_protocol,
+    requested_amount,
 )
 from src.services.insights import is_stretched
 from src.utils.formatting import format_brl
@@ -102,18 +102,23 @@ _UNDO = re.compile(
 _PUT_BACK = re.compile(
     r"(?:put|change|set|bring|move) it back|(?:volta|voltar|deixa) (?:como|ao que|para o que) (?:era|estava)"
 )
-# Sozinhos, "quero desfazer" e "me arrependi" só têm assunto logo depois de uma mudança de limite.
-_JUST_UNDO = re.compile(
-    r"(?:(?:wait|espera|actually|na verdade|nao|no|ah|nah|oops|sorry|eu|quero|queria|pode|da para|i want to|please) )*(?:me arrependi(?: disso)?|i regret (?:it|that)"
-    r"|(?:i )?did not mean (?:to do )?(?:that|it|to)|(?:that|it) was (?:a|my) mistake|i made a mistake"
-    r"|(?:(?:can|could) (?:you|we) )?(?:please )?(?:put|change|set|bring|move) it back"
-    r"|(?:volta|voltar|deixa) (?:como|ao que|para o que) (?:era|estava)(?: antes)?)(?: (?:please|now|por favor))?"
-    r"|"
+# "Desfazer" diz o que quer, e só o limite se desfaz aqui. A resposta a uma mudança ensina a palavra, e ela
+# precisa valer também depois de uma cotação no meio.
+_SAYS_UNDO = (
     r"(?:(?:quero|queria|posso|pode|da pra|i want to|i d like to|i would like to|can i|can you|could you|please|por favor|actually|wait|na verdade) )*"
     r"(?:desfazer|desfaz|desfaca|reverter|reverte|undo|reverse|revert)"
     r"(?: (?:isso|esse|essa|este|esta|o|a|it|this|that|the))?"
     r"(?: (?:aumento|reducao|mudanca|alteracao|increase|decrease|reduction|change))?"
     r"(?: (?:por favor|please))?"
+)
+_ONLY_SAYS_UNDO = re.compile(_SAYS_UNDO)
+# Sozinhos, "me arrependi" e "volta como era" só têm assunto logo depois de uma mudança de limite.
+_JUST_UNDO = re.compile(
+    r"(?:(?:wait|espera|actually|na verdade|nao|no|ah|nah|oops|sorry|eu|quero|queria|pode|da para|i want to|please) )*(?:me arrependi(?: disso)?|i regret (?:it|that)"
+    r"|(?:i )?did not mean (?:to do )?(?:that|it|to)|(?:that|it) was (?:a|my) mistake|i made a mistake"
+    r"|(?:(?:can|could) (?:you|we) )?(?:please )?(?:put|change|set|bring|move) it back"
+    r"|(?:volta|voltar|deixa) (?:como|ao que|para o que) (?:era|estava)(?: antes)?)(?: (?:please|now|por favor))?"
+    rf"|{_SAYS_UNDO}"
 )
 # "Quanto você libera?": a política sabe responder, e as regras gerais não leem como pedido.
 _HOW_MUCH = re.compile(
@@ -172,6 +177,10 @@ _DOUBLE = re.compile(r"(?<!\w)(?:dobro|dobrar|dobra|double|twice)(?!\w)")
 # Com até tantas palavras, um valor sem verbo ("20 mil", "20000 reais") é um pedido.
 _BARE_AMOUNT_WORDS = 4
 _LIMIT_CHANGES = frozenset({"request_increase", "decrease_limit"})
+# Logo depois destes, "desfazer" pode ser a entrevista ou o caso que a pessoa abriu.
+_HAS_ITS_OWN_UNDO = frozenset(
+    {"interview", "human_handoff", "support_status", "close_case", "urgent_security"}
+)
 # Ofertas que um valor não responde. "Quero 20 mil", com uma delas em aberto, é outro assunto.
 _OFFERS_WITHOUT_AN_AMOUNT = frozenset(
     {"human_handoff", "close_case", "request_review", "withdraw_request", "my_data"}
@@ -344,7 +353,7 @@ class CreditFlow(Flow):
         self._actions = actions
 
     async def start(self, turn: Turn) -> Reply:
-        standing = await self._decisions.standing(turn.session.cpf)
+        standing = await self._decisions.standing(turn.session.customer)
         if turn.intent == "credit_limit":
             card = self._actions.open_action(turn.session)
             return self._show(standing, card if card and card.type in self.action_types else None)
@@ -385,7 +394,7 @@ class CreditFlow(Flow):
     async def glance(self, turn: Turn) -> str | None:
         if turn.intent != "credit_limit":
             return None
-        return self._figures(await self._decisions.standing(turn.session.cpf))
+        return self._figures(await self._decisions.standing(turn.session.customer))
 
     async def handle(self, turn: Turn) -> Reply:
         session = turn.session
@@ -396,12 +405,12 @@ class CreditFlow(Flow):
         if turn.control == "yes" and suggested and not lowering:
             # "Consigo aprovar até 5 mil. Qual valor?" e a pessoa diz "pode ser": é esse o valor. O
             # cartão ainda pergunta antes de gravar.
-            standing = await self._decisions.standing(session.cpf)
+            standing = await self._decisions.standing(session.customer)
             return await self._raise_to_the_most(turn, standing)
         # "10 mil dólares" cita uma moeda e ainda responde à pergunta. "Qual meu limite?" não.
         if turn.rules.intent not in (None, intent, "reject", "exchange_rate"):
             return Reply.unclear(help_text)
-        standing = await self._decisions.standing(session.cpf)
+        standing = await self._decisions.standing(session.customer)
         # "O máximo que você puder", depois de ouvir até quanto dá, escolhe. Repetir o teto e a
         # pergunta prendia a pessoa ali.
         chooses_the_most = suggested and self._wants_the_most(turn)
@@ -449,7 +458,9 @@ class CreditFlow(Flow):
     def _card_in_thousands(self, session: Session) -> bool:
         """A última pergunta foi "confirma R$ 10.000,00?"."""
         card = self._actions.open_action(session) if session.action_in_focus else None
-        return card is not None and card.type in self.action_types and card.proposed >= 1000
+        if card is None or card.type not in self.action_types or card.proposed is None:
+            return False
+        return card.proposed >= 1000
 
     def reads(self, turn: Turn) -> str | None:
         """ "E 1000?" depois de uma recusa, qualquer que seja a oferta em aberto, é outro pedido."""
@@ -462,6 +473,8 @@ class CreditFlow(Flow):
             # As regras se calam sobre a conta dos outros. O fluxo sabe dizer por que não dá.
             return "request_increase"
         if session.intent in _LIMIT_CHANGES and _undoes(turn.text):
+            return "decrease_limit"
+        if session.intent not in _HAS_ITS_OWN_UNDO and _ONLY_SAYS_UNDO.fullmatch(said):
             return "decrease_limit"
         asks_to_raise = self._asks_how_much(turn) or _JUST_INCREASE.fullmatch(said)
         if asks_to_raise or _asks_what_if(turn.text):
@@ -487,7 +500,7 @@ class CreditFlow(Flow):
         # antes de confirmar. É ele que dá sentido ao "undo that" seguinte.
         raised = result.action.type == "limit_increase"
         turn.session.intent = "request_increase" if raised else "decrease_limit"
-        if raised:
+        if raised and isinstance(result.result, DecisionResult):
             return await self._tell(turn, result.result)
         decision = result.decision
         text = describe_decision(decision)
@@ -497,18 +510,20 @@ class CreditFlow(Flow):
                 before=format_brl(decision.limit_before),
                 after=format_brl(decision.limit_after),
             )
-        return Reply.done(f"{text}\n\n{t('menu.anything_else')}", decision=decision)
+        closing = t("menu.anything_else")
+        return Reply.done(f"{text}\n\n{closing}", decision=decision, amount=decision.limit_after)
 
     # ---------------------------------------------------------------- consultar
 
     def _show(self, standing: CreditStanding, waiting: ProposedAction | None) -> Reply:
         hint, offer = self._next_step(standing)
-        text = self._figures(standing)
+        text, limit = self._figures(standing), standing.client.limite_atual
         if waiting is not None:
             # O cartão está na tela. Oferecer outro aumento por cima faria o "sim" abrir um segundo.
             confirm = t("action.confirm", summary=describe_action(waiting))
-            return Reply.done(f"{text}\n\n{confirm}", action=waiting)
-        return Reply.done("\n\n".join(part for part in (text, hint) if part), offer=offer)
+            return Reply.done(f"{text}\n\n{confirm}", action=waiting, amount=limit)
+        shown = "\n\n".join(part for part in (text, hint) if part)
+        return Reply.done(shown, offer=offer, amount=limit)
 
     @staticmethod
     def _figures(standing: CreditStanding) -> str:
@@ -530,7 +545,7 @@ class CreditFlow(Flow):
         perder com uma entrevista.
         """
         if (waiting := standing.open_review) is not None:
-            requested = format_brl(waiting.requested)
+            requested = format_brl(requested_amount(waiting))
             return t("credit.hint_review", requested=requested, protocol=waiting.protocol), None
         if standing.standing == "below_ceiling" and is_stretched(standing.latest_profile):
             # Tem espaço e está apertado: mostra os números e não convida a pedir mais.
@@ -630,7 +645,7 @@ class CreditFlow(Flow):
             session.intent = "decrease_limit"
             return await self._lower(turn, amount, standing)
         self._drop_old_proposal(session)
-        preview = await self._decisions.preview_increase(session.cpf, amount)
+        preview = await self._decisions.preview_increase(session.customer, amount)
         evaluation = preview.evaluation
         if evaluation.outcome == "pending_review" and standing.open_review is not None:
             return self._done(
@@ -646,30 +661,21 @@ class CreditFlow(Flow):
                 proposed=preview.requested,
                 expected_outcome=evaluation.outcome,
             )
-            return self._propose(action, self._what_happens(evaluation))
+            return self._propose(action, what_happens(evaluation))
         # Nada muda no limite, então não há o que confirmar: registra e explica agora.
         result = await self._decisions.apply_increase(
-            session.cpf, amount, expected_limit=preview.limit_before, confirmed=False
+            session.customer, amount, expected_limit=preview.limit_before, confirmed=False
         )
         return await self._tell(turn, result)
 
     async def note_on(self, action: ProposedAction, session: Session) -> str:
         if action.type != "limit_increase" or action.proposed is None:
             return t("credit.lower_note")
-        preview = await self._decisions.preview_increase(session.cpf, action.proposed)
+        preview = await self._decisions.preview_increase(session.customer, action.proposed)
         # Se a resposta mudou desde a proposta, quem diz é a confirmação, que refaz a conta.
         if preview.evaluation.outcome != action.expected_outcome:
             return ""
-        return self._what_happens(preview.evaluation)
-
-    @staticmethod
-    def _what_happens(evaluation: Evaluation) -> str:
-        """O que a confirmação faz, dito antes de ela acontecer."""
-        if evaluation.outcome == "approved":
-            return t("credit.will_approve")
-        declared = evaluation.rule_id == RULE_DECLARED_DATA
-        key = "credit.will_review_declared" if declared else "credit.will_review"
-        return t(key, ceiling=format_brl(evaluation.ceiling))
+        return what_happens(preview.evaluation)
 
     async def _tell(self, turn: Turn, result: DecisionResult) -> Reply:
         """O resultado de um pedido de aumento e, se foi recusado, o melhor caminho a partir dele."""
@@ -680,9 +686,10 @@ class CreditFlow(Flow):
         if decision.outcome == "already_covered":
             return Reply.done(f"{text} {t('credit.covered_next')}", decision=decision)
         if decision.outcome != "denied":
-            return self._done(text, decision=decision)
+            now = decision.limit_after if decision.outcome == "approved" else None
+            return self._done(text, decision=decision, amount=now)
 
-        standing = await self._decisions.standing(turn.session.cpf)
+        standing = await self._decisions.standing(turn.session.customer)
         counter, interview = counter_offer(standing), interview_offer(standing)
         review = review_offer(decision, standing)
         offer = counter or interview or review
@@ -717,7 +724,7 @@ class CreditFlow(Flow):
         )
         notes = [t("credit.lower_note")]
         if (waiting := standing.open_review) is not None:
-            requested = format_brl(waiting.requested)
+            requested = format_brl(requested_amount(waiting))
             notes.append(t("credit.lower_closes_review", requested=requested))
         return self._propose(action, " ".join(notes))
 
@@ -725,11 +732,11 @@ class CreditFlow(Flow):
         """ "Cancela esse aumento": o que está na tela, o que está na fila ou o que já foi feito."""
         session = turn.session
         proposal = self._actions.open_action(session)
-        decisions = await self._decisions.list_decisions(session.cpf)
+        decisions = await self._decisions.list_decisions(session.customer)
         last = next((item for item in decisions if item.limit_after != item.limit_before), None)
         if proposal and proposal.type == "limit_increase":
-            restores = last is not None and proposal.proposed == last.limit_before
-            if restores and _PUT_BACK.search(clean(turn.text)):
+            puts_back = _PUT_BACK.search(clean(turn.text)) is not None
+            if puts_back and last is not None and proposal.proposed == last.limit_before:
                 # O cartão aberto já devolve o limite antigo: recusá-lo faria o contrário do pedido.
                 return await self._raise(turn, last.limit_before, standing)
             self._actions.reject(session, proposal.id)
@@ -760,7 +767,9 @@ class CreditFlow(Flow):
     @staticmethod
     def _propose(action: ProposedAction, note: str) -> Reply:
         summary = f"{describe_action(action)}\n{note}"
-        return Reply.done(t("action.confirm", summary=summary), action=action)
+        return Reply.done(
+            t("action.confirm", summary=summary), action=action, amount=action.proposed
+        )
 
     @staticmethod
     def _done(text: str, **signals: object) -> Reply:

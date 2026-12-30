@@ -17,7 +17,7 @@ from src.db.unit_of_work import CreditUnit, run_credit_unit
 from src.i18n import plural, t
 from src.models.domain import Client, Decision, DossierItem, ReviewCase
 from src.policy.credit_policy import CREDIT_POLICY, CreditPolicy
-from src.services.decision_service import close_review
+from src.services.decision_service import close_review, requested_amount
 from src.utils import clock
 from src.utils.cpf import mask_cpf
 from src.utils.exceptions import (
@@ -105,8 +105,9 @@ class ReviewService:
             if not waiting.is_open_review:
                 raise ReviewAlreadyDecided()
 
+            requested = requested_amount(waiting)
             # A alçada sai do score de hoje, não do que valia no pedido: ele pode ter caído.
-            if approved and waiting.requested > self._policy.analyst_authority(client.score):
+            if approved and requested > self._policy.analyst_authority(client.score):
                 raise ReviewAboveAuthority(
                     maximum=format_brl(self._policy.analyst_authority(client.score))
                 )
@@ -114,7 +115,7 @@ class ReviewService:
             # Entre o pedido e a análise o limite pode ter subido por outra decisão. O registro
             # encadeia no que vale agora, e aprovar nunca o reduz.
             current = client.limite_atual
-            granted = max(current, waiting.requested) if approved else current
+            granted = max(current, requested) if approved else current
             decided = replace(
                 waiting,
                 outcome="approved" if approved else "denied",
@@ -150,7 +151,7 @@ class ReviewService:
             client, denied = await self._load(unit, cpf, protocol)
             if denied.is_open_review:
                 return denied
-            if not denied.can_request_review or denied.requested <= client.limite_atual:
+            if not denied.can_request_review or requested_amount(denied) <= client.limite_atual:
                 raise ReviewNotAllowed()
             if await unit.open_review(cpf) is not None:
                 raise ReviewAlreadyOpen()
@@ -200,7 +201,7 @@ class ReviewService:
     ) -> ReviewCase:
         authority = self._policy.analyst_authority(client.score)
         rows: list[tuple[str, str]] = [
-            ("requested", format_brl(decision.requested)),
+            ("requested", format_brl(requested_amount(decision))),
             ("limit", format_brl(decision.limit_before)),
             (
                 "score",

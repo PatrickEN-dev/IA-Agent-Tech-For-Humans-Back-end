@@ -64,16 +64,6 @@ class ProfileDraft:
     def missing(self) -> list[str]:
         return [name for name in self.FIELDS if getattr(self, name) is None]
 
-    @property
-    def is_complete(self) -> bool:
-        return not self.missing()
-
-    def merge_into(self, data: dict) -> None:
-        """Copia o que foi extraído para o dicionário do fluxo, sem sobrescrever."""
-        for name in self.filled():
-            if data.get(name) is None:
-                data[name] = getattr(self, name)
-
     def overwrite(self, data: dict) -> list[str]:
         """Copia por cima e devolve os campos que já tinham valor e mudaram.
 

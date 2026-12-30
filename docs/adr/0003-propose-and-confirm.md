@@ -1,6 +1,7 @@
 # 0003. Propose, confirm, apply once
 
-**Status:** accepted, 2026-12-30. In force in the ledger, in the chat and for outside assistants.
+**Status:** accepted, 2026-12-30. In force in the ledger, in the chat, for outside assistants and on the two
+direct routes of the challenge.
 
 ## Context
 
@@ -32,6 +33,9 @@ All in [`tests/test_decision_service.py`](../../tests/test_decision_service.py):
 - `test_same_key_returns_the_same_decision` and `test_same_key_in_parallel_decides_once`
 - `test_confirmation_only_counts_for_the_limit_the_customer_saw`
 - `test_limit_does_not_move_when_the_record_fails`: the limit and its record are one transaction
+
+On the direct routes there is no card, so the yes is a field, `"confirm": true`. Without it they answer what would
+happen and write nothing: [`tests/test_confirm_routes.py`](../../tests/test_confirm_routes.py).
 
 In the chat, [`tests/test_money_safety_chat.py`](../../tests/test_money_safety_chat.py) proves that
 refusals, questions and loose numbers do not move the limit.

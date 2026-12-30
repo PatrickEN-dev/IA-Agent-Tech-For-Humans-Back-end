@@ -118,8 +118,8 @@ chat e no cabeçalho `X-Session-Id` nas outras rotas. Ele troca no login: use se
 | `GET /api/address/{cep}` | Cidade e estado de um CEP | |
 | `POST /api/triage/authenticate` | Login direto, que devolve o JWT | |
 | `GET /api/credit/limit` | Limite, score e teto | JWT |
-| `POST /api/credit/request_increase` | Pede um aumento | JWT |
-| `POST /api/interview/submit` | Envia a entrevista | JWT |
+| `POST /api/credit/request_increase` | Diz o que um aumento daria. Só decide e grava com `"confirm": true` | JWT |
+| `POST /api/interview/submit` | Diz o que as respostas fariam com o score. Só grava com `"confirm": true` | JWT |
 | `GET /api/exchange` | Cotação | JWT |
 | `GET /health` | Versão e contadores | |
 | `GET /health/live` | O processo responde | |
@@ -128,8 +128,22 @@ chat e no cabeçalho `X-Session-Id` nas outras rotas. Ele troca no login: use se
 As rotas de `/api/demo` e `/api/review` respondem 404 com `DEMO_MODE=false`, e as de `/api/agent-access`, com
 `MCP_ENABLED=false`.
 
-As rotas com JWT são as do desafio, uma por agente. As telas não as usam. Nelas a chamada já é o pedido
-explícito, então não há cartão de confirmação.
+As rotas com JWT são as do desafio, uma por agente. As telas não as usam. Como nelas não há cartão, o sim do
+cliente vem no corpo. Sem `"confirm": true`, as duas que mudam crédito não gravam nada, nem uma recusa, e
+respondem com os valores exatos:
+
+```
+POST /api/credit/request_increase
+{"new_limit": 12000}
+  -> {"status": "needs_confirmation", "expected_outcome": "approved", "current_limit": 8000.0,
+      "requested_limit": 12000.0, "max_limit_for_score": 15000.0, "protocol": null, "message": "..."}
+
+{"new_limit": 12000, "confirm": true, "seen_limit": 8000}
+  -> {"status": "approved", "current_limit": 12000.0, "protocol": "BA-2026-7F3K9Q", ...}
+```
+
+`seen_limit` é opcional e leva de volta o `current_limit` da prévia. Se o limite mudou nesse meio-tempo, a
+resposta é 409, com o código `limit_changed`, e nada é gravado.
 
 Erro de regra de negócio volta como `{"detail": {"code": "...", "message": "..."}}`, no idioma de quem
 pediu. Um campo inválido volta como 422, com o nome do campo e sem o valor enviado. Todo 429 traz
@@ -277,7 +291,7 @@ A lista completa e comentada está em [`.env.example`](../.env.example), e a de 
 | `DATABASE_URL` | SQLite local | Postgres com `postgresql+asyncpg://` |
 | `JWT_SECRET_KEY` | sorteada na demonstração | Obrigatória com `DEMO_MODE=false` |
 | `PROXY_SECRET` | vazia | Igual no front. Sem ela, todos os visitantes dividem a mesma cota |
-| `USE_LANGCHAIN` | `false` | Liga o modelo, se houver chave |
+| `LLM_ENABLED` | `false` | Liga o modelo, se houver chave. O nome antigo, `USE_LANGCHAIN`, continua valendo |
 | `MCP_ENABLED` | `false` | Liga o servidor MCP |
 | `SIGNUP_ENABLED` | `true` | Permite criar conta de teste |
 | `SESSION_TTL_MINUTES` | `30` | Tempo parado até a sessão vencer. O total é `SESSION_MAX_MINUTES`, 120 |

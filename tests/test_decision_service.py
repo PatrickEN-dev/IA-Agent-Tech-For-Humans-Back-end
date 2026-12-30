@@ -591,13 +591,13 @@ async def test_api_refuses_values_that_are_not_money(client: AsyncClient, raw: s
         "Content-Type": "application/json",
     }
     response = await client.post(
-        "/credit/request_increase", headers=headers, content=f'{{"new_limit": {raw}}}'
+        "/credit/request_increase", headers=headers, content=f'{{"new_limit": {raw}, "confirm": true}}'
     )
     assert response.status_code == 422
     assert set(response.json()["detail"][0]) == {"loc", "msg", "type"}
     body = (
         f'{{"renda_mensal": {raw if raw != "0" else "-1"}, "despesas": 0, "tipo_emprego": "CLT", '
-        '"num_dependentes": 0, "tem_dividas": false}'
+        '"num_dependentes": 0, "tem_dividas": false, "confirm": true}'
     )
     response = await client.post("/interview/submit", headers=headers, content=body)
     assert response.status_code == 422
