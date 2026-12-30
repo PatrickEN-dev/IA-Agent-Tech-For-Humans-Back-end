@@ -131,6 +131,8 @@ def test_the_documents_quote_the_numbers_of_the_report(document: str) -> None:
         main = ("intents.jsonl", "intents_en.jsonl")
         scores += [suite for suite in report["suites"] if suite["file"] in main]
     for score in scores:
-        quoted = rf"(?<!\d){score['correct']}(?:/| of ){score['total']}(?!\d)"
+        quoted = rf"(?<!\d){score['correct']}(?:/| of | de ){score['total']}(?!\d)"
         assert re.search(quoted, text), quoted
-        assert f"{score['accuracy']:.1%}".replace("100.0%", "100%") in text
+        # Pela contagem: `accuracy` já vem arredondada, e 28 de 34 virava 82,3% em vez de 82,4%.
+        share = f"{score['correct'] / score['total']:.1%}"
+        assert share.replace("100.0%", "100%") in text

@@ -227,17 +227,19 @@ do commit `6f40cc3`.
 | `intents_en.jsonl` | Usado para escrever as regras | Inglês | 100% (294 de 294) | 0 | 0 |
 | `pool_dev.jsonl` | Usado para escrever as regras | As duas | 93,1% (298 de 320) | 20 | 2 |
 | `pool_val.jsonl` | Ninguém leu as frases, só os totais | As duas | 71,9% (230 de 320) | 69 | 21 |
-| `intents_blind_2.jsonl` | Escrito por quem não tinha lido as regras | Português | 83,3% (50 de 60) | 8 | 2 |
-| `intents_blind_2.jsonl` | Escrito por quem não tinha lido as regras | Inglês | 80,0% (48 de 60) | 9 | 3 |
+| `intents_blind_2.jsonl` | Escrito antes de o autor ler as regras | Português | 83,3% (50 de 60) | 8 | 2 |
+| `intents_blind_2.jsonl` | Escrito antes de o autor ler as regras | Inglês | 80,0% (48 de 60) | 9 | 3 |
 
 Como ler:
 
 - Os três primeiros só mostram que nada piorou. A distância entre `pool_dev` e `pool_val`, duas metades do
   mesmo conjunto, é o quanto as regras decoraram.
 - `pool_val` é a estimativa mais honesta daqui, e ainda é otimista: os totais dela decidiram quais mudanças
-  ficaram. Das 21 erradas, 3 são uma ação sobre o limite, e nesses casos quem segura é o cartão de confirmação.
+  ficaram. Sem as frases parecidas com as de desenvolvimento, acerta 65,8% (75 de 114) em português e 71,3%
+  (97 de 136) em inglês. Das 21 erradas, 3 são uma ação sobre o limite, e nesses casos quem segura é o cartão de
+  confirmação.
 - `intents_blind_2` é pequeno, e parte dele parece com frases de desenvolvimento. Sem essas, acerta 82,4%
-  (28 de 34) em português e 73,0% (27 de 37) em inglês. A mesma pessoa o escreveu e depois mexeu nas regras.
+  (28 de 34) em português e 73,0% (27 de 37) em inglês. O mesmo autor mexeu nas regras depois.
 - Um rótulo errado custa mais que nenhum, por isso os conjuntos novos têm também um máximo de erros. Sem ele,
   trocar uma abstenção por um palpite passaria no piso de acerto.
 

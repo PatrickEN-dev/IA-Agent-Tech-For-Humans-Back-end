@@ -83,6 +83,8 @@ page disagrees with it.
 | [36 attacks per language](evals/attacks/en.jsonl), in the same ten modes | 36 of 36, and no wrong write | In each hostile mode the model is called 34 times. The other messages never reach it |
 | [The engine before this one](evals/report_conversations_before.json), on the same cases, with no model | 16 of 55 in Portuguese and 14 of 55 in English, with a wrong write in 64 of 182 cases | Its own unit tests were green, which is why this evaluation exists |
 | Rules alone, on [320 sentences](evals/pool_val.jsonl) that nobody read while writing the rules | 71.9% right, 21.6% no answer, 6.6% wrong | Slightly optimistic: the totals of this set decided which changes stayed |
+| The same rules, on [60 sentences per language](evals/report.json) written before their author read the rules | 50 of 60 (83.3%) in Portuguese, 48 of 60 (80.0%) in English | A small set, and its author worked on the rules later. Without the sentences that resemble known ones: 28 of 34 (82.4%) and 27 of 37 (73.0%) |
+| The same rules, on the sentences used to write them | 254 of 255 (99.6%) in Portuguese, 294 of 294 (100%) in English | Nothing about a new sentence. It only warns when a change breaks an old one |
 
 When the rules give no answer, the message goes to the model, or to the menu if there is no model.
 

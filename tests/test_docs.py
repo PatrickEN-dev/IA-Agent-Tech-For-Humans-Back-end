@@ -33,7 +33,7 @@ _LINK = re.compile(r"\]\(([^)\s]+)\)")
 _TEST = re.compile(r"`(test_\w+)`")
 _PROOF_LINK = re.compile(r"\[`(test_\w+)`\]\((tests/\w+\.py)\)")
 _SHARE = re.compile(r"(\d+(?:[.,]\d+)?)\s?%")
-_COUNT = re.compile(r"(?<![\d.,])(\d+) (?:of|de) (\d+)(?![\d.,]*\d)")
+_COUNT = re.compile(r"(?<![\d.,/])(\d+)(?: of | de |/)(\d+)(?![\d.,/]*\d)")
 
 # Nomes em maiúsculas que não são configuração nossa nem estão em `src`.
 _FRONT_SETTINGS = {"BACKEND_URL", "NEXT_PUBLIC_"}
@@ -97,16 +97,22 @@ def test_every_named_test_exists(path: Path, existing_tests: set[str]) -> None:
 
 @pytest.mark.parametrize("path", ALL, ids=_name)
 def test_every_named_path_exists(path: Path) -> None:
-    named = re.findall(r"`((?:src|tests|scripts|evals|docs)/[\w./-]+)`", path.read_text(encoding="utf-8"))
+    named = re.findall(
+        r"`((?:src|tests|scripts|evals|docs)/[\w./-]+)`", path.read_text(encoding="utf-8")
+    )
     assert [name for name in named if not (ROOT / name).exists()] == []
 
 
 @pytest.mark.parametrize("path", ALL, ids=_name)
 def test_every_named_setting_exists(path: Path) -> None:
     named = set(re.findall(r"`([A-Z][A-Z_]{4,})(?:=[^`]*)?`", path.read_text(encoding="utf-8")))
-    unknown = {name for name in named if name.lower() not in Settings.model_fields} - _FRONT_SETTINGS
+    unknown = {
+        name for name in named if name.lower() not in Settings.model_fields
+    } - _FRONT_SETTINGS
     if unknown:
-        source = "\n".join(file.read_text(encoding="utf-8") for file in (ROOT / "src").rglob("*.py"))
+        source = "\n".join(
+            file.read_text(encoding="utf-8") for file in (ROOT / "src").rglob("*.py")
+        )
         unknown = {name for name in unknown if not re.search(rf"\b{name}\b", source)}
     assert unknown == set()
 
@@ -197,7 +203,11 @@ class Measured:
     @staticmethod
     def cells(report: dict[str, Any], mode: int = 0) -> list[dict[str, int]]:
         suites = report["modes"][mode]["suites"]
-        return [suites[name][locale] for name in ("conversations", "attacks") for locale in ("pt-BR", "en")]
+        return [
+            suites[name][locale]
+            for name in ("conversations", "attacks")
+            for locale in ("pt-BR", "en")
+        ]
 
     def wrong_writes_before(self) -> tuple[int, int]:
         cells = self.cells(self.before)
@@ -286,7 +296,9 @@ def test_the_cost_page_uses_the_real_prices() -> None:
     assert len(prices) == 2
     for model, shown in prices.items():
         spec = MODELS[model]
-        assert shown == [f"{price:.2f}".replace(".", ",") for price in (spec.input_usd, spec.output_usd)]
+        assert shown == [
+            f"{price:.2f}".replace(".", ",") for price in (spec.input_usd, spec.output_usd)
+        ]
     budget = Settings.model_fields["llm_daily_token_budget"].default
     worst = max(MODELS[model].output_usd for model in prices) * budget / 1_000_000
     assert f"US$ {worst:.2f}".replace(".", ",") in _read(page)
@@ -303,7 +315,9 @@ def test_the_documented_routes_are_the_real_ones() -> None:
         for path, methods in app.openapi()["paths"].items()
         for method in methods
     }
-    documented = [row[0].strip("`") for row in _rows(TECHNICAL) if re.match(r"`(?:GET|POST|DELETE) /", row[0])]
+    documented = [
+        row[0].strip("`") for row in _rows(TECHNICAL) if re.match(r"`(?:GET|POST|DELETE) /", row[0])
+    ]
     assert sorted(documented) == sorted(real)
 
 
@@ -311,7 +325,10 @@ def test_the_documented_credit_rules_are_the_policy() -> None:
     rows = _rows(TECHNICAL)
     bands = [row for row in rows if re.fullmatch(r"\d+ a \d+", row[0])]
     assert bands == [
-        [f"{band.score_min} a {band.score_max}", format_brl(band.limit, "pt-BR").replace("\xa0", " ")]
+        [
+            f"{band.score_min} a {band.score_max}",
+            format_brl(band.limit, "pt-BR").replace("\xa0", " "),
+        ]
         for band in CREDIT_POLICY.bands
     ]
     text = _read(TECHNICAL)
