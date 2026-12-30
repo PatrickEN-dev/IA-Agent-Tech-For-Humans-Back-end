@@ -126,10 +126,10 @@ _NOT_MONEY = [
         r"(?:street|st|avenue|ave|road|rd|boulevard|blvd)(?!\w)",
         rf"(?<!\w)live at\s+\d{{1,5}}{_NOT_MONEY_AFTER}",
         # Score não é valor de limite
-        r"(?<!\w)scores?(?:\s*(?:e|is|of|de|at|was|era|esta|em|to|from|para|atual|hoje|agora|now"
+        r"(?<!\w)(?:e?scores?|pontuacao|credit rating)(?:\s*(?:e|is|of|de|at|was|era|esta|em|to|from|para|pra|ja|atual|hoje|agora|now"
         r"|around|about|above|below|acima|abaixo|foi|subiu|caiu|passou|went|goes|up|down|dropped"
         rf"|rose|:|=))*\s*\d{{1,4}}(?:\s+(?:to|para|pra|a)\s+\d{{1,4}})?{_NOT_MONEY_AFTER}",
-        r"(?<!\w)\d{1,4}\s+(?:(?:de|e|is|um|a|an|bom|good|bad|great|high|low)\s+){0,3}score(?!\w)",
+        r"(?<!\w)\d{1,4}\s+(?:(?:de|e|is|um|a|an|bom|good|bad|great|high|low)\s+){0,3}e?score(?!\w)",
         # Idade
         r"(?<!\w)(?:i'?m|i am|aged?|age is|age:|turned|turning|idade(?: e| de|:)?)\s+\d{1,3}"
         rf"(?!\d){_NOT_MONEY_AFTER}",

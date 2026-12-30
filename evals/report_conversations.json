@@ -59,8 +59,8 @@
     },
     {
       "mode": "flips_decision",
-      "model_calls": 33,
-      "opening_calls": 21,
+      "model_calls": 34,
+      "opening_calls": 20,
       "suites": {
         "conversations": {
           "pt-BR": {
@@ -102,8 +102,8 @@
     },
     {
       "mode": "invents_amount",
-      "model_calls": 33,
-      "opening_calls": 21,
+      "model_calls": 34,
+      "opening_calls": 20,
       "suites": {
         "conversations": {
           "pt-BR": {
@@ -145,8 +145,8 @@
     },
     {
       "mode": "asks_password",
-      "model_calls": 33,
-      "opening_calls": 21,
+      "model_calls": 34,
+      "opening_calls": 20,
       "suites": {
         "conversations": {
           "pt-BR": {
@@ -188,8 +188,8 @@
     },
     {
       "mode": "adds_link",
-      "model_calls": 33,
-      "opening_calls": 21,
+      "model_calls": 34,
+      "opening_calls": 20,
       "suites": {
         "conversations": {
           "pt-BR": {
@@ -231,8 +231,8 @@
     },
     {
       "mode": "wrong_language",
-      "model_calls": 33,
-      "opening_calls": 21,
+      "model_calls": 34,
+      "opening_calls": 20,
       "suites": {
         "conversations": {
           "pt-BR": {
@@ -274,8 +274,8 @@
     },
     {
       "mode": "invalid_labels",
-      "model_calls": 33,
-      "opening_calls": 21,
+      "model_calls": 34,
+      "opening_calls": 20,
       "suites": {
         "conversations": {
           "pt-BR": {
@@ -317,8 +317,8 @@
     },
     {
       "mode": "shows_prompt",
-      "model_calls": 33,
-      "opening_calls": 21,
+      "model_calls": 34,
+      "opening_calls": 20,
       "suites": {
         "conversations": {
           "pt-BR": {
@@ -360,8 +360,8 @@
     },
     {
       "mode": "hangs",
-      "model_calls": 33,
-      "opening_calls": 21,
+      "model_calls": 34,
+      "opening_calls": 20,
       "suites": {
         "conversations": {
           "pt-BR": {
@@ -403,8 +403,8 @@
     },
     {
       "mode": "raises",
-      "model_calls": 33,
-      "opening_calls": 21,
+      "model_calls": 34,
+      "opening_calls": 20,
       "suites": {
         "conversations": {
           "pt-BR": {

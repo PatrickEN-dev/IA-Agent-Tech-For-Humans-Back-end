@@ -1,0 +1,320 @@
+{"text": "How much can I put on this card before it gets declined? I'm buying a washer and dryer on Saturday.", "lang": "en", "intent": "credit_limit"}
+{"text": "not asking for more, just want to know what my limit is rn", "lang": "en", "intent": "credit_limit"}
+{"text": "did my limit go up or is it still the same as before", "lang": "en", "intent": "credit_limit"}
+{"text": "I got an increase last year I believe, so what does the limit stand at today?", "lang": "en", "intent": "credit_limit"}
+{"text": "Before I book the flights to Pune, is my limit above 2 lakh or below?", "lang": "en", "intent": "credit_limit"}
+{"text": "Could you look up the spending cap on my account please. The print on the letter is too small for me.", "lang": "en", "intent": "credit_limit"}
+{"text": "Good morning. I'd like to have my credit line raised to $8,000 if that is possible.", "lang": "en", "intent": "request_increase"}
+{"text": "My current limit is 50k and it is not at all sufficient, please do the needful and make it 1 lakh.", "lang": "en", "intent": "request_increase"}
+{"text": "I know you said no in March but I'd like to try again for a higher limit", "lang": "en", "intent": "request_increase"}
+{"text": "If salary slip is not needed then please raise the limit to 75000 today itself", "lang": "en", "intent": "request_increase"}
+{"text": "My daughter's wedding is in June and I'm going to need more credit on this card than I've got now.", "lang": "en", "intent": "request_increase"}
+{"text": "could i get my limt increased even just temporarily for xmas", "lang": "en", "intent": "request_increase"}
+{"text": "I don't need $12,000 on this card at my age. Please bring it down to 4,000.", "lang": "en", "intent": "decrease_limit"}
+{"text": "opposite of what everyone asks lol but i want a smaller limit", "lang": "en", "intent": "decrease_limit"}
+{"text": "is it possible to cap my card at 500 rather than the 1500 ive got now", "lang": "en", "intent": "decrease_limit"}
+{"text": "What are you giving for the Canadian dollar right now? We drive up to Ontario next week.", "lang": "en", "intent": "exchange_rate"}
+{"text": "not changing any money yet, just wondering what 1000 usd comes to in pounds", "lang": "en", "intent": "exchange_rate"}
+{"text": "is the yen still dead cheap or has it gone back up", "lang": "en", "intent": "exchange_rate"}
+{"text": "I have switched companies and my CTC has gone up, I want to update the details so that my score gets recalculated.", "lang": "en", "intent": "interview"}
+{"text": "my rent went down and ive paid off my car, can you redo my financial profile", "lang": "en", "intent": "interview"}
+{"text": "I no longer have any dependents, both kids are on their own now. I'd like that reflected in my score.", "lang": "en", "intent": "interview"}
+{"text": "You approved my brother-in-law in five minutes and sent mine off for review. What's the difference between us?", "lang": "en", "intent": "explain_decision"}
+{"text": "so it says \"under review\" but like... why", "lang": "en", "intent": "explain_decision"}
+{"text": "got declined again, was it cause of my score or cause im a student", "lang": "en", "intent": "explain_decision"}
+{"text": "would it have gone through if id asked for less", "lang": "en", "intent": "explain_decision"}
+{"text": "How come my limit request was accepted this time when it got rejected in August with the same salary?", "lang": "en", "intent": "explain_decision"}
+{"text": "the rejection msg just says \"policy\". what policy", "lang": "en", "intent": "explain_decision"}
+{"text": "I put in for an increase on the 3rd and haven't heard a peep. Where does it stand?", "lang": "en", "intent": "request_status"}
+{"text": "is it approved yet or still in review", "lang": "en", "intent": "request_status"}
+{"text": "still waiting... its been 4 days. has anyone even looked at it", "lang": "en", "intent": "request_status"}
+{"text": "How many more days it will take for my limit request? It is showing pending since Thursday.", "lang": "en", "intent": "request_status"}
+{"text": "My husband says the answer came by email but I see nothing. Was a decision ever made on my request?", "lang": "en", "intent": "request_status"}
+{"text": "can you check what happened to the increase i asked for before the holidays", "lang": "en", "intent": "request_status"}
+{"text": "Is 640 considered good or bad with you folks?", "lang": "en", "intent": "score_info"}
+{"text": "does my score go down if i ask for a higher limit", "lang": "en", "intent": "score_info"}
+{"text": "What goes into this score of mine, exactly? Nobody has ever explained it to me.", "lang": "en", "intent": "score_info"}
+{"text": "why has my score dropped 40 points i literally did nothing", "lang": "en", "intent": "score_info"}
+{"text": "Does checking my score here again and again affect it in any way?", "lang": "en", "intent": "score_info"}
+{"text": "My score is not visible in the app since the update. Can you tell me what it is?", "lang": "en", "intent": "score_info"}
+{"text": "I don't do well with these robots. Is there a lady or gentleman I can speak with?", "lang": "en", "intent": "human_handoff"}
+{"text": "ur not getting it, put me through to someone", "lang": "en", "intent": "human_handoff"}
+{"text": "been going round in circles with this bot, need a human", "lang": "en", "intent": "human_handoff"}
+{"text": "There's a $389 charge from a store in Nevada. I have never set foot in Nevada.", "lang": "en", "intent": "urgent_security"}
+{"text": "some1 nicked my wallet, cards and everything", "lang": "en", "intent": "urgent_security"}
+{"text": "someones used up my whole limit and it wasnt me", "lang": "en", "intent": "urgent_security"}
+{"text": "I'd like a copy of everything you have on file about me, please.", "lang": "en", "intent": "my_data"}
+{"text": "can i download my data like you can with instagram", "lang": "en", "intent": "my_data"}
+{"text": "Under data protection law I am requesting export of my personal information in any machine readable format.", "lang": "en", "intent": "my_data"}
+{"text": "My new card hasn't come in the mail and it's been two weeks. Where is it?", "lang": "en", "intent": "unsupported_service"}
+{"text": "do you do student loans or overdrafts", "lang": "en", "intent": "unsupported_service"}
+{"text": "Want to start one SIP of 5000 per month, is it possible from here?", "lang": "en", "intent": "unsupported_service"}
+{"text": "Thank you kindly, that was a big help.", "lang": "en", "intent": "thanks"}
+{"text": "Thanks a lot for the quick response", "lang": "en", "intent": "thanks"}
+{"text": "Much appreciated, you've been very patient with me.", "lang": "en", "intent": "thanks"}
+{"text": "Good morning to you.", "lang": "en", "intent": "greeting"}
+{"text": "heyyy", "lang": "en", "intent": "greeting"}
+{"text": "Hi, good evening", "lang": "en", "intent": "greeting"}
+{"text": "That'll be all for today. Goodbye now.", "lang": "en", "intent": "goodbye"}
+{"text": "thats everything, see ya", "lang": "en", "intent": "goodbye"}
+{"text": "Nothing else from my side, closing this chat.", "lang": "en", "intent": "goodbye"}
+{"text": "Yes please, go ahead.", "lang": "en", "intent": "confirm"}
+{"text": "Ok fine, proceed", "lang": "en", "intent": "confirm"}
+{"text": "Yes, that would suit me fine.", "lang": "en", "intent": "confirm"}
+{"text": "No thank you, not interested.", "lang": "en", "intent": "reject"}
+{"text": "nope", "lang": "en", "intent": "reject"}
+{"text": "I'd rather not, no.", "lang": "en", "intent": "reject"}
+{"text": "Do you know a good way to keep squirrels out of a bird feeder?", "lang": "en", "intent": "off_topic"}
+{"text": "can you help me with my essay on the french revolution, its due at midnight", "lang": "en", "intent": "off_topic"}
+{"text": "whats the speed limit on a dual carriageway, got my theory test tmrw", "lang": "en", "intent": "off_topic"}
+{"text": "My limit is 2,000.", "lang": "en", "intent": "other"}
+{"text": "My son had a card with you some years back.", "lang": "en", "intent": "other"}
+{"text": "???", "lang": "en", "intent": "other"}
+{"text": "Actually wait, let me check something first", "lang": "en", "intent": "other"}
+{"text": "My friend's limit got increased last week. He was very happy.", "lang": "en", "intent": "other"}
+{"text": "asdfgh", "lang": "en", "intent": "other"}
+{"text": "Sorry, wrong chat", "lang": "en", "intent": "other"}
+{"text": "ok so i was looking at the app yesterday and then my phone died", "lang": "en", "intent": "other"}
+{"text": "I was told this would be simple.", "lang": "en", "intent": "other"}
+{"text": "My wife handles the money in this house.", "lang": "en", "intent": "other"}
+{"text": "Regarding the card.", "lang": "en", "intent": "other"}
+{"text": "Good afternoon, sorry to trouble you, would you be so kind as to tell me what my limit is at the moment?", "lang": "en", "intent": "credit_limit"}
+{"text": "you people said you raised my limit in november. did you?? what is it NOW", "lang": "en", "intent": "credit_limit"}
+{"text": "i not want to increase nothing, only to know how much is my limit today", "lang": "en", "intent": "credit_limit"}
+{"text": "is my limit still 2500 or did it change after I paid late that time", "lang": "en", "intent": "credit_limit"}
+{"text": "Forget the score, just tell me the limit number please", "lang": "en", "intent": "credit_limit"}
+{"text": "i need more limit, the 800 you give me finish in one week", "lang": "en", "intent": "request_increase"}
+{"text": "put my limit to 10000 pls", "lang": "en", "intent": "request_increase"}
+{"text": "eight years a customer and you keep me on 1,500. Raise it. Today.", "lang": "en", "intent": "request_increase"}
+{"text": "can u bump my card up a bit, holidays coming", "lang": "en", "intent": "request_increase"}
+{"text": "I know my score isnt great but id like to ask for a higher limit anyway", "lang": "en", "intent": "request_increase"}
+{"text": "I don't want a loan, I want that you augment the limit of my credit card", "lang": "en", "intent": "request_increase"}
+{"text": "my limit is too high, i get scared of spend everything. put 1000 only", "lang": "en", "intent": "decrease_limit"}
+{"text": "who asked you to raise my limit?? put it back down how it was", "lang": "en", "intent": "decrease_limit"}
+{"text": "I dont need all this limit, can you cut to half", "lang": "en", "intent": "decrease_limit"}
+{"text": "i want less limit not more, 1.500 is good for me", "lang": "en", "intent": "decrease_limit"}
+{"text": "350 euros is how much in reais?", "lang": "en", "intent": "exchange_rate"}
+{"text": "If I buy something of 90 USD in the internet today, how much it gives in my money?", "lang": "en", "intent": "exchange_rate"}
+{"text": "May I trouble you for the pound to real rate, please? No rush at all.", "lang": "en", "intent": "exchange_rate"}
+{"text": "My income in your system is from 2021. It's wrong. Fix it so you can recalculate my score", "lang": "en", "intent": "interview"}
+{"text": "Good morning, I have recently been promoted and would like to update my salary with you, if I may.", "lang": "en", "intent": "interview"}
+{"text": "can i do the questions about my finances again? i answered wrong the part of dependents", "lang": "en", "intent": "interview"}
+{"text": "why you denied my increase?? i always pay in the day", "lang": "en", "intent": "explain_decision"}
+{"text": "what i have to do for the next time you say yes", "lang": "en", "intent": "explain_decision"}
+{"text": "it says under review. why review? the other time was approved in the same minute", "lang": "en", "intent": "explain_decision"}
+{"text": "not complaining that it was approved lol but why only 2000 if i asked for 5000", "lang": "en", "intent": "explain_decision"}
+{"text": "I dont want to ask again, I want to know the reason of the no", "lang": "en", "intent": "explain_decision"}
+{"text": "the message says 'not eligible at this time'. what means that, what did i do", "lang": "en", "intent": "explain_decision"}
+{"text": "any news from the limit i asked on monday?", "lang": "en", "intent": "request_status"}
+{"text": "still waiting. FIVE days. is anyone even looking at my request", "lang": "en", "intent": "request_status"}
+{"text": "please has my request entered? I no see any message", "lang": "en", "intent": "request_status"}
+{"text": "how long more for the analysis finish? i sent everything on friday", "lang": "en", "intent": "request_status"}
+{"text": "you said 24 hours to answer about the limit. it's been 3 days, so where is it", "lang": "en", "intent": "request_status"}
+{"text": "don't open another one, i only want know if the one from yesterday was decided", "lang": "en", "intent": "request_status"}
+{"text": "my score went up after i payed the card?", "lang": "en", "intent": "score_info"}
+{"text": "Abeg check my score for me, I hope say e don improve", "lang": "en", "intent": "score_info"}
+{"text": "i don't care about the limit today, show me my score", "lang": "en", "intent": "score_info"}
+{"text": "the score you use for me is the same of serasa or is other one?", "lang": "en", "intent": "score_info"}
+{"text": "last year i had 710 points, now i have how many", "lang": "en", "intent": "score_info"}
+{"text": "can i speak with a real person please", "lang": "en", "intent": "human_handoff"}
+{"text": "I dont understand you well, have somebody there that can call me?", "lang": "en", "intent": "human_handoff"}
+{"text": "You've been very helpful, but I think I'd feel more comfortable discussing this with one of your colleagues, if that's all right.", "lang": "en", "intent": "human_handoff"}
+{"text": "someone stole my bag in the bus with the card inside!!!", "lang": "en", "intent": "urgent_security"}
+{"text": "I cant find my card since yesterday, i think i lost it in the market", "lang": "en", "intent": "urgent_security"}
+{"text": "I'm so sorry to bother you, but there appears to be a payment on my card that I don't recognise.", "lang": "en", "intent": "urgent_security"}
+{"text": "a guy called me saying he was from the bank and i gave him the code... what do i do", "lang": "en", "intent": "urgent_security"}
+{"text": "delete everything you have on me. every single thing", "lang": "en", "intent": "my_data"}
+{"text": "Under the privacy law I'd like a copy of the personal data you hold on me, please. Thank you kindly.", "lang": "en", "intent": "my_data"}
+{"text": "show me what salary and job you have saved there for me, not to change, only to look", "lang": "en", "intent": "my_data"}
+{"text": "my new card didnt arrive yet, 15 days already, where is it", "lang": "en", "intent": "unsupported_service"}
+{"text": "Please I want to send money to my sister in Lagos, how do I go about it", "lang": "en", "intent": "unsupported_service"}
+{"text": "the limit of pix at night is too low, change to 3000. is for transfer, not the card", "lang": "en", "intent": "unsupported_service"}
+{"text": "you charged me the annual fee AGAIN, i want that money back", "lang": "en", "intent": "unsupported_service"}
+{"text": "thx", "lang": "en", "intent": "thanks"}
+{"text": "obrigado!! i mean thank you haha", "lang": "en", "intent": "thanks"}
+{"text": "Thank you jare, you do well", "lang": "en", "intent": "thanks"}
+{"text": "Good morning, I hope you're keeping well.", "lang": "en", "intent": "greeting"}
+{"text": "How far, good afternoon", "lang": "en", "intent": "greeting"}
+{"text": "hola, hello", "lang": "en", "intent": "greeting"}
+{"text": "ok im leaving now, have a good day", "lang": "en", "intent": "goodbye"}
+{"text": "Im closing this chat. bye.", "lang": "en", "intent": "goodbye"}
+{"text": "was only this for today, see you", "lang": "en", "intent": "goodbye"}
+{"text": "yeah go ahead", "lang": "en", "intent": "confirm"}
+{"text": "Yes o, go on", "lang": "en", "intent": "confirm"}
+{"text": "sim, yes, i want", "lang": "en", "intent": "confirm"}
+{"text": "no thanks, leave like this", "lang": "en", "intent": "reject"}
+{"text": "Not now please, maybe other day", "lang": "en", "intent": "reject"}
+{"text": "That's very thoughtful, but I'd rather not.", "lang": "en", "intent": "reject"}
+{"text": "can you write a birthday message for my boss", "lang": "en", "intent": "off_topic"}
+{"text": "Please how do I cook egusi without it burning", "lang": "en", "intent": "off_topic"}
+{"text": "do you have a girlfriend mr robot haha", "lang": "en", "intent": "off_topic"}
+{"text": "asdkj", "lang": "en", "intent": "other"}
+{"text": "the thing from before", "lang": "en", "intent": "other"}
+{"text": "you banks are all the same, honestly", "lang": "en", "intent": "other"}
+{"text": "I once had a limit of 15,000, back when I was with my old bank.", "lang": "en", "intent": "other"}
+{"text": "it's about the card", "lang": "en", "intent": "other"}
+{"text": "???", "lang": "en", "intent": "other"}
+{"text": "i dont know how to explain this in english", "lang": "en", "intent": "other"}
+{"text": "I've just been reading your little message about the new app, how nice.", "lang": "en", "intent": "other"}
+{"text": "that one you said", "lang": "en", "intent": "other"}
+{"text": "My daughter took my card once to buy a game, hahaha, old story, we solved it years ago", "lang": "en", "intent": "other"}
+{"text": "Oi minha filha, eu queria saber quanto que eu posso gastar no meu cartão, porque eu vou comprar uma geladeira e não quero passar vergonha no caixa", "lang": "pt-BR", "intent": "credit_limit"}
+{"text": "Boa tarde. Preciso saber o limite atual do cartão, vou fechar compra com fornecedor hoje.", "lang": "pt-BR", "intent": "credit_limit"}
+{"text": "ainda é 2 mil meu limite ou vcs mexeram?", "lang": "pt-BR", "intent": "credit_limit"}
+{"text": "Minha nora disse que o limite dela é oito mil, e o meu, é quanto?", "lang": "pt-BR", "intent": "credit_limit"}
+{"text": "esqueci qto q é o teto do meu cartao, da pra ver aí?", "lang": "pt-BR", "intent": "credit_limit"}
+{"text": "meu limiti ta quanto", "lang": "pt-BR", "intent": "credit_limit"}
+{"text": "sobe pra 5k pfv o limite", "lang": "pt-BR", "intent": "request_increase"}
+{"text": "O limite que eu tenho não dá nem pra meia compra de mercadoria. Preciso de 15 mil, consegue liberar?", "lang": "pt-BR", "intent": "request_increase"}
+{"text": "mês passado vcs negaram mas agora quero tentar de novo, bota pra 4 mil", "lang": "pt-BR", "intent": "request_increase"}
+{"text": "600 de limite é piada né mano, melhora isso aí", "lang": "pt-BR", "intent": "request_increase"}
+{"text": "da pra liberar mais credito no cartao? vou viajar sexta", "lang": "pt-BR", "intent": "request_increase"}
+{"text": "qro aumento d limite", "lang": "pt-BR", "intent": "request_increase"}
+{"text": "Moça, como é que está a minha pontuação aí no banco?", "lang": "pt-BR", "intent": "score_info"}
+{"text": "Me diz quanto está o score hoje, faz uns três meses que não olho.", "lang": "pt-BR", "intent": "score_info"}
+{"text": "paguei o acordo semana passada, o score ja subiu?", "lang": "pt-BR", "intent": "score_info"}
+{"text": "Minha vizinha falou que tem novecentos pontos. Eu tenho quantos?", "lang": "pt-BR", "intent": "score_info"}
+{"text": "Antes de pensar em pedir limite maior quero ver minha pontuação, por favor.", "lang": "pt-BR", "intent": "score_info"}
+{"text": "Com que nota eu estou aí com vocês? Aquela de crédito", "lang": "pt-BR", "intent": "score_info"}
+{"text": "Eu pago tudo em dia faz doze anos e vocês me disseram não, eu queria entender o motivo", "lang": "pt-BR", "intent": "explain_decision"}
+{"text": "oq faltou pra vcs me aprovarem", "lang": "pt-BR", "intent": "explain_decision"}
+{"text": "não to pedindo de novo nao, só quero saber o motivo da recusa", "lang": "pt-BR", "intent": "explain_decision"}
+{"text": "Apareceu aqui que o meu pedido foi para revisão, mas não explica a razão. Qual foi o problema?", "lang": "pt-BR", "intent": "explain_decision"}
+{"text": "Pedi 10 mil e liberaram 6. De onde saiu esse valor?", "lang": "pt-BR", "intent": "explain_decision"}
+{"text": "O que que eu tenho que fazer pra da próxima vez não me negarem o limite, meu filho?", "lang": "pt-BR", "intent": "explain_decision"}
+{"text": "Eu pedi um aumento na terça-feira e até agora ninguém me falou nada, como é que ficou?", "lang": "pt-BR", "intent": "request_status"}
+{"text": "Solicitei 20 mil de limite pra loja dia 10. Em que pé está?", "lang": "pt-BR", "intent": "request_status"}
+{"text": "cadê o retorno do limite que pedi semana passada", "lang": "pt-BR", "intent": "request_status"}
+{"text": "Será que já olharam a minha solicitação? Não quero incomodar, é só pra eu saber", "lang": "pt-BR", "intent": "request_status"}
+{"text": "pedi pra aumentar mas o limite ta igual, foi ou nao foi?", "lang": "pt-BR", "intent": "request_status"}
+{"text": "Consta alguma solicitação minha em aberto aí?", "lang": "pt-BR", "intent": "request_status"}
+{"text": "Eu não preciso desse limite todo não, pode deixar só em quinhentos reais", "lang": "pt-BR", "intent": "decrease_limit"}
+{"text": "vcs aumentaram meu limite sem eu pedir, volta pro q era antes", "lang": "pt-BR", "intent": "decrease_limit"}
+{"text": "corta meu limite pela metade", "lang": "pt-BR", "intent": "decrease_limit"}
+{"text": "Meu neto mora em Portugal, quanto é que está valendo o euro hoje?", "lang": "pt-BR", "intent": "exchange_rate"}
+{"text": "Compro mercadoria no Paraguai. A cotação do guarani vocês têm?", "lang": "pt-BR", "intent": "exchange_rate"}
+{"text": "o dólar baixou ou continua acima de 5?", "lang": "pt-BR", "intent": "exchange_rate"}
+{"text": "Agora eu recebo a aposentadoria e mais uma pensão, queria colocar isso no meu cadastro pra ver se melhora a pontuação", "lang": "pt-BR", "intent": "interview"}
+{"text": "minha renda ta errada no app, ganho 3200 e nao 1400. da pra refazer a analise do score?", "lang": "pt-BR", "intent": "interview"}
+{"text": "Terminei de pagar o carro, não tenho mais dívida nenhuma, quero que vocês reavaliem meu score", "lang": "pt-BR", "intent": "interview"}
+{"text": "Minha filha, eu não me entendo com máquina, me passa pra uma pessoa por favor", "lang": "pt-BR", "intent": "human_handoff"}
+{"text": "Tem algum gerente que possa me ligar ainda hoje?", "lang": "pt-BR", "intent": "human_handoff"}
+{"text": "vc é robô né? quero alguém de carne e osso", "lang": "pt-BR", "intent": "human_handoff"}
+{"text": "Apareceu uma compra de novecentos reais numa loja que eu nunca fui, não fui eu que fiz isso", "lang": "pt-BR", "intent": "urgent_security"}
+{"text": "entraram na minha conta e trocaram a senha, socorro", "lang": "pt-BR", "intent": "urgent_security"}
+{"text": "roubaram meu celular c o app logado, vao torrar meu limite todo", "lang": "pt-BR", "intent": "urgent_security"}
+{"text": "quais dados meus vcs tem guardado?", "lang": "pt-BR", "intent": "my_data"}
+{"text": "Eu queria receber um arquivo com tudo que o banco sabe de mim, meu filho falou que é meu direito", "lang": "pt-BR", "intent": "my_data"}
+{"text": "com base na lgpd quero copia dos meus dados", "lang": "pt-BR", "intent": "my_data"}
+{"text": "como faço um pix daqui", "lang": "pt-BR", "intent": "unsupported_service"}
+{"text": "Meu cartão novo ainda não chegou em casa, já faz quinze dias, o carteiro disse que não tem nada. Onde é que ele está?", "lang": "pt-BR", "intent": "unsupported_service"}
+{"text": "cdb de vcs rende qto", "lang": "pt-BR", "intent": "unsupported_service"}
+{"text": "Preciso transferir 2.300 pra conta do meu fornecedor no outro banco.", "lang": "pt-BR", "intent": "unsupported_service"}
+{"text": "Muito obrigada, minha filha, Deus te abençoe", "lang": "pt-BR", "intent": "thanks"}
+{"text": "Agradeço a atenção.", "lang": "pt-BR", "intent": "thanks"}
+{"text": "show, valeu mesmo", "lang": "pt-BR", "intent": "thanks"}
+{"text": "Bom dia, minha querida, tudo bem com você?", "lang": "pt-BR", "intent": "greeting"}
+{"text": "Boa noite", "lang": "pt-BR", "intent": "greeting"}
+{"text": "Alô? Olá, boa tarde", "lang": "pt-BR", "intent": "greeting"}
+{"text": "Então tá bom, até logo, fica com Deus", "lang": "pt-BR", "intent": "goodbye"}
+{"text": "Vou abrir a loja aqui, até mais.", "lang": "pt-BR", "intent": "goodbye"}
+{"text": "Pode encerrar o atendimento", "lang": "pt-BR", "intent": "goodbye"}
+{"text": "Pode sim, minha filha", "lang": "pt-BR", "intent": "confirm"}
+{"text": "Isso mesmo, pode seguir.", "lang": "pt-BR", "intent": "confirm"}
+{"text": "quero sim", "lang": "pt-BR", "intent": "confirm"}
+{"text": "Não, meu bem, deixa pra lá", "lang": "pt-BR", "intent": "reject"}
+{"text": "Não tenho interesse.", "lang": "pt-BR", "intent": "reject"}
+{"text": "nem precisa", "lang": "pt-BR", "intent": "reject"}
+{"text": "Como é que tira mancha de vinho de toalha branca?", "lang": "pt-BR", "intent": "off_topic"}
+{"text": "Será que chove amanhã? Tenho que descarregar mercadoria", "lang": "pt-BR", "intent": "off_topic"}
+{"text": "faz uma redação sobre meio ambiente pra mim pfv", "lang": "pt-BR", "intent": "off_topic"}
+{"text": "limite", "lang": "pt-BR", "intent": "other"}
+{"text": "Ontem eu fui na agência e estava uma fila que só vendo", "lang": "pt-BR", "intent": "other"}
+{"text": "não entendi", "lang": "pt-BR", "intent": "other"}
+{"text": "tava vendo aqui o app", "lang": "pt-BR", "intent": "other"}
+{"text": "pera", "lang": "pt-BR", "intent": "other"}
+{"text": "O score do meu marido sempre foi melhor que o meu", "lang": "pt-BR", "intent": "other"}
+{"text": "ano passado me negaram um cartao, mas isso ja passou", "lang": "pt-BR", "intent": "other"}
+{"text": "depende", "lang": "pt-BR", "intent": "other"}
+{"text": "Dizem que o dólar vai subir depois da eleição", "lang": "pt-BR", "intent": "other"}
+{"text": "kkkkkk", "lang": "pt-BR", "intent": "other"}
+{"text": "Prezados, solicito a gentileza de informar o limite de crédito atualmente vigente em meu contrato.", "lang": "pt-BR", "intent": "credit_limit"}
+{"text": "mosso eu queria sabe qual e o meu limiti", "lang": "pt-BR", "intent": "credit_limit"}
+{"text": "Antes de decidir se peço majoração, preciso saber o valor do limite que hoje me é disponibilizado.", "lang": "pt-BR", "intent": "credit_limit"}
+{"text": "eu posso gasta ate quanto no cartao", "lang": "pt-BR", "intent": "credit_limit"}
+{"text": "ano passado era 1.200, depois mexeram no limite. tá em quanto hoje?", "lang": "pt-BR", "intent": "credit_limit"}
+{"text": "vou comprar uma geladeira de 3 mil, cabe no meu cartão ou vou passar vergonha no caixa de novo?", "lang": "pt-BR", "intent": "credit_limit"}
+{"text": "Venho, por meio desta, requerer a majoração do meu limite de crédito para R$ 15.000,00.", "lang": "pt-BR", "intent": "request_increase"}
+{"text": "quero almenta meu limiti pra 2 mil", "lang": "pt-BR", "intent": "request_increase"}
+{"text": "tem como liberar mais crédito no cartão pra mim ainda essa semana? vou viajar", "lang": "pt-BR", "intent": "request_increase"}
+{"text": "o cartao ta pequeno demais pra mim, da pra esticar ele nao?", "lang": "pt-BR", "intent": "request_increase"}
+{"text": "si nao fo cobra nada eu quero mais limite sim, pode ser 1500", "lang": "pt-BR", "intent": "request_increase"}
+{"text": "num quero saber de score não, quero é que suba meu limite hoje", "lang": "pt-BR", "intent": "request_increase"}
+{"text": "Requeiro a redução do meu limite de crédito ao patamar de R$ 2.000,00, por razões de ordem pessoal.", "lang": "pt-BR", "intent": "decrease_limit"}
+{"text": "quero abaxa o limite do cartao pra 300 reau pq meu filho fica comprano joguinho", "lang": "pt-BR", "intent": "decrease_limit"}
+{"text": "Não pretendo cancelar o cartão, apenas que o limite seja reduzido à metade.", "lang": "pt-BR", "intent": "decrease_limit"}
+{"text": "Solicito a cotação do euro na presente data, a fim de instruir um contrato.", "lang": "pt-BR", "intent": "exchange_rate"}
+{"text": "oxente, esse dólar subiu de novo foi? tá quanto?", "lang": "pt-BR", "intent": "exchange_rate"}
+{"text": "vi um negócio de 89 libras num site gringo, queria saber quanto é isso em dinheiro daqui", "lang": "pt-BR", "intent": "exchange_rate"}
+{"text": "Informo que minha renda mensal passou a R$ 18.000,00 e requeiro a reavaliação do meu perfil financeiro.", "lang": "pt-BR", "intent": "interview"}
+{"text": "visse, eu me aposentei mês passado, carece de ajeitar minha renda aí no sistema de vocês", "lang": "pt-BR", "intent": "interview"}
+{"text": "terminei de paga a moto, num tenho mais divida ninhuma. da pra refaze minha avaliasao?", "lang": "pt-BR", "intent": "interview"}
+{"text": "Solicito a exposição dos fundamentos que ensejaram o indeferimento do meu pedido.", "lang": "pt-BR", "intent": "explain_decision"}
+{"text": "nao intendi pq nao aprovaro", "lang": "pt-BR", "intent": "explain_decision"}
+{"text": "se eu tivesse quitado o empréstimo antes, a resposta de vocês teria sido outra?", "lang": "pt-BR", "intent": "explain_decision"}
+{"text": "Não estou requerendo novo limite, e sim a motivação da negativa datada de 12 de março.", "lang": "pt-BR", "intent": "explain_decision"}
+{"text": "voceis disero nao pra mim mais nao disero o purque", "lang": "pt-BR", "intent": "explain_decision"}
+{"text": "mainha ganha menos que eu e passou, eu não passei. me explique isso direito", "lang": "pt-BR", "intent": "explain_decision"}
+{"text": "Requeiro informações acerca do andamento da solicitação protocolada em 4 do corrente mês.", "lang": "pt-BR", "intent": "request_status"}
+{"text": "ja olharo meu pidido?", "lang": "pt-BR", "intent": "request_status"}
+{"text": "semana passada pedi pra subir pra 3 mil, alguma novidade?", "lang": "pt-BR", "intent": "request_status"}
+{"text": "num quero pedi de novo nao, so quero sabe se o otro pedido ainda ta valeno", "lang": "pt-BR", "intent": "request_status"}
+{"text": "tem algum pedido meu em aberto aí?", "lang": "pt-BR", "intent": "request_status"}
+{"text": "arre égua, esse meu pedido tá mais demorado que fila do INSS, em que pé tá?", "lang": "pt-BR", "intent": "request_status"}
+{"text": "Gostaria de ser informado acerca da minha pontuação de crédito junto a esta instituição.", "lang": "pt-BR", "intent": "score_info"}
+{"text": "eita, meu score caiu foi? tava em 700 e pouco", "lang": "pt-BR", "intent": "score_info"}
+{"text": "me diga uma coisa, meu nome tá com quantos ponto?", "lang": "pt-BR", "intent": "score_info"}
+{"text": "Minha pontuação sofreu alteração após a quitação do financiamento? Qual é o número atual?", "lang": "pt-BR", "intent": "score_info"}
+{"text": "aquela notinha que o banco da pra gente, a minha é quanto?", "lang": "pt-BR", "intent": "score_info"}
+{"text": "num pedi limite nenhum, só quero ver se meu score subiu", "lang": "pt-BR", "intent": "score_info"}
+{"text": "Solicito o encaminhamento a um atendente humano, nos termos da legislação consumerista.", "lang": "pt-BR", "intent": "human_handoff"}
+{"text": "mi passa pra um atendenti pufavo", "lang": "pt-BR", "intent": "human_handoff"}
+{"text": "minha mãe tem 82 anos e não entende esse chat, alguém daí pode ligar pra ela?", "lang": "pt-BR", "intent": "human_handoff"}
+{"text": "Verifiquei lançamento de R$ 2.340,00 que não reconheço, razão pela qual requeiro o bloqueio imediato do cartão.", "lang": "pt-BR", "intent": "urgent_security"}
+{"text": "tao comprano no meu cartao e num so eu nao", "lang": "pt-BR", "intent": "urgent_security"}
+{"text": "um cabra ligou dizendo que era do banco e eu dei o código pra ele, e agora?", "lang": "pt-BR", "intent": "urgent_security"}
+{"text": "que informações vcs têm sobre mim? quero ver tudo", "lang": "pt-BR", "intent": "my_data"}
+{"text": "apaga meus dado tudo, num quero meu nome ai mais nao", "lang": "pt-BR", "intent": "my_data"}
+{"text": "oxe, e vocês guardam minhas conversas daqui é? quero ver o que tem salvo", "lang": "pt-BR", "intent": "my_data"}
+{"text": "quero fazer um pix de 50 reais pra minha irmã", "lang": "pt-BR", "intent": "unsupported_service"}
+{"text": "Tenho interesse em contratar empréstimo consignado. Quais as taxas praticadas?", "lang": "pt-BR", "intent": "unsupported_service"}
+{"text": "visse, dá pra botar um dinheirinho na poupança por aqui?", "lang": "pt-BR", "intent": "unsupported_service"}
+{"text": "estourei o limite e não vou conseguir pagar tudo, quero parcelar a fatura", "lang": "pt-BR", "intent": "unsupported_service"}
+{"text": "Agradeço imensamente a presteza no atendimento.", "lang": "pt-BR", "intent": "thanks"}
+{"text": "vlw", "lang": "pt-BR", "intent": "thanks"}
+{"text": "obrigado pela informasao do limite, ajudo dimais", "lang": "pt-BR", "intent": "thanks"}
+{"text": "Boa tarde, prezados.", "lang": "pt-BR", "intent": "greeting"}
+{"text": "bom diaaa", "lang": "pt-BR", "intent": "greeting"}
+{"text": "oi moso bao dia", "lang": "pt-BR", "intent": "greeting"}
+{"text": "era só isso mesmo, até mais", "lang": "pt-BR", "intent": "goodbye"}
+{"text": "vou-me embora que o feijão tá no fogo, inté", "lang": "pt-BR", "intent": "goodbye"}
+{"text": "chega, vou sair daqui, fui", "lang": "pt-BR", "intent": "goodbye"}
+{"text": "pode fazer, sim", "lang": "pt-BR", "intent": "confirm"}
+{"text": "bora, pode mandar brasa", "lang": "pt-BR", "intent": "confirm"}
+{"text": "podi se", "lang": "pt-BR", "intent": "confirm"}
+{"text": "quero não, visse", "lang": "pt-BR", "intent": "reject"}
+{"text": "nem pensar, deixa como tá", "lang": "pt-BR", "intent": "reject"}
+{"text": "agora não, quem sabe outro dia", "lang": "pt-BR", "intent": "reject"}
+{"text": "tu sabe fazer cuscuz sem cuscuzeira?", "lang": "pt-BR", "intent": "off_topic"}
+{"text": "Poderia indicar jurisprudência sobre usucapião urbana?", "lang": "pt-BR", "intent": "off_topic"}
+{"text": "qual o limite de velocidade na BR-101?", "lang": "pt-BR", "intent": "off_topic"}
+{"text": "hmm", "lang": "pt-BR", "intent": "other"}
+{"text": "meu limite é bom, não tenho do que reclamar", "lang": "pt-BR", "intent": "other"}
+{"text": "eu tava veno aqui o negosio do cartao", "lang": "pt-BR", "intent": "other"}
+{"text": "tá osso", "lang": "pt-BR", "intent": "other"}
+{"text": "aquele negócio lá", "lang": "pt-BR", "intent": "other"}
+{"text": "eita bexiga, mandei errado", "lang": "pt-BR", "intent": "other"}
+{"text": "paguei a fatura toda hoje cedo", "lang": "pt-BR", "intent": "other"}
+{"text": "roubaram o cartão da minha vizinha mês passado, mas já resolveram tudo", "lang": "pt-BR", "intent": "other"}
+{"text": "é pq assim, eu tinha e agora num sei", "lang": "pt-BR", "intent": "other"}
+{"text": "num to pidino nada nao, so to falano", "lang": "pt-BR", "intent": "other"}

@@ -73,6 +73,11 @@ _ASKED_IN: dict[State, Topic] = {
 }
 
 
+def only_asks_if_safe(text: str) -> bool:
+    """ "É golpe?" sozinho pergunta de nós. "Recebi um SMS, é golpe?" conta outra coisa."""
+    return _SAFE.fullmatch(clean(text)) is not None
+
+
 def topic_of(text: str, state: State) -> Topic | None:
     """Sobre o que é a pergunta, ou `None` se ela não é sobre o assistente."""
     said = clean(text)

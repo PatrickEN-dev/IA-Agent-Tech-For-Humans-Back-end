@@ -402,6 +402,21 @@ async def test_after_a_theft_the_next_question_is_about_it(
     assert len(await talk.cases()) == 1
 
 
+@pytest.mark.parametrize(
+    ("before", "doubt"),
+    [("alguém do banco me ligou pedindo a senha", "é golpe?"),
+     ("someone from the bank called asking for my password", "is this a scam?")],
+)  # fmt: skip
+@pytest.mark.parametrize("signed_in", [True, False])
+async def test_a_reported_call_is_never_told_it_is_safe(
+    client: ChatClient, before: str, doubt: str, signed_in: bool
+) -> None:
+    talk = await talk_as(client) if signed_in else Chat(client, "pt-BR")
+    await talk.say(before)
+    data = await talk.say(doubt)
+    assert not data["message"].startswith(said("about.safe", data["locale"])), data["message"]
+
+
 @pytest.mark.parametrize("text", ["apaga tudo", "delete everything"])
 async def test_erase_everything_after_seeing_the_data(client: ChatClient, text: str) -> None:
     talk = await talk_as(client)

@@ -142,7 +142,7 @@ class Dispatcher:
     def _about_me(self, turn: Turn) -> Reply | None:
         """ "Quem é você?", "pra que o CPF?": responde e volta à pergunta que estava em aberto."""
         session = turn.session
-        if turn.rules.intent not in (None, "off_topic"):
+        if turn.rules.intent not in (None, "off_topic") and not self._doubts_us(turn):
             return None
         topic = about.topic_of(turn.text, session.state)
         in_flow = session.signed_in and session.state in self._by_state
@@ -157,6 +157,15 @@ class Dispatcher:
             text = text if asked_at_the_end else f"{text}\n\n{again.text}"
             return replace(again, text=text, warm=False)
         return Reply(text if topic == "can" else f"{text}\n\n{t('menu.anything_else')}")
+
+    @staticmethod
+    def _doubts_us(turn: Turn) -> bool:
+        """ "É golpe?" na porta de entrada é sobre este site. Depois dela, ou de um relato, pode ser
+        sobre uma ligação que a pessoa recebeu, e "não é golpe" seria a pior resposta possível."""
+        if not about.only_asks_if_safe(turn.text):
+            return False
+        at_the_door = not turn.session.signed_in and turn.session.intent != "urgent_security"
+        return at_the_door or turn.rules.intent != "urgent_security"
 
     def _ask_again(self, session: Session) -> Reply:
         """A última pergunta outra vez, seja ela de uma proposta, de uma oferta ou de um fluxo."""
@@ -179,7 +188,9 @@ class Dispatcher:
 
     async def _command(self, turn: Turn) -> Reply | None:
         session, flow = turn.session, self._by_state.get(turn.session.state)
-        if turn.rules.intent == "urgent_security" and (reply := await self._open(turn)):
+        if turn.rules.intent == "urgent_security" and (
+            reply := self._about_me(turn) or await self._open(turn)
+        ):
             return reply
         if turn.control == "human" and (reply := await self._open(turn, "human_handoff")):
             return reply

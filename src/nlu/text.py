@@ -84,17 +84,31 @@ _CHAT_SPELLING = {
     "pros": "para os", "ta": "esta", "tava": "estava", "kd": "cade", "obg": "obrigado",
     "brigado": "obrigado", "brigada": "obrigada", "vlw": "valeu", "blz": "beleza",
     "pfv": "por favor", "tb": "tambem", "tbm": "tambem", "hj": "hoje",
-    "qto": "quanto", "qnto": "quanto", "limiti": "limite",
+    "qto": "quanto", "qnto": "quanto", "qnt": "quanto", "limiti": "limite",
+    "q": "que", "oq": "o que", "msm": "mesmo", "vdd": "verdade", "agr": "agora", "dps": "depois",
+    "mt": "muito", "mto": "muito", "mta": "muita", "td": "tudo", "ngm": "ninguem", "gnt": "gente",
+    "qd": "quando", "qdo": "quando", "cmg": "comigo", "obgd": "obrigado", "obgda": "obrigada",
+    "pfvr": "por favor", "presiza": "precisa", "presizo": "preciso", "cadasto": "cadastro",
     "thx": "thanks", "thnx": "thanks", "pls": "please", "plz": "please",
     "idk": "i do not know", "dunno": "do not know",
     "u": "you", "ur": "your", "wanna": "want to", "gonna": "going to", "gotta": "got to",
     "gimme": "give me", "nevermind": "never mind", "yep": "yes", "yup": "yes",
+    "lemme": "let me", "cuz": "because", "coz": "because", "abt": "about",
+    "wat": "what", "acct": "account", "pwd": "password", "yall": "you",
+    # Inglês da África Ocidental, comum em mensagens de banco.
+    "dey": "is", "wetin": "what", "abeg": "please",
 }  # fmt: skip
 
 _WORD = re.compile(r"[^\W_]+")
 # "Simmm", "obrigadooo", "yesss": a letra repetida é ênfase, não outra palavra.
 _STRETCHED = re.compile(r"([^\W\d_])\1{2,}")
-_NAO_ABBREVIATED = re.compile(r"\bn (?=(?:quero|sei|tenho|preciso|entendi|devo|vou|e)\b)")
+_NAO_ABBREVIATED = re.compile(
+    r"\bn (?=(?:quero|sei|tenho|preciso|precisa|entendi|devo|vou|e|foi|da|consigo|recebi)\b)"
+    # "agora n": em português a negação também fecha a frase.
+    r"|(?<=agora )n$|(?<=quero )n$|(?<=hoje )n$|(?<=ou )n$|(?<=ainda )n$|(?<=precisa )n$"
+)
+# "agora eu to fixado": sem acento, só o "eu" da frente diz que não é a preposição inglesa.
+_ESTOU_WITHOUT_ACCENT = re.compile(r"\beu to\b")
 
 
 def _spell_out(folded: str) -> str:
@@ -116,7 +130,8 @@ def clean(text: str) -> str:
     """
     folded = _spell_out(_STRETCHED.sub(r"\1", fold(_mark_accented_forms(text))))
     words = [_CHAT_SPELLING.get(word, word) for word in _WORD.findall(folded)]
-    return _NAO_ABBREVIATED.sub("nao ", " ".join(words))
+    joined = _ESTOU_WITHOUT_ACCENT.sub("eu estou", " ".join(words))
+    return _NAO_ABBREVIATED.sub(lambda m: "nao " if m.group().endswith(" ") else "nao", joined)
 
 
 # Vírgula e ponto só separam orações quando não estão no meio de um número.
@@ -126,10 +141,22 @@ _CLAUSE_BREAK = re.compile(
 )
 
 
+def marked_clauses(text: str) -> list[tuple[str, bool]]:
+    """Cada oração e se ela termina em "?". A interrogação é da oração, não da mensagem:
+    "tem um telefone? prefiro explicar do limite falando" não pergunta do limite."""
+    folded = fold(_mark_accented_forms(text))
+    found, start = [], 0
+    for mark in (*_CLAUSE_BREAK.finditer(folded), None):
+        end = mark.start() if mark else len(folded)
+        if clause := clean(folded[start:end]):
+            found.append((clause, mark is not None and "?" in mark.group()))
+        start = mark.end() if mark else end
+    return found
+
+
 def clauses(text: str) -> list[str]:
     """Orações do texto, cada uma já passada por `clean`. Vazias ficam de fora."""
-    folded = fold(_mark_accented_forms(text))
-    return [clause for part in _CLAUSE_BREAK.split(folded) if (clause := clean(part))]
+    return [clause for clause, _ in marked_clauses(text)]
 
 
 # ------------------------------------------------------------------ utilidades

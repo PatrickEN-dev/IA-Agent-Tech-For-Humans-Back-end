@@ -29,6 +29,7 @@ from src.conversation.flows.credit_offers import (
     review_offer,
     withdraw_offer,
 )
+from src.conversation.flows.support import asks_if_the_score_moves
 from src.conversation.session import AgentType, Offer, Session, State
 from src.i18n import t
 from src.models.money import CENT, MAX_MONEY
@@ -417,7 +418,7 @@ class CreditFlow(Flow):
         session, said = turn.session, clean(turn.text)
         if _STOP_OFFERING.search(said):
             return "reject"
-        if turn.rules.intent not in (None, "reject"):
+        if turn.rules.intent not in (None, "reject") or asks_if_the_score_moves(turn.text):
             return None
         if is_for_someone_else(turn.text) and _A_LIMIT.search(said):
             # As regras se calam sobre a conta dos outros. O fluxo sabe dizer por que não dá.

@@ -92,16 +92,22 @@ Regras de palavra-chave classificam a intenção primeiro, em 0 ms e sem rede. O
 
 | Só regras (0 ms, sem rede) | Desenvolvimento ([PT](evals/intents.jsonl), [EN](evals/intents_en.jsonl)) | [Conjunto cego](evals/intents_blind_2.jsonl) | Cego, sem frases parecidas com as de desenvolvimento |
 |---|---|---|---|
-| Português | 99,6% (254/255) | 68,3% (41/60) | 61,1% (22/36) |
-| Inglês | 100% (294/294) | 70,0% (42/60) | 66,7% (26/39) |
+| Português | 99,6% (254/255) | 83,3% (50/60) | 82,3% (28/34) |
+| Inglês | 100% (294/294) | 80,0% (48/60) | 73,0% (27/37) |
 
-O número que vale é o da última coluna. O conjunto cego foi escrito antes de o autor ler as regras, e
-os erros são contados, nunca impressos. Mas o autor conhecia os conjuntos antigos, e 45 das 120 frases
+A última coluna deixa de fora o que as regras podem ter decorado. O conjunto cego foi escrito antes de o autor ler as regras, e
+os erros são contados, nunca impressos. Mas o autor conhecia os conjuntos antigos, e 49 das 120 frases
 têm 40% ou mais das palavras em comum com uma de desenvolvimento: a última coluna deixa essas de fora. As regras foram escritas olhando os
 conjuntos de desenvolvimento, então eles só mostram que nada regrediu.
 
 Até a última coluna é otimista: a mesma pessoa escreveu o conjunto cego e depois melhorou as regras, e
 com menos de 40 frases por língua a margem é de uns 15 pontos para cada lado.
+
+Por isso há uma conferência maior. Um conjunto independente de 640 frases foi dividido pelo número da
+linha: as ímpares foram lidas para melhorar as regras, as pares não. Na [metade não lida](evals/pool_val.jsonl)
+as regras acertam 71,9% (230/320), abstêm-se em 21,6% e erram o rótulo em 6,6% (21), três deles uma ação
+sobre o limite. Na metade lida acertam 93,1% (298/320), e essa distância é o quanto elas decoraram. A metade
+não lida ainda é um pouco otimista, porque os totais dela decidiram quais mudanças ficaram.
 
 Um rótulo errado custa mais que nenhum. Na dúvida as regras se abstêm, e a mensagem vai para o
 modelo ou para o menu.

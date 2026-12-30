@@ -87,7 +87,7 @@ _SIGN_IN_QUESTION = {
 }
 
 
-def _asks_if_the_score_moves(text: str) -> bool:
+def asks_if_the_score_moves(text: str) -> bool:
     """Pedir ou consultar mexe no score? A entrevista tem a resposta dela, dentro do fluxo."""
     said = clean(text)
     asks = is_question(text) or _ONLY_IF.search(said) is not None
@@ -139,7 +139,7 @@ class SupportFlow(OneTurnFlow):
             asks_for_news(turn.text) or HOW_LONG.search(said) or _PHONE.search(said)
         ):
             return "support_status"
-        if _asks_if_the_score_moves(turn.text):
+        if asks_if_the_score_moves(turn.text):
             return "score_info"
         if before in ("score_info", "credit_limit") and _HOW_TO_IMPROVE.fullmatch(said):
             return "score_info"
@@ -244,7 +244,7 @@ class SupportFlow(OneTurnFlow):
     # -------------------------------------------------------------------- score
 
     async def _score(self, turn: Turn) -> Reply:
-        if _asks_if_the_score_moves(turn.text):
+        if asks_if_the_score_moves(turn.text):
             # A dúvida é uma só. O score inteiro, com os pontos, esconderia a resposta no meio.
             return self._closing(t("support.score_moves"), None)
         cpf = turn.session.cpf

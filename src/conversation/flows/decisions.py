@@ -74,6 +74,10 @@ _ANY_NEWS = re.compile(
     r"(?:(?:e|e ai|and|so|entao|oi|hey|ja|tem|teve|any|some|alguma?|is there|the|o|a) )*"
     r"(?:status|andamento|novidades?|resposta|retorno|news|updates?|progress|answer)"
     r"(?: (?:ai|yet|agora|now|dele|disso|on (?:it|that)|do (?:meu )?pedido))*"
+    # "O time de crédito respondeu?"
+    r"|(?:(?:e|ja|o|a|did|has|have|the) )*(?:time|equipe|pessoal|analista|alguem|team|analyst|anyone|somebody)"
+    r"(?: (?:de|do|da) \w+| credit)?(?: ja)? (?:responde(?:u|ram)|decidi(?:u|ram)|analis(?:ou|aram)"
+    r"|answer(?:ed)?|repl(?:y|ied)|respond(?:ed)?|decided?)(?: (?:yet|ja|me|alguma coisa))*"
 )
 HOW_LONG = re.compile(
     r"(?<!\w)(?:quanto tempo|demora\w*|qual (?:e )?o prazo|quando (?:sai|respondem|vao responder|fica pronto)"

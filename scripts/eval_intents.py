@@ -13,12 +13,16 @@ Uso:
     python scripts/eval_intents.py --llm            # regras, LLM e híbrido
     python scripts/eval_intents.py --fail-under 80 --fail-under-label 75
 
-Dois tipos de conjunto, com papéis diferentes:
+Três tipos de conjunto, com papéis diferentes:
 
 - **desenvolvimento** (`intents*.jsonl`, `homographs.jsonl`, `slots.jsonl`): as regras foram
   escritas olhando para eles. Um número alto aqui só diz que nada regrediu. Os três
   `*_holdout*.jsonl` já foram reservados; depois de lidos para consertar as regras, viraram
   desenvolvimento, e o número alto deles hoje não mede generalização;
+- **validação** (`pool_val.jsonl`): as linhas pares de um conjunto escrito de forma independente.
+  As ímpares (`pool_dev.jsonl`) foram lidas para escrever as regras; destas ninguém leu uma
+  frase, mas o número delas decidiu quais mudanças ficaram. Por isso ele é um pouco otimista,
+  e só um conjunto que não decidiu nada mede de verdade;
 - **reservado** (`intents_blind_2.jsonl`): escrito por quem não tinha lido as regras, nunca
   usado para escrever uma. É ele que estima o que acontece com uma frase nova. Quando
   alguém ler os erros dele, ele também vira desenvolvimento e é preciso escrever outro.
@@ -33,6 +37,7 @@ Sem `--llm` o script não faz nenhuma chamada externa, então roda no CI.
 import argparse
 import asyncio
 import json
+import re
 import sys
 from collections import Counter
 from collections.abc import Callable
@@ -84,14 +89,31 @@ _NEWER_INTENTS = frozenset(
 )
 
 
+# Os conjuntos mais antigos chamavam "qual meu score?" de `credit_limit`, porque a tela de limite
+# também mostra o score. Hoje há um rótulo próprio. A troca acontece só aqui, e o relatório traz
+# as duas contas: `accuracy` com este rótulo, `strict_accuracy` com o que está no arquivo.
+_SCORE = re.compile(r"\b(?:e?scores?|pontuacao)\b")
+_LIMIT = re.compile(r"\b(?:limites?|limits?|saldo|balance|gastar|spend)\b")
+
+
+def current_label(text: str, label: str) -> str:
+    whole = clean(text)
+    if label == "credit_limit" and _SCORE.search(whole) and not _LIMIT.search(whole):
+        return "score_info"
+    return label
+
+
 @dataclass(frozen=True)
 class Suite:
     file: str
     lang: str
-    role: str  # "development" ou "holdout"
+    role: str  # "development", "validation" ou "holdout"
     floor: float  # acurácia mínima, em %
     label_floor: float = 0.0  # mínimo de cada rótulo, em %
     legacy_labels: bool = False
+    # Máximo de rótulos errados, em % das mensagens. Abster-se custa uma pergunta; errar faz a
+    # coisa errada. A acurácia sozinha deixaria trocar uma abstenção por um erro sem ninguém ver.
+    wrong_ceiling: float = 100.0
 
 
 SUITES: tuple[Suite, ...] = (
@@ -101,6 +123,13 @@ SUITES: tuple[Suite, ...] = (
     Suite("intents_holdout.jsonl", "pt-BR", "development", floor=92, label_floor=60, legacy_labels=True),
     Suite("intents_holdout_new.jsonl", "pt-BR", "development", floor=95),
     Suite("intents_en_holdout.jsonl", "en", "development", floor=95),
+    # Um conjunto independente dividido pelo número da linha. As ímpares (`pool_dev`) foram lidas
+    # para escrever as regras; das pares (`pool_val`) só se viram os totais. A distância entre
+    # as duas é o quanto as regras decoraram, e o piso da validação é o que elas fazem de fato.
+    Suite("pool_dev.jsonl", "pt-BR", "development", floor=93, wrong_ceiling=2),
+    Suite("pool_dev.jsonl", "en", "development", floor=88, wrong_ceiling=3),
+    Suite("pool_val.jsonl", "pt-BR", "validation", floor=69, wrong_ceiling=7.5),
+    Suite("pool_val.jsonl", "en", "validation", floor=70, wrong_ceiling=7.5),
     Suite("intents_blind_2.jsonl", "pt-BR", "holdout", floor=65),
     Suite("intents_blind_2.jsonl", "en", "holdout", floor=66),
 )
@@ -114,6 +143,8 @@ SLOTS_FLOOR = 97.0
 class Case:
     text: str
     intent: str
+    # O rótulo do arquivo, quando `current_label` o trocou.
+    original: str | None = None
 
 
 @dataclass
@@ -127,6 +158,8 @@ class Result:
     misses: list[tuple[str, str, str]] = field(default_factory=list)
     # `other` que ganhou um nome mais preciso. Só existe com `legacy_labels`.
     refined: list[tuple[str, str]] = field(default_factory=list)
+    # Acertos contados com o rótulo que está no arquivo, sem nenhum refinamento.
+    strict_correct: int = 0
     legacy_labels: bool = False
 
     @property
@@ -135,16 +168,19 @@ class Result:
 
     @property
     def strict_accuracy(self) -> float:
-        """Sem contar os refinamentos de `other` como acerto."""
-        return (self.correct - len(self.refined)) / self.total if self.total else 0.0
+        """Com os rótulos como estão no arquivo: sem refinar `other` nem as perguntas de score."""
+        return self.strict_correct / self.total if self.total else 0.0
 
     @property
     def coverage(self) -> float:
         """Fração de mensagens em que o classificador deu alguma resposta."""
         return (self.total - self.abstained) / self.total if self.total else 0.0
 
-    def record(self, expected: str, predicted: str | None, text: str = "") -> None:
+    def record(
+        self, expected: str, predicted: str | None, text: str = "", original: str | None = None
+    ) -> None:
         self.total += 1
+        self.strict_correct += (predicted or "other") == (original or expected)
         if predicted is None:
             self.abstained += 1
             # Abster-se conta como acerto em "other": não classificar uma mensagem
@@ -183,7 +219,8 @@ def load_cases(path: Path, lang: str | None = None) -> list[Case]:
         intent = data["intent"]
         if intent not in VALID_LABELS:
             raise ValueError(f"linha {line_number}: rótulo desconhecido {intent!r}")
-        cases.append(Case(text=data["text"], intent=intent))
+        current = current_label(data["text"], intent)
+        cases.append(Case(data["text"], current, intent if intent != current else None))
     return cases
 
 
@@ -192,7 +229,7 @@ async def evaluate(
 ) -> list[Result]:
     rules = Result("Regras (0 ms, sem rede)", legacy_labels=legacy_labels)
     for case in cases:
-        rules.record(case.intent, classify(case.text).intent, case.text)
+        rules.record(case.intent, classify(case.text).intent, case.text, case.original)
     if not use_llm:
         return [rules]
 
@@ -204,8 +241,10 @@ async def evaluate(
     for case in cases:
         found = await gateway.classify(case.text, locale=detect_language(case.text) or "pt-BR")
         llm_intent = found.intent if found else None
-        llm_only.record(case.intent, llm_intent, case.text)
-        hybrid.record(case.intent, classify(case.text).intent or llm_intent, case.text)
+        llm_only.record(case.intent, llm_intent, case.text, case.original)
+        hybrid.record(
+            case.intent, classify(case.text).intent or llm_intent, case.text, case.original
+        )
     return [rules, llm_only, hybrid]
 
 
@@ -358,8 +397,8 @@ def print_result(result: Result, *, show_confusion: bool) -> None:
     print("-" * len(result.name))
     print(f"  acurácia:  {result.accuracy:6.1%}  ({result.correct}/{result.total})")
     print(f"  cobertura: {result.coverage:6.1%}  (abstenções: {result.abstained})")
-    if result.refined:
-        print(f"  estrita:   {result.strict_accuracy:6.1%}  (`other` só vale se abster)")
+    if result.strict_correct != result.correct:
+        print(f"  estrita:   {result.strict_accuracy:6.1%}  (com os rótulos do arquivo)")
         for predicted, text in result.refined:
             print(f"    other refinado para {predicted}: {text!r}")
 
@@ -443,7 +482,9 @@ def suite_report(
     below = labels_below(scores, suite.label_floor)
     # Num conjunto reservado, mostrar as frases que erraram convida a consertá-las uma a
     # uma, e ele deixa de medir generalização. Só a contagem sai no relatório.
-    hidden = suite.role == "holdout"
+    # Na validação é igual: quem lê a frase escreve a regra dela.
+    hidden = suite.role != "development"
+    wrong = sum(1 for _, predicted, _ in result.misses if predicted != "—")
     return {
         "file": suite.file,
         "lang": suite.lang,
@@ -452,13 +493,18 @@ def suite_report(
         "correct": result.correct,
         "accuracy": round(result.accuracy, 4),
         "strict_accuracy": round(result.strict_accuracy, 4),
+        "strict_correct": result.strict_correct,
+        "relabelled": sum(1 for case in cases if case.original),
         "coverage": round(result.coverage, 4),
         "abstained_when_unsure": sum(1 for _, predicted, _ in result.misses if predicted == "—"),
-        "wrong_label": sum(1 for _, predicted, _ in result.misses if predicted != "—"),
+        "wrong_label": wrong,
         "wrong_action": sum(1 for _, predicted, _ in result.misses if predicted in ACTIONS),
         "unseen": unseen_score(cases, result, seen) if hidden else None,
         "floor": suite.floor,
-        "passed": result.accuracy * 100 >= suite.floor and not below,
+        "wrong_ceiling": suite.wrong_ceiling,
+        "passed": result.accuracy * 100 >= suite.floor
+        and wrong * 100 <= suite.wrong_ceiling * result.total
+        and not below,
         "per_label": {intent: list(score) for intent, score in scores.items()},
         "misses": None
         if hidden
@@ -494,7 +540,8 @@ def run_all() -> dict[str, Any]:
 
 
 def _title(suite: dict[str, Any]) -> str:
-    return f"{suite['file']} {suite['lang']}" if suite["role"] == "holdout" else suite["file"]
+    several = suite["role"] != "development" or suite["file"].startswith("pool")
+    return f"{suite['file']} {suite['lang']}" if several else suite["file"]
 
 
 def print_report(report: dict[str, Any]) -> None:
@@ -505,8 +552,8 @@ def print_report(report: dict[str, Any]) -> None:
             f"{mark}{_title(suite):<31} {suite['role']:<12} {suite['accuracy']:>8.1%}  "
             f"{suite['floor']:>4.0f}%  {suite['abstained_when_unsure']:>7} {suite['wrong_label']:>5} {suite['wrong_action']:>5}"
         )
-        if suite["strict_accuracy"] != suite["accuracy"]:
-            print(f"   (estrita, sem refinar `other`: {suite['strict_accuracy']:.1%})")
+        if suite["strict_correct"] != suite["correct"]:
+            print(f"   (com os rótulos do arquivo: {suite['strict_correct']}/{suite['total']})")
         if unseen := suite["unseen"]:
             print(f"   (sem as parecidas com desenvolvimento: {unseen['correct']}/{unseen['total']})")
         for miss in suite["misses"] or ():
