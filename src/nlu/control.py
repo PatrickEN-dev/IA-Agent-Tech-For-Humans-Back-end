@@ -36,6 +36,10 @@ _GOODBYE = _whole(lexicon.GOODBYE_PT, lexicon.GOODBYE_EN)
 _REPEAT = _whole(lexicon.REPEAT_PT, lexicon.REPEAT_EN)
 _HUMAN_WHOLE = _whole(lexicon.HUMAN_WHOLE)
 _HUMAN = lexicon.alternatives(f"{lexicon.HUMAN_REQUEST_PT}|{lexicon.HUMAN_REQUEST_EN}")
+_TIRED = lexicon.alternatives(lexicon.TIRED_OF_THE_MACHINE)
+_STAFF = lexicon.alternatives(lexicon.STAFF)
+_ASKS_FOR_STAFF = lexicon.alternatives(lexicon.ASKS_FOR_STAFF)
+_CALL_ME = lexicon.alternatives(lexicon.CALL_ME)
 _MY_JOB = lexicon.alternatives(lexicon.HUMAN_IS_MY_JOB)
 _SOFT_NEGATION = lexicon.alternatives(r"nao quero|nao preciso|do not want|do not need")
 
@@ -70,11 +74,13 @@ def _match_clause(clause: str) -> Control | None:
     for name, pattern in patterns:
         if any(pattern.fullmatch(form) for form in forms):
             return name
-    if (
-        _HUMAN.search(clause)
-        and not _SOFT_NEGATION.search(clause)
-        and not _MY_JOB.search(clause)
-    ):
+    if _TIRED.search(clause):
+        return "human"
+    if _SOFT_NEGATION.search(clause) or _MY_JOB.search(clause):
+        return None
+    if _HUMAN.search(clause) or _CALL_ME.search(clause):
+        return "human"
+    if _STAFF.search(clause) and _ASKS_FOR_STAFF.search(clause):
         return "human"
     return None
 
