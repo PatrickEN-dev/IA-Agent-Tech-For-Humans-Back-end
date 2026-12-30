@@ -5,7 +5,7 @@ from decimal import Decimal
 
 import pytest
 
-from src.db.unit_of_work import CreditUnit
+from src.db.unit_of_work import CreditUnit, run_credit_unit
 from src.i18n import use_locale
 from src.policy.explanation import explain
 from src.services.decision_service import DecisionService
@@ -191,6 +191,14 @@ async def test_approval_never_lowers_a_limit_raised_meanwhile() -> None:
     decided = await reviews.approve(client.cpf, waiting.protocol, "Tudo certo")
     # O registro encadeia no limite que valia na hora da análise, não no do pedido.
     assert (decided.limit_before, decided.limit_after) == (15000, 16000)
+
+    client, waiting = await waiting_case(16000)
+    moved = await reload(client)
+    # Nenhum caminho de hoje deixa o limite passar de um pedido aberto. Se um dia deixar,
+    # aprovar o pedido velho não pode tirar dinheiro do cliente.
+    await run_credit_unit(lambda unit: unit.save_client(moved, limit=Decimal(18000)))
+    decided = await reviews.approve(client.cpf, waiting.protocol, "Tudo certo")
+    assert decided.limit_after == (await reload(client)).limite_atual == 18000
 
 
 async def test_customer_can_contest_a_denial() -> None:

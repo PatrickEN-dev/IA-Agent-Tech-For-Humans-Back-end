@@ -21,6 +21,7 @@ from src.policy.credit_policy import (
     POLICY_VERSION,
 )
 from src.policy.explanation import explain
+from src.services import decision_service
 from src.services.auth_service import AuthService
 from src.services.decision_service import DecisionService, new_protocol
 from src.utils.exceptions import (
@@ -263,6 +264,19 @@ async def test_only_one_review_is_open_at_a_time() -> None:
     assert (await service.apply_increase(client.cpf, Decimal(9000))).decision.outcome == "approved"
 
 
+async def test_protocol_already_taken_is_drawn_again(monkeypatch) -> None:
+    client = await make_client()
+    taken = (await service.apply_increase(client.cpf, Decimal(9000))).decision.protocol
+    draws = iter([taken, taken, "BA-2026-NEWNEW"])
+    monkeypatch.setattr(decision_service, "new_protocol", lambda _moment: next(draws))
+    decision = (await service.apply_increase(client.cpf, Decimal(10000))).decision
+    assert (decision.protocol, decision.limit_before, decision.limit_after) == (
+        "BA-2026-NEWNEW",
+        9000,
+        10000,
+    )
+
+
 async def test_unknown_customer() -> None:
     with pytest.raises(ClientNotFoundError):
         await service.apply_increase("52998224725", Decimal(9000))
@@ -312,9 +326,12 @@ async def test_decrease_applies_and_can_be_undone() -> None:
 
 async def test_decrease_to_a_higher_value_changes_nothing() -> None:
     client = await make_client()
+    waiting = (await service.apply_increase(client.cpf, Decimal(20000))).decision
     result = await service.apply_decrease(client.cpf, Decimal(9000))
     assert result.decision.outcome == "already_covered"
     assert (await reload(client)).limite_atual == 8000
+    # Nada foi reduzido, então o pedido em análise também não é encerrado.
+    assert (await service.standing(client.cpf)).open_review.protocol == waiting.protocol
 
 
 async def test_decrease_closes_a_waiting_increase() -> None:
@@ -329,6 +346,25 @@ async def test_decrease_closes_a_waiting_increase() -> None:
 
 
 # ----------------------------------------------------------------- entrevista
+
+
+async def test_explanation_of_an_interview_starts_from_the_new_score(monkeypatch) -> None:
+    client = await make_client(score=315, limit="500")
+    travel_to(monkeypatch, DAY_ONE)
+    decision = (await service.apply_interview(client.cpf, answers("6000", dividas=True))).decision
+    (following,) = explain(decision).counterfactuals
+    assert (following.params["score"], following.params["target_score"]) == (333, 400)
+    assert (following.variant, following.params["date"]) == ("later", DAY_ONE + timedelta(days=30))
+
+
+async def test_old_interview_does_not_promise_a_date_in_the_past(monkeypatch) -> None:
+    client = await make_client(score=315, limit="500")
+    travel_to(monkeypatch, DAY_ONE)
+    await service.apply_interview(client.cpf, answers("6000", dividas=True))
+    travel_to(monkeypatch, DAY_ONE + timedelta(days=45))
+    denied = (await service.apply_increase(client.cpf, Decimal(3000))).decision
+    found = {item.code: item for item in explain(denied).counterfactuals}
+    assert found["SCORE_FOR_APPROVAL"].reachable and found["CLEAR_DEBTS"].reachable
 
 
 async def test_interview_changes_the_score_and_never_the_limit() -> None:

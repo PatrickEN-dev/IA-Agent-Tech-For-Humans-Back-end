@@ -91,6 +91,18 @@ async def test_review_is_followed_from_open_to_answered(monkeypatch) -> None:
     assert later.code == "LIMIT_ABOVE_CEILING"
 
 
+async def test_late_answer_is_news_even_after_a_newer_request(monkeypatch) -> None:
+    """O pedido é antigo e a resposta é de agora: vale a hora da resposta."""
+    travel_to(monkeypatch, NOW)
+    client = await make_client()
+    waiting = (await decisions.apply_increase(client.cpf, Decimal(20000))).decision
+    travel_to(monkeypatch, NOW + timedelta(hours=1))
+    await decisions.apply_increase(client.cpf, Decimal(9000))
+    travel_to(monkeypatch, NOW + timedelta(hours=2))
+    await reviews.reject(client.cpf, waiting.protocol, "Renda não comprovada")
+    assert (await insights.for_customer(client.cpf)).code == "REVIEW_REJECTED"
+
+
 async def test_debt_declared_during_the_cooldown_still_counts_here() -> None:
     """A segunda entrevista não muda o score, mas ele ouviu "dá para pedir mais" mesmo assim."""
     client = await make_client(score=700, limit="2000")

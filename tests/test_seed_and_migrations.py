@@ -65,6 +65,16 @@ async def test_bad_csv_stops_the_boot(seed_files, name, content, message) -> Non
     assert await clients.get_by_cpf(TEST_CPF) is not None
 
 
+async def test_limit_in_the_csv_never_starts_above_the_ceiling(seed_files) -> None:
+    """A base original trazia score 315 com R$ 15.000, que a própria política recusaria."""
+    header = CLIENTS_CSV.splitlines()[0]
+    rows = ["12345678909,Maria Silva,1990-05-15,315,15000.00", "98765432100,Ana Lima,1985-03-22,315,"]
+    (seed_files / "clientes.csv").write_text("\n".join([header, *rows]), encoding="utf-8")
+    await seed_database(reset=True)
+    for cpf in (TEST_CPF, "98765432100"):
+        assert (await clients.get_by_cpf(cpf)).limite_atual == 1000
+
+
 async def test_failure_in_the_middle_of_the_reset_rolls_everything_back(seed_files) -> None:
     client = await make_client()
     duplicated = CLIENTS_CSV + CLIENTS_CSV.splitlines()[1] + "\n"

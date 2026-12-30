@@ -161,8 +161,10 @@ class CreditUnit:
         await self._session.flush()
         return decision
 
-    async def move_decision(self, before: Decision, after: Decision) -> bool:
+    async def move_decision(self, before: Decision, after: Decision) -> None:
         """Muda o desfecho de uma decisão, se ele ainda for o que lemos.
+
+        Se não for, a transação recomeça, e na releitura quem chamou vê o desfecho novo.
 
         Só o que a análise humana pode mudar é gravado. Score, teto e regra ficam como eram:
         são o retrato do momento em que a política respondeu.
@@ -186,14 +188,16 @@ class CreditUnit:
             )
             .execution_options(synchronize_session=False)
         )
-        return result.rowcount == 1  # type: ignore[attr-defined]
+        if result.rowcount != 1:  # type: ignore[attr-defined]
+            raise StaleClient(mask_cpf(before.cpf))
 
 
 async def run_credit_unit(work: Callable[[CreditUnit], Awaitable[T]]) -> T:
     """Roda `work` em uma transação e recomeça do zero quando perde uma corrida.
 
     `IntegrityError` também recomeça: é a mesma chave de idempotência ou um segundo pedido em
-    análise chegando junto, e na volta a leitura encontra o que o outro gravou.
+    análise chegando junto, e na volta a leitura encontra o que o outro gravou. Pode ser ainda
+    um protocolo sorteado que já existia, e na volta sai outro.
     """
     last_error: Exception | None = None
     for attempt in range(MAX_ATTEMPTS):
