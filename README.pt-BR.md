@@ -303,6 +303,12 @@ A suíte cobre, entre outras coisas: o algoritmo de CPF contra o CSV de produç�
 desfechos de crédito, o cadastro por endpoint e por conversa, o bloqueio por CPF entre
 sessões, a retomada de sessão e o guarda contra prompt injection.
 
+**A emenda com o front-end.** O front mora em outro repositório, então o contrato HTTP é um arquivo
+versionado: `python scripts/export_openapi.py` escreve [`docs/openapi.json`](docs/openapi.json), e
+`tests/test_contract.py` falha quando ele está velho. O mesmo teste repete cada roteiro da tela inicial
+([`docs/scenarios.json`](docs/scenarios.json), cópia do arquivo do front) na API, nos dois idiomas. O CI do
+front compara os dois arquivos com os dele, por isso publique este repositório primeiro.
+
 No front-end: `npm test` (Vitest, 23 testes) e `npm run test:e2e` (Playwright, 5 testes
 com a API mockada no browser — não dependem deste repositório).
 
