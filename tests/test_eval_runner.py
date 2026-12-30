@@ -94,13 +94,17 @@ def test_a_paraphrase_of_a_development_sentence_is_not_unseen() -> None:
     "document",
     ["README.md", "README.pt-BR.md", "README-RECRUTADOR.md", "docs/DOCUMENTACAO-TECNICA.md"],
 )
-def test_the_documents_quote_the_blind_numbers_of_the_report(document: str) -> None:
+def test_the_documents_quote_the_numbers_of_the_report(document: str) -> None:
     """Um deles anunciava 83,3% em "frases reservadas" que já tinham sido lidas."""
     text = (ROOT / document).read_text(encoding="utf-8").replace(",", ".")
     report = json.loads((ROOT / "evals" / "report.json").read_text(encoding="utf-8"))
     blind = [suite for suite in report["suites"] if suite["role"] == "holdout"]
     assert blind
-    for score in [*blind, *(suite["unseen"] for suite in blind)]:
+    scores = [*blind, *(suite["unseen"] for suite in blind)]
+    if document != "README-RECRUTADOR.md":  # este só cita o conjunto cego
+        main = ("intents.jsonl", "intents_en.jsonl")
+        scores += [suite for suite in report["suites"] if suite["file"] in main]
+    for score in scores:
         quoted = rf"(?<!\d){score['correct']}(?:/| of ){score['total']}(?!\d)"
         assert re.search(quoted, text), quoted
-        assert f"{score['accuracy']:.1%}" in text
+        assert f"{score['accuracy']:.1%}".replace("100.0%", "100%") in text

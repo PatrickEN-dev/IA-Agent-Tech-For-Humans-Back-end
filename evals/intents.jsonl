@@ -252,3 +252,4 @@
 {"text": "o aumento da gasolina tá um absurdo", "intent": "other"}
 {"text": "perdi minha carteira de trabalho", "intent": "other"}
 {"text": "minha irmã ganhou um limite maior", "intent": "other"}
+{"text": "quanto eu ainda posso gastar no meu cartão?", "intent": "credit_limit"}

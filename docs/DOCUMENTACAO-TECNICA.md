@@ -737,7 +737,7 @@ seja medida e nao estimada. A estimativa envelhece a cada regra nova de classifi
 
 ## Avaliacao do classificador
 
-`evals/intents.jsonl` (portugues) e `evals/intents_en.jsonl` (ingles) tem 254 e 294 frases
+`evals/intents.jsonl` (portugues) e `evals/intents_en.jsonl` (ingles) tem 255 e 294 frases
 rotuladas a mao, cobrindo todos os rotulos e variacoes informais. `scripts/eval_intents.py` mede a acuracia de regras, LLM e hibrido, imprime a
 matriz de confusao, a acuracia por rotulo e as frases que erraram.
 
@@ -750,7 +750,7 @@ esse papel; foram lidos para consertar as regras e hoje sao desenvolvimento.
 
 ```
 Regras (0 ms, sem rede)   desenvolvimento      conjunto cego     sem as parecidas
-  portugues:              99.6%  (253/254)     68.3%  (41/60)    61.1%  (22/36)
+  portugues:              99.6%  (254/255)     68.3%  (41/60)    61.1%  (22/36)
   ingles:                 100%   (294/294)     70.0%  (42/60)    66.7%  (26/39)
 ```
 

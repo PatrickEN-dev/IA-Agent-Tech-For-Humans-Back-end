@@ -142,7 +142,7 @@ _BILL = r"contas?|boletos?|faturas?|luz|agua|internet|iptu|ipva|multas?"
 _CUES_PT = [
     # Consulta
     _cue("credit_limit", 1, r"limites?|credito(?! imobiliario)|saldo|scores?|disponivel"),
-    _cue("credit_limit", 2, r"quanto tenho|quanto posso gastar|quanto (?:eu )?(?:tenho|posso) de"),
+    _cue("credit_limit", 2, r"quanto tenho|quanto (?:eu )?(?:ainda )?posso gastar|quanto (?:eu )?(?:tenho|posso) de"),
     # Aumento
     _cue("request_increase", 3, _RAISE, _LIMIT_OR_CREDIT, gap=4),
     _cue("request_increase", 3, r"aumento", r"d[eo]|no|para|em", _LIMIT_OR_CREDIT, gap=1),
@@ -432,8 +432,17 @@ _SPENDING = lexicon.alternatives(
     r"sacar|gastar|usar|transferir|parcelar|pagar|comprar|financiar"
     r"|withdraw|spend|use|transfer|pay|buy"
 )
+_PEOPLE = (
+    rf"{lexicon.OTHER_PEOPLE}|filh[oa]|vizinh[oa]|cunhad[oa]|net[oa]"
+    r"|son|daughter|kid|child|cousin|uncle|aunt|neighbou?r|grandmother|grandfather|grandma|grandpa"
+)
+# "My wife's limit" perde o apóstrofo em `clean` e vira "my wife limit", que parecia "my limit".
+_THEIR_LIMIT = re.compile(
+    rf"(?<!\w)(?:{_PEOPLE}) (?:\w+ )?(?:{_LIMIT}|{_SCORE}|credit)(?!\w)"
+    rf"|(?<!\w)(?:{_LIMIT}|{_SCORE}|credito|cartao) d[aeo] (?:meu |minha )?(?:{_PEOPLE})(?!\w)"
+)
 _MY_OWN = re.compile(
-    rf"(?<!\w)(?:meus?|minhas?|my) (?:\w+ ){{0,2}}?(?:{_LIMIT}|{_SCORE}|credito?|renda|salario|income|salary)(?!\w)"
+    rf"(?<!\w)(?:meus?|minhas?|my) (?:(?!(?:{_PEOPLE}) )\w+ ){{0,2}}?(?:{_LIMIT}|{_SCORE}|credito?|renda|salario|income|salary)(?!\w)"
 )
 # "Limite 9000", "9 mil de limite por favor": sem verbo, mas é só o limite e o valor.
 # Com qualquer outra palavra ("9 mil de limite é muito") a frase comenta, não pede.
@@ -665,15 +674,16 @@ _PROFILE_STATEMENT = lexicon.alternatives(
 
 def _someone_elses(clause: str, position: int) -> bool:
     """ "Minha mãe quer aumentar o limite dela": o pedido não é sobre a conta do cliente."""
-    return about_someone_else(clause, position) and _MY_OWN.search(clause) is None
+    theirs = about_someone_else(clause, position) or _THEIR_LIMIT.search(clause) is not None
+    return theirs and _MY_OWN.search(clause) is None
 
 
 def is_for_someone_else(text: str) -> bool:
-    """O valor citado é o limite de outra pessoa ("my wife wants to raise hers to 9000")."""
+    """O pedido é sobre o limite de outra pessoa ("raise my wife's limit", "my wife wants to
+    raise hers to 9000"). Sem valor na oração, só a posse decide."""
     return any(
-        _someone_elses(clause, found[0].start)
+        _someone_elses(clause, found[0].start if (found := scan(clause).found) else 0)
         for clause in clauses(text)
-        if (found := scan(clause).found)
     )
 
 

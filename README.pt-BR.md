@@ -92,7 +92,7 @@ Regras de palavra-chave classificam a intenção primeiro, em 0 ms e sem rede. O
 
 | Só regras (0 ms, sem rede) | Desenvolvimento ([PT](evals/intents.jsonl), [EN](evals/intents_en.jsonl)) | [Conjunto cego](evals/intents_blind_2.jsonl) | Cego, sem frases parecidas com as de desenvolvimento |
 |---|---|---|---|
-| Português | 99,6% (253/254) | 68,3% (41/60) | 61,1% (22/36) |
+| Português | 99,6% (254/255) | 68,3% (41/60) | 61,1% (22/36) |
 | Inglês | 100% (294/294) | 70,0% (42/60) | 66,7% (26/39) |
 
 O número que vale é o da última coluna. O conjunto cego foi escrito antes de o autor ler as regras, e

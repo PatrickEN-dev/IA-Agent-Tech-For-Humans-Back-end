@@ -66,7 +66,7 @@ rules abstain. Measured on hand-labeled sentences:
 | Rules only | Development ([EN](evals/intents_en.jsonl), [PT](evals/intents.jsonl)) | [Blind set](evals/intents_blind_2.jsonl) | Blind, unlike any development sentence |
 |---|---|---|---|
 | English | 100% (294 of 294) | 70.0% (42 of 60) | 66.7% (26 of 39) |
-| Portuguese | 99.6% (253 of 254) | 68.3% (41 of 60) | 61.1% (22 of 36) |
+| Portuguese | 99.6% (254 of 255) | 68.3% (41 of 60) | 61.1% (22 of 36) |
 
 The last column is the number to trust. The blind set was written before its author read the rules,
 and its mistakes are counted but never printed. Its author had read the older sets, though, and 45 of

@@ -13,7 +13,14 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from src.config import get_settings
-from src.nlu.rules import INTENTS, PRECEDENCE, classify, is_negated, is_question
+from src.nlu.rules import (
+    INTENTS,
+    PRECEDENCE,
+    classify,
+    is_for_someone_else,
+    is_negated,
+    is_question,
+)
 from src.services.llm_service import LLMService, NaturalLanguageParser
 
 EVALS = Path(__file__).resolve().parent.parent / "evals"
@@ -428,3 +435,39 @@ def test_a_question_without_the_mark_is_still_a_question(text: str) -> None:
 def test_a_polite_or_corrected_request_is_not_lost(text: str, intent: str) -> None:
     assert classify(text).intent == intent
     assert not is_negated(text) and not is_question(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "raise my wife's limit to 5,000",
+        "raise my wife’s limit",
+        "increase my mother's credit limit to 5k",
+        "raise my mom's card limit to 5000",
+        "raise my friend João's limit to 5000",
+        "lower my son's limit to 1000",
+        "aumenta o limite da minha esposa para 5 mil",
+        "aumenta o limite do meu marido",
+        "baixa o limite do cartão da minha filha pra 500",
+    ],
+)
+def test_someone_elses_limit_is_never_a_change_to_mine(text: str) -> None:
+    """ "My wife's limit" era lido como "my limit", e o cartão propunha mexer no do cliente."""
+    assert is_for_someone_else(text)
+    assert classify(text).intent not in ("request_increase", "decrease_limit")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "raise my limit to 5,000",
+        "raise my credit card limit to 5,000",
+        "my wife says I need it, raise my limit to 5000",
+        "raise my limit above my wife's limit",
+        "minha esposa pediu, aumenta meu limite para 5 mil",
+        "aumenta meu limite pra ficar igual ao da minha esposa",
+    ],
+)
+def test_mentioning_a_relative_does_not_hide_my_own_request(text: str) -> None:
+    assert not is_for_someone_else(text)
+    assert classify(text).intent == "request_increase"

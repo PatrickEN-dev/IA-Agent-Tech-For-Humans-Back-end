@@ -4,11 +4,11 @@
       "file": "intents.jsonl",
       "lang": "pt-BR",
       "role": "development",
-      "total": 254,
-      "correct": 253,
+      "total": 255,
+      "correct": 254,
       "accuracy": 0.9961,
       "strict_accuracy": 0.9961,
-      "coverage": 0.9449,
+      "coverage": 0.9451,
       "abstained_when_unsure": 0,
       "wrong_label": 1,
       "wrong_action": 0,
@@ -21,8 +21,8 @@
           14
         ],
         "credit_limit": [
-          18,
-          18
+          19,
+          19
         ],
         "decrease_limit": [
           11,
