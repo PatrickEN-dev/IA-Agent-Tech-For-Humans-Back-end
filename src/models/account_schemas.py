@@ -13,9 +13,11 @@ from src.models.domain import (
     AccountData,
     AgentAccessRecord,
     AgentCallOutcome,
+    CaseKind,
     Client,
     Decision,
     ScoreEvent,
+    SupportCase,
 )
 from src.models.money import MoneyOut
 from src.policy.explanation import Reason
@@ -131,6 +133,25 @@ class AssistantAccessView(BaseModel):
         )
 
 
+class SupportCaseView(BaseModel):
+    protocol: str
+    kind: CaseKind
+    opened_at: datetime
+    # Vazio enquanto o caso está aberto.
+    closed_at: datetime | None
+    related_protocol: str | None
+
+    @classmethod
+    def of(cls, case: SupportCase) -> "SupportCaseView":
+        return cls(
+            protocol=case.protocol,
+            kind=case.kind,
+            opened_at=case.created_at,
+            closed_at=case.closed_at,
+            related_protocol=case.related_protocol,
+        )
+
+
 class AccountDataView(BaseModel):
     exported_at: datetime
     profile: ProfileView
@@ -139,6 +160,7 @@ class AccountDataView(BaseModel):
     # Vazia quando nenhum assistente de fora teve acesso: a chave aparece sempre, para o cliente
     # não ficar sem saber.
     assistant_access: list[AssistantAccessView]
+    support_cases: list[SupportCaseView]
 
     @classmethod
     def of(cls, data: AccountData) -> "AccountDataView":
@@ -148,4 +170,5 @@ class AccountDataView(BaseModel):
             interviews=[InterviewView.of(event) for event in data.interviews],
             decisions=[ExportedDecision.of(decision) for decision in data.decisions],
             assistant_access=[AssistantAccessView.of(each) for each in data.agent_accesses],
+            support_cases=[SupportCaseView.of(each) for each in data.support_cases],
         )

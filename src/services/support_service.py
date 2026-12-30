@@ -7,37 +7,21 @@ demonstração.
 
 import logging
 from dataclasses import dataclass
-from datetime import datetime
-from typing import Literal
 
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
 from src.db.models import SupportCaseModel
 from src.db.session import session_scope
+from src.models.domain import CaseKind, SupportCase
 from src.services.decision_service import new_protocol
 from src.utils import clock
 from src.utils.cpf import mask_cpf, strip_cpf
 
 logger = logging.getLogger(__name__)
 
-CaseKind = Literal["handoff", "security"]
-
 # Diferente do "BA" das decisões: pelo protocolo já se sabe em qual lista procurar.
 PROTOCOL_PREFIX = "AT"
-
-
-@dataclass(frozen=True)
-class SupportCase:
-    protocol: str
-    kind: CaseKind
-    created_at: datetime
-    related_protocol: str | None = None
-    closed_at: datetime | None = None
-
-    @property
-    def is_open(self) -> bool:
-        return self.closed_at is None
 
 
 @dataclass(frozen=True)

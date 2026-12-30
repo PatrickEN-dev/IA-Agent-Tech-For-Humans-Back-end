@@ -175,11 +175,30 @@ class ScoreEvent:
     id: int | None = None
 
 
+CaseKind = Literal["handoff", "security"]
+
+
+@dataclass(frozen=True)
+class SupportCase:
+    """Um pedido para falar com uma pessoa ("handoff") ou um relato de roubo ("security")."""
+
+    protocol: str
+    kind: CaseKind
+    created_at: datetime
+    related_protocol: str | None = None
+    closed_at: datetime | None = None
+
+    @property
+    def is_open(self) -> bool:
+        return self.closed_at is None
+
+
 @dataclass(frozen=True)
 class AccountData:
-    """O cadastro, as entrevistas, as decisões e os assistentes de fora de um cliente."""
+    """Tudo o que o banco guarda de um cliente, dos dados do cadastro aos casos de atendimento."""
 
     client: Client
     interviews: list[ScoreEvent]
     decisions: list[Decision]
     agent_accesses: list[AgentAccessRecord]
+    support_cases: list[SupportCase]

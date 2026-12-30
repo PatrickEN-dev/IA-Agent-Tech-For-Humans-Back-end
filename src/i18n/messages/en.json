@@ -621,7 +621,8 @@
     "kept_seed": "This account is part of the demo's fixed data and can't be deleted from here.",
     "how_to_erase": "To delete everything, say \"delete my data\".",
     "confirm_erase": "This deletes your account, limit requests and interviews, and ends this conversation. It can't be undone. Shall I delete everything? Please answer yes or no.",
-    "erased": "Done. I deleted your account and everything in it. Thanks for stopping by! To start again, just send a message."
+    "erased": "Done. I deleted your account and everything in it. Thanks for stopping by! To start again, just send a message.",
+    "line_cases": "Support cases: {count}"
   },
   "decision": {
     "headline": {

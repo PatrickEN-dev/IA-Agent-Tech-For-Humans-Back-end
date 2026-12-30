@@ -7,6 +7,7 @@ from src.db.agent_repository import AgentAccessRepository
 from src.db.repositories import ClientRepository, DecisionRepository
 from src.models.domain import AccountData
 from src.services.closed_accounts import closed_accounts
+from src.services.support_service import SupportService
 from src.utils.exceptions import AccountNotDeletable, ClientNotFoundError
 
 
@@ -19,6 +20,7 @@ class AccountService:
         self._clients = client_repository or ClientRepository()
         self._decisions = decision_repository or DecisionRepository()
         self._agent_accesses = AgentAccessRepository()
+        self._cases = SupportService()
 
     async def export(self, cpf: str) -> AccountData:
         """Tudo, sem corte por quantidade: uma cópia que omite o começo não é uma cópia."""
@@ -30,6 +32,7 @@ class AccountService:
             interviews=await self._clients.list_score_events(cpf, limit=None),
             decisions=await self._decisions.list_by_cpf(cpf, limit=None),
             agent_accesses=await self._agent_accesses.history(cpf),
+            support_cases=await self._cases.list_cases(cpf),
         )
 
     async def delete(self, cpf: str) -> None:

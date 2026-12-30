@@ -621,7 +621,8 @@
     "kept_seed": "Esta conta faz parte da base fixa da demonstração e não pode ser apagada por aqui.",
     "how_to_erase": "Para apagar tudo, diga \"apagar meus dados\".",
     "confirm_erase": "Isso apaga a sua conta, os pedidos de limite e as entrevistas, e encerra esta conversa. Não dá para desfazer. Posso apagar tudo? Responda sim ou não.",
-    "erased": "Pronto, apaguei a sua conta e tudo o que havia nela. Obrigado pela visita! Se quiser começar de novo, é só mandar uma mensagem."
+    "erased": "Pronto, apaguei a sua conta e tudo o que havia nela. Obrigado pela visita! Se quiser começar de novo, é só mandar uma mensagem.",
+    "line_cases": "Pedidos de atendimento: {count}"
   },
   "decision": {
     "headline": {

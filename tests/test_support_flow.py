@@ -414,3 +414,15 @@ async def test_not_understanding_an_offer_gets_an_explanation(
     offered = (await talk.say(before))["pending_offer"]
     data = await talk.say(confused)
     assert says in data["message"] and data["pending_offer"] == offered
+
+
+async def test_the_copy_of_my_data_has_the_support_cases(client: AsyncClient) -> None:
+    """A cópia promete tudo o que guardamos, e os atendimentos ficavam de fora."""
+    talk = await talk_as(client)
+    data = await talk.say("quero falar com um atendente", "roubaram meu cartão", "achei o cartão", "sim")
+    headers = {"X-Session-Id": data["session_id"]}
+    cases = (await client.get("/me/data", headers=headers)).json()["support_cases"]
+    assert [(each["kind"], each["closed_at"] is None) for each in cases] == [
+        ("security", False), ("handoff", True)
+    ]  # fmt: skip
+    assert "Pedidos de atendimento: 2" in (await talk.say("quais dados vocês têm de mim?"))["message"]
