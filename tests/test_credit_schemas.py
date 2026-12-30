@@ -75,7 +75,8 @@ async def test_review_case_json() -> None:
     await decisions.apply_increase(client.cpf, Decimal(20000))
     case = (await ReviewService().list_cases(client.cpf))[0]
     body = as_json(ReviewCaseView.of_case(case))
-    assert body.keys() == DECISION_KEYS | {"customer_name", "dossier"}
+    assert body.keys() == DECISION_KEYS | {"customer_name", "dossier", "authority"}
+    assert body["authority"] == 45000
     assert all(item.keys() == {"label", "value"} for item in body["dossier"])
     assert client.cpf not in json.dumps(body)
 

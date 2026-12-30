@@ -198,6 +198,7 @@ class ReviewService:
         other_increases: int,
         declarations: int,
     ) -> ReviewCase:
+        authority = self._policy.analyst_authority(client.score)
         rows: list[tuple[str, str]] = [
             ("requested", format_brl(decision.requested)),
             ("limit", format_brl(decision.limit_before)),
@@ -217,7 +218,6 @@ class ReviewService:
                 rows.append(("limit_now", format_brl(client.limite_atual)))
             if client.score != decision.score_before:
                 rows.append(("score_now", str(client.score)))
-            authority = self._policy.analyst_authority(client.score)
             rows.append(("authority", format_brl(authority)))
 
         if decision.declaration is not None:
@@ -253,4 +253,4 @@ class ReviewService:
             rows.append(("customer_reason", decision.customer_reason))
 
         dossier = tuple(DossierItem(t(f"review.dossier.{key}"), value) for key, value in rows)
-        return ReviewCase(decision, client.nome, dossier)
+        return ReviewCase(decision, client.nome, dossier, authority)

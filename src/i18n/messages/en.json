@@ -301,7 +301,10 @@
     "review_already_open": "You already have a request under review. Please wait for the answer before opening another one.",
     "review_not_allowed": "This decision can't be sent to human review.",
     "persona_not_found": "Demo customer not found.",
-    "sandbox_not_found": "There is no demo in progress in this conversation. Pick a customer to get started."
+    "sandbox_not_found": "There is no demo in progress in this conversation. Pick a customer to get started.",
+    "account_not_deletable": "This account is part of the demo and everyone uses it, so it can't be deleted.",
+    "scenario_not_found": "I couldn't find this scenario.",
+    "report_not_found": "The evaluation report is not available on this server."
   },
   "policy": {
     "reason": {
@@ -414,6 +417,10 @@
         "one": "{count} request",
         "other": "{count} requests"
       }
+    },
+    "answer": {
+      "approved": "A person on the credit team approved your request: your limit went from {limit_before} to {limit_after}.\nReason: {reason}\nProtocol: {protocol}",
+      "rejected": "A person on the credit team reviewed your request for {requested} and did not approve it. Your limit is still {limit_after}.\nReason: {reason}\nProtocol: {protocol}"
     }
   },
   "insight": {

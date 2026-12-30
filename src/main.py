@@ -122,8 +122,8 @@ async def rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONRe
 @app.exception_handler(DomainError)
 async def domain_error_handler(request: Request, exc: DomainError) -> JSONResponse:
     """Um tradutor só para as regras de negócio, no lugar de um `try` por rota."""
-    with use_locale(negotiate_locale(request.headers.get("Accept-Language"))):
-        content = {"detail": {"code": exc.code, "message": exc.message}}
+    # O idioma já é o da requisição, ou o que o corpo dela pediu: ver `src/api/dependencies.py`.
+    content = {"detail": {"code": exc.code, "message": exc.message}}
     return JSONResponse(status_code=exc.status_code, content=content)
 
 

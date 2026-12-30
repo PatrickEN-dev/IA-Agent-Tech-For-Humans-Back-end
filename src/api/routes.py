@@ -2,7 +2,14 @@
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
-from src.api import account_routes, credit_routes, demo_routes, exchange_routes
+from src.api import (
+    account_routes,
+    credit_routes,
+    decision_routes,
+    demo_routes,
+    exchange_routes,
+    review_routes,
+)
 from src.api.dependencies import require_demo_mode
 from src.api.services import (
     address_service,
@@ -43,6 +50,8 @@ __all__ = [
 router = APIRouter()
 router.include_router(account_routes.router)
 router.include_router(credit_routes.router)
+router.include_router(decision_routes.router)
+router.include_router(review_routes.router)
 router.include_router(exchange_routes.router)
 router.include_router(demo_routes.router)
 

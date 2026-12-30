@@ -301,7 +301,10 @@
     "review_already_open": "Você já tem um pedido em análise. Espere a resposta dele para abrir outro.",
     "review_not_allowed": "Esta decisão não pode ser enviada para análise humana.",
     "persona_not_found": "Cliente de demonstração não encontrado.",
-    "sandbox_not_found": "Não há demonstração em andamento nesta conversa. Escolha um cliente para começar."
+    "sandbox_not_found": "Não há demonstração em andamento nesta conversa. Escolha um cliente para começar.",
+    "account_not_deletable": "Esta conta faz parte da demonstração e é usada por todos, então não pode ser apagada.",
+    "scenario_not_found": "Não encontrei este cenário.",
+    "report_not_found": "O relatório de avaliação não está disponível neste servidor."
   },
   "policy": {
     "reason": {
@@ -414,6 +417,10 @@
         "one": "{count} pedido",
         "other": "{count} pedidos"
       }
+    },
+    "answer": {
+      "approved": "Uma pessoa do time de crédito aprovou o seu pedido: seu limite passou de {limit_before} para {limit_after}.\nMotivo: {reason}\nProtocolo: {protocol}",
+      "rejected": "Uma pessoa do time de crédito analisou o seu pedido de {requested} e não aprovou. Seu limite continua em {limit_after}.\nMotivo: {reason}\nProtocolo: {protocol}"
     }
   },
   "insight": {

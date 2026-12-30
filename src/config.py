@@ -61,6 +61,8 @@ class Settings(BaseSettings):
 
     # CSVs continuam sendo a fonte do seed (o desafio os define); o banco é o que roda.
     data_dir: Path = Path("src/data")
+    # Os relatórios que o CI gera e versiona; a página pública lê estes arquivos.
+    evals_dir: Path = Path("evals")
 
     database_url: str = "sqlite+aiosqlite:///./data/banco_agil.db"
     # Apaga e recria o banco a partir do seed a cada boot. É destrutivo, então precisa ser
@@ -102,6 +104,9 @@ class Settings(BaseSettings):
     rate_limit_chat: str = "60/minute"
     rate_limit_auth: str = "10/minute"
     rate_limit_signup: str = "5/minute"
+    rate_limit_guard_lab: str = "20/minute"
+    # O simulador consulta a cada movimento do controle, então a folga é maior.
+    rate_limit_simulate: str = "240/minute"
 
     max_auth_attempts: int = 3
     # Janela de bloqueio por CPF no endpoint /triage/authenticate apos esgotar as tentativas.

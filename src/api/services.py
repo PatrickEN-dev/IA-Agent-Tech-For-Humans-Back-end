@@ -16,6 +16,7 @@ from src.services.cpf_provider import build_cpf_provider
 from src.services.decision_service import DecisionService
 from src.services.demo_service import DemoService
 from src.services.llm_service import LLMService
+from src.services.review_service import ReviewService
 from src.services.signup_service import SignupService
 
 client_repository = ClientRepository()
@@ -23,6 +24,7 @@ client_repository = ClientRepository()
 auth_service = AuthService(client_repository=client_repository)
 llm_service = LLMService()
 decision_service = DecisionService()
+review_service = ReviewService(client_repository)
 address_service = AddressService()
 cpf_provider = build_cpf_provider()
 signup_service = SignupService(

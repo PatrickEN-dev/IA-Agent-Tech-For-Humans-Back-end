@@ -7,12 +7,13 @@ está lendo, porque a decisão guarda códigos e não frases.
 
 from collections.abc import Iterable
 from datetime import datetime
+from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from src.models.domain import DecidedBy, Decision, DecisionKind, Origin, ReviewCase
 from src.models.money import Money, MoneyOut
-from src.models.schemas import InterviewRequest
+from src.models.schemas import MAX_MESSAGE_PAYLOAD, InterviewRequest, LocalizedRequest
 from src.policy.credit_policy import Outcome
 from src.policy.explanation import Counterfactual, Factor, Simulation, explain
 
@@ -61,6 +62,16 @@ class DecisionView(BaseModel):
         return cls(**_decision_fields(decision))
 
 
+class DecisionList(BaseModel):
+    items: list[DecisionView]
+
+
+class ReviewRequest(LocalizedRequest):
+    """O cliente contesta uma recusa. O motivo é opcional; quem confere o tamanho é o serviço."""
+
+    reason: str | None = Field(default=None, max_length=MAX_MESSAGE_PAYLOAD)
+
+
 class DossierItemView(BaseModel):
     label: str
     value: str
@@ -69,6 +80,8 @@ class DossierItemView(BaseModel):
 class ReviewCaseView(DecisionView):
     customer_name: str
     dossier: list[DossierItemView]
+    # O mesmo número que o dossiê mostra por extenso, para a tela comparar com o pedido.
+    authority: MoneyOut
 
     @classmethod
     def of_case(cls, case: ReviewCase) -> "ReviewCaseView":
@@ -76,10 +89,21 @@ class ReviewCaseView(DecisionView):
             **_decision_fields(case.decision),
             customer_name=case.customer_name,
             dossier=[DossierItemView(label=i.label, value=i.value) for i in case.dossier],
+            authority=case.authority,
         )
 
 
-class SimulateRequest(BaseModel):
+class ReviewCaseList(BaseModel):
+    items: list[ReviewCaseView]
+
+
+class ReviewDecisionRequest(LocalizedRequest):
+    decision: Literal["approve", "reject"]
+    # O cliente lê este motivo. Vazio ou longo demais, quem recusa é o serviço, com o texto certo.
+    reason: str = Field(..., max_length=MAX_MESSAGE_PAYLOAD)
+
+
+class SimulateRequest(LocalizedRequest):
     requested_limit: Money | None = None
     profile: InterviewRequest | None = None
 

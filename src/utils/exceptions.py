@@ -127,6 +127,23 @@ class SandboxNotFound(DomainError):
     status_code = 404
 
 
+class AccountNotDeletable(DomainError):
+    """Um cliente do seed é de todo mundo: apagá-lo tiraria a conta dos outros visitantes."""
+
+    code = "account_not_deletable"
+    status_code = 409
+
+
+class ScenarioNotFound(DomainError):
+    code = "scenario_not_found"
+    status_code = 404
+
+
+class ReportNotFound(DomainError):
+    code = "report_not_found"
+    status_code = 404
+
+
 class AuthenticationError(HTTPException):
     def __init__(self, remaining_attempts: int) -> None:
         super().__init__(
