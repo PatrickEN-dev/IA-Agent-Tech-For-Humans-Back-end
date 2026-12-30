@@ -1510,6 +1510,17 @@
             ],
             "title": "Max Amount"
           },
+          "suggested_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Max"
+          },
           "expires_at": {
             "anyOf": [
               {
@@ -1608,6 +1619,17 @@
               }
             ],
             "title": "Max Amount"
+          },
+          "suggested_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Max"
           },
           "expires_at": {
             "anyOf": [
