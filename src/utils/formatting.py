@@ -1,10 +1,9 @@
-from datetime import UTC, date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime
+from decimal import Decimal
 
 from src.i18n.catalog import Locale
 from src.i18n.context import get_locale
-
-# Brasil nao tem horario de verao desde 2019: offset fixo evita depender de tzdata no Windows.
-BRAZIL_TZ = timezone(timedelta(hours=-3), name="BRT")
+from src.utils.clock import BRAZIL_TZ
 
 
 def _localize_separators(text: str, locale: Locale | None) -> str:
@@ -14,12 +13,19 @@ def _localize_separators(text: str, locale: Locale | None) -> str:
     return text.replace(",", "@").replace(".", ",").replace("@", ".")
 
 
-def format_brl(value: float, locale: Locale | None = None) -> str:
+def format_brl(value: Decimal | float, locale: Locale | None = None) -> str:
     """Valor em reais no formato do idioma do turno: R$ 15.000,00 ou R$ 15,000.00.
 
     A moeda continua sendo o real nos dois idiomas; so os separadores mudam.
     """
     return f"R$ {_localize_separators(f'{value:,.2f}', locale)}"
+
+
+def format_currency(value: Decimal, currency: str, locale: Locale | None = None) -> str:
+    """Valor com o codigo da moeda: "100,00 USD". O real mantem o "R$" de sempre."""
+    if currency == "BRL":
+        return format_brl(value, locale)
+    return f"{_localize_separators(f'{value:,.2f}', locale)} {currency}"
 
 
 def format_rate(rate: float, locale: Locale | None = None) -> str:
