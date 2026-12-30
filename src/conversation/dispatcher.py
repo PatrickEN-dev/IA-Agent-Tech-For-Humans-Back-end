@@ -210,6 +210,10 @@ class Dispatcher:
         if session.offer and turn.repeats_the_offer:
             decided_by("rule")
             return await self._start(self._by_intent[session.offer.intent], session.offer.intent, turn)
+        if turn.control == "goodbye" and self._from_context(turn) == "close_case":
+            # "Não preciso mais", logo depois de pedir um atendente. Sair apagaria a demonstração.
+            self._trace_context("close_case")
+            return await self._open(turn, "close_case")
         if turn.control == "goodbye":
             decided_by("rule")
             return await self._goodbye(session)

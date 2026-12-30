@@ -560,6 +560,11 @@ async def test_choosing_the_maximum_does_not_ask_again(client: AsyncClient, ask,
     assert card(data) == ("limit_increase", 8000, 15000, "approved")
 
 
+async def test_on_second_thought_refuses_the_card(client: AsyncClient) -> None:
+    data = await (await talk_as(client)).say("quero 12 mil de limite", "pensando bem melhor não")
+    assert card(data) is None and "não mudei nada" in data["message"]
+
+
 async def test_quero_reduzir_does_not_take_the_offered_amount(client: AsyncClient) -> None:
     """A oferta aberta era um aumento para 15 mil, e "quero reduzir" tentava reduzir para 15 mil."""
     data = await (await talk_as(client)).say("quero 100 mil de limite", "quero reduzir")

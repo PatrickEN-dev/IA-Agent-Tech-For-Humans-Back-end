@@ -589,6 +589,7 @@ PLEASANTRY = (
 LEADING_FILLERS = (
     r"a+h+|o+h+|entao|bom|olha|bem|h+m+|hu+m+|(?:ha|rs|k)+|(?:he){2,}|um|uh|well|so|ei|oi|ola|hey|hi|hello|ok|okay|humm+"
     r"|obrigad[oa]|valeu|thanks|thank you|actually|na verdade|right|alright|anyway|ue|oxe|uai|eita"
+    r"|pensando (?:bem|melhor)|on second thought"
 )
 TRAILING_FILLERS = (
     r"por favor|please|obrigad[oa]|thanks|thank you|valeu|entao|then|viu|cara|amig[oa]|moc[oa]"

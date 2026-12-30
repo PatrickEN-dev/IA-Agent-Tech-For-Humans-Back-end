@@ -319,6 +319,16 @@ async def test_the_verb_of_the_question_is_an_answer(client: AsyncClient, answer
     assert (await talk.say("pode encerrar"))["state"] == "goodbye"
 
 
+@pytest.mark.parametrize("answer", ["não preciso mais", "não precisa mais, obrigada"])
+async def test_not_needing_it_anymore_is_about_the_case(client: AsyncClient, answer) -> None:
+    """Era lido como despedida: encerrava a conversa e apagava a cópia do cliente."""
+    talk = await talk_as(client)
+    data = await talk.say("quero falar com um atendente", answer)
+    assert data["authenticated"] is True and data["pending_offer"] == {"intent": "close_case"}
+    # Sem um caso por perto, continua sendo uma despedida.
+    assert (await talk.say("não", "qual meu limite?", "não preciso mais"))["state"] == "goodbye"
+
+
 async def test_no_does_not_close(client: AsyncClient) -> None:
     talk = await talk_as(client)
     await talk.say("quero falar com um atendente", "cancela o atendimento", "não")

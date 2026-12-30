@@ -67,6 +67,11 @@ _CLOSES_A_CASE = re.compile(
     rf"(?<!\w)(?:{_CLOSE})(?: (?!fal\w+|cham\w+|quero|talk|speak|want)\w+){{0,4}} (?:{_CASE}|atendente|protocolo at|at \d{{4}})(?!\w)"
     rf"|(?<!\w)(?:{_NO_LONGER})(?: \w+){{0,4}} (?:{_CASE}|atendente|humano|pessoa|alguem|agent|person|human)(?: anymore| mais)?$"
 )
+# Depois de "registrei seu pedido", dispensa o atendente. Em qualquer outro ponto, é uma despedida.
+_NOT_ANYMORE = re.compile(
+    r"(?:(?:ja|agora|obrigad[oa]|i|thanks) )*(?:nao (?:preciso|precisa|quero)(?: \w+)? mais|nao precisa"
+    r"|(?:do not|no longer) need (?:it|that|one)(?: anymore)?)(?: (?:nao|obrigad[oa]|thanks))*"
+)
 _FOUND_THE_CARD = re.compile(
     r"(?<!\w)(?:(?:achei|encontrei|apareceu)(?: \w+){0,2} cartao|o? ?cartao (?:apareceu|estava (?:no|na|em|comigo))"
     r"|found(?: \w+){0,2} card|(?:have|got)(?: \w+){0,2} card back|(?:my|the) card (?:turned up|was in)"
@@ -220,7 +225,8 @@ class SupportFlow(OneTurnFlow):
 
     @staticmethod
     def _says_solved(text: str) -> bool:
-        return any(_SOLVED.fullmatch(clause) for clause in clauses(text))
+        said = clauses(text)
+        return any(_SOLVED.fullmatch(part) or _NOT_ANYMORE.fullmatch(part) for part in said)
 
     # ----------------------------------------------------------------- urgência
 
