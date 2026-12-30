@@ -474,5 +474,20 @@
       "scored": "Perfil atualizado. Seu score passou de {score_before} para {score_after}.",
       "recorded_only": "Guardei suas respostas. Elas ainda não mudam o score, que segue em {score_after}."
     }
+  },
+  "agent_access": {
+    "proposal": "O assistente externo que você conectou preparou um pedido:\n\n{summary}\n\nNada mudou ainda. Só você pode confirmar, e o pedido espera a sua resposta aqui na conversa.",
+    "waiting": "O pedido está na conversa do cliente com o banco. Só ele pode confirmar, e ainda não confirmou.",
+    "trace": "Pedido do assistente externo",
+    "refused": {
+      "invalid_access": "Este acesso não é válido. O cliente pode criar outro na página do banco.",
+      "too_many_calls": "Chamadas demais em pouco tempo. Tente de novo em {seconds} s.",
+      "too_many_proposals": "Este cliente já recebeu o máximo de pedidos por hoje. Ele ainda pode pedir o aumento direto na conversa com o banco.",
+      "above_maximum": "O cliente autorizou pedidos de até {maximum} neste acesso. Para um valor maior, ele precisa criar outro acesso ou pedir direto na conversa com o banco.",
+      "customer_is_deciding": "O cliente ainda não respondeu a um pedido que ele mesmo fez na conversa com o banco. Tente de novo depois da resposta dele.",
+      "review_in_progress": "Já existe um pedido em análise, com o protocolo {protocol}. Espere a resposta dele para propor outro.",
+      "nothing_to_raise": "O limite de hoje já é {current}, então não há aumento a pedir.",
+      "would_be_denied": "Um pedido de {requested} seria recusado hoje: com o score atual, o teto é {ceiling}. Nada foi enviado ao cliente."
+    }
   }
 }

@@ -4,6 +4,7 @@ from fastapi import APIRouter
 
 from src.api import (
     account_routes,
+    agent_routes,
     conversation_routes,
     credit_routes,
     demo_routes,
@@ -39,3 +40,4 @@ router.include_router(conversation_routes.router)
 router.include_router(credit_routes.router)
 router.include_router(exchange_routes.router)
 router.include_router(demo_routes.router)
+router.include_router(agent_routes.router)
