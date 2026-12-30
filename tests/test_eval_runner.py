@@ -79,6 +79,17 @@ def test_holdout_sentences_are_not_in_the_development_sets() -> None:
     assert texts(development) & texts(holdout) == set()
 
 
+def test_a_paraphrase_of_a_development_sentence_is_not_unseen() -> None:
+    """O conjunto cego acertava "bolo de banana" porque a regra nasceu de "bolo de cenoura"."""
+    texts = ["me passa uma receita de bolo de banana", "vocês financiam carro?", "manda um pix pra ela"]
+    cases = [runner.Case(text, "other") for text in texts]
+    result = runner.Result("regras")
+    for text in texts:
+        result.record("other", "other" if "pix" in text or "bolo" in text else "thanks", text)
+    seen = [runner._content("me passa uma receita de bolo de cenoura")]
+    assert runner.unseen_score(cases, result, seen) == {"total": 2, "correct": 1, "accuracy": 0.5}
+
+
 @pytest.mark.parametrize(
     "document",
     ["README.md", "README.pt-BR.md", "README-RECRUTADOR.md", "docs/DOCUMENTACAO-TECNICA.md"],
@@ -87,8 +98,9 @@ def test_the_documents_quote_the_blind_numbers_of_the_report(document: str) -> N
     """Um deles anunciava 83,3% em "frases reservadas" que já tinham sido lidas."""
     text = (ROOT / document).read_text(encoding="utf-8").replace(",", ".")
     report = json.loads((ROOT / "evals" / "report.json").read_text(encoding="utf-8"))
-    for suite in report["suites"]:
-        if suite["role"] == "holdout":
-            score = rf"{suite['correct']}(?:/| of ){suite['total']}(?!\d)"
-            assert re.search(score, text), f"{suite['lang']}: {score}"
-            assert f"{suite['accuracy']:.1%}" in text
+    blind = [suite for suite in report["suites"] if suite["role"] == "holdout"]
+    assert blind
+    for score in [*blind, *(suite["unseen"] for suite in blind)]:
+        quoted = rf"(?<!\d){score['correct']}(?:/| of ){score['total']}(?!\d)"
+        assert re.search(quoted, text), quoted
+        assert f"{score['accuracy']:.1%}" in text

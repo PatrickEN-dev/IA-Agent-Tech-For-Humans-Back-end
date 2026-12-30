@@ -90,16 +90,18 @@ flowchart TB
 Regras de palavra-chave classificam a intenção primeiro, em 0 ms e sem rede. O modelo só
 é chamado quando elas se abstêm. Isso não é opinião — é medido:
 
-| Só regras (0 ms, sem rede) | Desenvolvimento ([PT](evals/intents.jsonl), [EN](evals/intents_en.jsonl)) | [Conjunto cego](evals/intents_blind_2.jsonl) |
-|---|---|---|
-| Português | 99,6% (253/254) | 68,3% (41/60) |
-| Inglês | 100% (294/294) | 70,0% (42/60) |
+| Só regras (0 ms, sem rede) | Desenvolvimento ([PT](evals/intents.jsonl), [EN](evals/intents_en.jsonl)) | [Conjunto cego](evals/intents_blind_2.jsonl) | Cego, sem frases parecidas com as de desenvolvimento |
+|---|---|---|---|
+| Português | 99,6% (253/254) | 68,3% (41/60) | 61,1% (22/36) |
+| Inglês | 100% (294/294) | 70,0% (42/60) | 66,7% (26/39) |
 
-O número que vale é o do conjunto cego. Quem escreveu e rotulou as frases não tinha lido as regras, e
-os erros são contados, nunca impressos. As regras foram escritas olhando os conjuntos de
-desenvolvimento, então eles só mostram que nada regrediu. Duas ressalvas: 60 frases deixam uma
-margem de uns 12 pontos para cada lado, e regras e rótulos saíram do mesmo projeto, então até o
-número cego é otimista.
+O número que vale é o da última coluna. O conjunto cego foi escrito antes de o autor ler as regras, e
+os erros são contados, nunca impressos. Mas o autor conhecia os conjuntos antigos, e 45 das 120 frases
+têm 40% ou mais das palavras em comum com uma de desenvolvimento: a última coluna deixa essas de fora. As regras foram escritas olhando os
+conjuntos de desenvolvimento, então eles só mostram que nada regrediu.
+
+Até a última coluna é otimista: a mesma pessoa escreveu o conjunto cego e depois melhorou as regras, e
+com menos de 40 frases por língua a margem é de uns 15 pontos para cada lado.
 
 Um rótulo errado custa mais que nenhum. Na dúvida as regras se abstêm, e a mensagem vai para o
 modelo ou para o menu.

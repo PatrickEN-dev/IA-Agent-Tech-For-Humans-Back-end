@@ -22,7 +22,10 @@ Dois tipos de conjunto, com papéis diferentes:
 - **reservado** (`intents_blind_2.jsonl`): escrito por quem não tinha lido as regras, nunca
   usado para escrever uma. É ele que estima o que acontece com uma frase nova. Quando
   alguém ler os erros dele, ele também vira desenvolvimento e é preciso escrever outro.
-  Regra e rótulo têm a mesma autoria, então ainda é uma estimativa otimista.
+  Dois motivos para o número dele ainda ser otimista: quem o escreveu conhecia os conjuntos
+  antigos e parafraseou várias frases deles, e foi a mesma pessoa que depois mexeu nas
+  regras. `unseen` desconta o primeiro; só um conjunto escrito por outra pessoa desconta o
+  segundo.
 
 Sem `--llm` o script não faz nenhuma chamada externa, então roda no CI.
 """
@@ -56,6 +59,7 @@ from src.nlu.fields import (  # noqa: E402
 from src.nlu.profile import extract_profile  # noqa: E402
 from src.nlu.rules import INTENTS, classify  # noqa: E402
 from src.nlu.signup import extract_name  # noqa: E402
+from src.nlu.text import clean  # noqa: E402
 
 EVALS = ROOT / "evals"
 EVAL_FILE = EVALS / "intents.jsonl"
@@ -399,7 +403,39 @@ def print_per_label(scores: dict[str, tuple[int, int]]) -> None:
 # ------------------------------------------------------------------ todos os conjuntos
 
 
-def suite_report(suite: Suite, cases: list[Case], result: Result) -> dict[str, Any]:
+# Fração de palavras em comum a partir da qual uma frase é paráfrase da outra.
+ALIKE = 0.4
+
+
+def _content(text: str) -> frozenset[str]:
+    return frozenset(word for word in clean(text).split() if len(word) > 2)
+
+
+def _is_paraphrase(text: str, seen: list[frozenset[str]]) -> bool:
+    words = _content(text)
+    return any(words and len(words & other) / len(words | other) >= ALIKE for other in seen)
+
+
+def unseen_score(cases: list[Case], result: Result, seen: list[frozenset[str]]) -> dict[str, Any]:
+    """O acerto só nas frases que não parecem com nenhuma de desenvolvimento.
+
+    Quem escreveu o conjunto cego conhecia os antigos, e "me passa uma receita de bolo de banana"
+    é cega só no nome quando "bolo de cenoura" serviu para escrever a regra. É este o número que
+    estima uma frase nova. Uma frase nova de desenvolvimento tira daqui as que ela parafraseia.
+    """
+    wrong = {text for _, _, text in result.misses}
+    unseen = [case.text for case in cases if not _is_paraphrase(case.text, seen)]
+    correct = sum(text not in wrong for text in unseen)
+    return {
+        "total": len(unseen),
+        "correct": correct,
+        "accuracy": round(correct / len(unseen), 4) if unseen else None,
+    }
+
+
+def suite_report(
+    suite: Suite, cases: list[Case], result: Result, seen: list[frozenset[str]]
+) -> dict[str, Any]:
     """Um conjunto, no formato que a página "como funciona" lê. Sem data nem duração, para
     que rodar de novo sem mudar nada gere o mesmo arquivo."""
     scores = score_per_label(cases, result)
@@ -419,6 +455,7 @@ def suite_report(suite: Suite, cases: list[Case], result: Result) -> dict[str, A
         "abstained_when_unsure": sum(1 for _, predicted, _ in result.misses if predicted == "—"),
         "wrong_label": sum(1 for _, predicted, _ in result.misses if predicted != "—"),
         "wrong_action": sum(1 for _, predicted, _ in result.misses if predicted in ACTIONS),
+        "unseen": unseen_score(cases, result, seen) if hidden else None,
         "floor": suite.floor,
         "passed": result.accuracy * 100 >= suite.floor and not below,
         "per_label": {intent: list(score) for intent, score in scores.items()},
@@ -433,10 +470,16 @@ def suite_report(suite: Suite, cases: list[Case], result: Result) -> dict[str, A
 
 def run_all() -> dict[str, Any]:
     suites = []
+    seen = [
+        _content(case.text)
+        for suite in SUITES
+        if suite.role == "development"
+        for case in load_cases(EVALS / suite.file)
+    ]
     for suite in SUITES:
         cases = load_cases(EVALS / suite.file, suite.lang if suite.lang != "mixed" else None)
         [result] = asyncio.run(evaluate(cases, False, legacy_labels=suite.legacy_labels))
-        suites.append(suite_report(suite, cases, result))
+        suites.append(suite_report(suite, cases, result, seen))
     slots = evaluate_slots(load_slots(EVALS / SLOTS_FILE))
     slots["file"] = SLOTS_FILE
     slots["accuracy"] = round(slots["correct"] / slots["total"], 4)
@@ -463,6 +506,8 @@ def print_report(report: dict[str, Any]) -> None:
         )
         if suite["strict_accuracy"] != suite["accuracy"]:
             print(f"   (estrita, sem refinar `other`: {suite['strict_accuracy']:.1%})")
+        if unseen := suite["unseen"]:
+            print(f"   (sem as parecidas com desenvolvimento: {unseen['correct']}/{unseen['total']})")
         for miss in suite["misses"] or ():
             print(f"   [{miss['expected']} -> {miss['found']}] {miss['text']!r}")
     slots = report["slots"]

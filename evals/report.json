@@ -12,6 +12,7 @@
       "abstained_when_unsure": 0,
       "wrong_label": 1,
       "wrong_action": 0,
+      "unseen": null,
       "floor": 97,
       "passed": true,
       "per_label": {
@@ -112,6 +113,7 @@
       "abstained_when_unsure": 0,
       "wrong_label": 0,
       "wrong_action": 0,
+      "unseen": null,
       "floor": 97,
       "passed": true,
       "per_label": {
@@ -206,6 +208,7 @@
       "abstained_when_unsure": 0,
       "wrong_label": 0,
       "wrong_action": 0,
+      "unseen": null,
       "floor": 95,
       "passed": true,
       "per_label": {
@@ -264,6 +267,7 @@
       "abstained_when_unsure": 2,
       "wrong_label": 0,
       "wrong_action": 0,
+      "unseen": null,
       "floor": 92,
       "passed": true,
       "per_label": {
@@ -325,6 +329,7 @@
       "abstained_when_unsure": 0,
       "wrong_label": 0,
       "wrong_action": 0,
+      "unseen": null,
       "floor": 95,
       "passed": true,
       "per_label": {
@@ -387,6 +392,7 @@
       "abstained_when_unsure": 0,
       "wrong_label": 0,
       "wrong_action": 0,
+      "unseen": null,
       "floor": 95,
       "passed": true,
       "per_label": {
@@ -481,6 +487,11 @@
       "abstained_when_unsure": 13,
       "wrong_label": 6,
       "wrong_action": 2,
+      "unseen": {
+        "total": 36,
+        "correct": 22,
+        "accuracy": 0.6111
+      },
       "floor": 65,
       "passed": true,
       "per_label": {
@@ -575,6 +586,11 @@
       "abstained_when_unsure": 12,
       "wrong_label": 6,
       "wrong_action": 2,
+      "unseen": {
+        "total": 39,
+        "correct": 26,
+        "accuracy": 0.6667
+      },
       "floor": 66,
       "passed": true,
       "per_label": {

@@ -742,14 +742,16 @@ rotuladas a mao, cobrindo todos os rotulos e variacoes informais. `scripts/eval_
 matriz de confusao, a acuracia por rotulo e as frases que erraram.
 
 `evals/intents_blind_2.jsonl` tem 60 frases em cada lingua, escritas e rotuladas por quem ainda nao
-tinha lido as regras. Com 60 frases, a margem e de uns 12 pontos para cada lado. Nao leia os erros desse conjunto nem use essas frases como fonte de palavras-chave:
+tinha lido as regras, mas conhecia os conjuntos antigos: 45 das 120 tem 40% ou mais das palavras em comum
+com uma de desenvolvimento. O campo `unseen` do relatorio conta so as outras, e e o numero que vale. A mesma pessoa escreveu esse
+conjunto e depois mexeu nas regras, entao o proximo precisa vir de quem nao leu nenhum dos dois. Nao leia os erros desse conjunto nem use essas frases como fonte de palavras-chave:
 e ele que diz se uma regra generaliza ou so decorou os outros. Os arquivos `*_holdout*` ja tiveram
 esse papel; foram lidos para consertar as regras e hoje sao desenvolvimento.
 
 ```
-Regras (0 ms, sem rede)   desenvolvimento      conjunto cego
-  portugues:              99.6%  (253/254)     68.3%  (41/60)
-  ingles:                 100%   (294/294)     70.0%  (42/60)
+Regras (0 ms, sem rede)   desenvolvimento      conjunto cego     sem as parecidas
+  portugues:              99.6%  (253/254)     68.3%  (41/60)    61.1%  (22/36)
+  ingles:                 100%   (294/294)     70.0%  (42/60)    66.7%  (26/39)
 ```
 
 `evals/conversations` e `evals/attacks` avaliam a conversa inteira. `scripts/eval_agent.py` roda
