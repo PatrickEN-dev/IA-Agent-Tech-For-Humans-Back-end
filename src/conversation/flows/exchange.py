@@ -19,11 +19,19 @@ from src.nlu.amounts import extract_amount, find_amounts
 from src.nlu.fields import CurrencyRequest, extract_currencies
 from src.nlu.text import clean
 from src.observability.trace import add_step
+from src.utils import clock
 from src.utils.exceptions import RateUnavailable
 from src.utils.formatting import format_brl, format_datetime_brt
 
 HOME = "BRL"
 
+# A resposta a "peso de qual país?" costuma vir sem a palavra "peso".
+_PESOS = ((re.compile(r"(?<!\w)argentin"), "ARS"), (re.compile(r"(?<!\w)(?:mexic|mejic)"), "MXN"))
+
+# Só uma frase que continua a anterior herda a conta dela. "Cotação do dólar" é pergunta nova.
+_CONTINUES = re.compile(
+    r"(?:e|and|agora|now|mas|but|ou|or|em|in|para|pra|pro|to|into|so|then|que tal|what about|how about)(?!\w)"
+)
 # "E em euro?", "and in pounds?": muda só o destino da conta anterior. "E o euro?" muda a origem.
 _NEW_TARGET = re.compile(r"(?:^| )(?:em|para|pra|pro|in|into|to) (?:(?:o|a|the) )?\w+(?: \w+)?$")
 
@@ -37,12 +45,15 @@ class Pair:
 
 def _follow_up(text: str, asked: CurrencyRequest, last: Pair) -> Pair | None:
     """A conta anterior com a parte que o cliente trocou."""
-    amount = asked.amount if asked.amount is not None else last.amount
+    said = clean(text)
     if not asked.codes:
         only_amount = _bare_amount(text)
         return None if only_amount is None else replace(last, amount=only_amount)
+    if not _CONTINUES.match(said):
+        return None
     code = asked.codes[0]
-    if asked.amount is None and _NEW_TARGET.search(clean(text)) and code != last.source:
+    amount = asked.amount if asked.amount is not None else last.amount
+    if asked.amount is None and _NEW_TARGET.search(said) and code != last.source:
         return replace(last, target=code)
     if last.source == HOME:
         return replace(last, amount=amount) if code == HOME else Pair(HOME, code, amount)
@@ -86,7 +97,7 @@ class ExchangeFlow(Flow):
     async def start(self, turn: Turn) -> Reply:
         asked = extract_currencies(turn.text)
         if asked.unsupported:
-            return self._not_served(asked.unsupported)
+            return self._not_served(turn.session, asked.unsupported)
         last = turn.offer.params.get("last") if turn.offer else None
         if pairs := _read_pairs(turn.text, asked, last):
             return await self._quote(pairs)
@@ -102,9 +113,9 @@ class ExchangeFlow(Flow):
         # "Qual meu limite em reais?" cita uma moeda e não responde à pergunta.
         if turn.rules.intent not in (None, *self.intents):
             return Reply.unclear(self.prompt(session).text)
-        asked = extract_currencies(turn.text)
+        asked = self._read(turn.text, which_peso="which_peso" in data)
         if asked.unsupported:
-            return self._not_served(asked.unsupported)
+            return self._not_served(session, asked.unsupported)
 
         if session.state is State.EXCHANGE_TO and asked.amount is None and not asked.is_pair:
             pairs = [Pair(HOME, code) for code in asked.codes if code != HOME]
@@ -147,9 +158,19 @@ class ExchangeFlow(Flow):
         return t("exchange.ask_target_amount", amount=format_brl(amount))
 
     @staticmethod
-    def _not_served(name: str) -> Reply:
-        key = "which_peso" if name in ("peso", "pesos") else "not_served"
-        return Reply.ask(t(f"exchange.{key}"), State.EXCHANGE_FROM)
+    def _read(text: str, *, which_peso: bool) -> CurrencyRequest:
+        asked = extract_currencies(text)
+        if which_peso and not asked.codes:
+            named = [code for pattern, code in _PESOS if pattern.search(clean(text))]
+            if len(named) == 1:
+                return replace(asked, codes=(named[0],), unsupported=None)
+        return asked
+
+    def _not_served(self, session: Session, name: str) -> Reply:
+        if name not in ("peso", "pesos"):
+            return Reply.ask(t("exchange.not_served"), State.EXCHANGE_FROM)
+        session.flow_data(self.name)["which_peso"] = None
+        return Reply.ask(t("exchange.which_peso"), State.EXCHANGE_FROM)
 
     async def _quote(self, pairs: Sequence[Pair]) -> Reply:
         quotes: list[tuple[str, datetime]] = []
@@ -163,8 +184,10 @@ class ExchangeFlow(Flow):
                 add_step("tool", t("trace.exchange"), f"{pair.source}/{pair.target}", status="error")
                 continue
             quotes.append((rate.message, rate.as_of))
-            detail = f"{pair.source}/{pair.target}: {t(f'trace.rate_{rate.source}')}"
-            add_step("tool", t("trace.exchange"), f"{detail}, {format_datetime_brt(rate.as_of)}")
+            # A idade, e não a data: o trace esconde toda data, porque ela pode ser a de nascimento.
+            age = int((clock.now_utc() - rate.as_of).total_seconds() // 3600)
+            origin = t(f"trace.rate_{rate.source}", hours=max(age, 0))
+            add_step("tool", t("trace.exchange"), f"{pair.source}/{pair.target}: {origin}")
 
         text = "\n\n".join([part for part in (self._published(quotes), *missing) if part])
         if not quotes:
