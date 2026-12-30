@@ -86,6 +86,7 @@ _CHAT_SPELLING = {
     "pfv": "por favor", "tb": "tambem", "tbm": "tambem", "hj": "hoje",
     "qto": "quanto", "qnto": "quanto", "limiti": "limite",
     "thx": "thanks", "thnx": "thanks", "pls": "please", "plz": "please",
+    "idk": "i do not know", "dunno": "do not know",
     "u": "you", "ur": "your", "wanna": "want to", "gonna": "going to", "gotta": "got to",
     "gimme": "give me", "nevermind": "never mind", "yep": "yes", "yup": "yes",
 }  # fmt: skip

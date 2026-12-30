@@ -601,7 +601,7 @@ GENERATE_CPF = (
 SKIP_ANSWER = (
     r"pular|pula|pule|nao quero|prefiro nao|deixa|sem cep|nao|nao tenho|nao sei"
     r"|skip|skip it|pass|rather not|i would rather not|no|no thanks|do not want|do not have"
-    r"|do not know|none"
+    r"|(?:i )?do not know|none|whatever|no idea|tanto faz|sei la"
 )
 NAME_LEAD_INS = (
     r"(?:o )?meu nome(?: completo)? e|me chamo|(?:pode )?me chamar? de|eu sou(?: o| a)?|sou(?: o| a)?"
