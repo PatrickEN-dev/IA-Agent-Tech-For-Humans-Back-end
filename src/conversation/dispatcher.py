@@ -250,6 +250,7 @@ class Dispatcher:
             if session.paused and session.paused.flow == flow.name:
                 session.data.pop(flow.name, None)
                 session.paused = None
+                return flow.cancel(session)
             return Reply(t("menu.all_good", menu=t("menu.list")), warm=True)
         if intent is None and flow.accepts(turn):
             return await self._start(flow, offer.intent, turn)
@@ -323,9 +324,11 @@ class Dispatcher:
         return Reply(t(f"action.renewed.{reason}", summary=summary), action=renewed)
 
     async def reject(self, turn: Turn, action_id: str) -> Reply:
+        action = turn.session.action
         try:
             self._actions.reject(turn.session, action_id)
         except ActionGone as exc:
             return Reply(exc.message)
-        return Reply(t("action.rejected"))
+        owner = self._by_action.get(action.type) if action else None
+        return await owner.declined(turn) if owner else Reply(t("action.rejected"))
 
