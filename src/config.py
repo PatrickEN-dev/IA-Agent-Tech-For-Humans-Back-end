@@ -107,9 +107,10 @@ class Settings(BaseSettings):
     demo_mode: bool = True
     demo_persona_count: int = 4
     # Cada visitante trabalha em uma cópia da persona, com prazo renovado a cada mensagem. O
-    # máximo de cópias vivas limita o disco; passando dele, saem as paradas há mais tempo.
+    # máximo de cópias vivas limita o disco; passando dele, saem as paradas há mais tempo. É o mesmo de
+    # `max_live_sessions`: menor que ele, a conta sumia de conversas que ainda estavam abertas.
     sandbox_ttl_minutes: int = 60
-    sandbox_max_live: int = 200
+    sandbox_max_live: int = 500
 
     # Auto-cadastro: score inicial de quem se cadastra sem entrevista.
     signup_enabled: bool = True

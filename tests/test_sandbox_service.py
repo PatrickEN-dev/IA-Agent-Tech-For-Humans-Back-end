@@ -7,7 +7,7 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import func, select
 
-from src.config import get_settings
+from src.config import Settings, get_settings
 from src.db.models import ClientModel, LimitRequestModel, ScoreEventModel
 from src.db.repositories import ClientRepository, SandboxRepository
 from src.db.seed import seed_database
@@ -118,6 +118,12 @@ async def test_live_copies_are_capped(monkeypatch) -> None:
     alive = [await clients.get_by_cpf(copy.cpf) is not None for copy in copies]
     # Saem as que estão há mais tempo sem uso.
     assert alive == [False, False, True, True, True]
+
+
+def test_live_copies_and_live_sessions_have_the_same_ceiling() -> None:
+    """Com menos cópias que sessões, a conta sumia de uma conversa que ainda estava aberta."""
+    settings = Settings(_env_file=None)
+    assert settings.sandbox_max_live >= settings.max_live_sessions
 
 
 async def test_purge_never_touches_personas_or_accounts() -> None:
