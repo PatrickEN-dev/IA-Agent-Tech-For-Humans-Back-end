@@ -46,6 +46,9 @@ class RateWindow:
 
     def wait(self, key: str = "") -> float:
         """Quantos segundos faltam para caber mais um. Zero: cabe agora. Não conta nada."""
+        if self._limit <= 0:
+            # Limite zero é "nenhum", e nunca vai caber: não há evento antigo para esperar sair.
+            return self._seconds
         events = self._events.get(key)
         if events is None:
             return 0.0

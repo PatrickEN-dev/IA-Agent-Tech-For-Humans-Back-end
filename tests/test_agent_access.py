@@ -9,6 +9,7 @@ from sqlalchemy import text
 from src.config import Settings, get_settings
 from src.conversation.session import session_store
 from src.db.session import session_scope
+from src.mcp_server import transport_security
 from src.models.domain import Client
 from tests.agent_helpers import (
     MCP_URL,
@@ -253,6 +254,11 @@ def test_switched_off_is_the_default_and_the_package_is_not_imported() -> None:
     ],
 )  # fmt: skip
 def test_the_public_address_is_an_allowed_host(values: dict, url: str, host: str) -> None:
-    settings = Settings(_env_file=None, mcp_allowed_hosts="outro.example, ", **values)
+    settings = Settings(
+        _env_file=None, mcp_allowed_hosts="outro.example, ", cors_origins="*", **values
+    )
     assert settings.mcp_url() == url
-    assert settings.mcp_host_list() == [host, "outro.example"]
+    security = transport_security(settings)
+    assert security.allowed_hosts == [host, "outro.example"]
+    # O "*" do CORS não libera página nenhuma: aqui a origem precisa ser citada.
+    assert security.allowed_origins == []

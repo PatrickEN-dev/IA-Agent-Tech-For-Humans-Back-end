@@ -17,6 +17,7 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from decimal import Decimal
 from typing import Any
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI
 from mcp.server.mcpserver import Context, MCPServer
@@ -272,8 +273,9 @@ def transport_security(settings: Settings) -> TransportSecuritySettings:
     O SDK supõe 127.0.0.1 e recusaria o endereço público. Um "*" no CORS não vira origem liberada
     aqui: assistentes não mandam `Origin`, então quem manda é uma página, e ela precisa ser citada.
     """
+    extra = [host.strip() for host in settings.mcp_allowed_hosts.split(",") if host.strip()]
     return TransportSecuritySettings(
-        allowed_hosts=settings.mcp_host_list(),
+        allowed_hosts=[urlsplit(settings.mcp_url()).netloc, *extra],
         allowed_origins=[origin for origin in settings.cors_origin_list() if origin != "*"],
     )
 

@@ -2,7 +2,6 @@ from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
-from urllib.parse import urlsplit
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -158,10 +157,6 @@ class Settings(BaseSettings):
     def mcp_url(self) -> str:
         base = self.mcp_public_url or self.render_external_url or "http://localhost:8000"
         return f"{base.rstrip('/')}/mcp"
-
-    def mcp_host_list(self) -> list[str]:
-        extra = [host.strip() for host in self.mcp_allowed_hosts.split(",") if host.strip()]
-        return [urlsplit(self.mcp_url()).netloc, *extra]
 
     def cpf_provider_enabled(self) -> bool:
         """O provedor real só entra em cena com token; sem ele, cai no mock."""

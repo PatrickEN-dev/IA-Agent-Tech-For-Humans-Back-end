@@ -37,6 +37,10 @@ services:
       - key: EXCHANGE_API_URL
         value: https://api.exchangerate-api.com/v4/latest
 
+      # Desligado até alguém testar um assistente de verdade contra ele. Custa uns 27 MB.
+      - key: MCP_ENABLED
+        value: "false"
+
       - key: USE_LANGCHAIN
         value: "true"
       - key: LLM_PROVIDER
@@ -52,10 +56,6 @@ services:
         sync: false
       - key: ANTHROPIC_API_KEY
         sync: false
-
-      # Desligado até alguém testar um assistente de verdade contra ele. Custa uns 27 MB.
-      - key: MCP_ENABLED
-        value: "false"
 
       - key: RATE_LIMIT_ENABLED
         value: "true"
