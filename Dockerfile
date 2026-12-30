@@ -43,4 +43,6 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
 # O Render escolhe a porta e avisa por PORT. `exec` deixa o uvicorn como processo 1, que é quem
 # recebe o SIGTERM e fecha o banco antes de sair.
 # `--no-proxy-headers`: X-Forwarded-For qualquer um escreve; ver src/services/visitor.py.
-CMD ["sh", "-c", "exec uvicorn src.main:app --host 0.0.0.0 --port ${PORT:-8000} --no-proxy-headers --no-server-header"]
+# `--ws none`: nenhuma rota é WebSocket, e o pedido de um passava por fora dos nossos limites e
+# escrevia o caminho dele no log.
+CMD ["sh", "-c", "exec uvicorn src.main:app --host 0.0.0.0 --port ${PORT:-8000} --no-proxy-headers --no-server-header --ws none"]

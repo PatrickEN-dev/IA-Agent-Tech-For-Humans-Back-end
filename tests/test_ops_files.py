@@ -96,6 +96,14 @@ class TestImage:
     def test_the_probe_does_not_depend_on_the_database(self) -> None:
         assert "/health/live" in self.dockerfile.split("HEALTHCHECK", 1)[1]
 
+    def test_the_server_adds_no_way_around_the_limits(self) -> None:
+        """Os dois são do servidor, e nenhum teste que chama o app direto os veria."""
+        command = self.dockerfile.rsplit("\nCMD ", 1)[1]
+        # Sem isto o uvicorn troca o endereço da conexão pelo que o X-Forwarded-For disser.
+        assert " --no-proxy-headers" in command
+        # Um pedido de WebSocket não é "http" para os middlewares, e passaria sem limite nenhum.
+        assert " --ws none" in command
+
     def test_only_listed_files_enter_the_build(self) -> None:
         lines = (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
         rules = [line for line in lines if line and not line.startswith("#")]
