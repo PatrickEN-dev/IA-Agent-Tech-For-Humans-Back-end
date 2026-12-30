@@ -159,4 +159,7 @@ def setup_logging(level: str = "INFO", json_logs: bool = False) -> None:
     logging.getLogger("httpcore").setLevel(logging.WARNING)
     logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
     logging.getLogger("aiosqlite").setLevel(logging.WARNING)
+    # Em INFO o SDK repete o nome da ferramenta e o texto da recusa, que vêm do assistente de fora. O
+    # nosso registro já guarda cada chamada, sem texto livre (`agent_calls`).
+    logging.getLogger("mcp").setLevel(logging.WARNING)
     logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)

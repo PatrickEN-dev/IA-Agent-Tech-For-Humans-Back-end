@@ -85,6 +85,9 @@ app = FastAPI(
     description="Intelligent Banking Agent API",
     version=APP_VERSION,
     lifespan=lifespan,
+    # Uma barra a mais no fim virava um desvio montado com o `Host` do pedido e, atrás do proxy da
+    # hospedagem, com http: quem o seguisse mandaria o token ou o id da sessão em claro.
+    redirect_slashes=False,
 )
 
 app.include_router(router, prefix="/api")

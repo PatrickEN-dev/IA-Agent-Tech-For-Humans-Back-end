@@ -83,7 +83,8 @@ class DeclaredProfile(BaseModel):
 
 
 class CreditSummary(BaseModel):
-    """Sem nome, CPF ou data de nascimento: nada aqui identifica o cliente para o modelo."""
+    # Sem nome, CPF ou data de nascimento: nada aqui identifica o cliente para o modelo. É comentário
+    # porque a docstring iria no esquema da ferramenta, que é em inglês.
 
     limit: MoneyOut
     ceiling: MoneyOut
