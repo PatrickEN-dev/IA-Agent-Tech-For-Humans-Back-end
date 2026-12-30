@@ -94,9 +94,32 @@ _CHAT_SPELLING = {
     "u": "you", "ur": "your", "wanna": "want to", "gonna": "going to", "gotta": "got to",
     "gimme": "give me", "nevermind": "never mind", "yep": "yes", "yup": "yes",
     "lemme": "let me", "cuz": "because", "coz": "because", "abt": "about",
-    "wat": "what", "acct": "account", "pwd": "password", "yall": "you",
+    "wat": "what", "acct": "account", "pwd": "password", "yall": "you", "nvm": "never mind",
     # Inglês da África Ocidental, comum em mensagens de banco.
     "dey": "is", "wetin": "what", "abeg": "please",
+}  # fmt: skip
+
+# As palavras de que uma regra depende, escritas com pressa no celular. Duas letras trocadas ("limti",
+# "waht") ou uma a menos nas longas ("increse"): sem isto a frase inteira caía no menu.
+_OFTEN_MISTYPED = (
+    "limit increase credit score raise exchange interview profile dollar account please what want"
+    " request cancel delete denied approve balance thanks update decrease"
+).split()
+_LONG_ENOUGH_TO_LOSE_A_LETTER = 6
+# O que a troca produz e já é outra palavra, ou um nome, em um dos dois idiomas.
+_REAL_WORDS = frozenset("arise rise rais canel cance aprove delet pleas cancle hanks tanks thank updat dolar".split())
+
+
+def _slips(word: str) -> set[str]:
+    swapped = {word[:i] + word[i + 1] + word[i] + word[i + 2 :] for i in range(len(word) - 1)}
+    long = len(word) >= _LONG_ENOUGH_TO_LOSE_A_LETTER
+    shorter = {word[:i] + word[i + 1 :] for i in range(1, len(word) - 1)} if long else set()
+    return (swapped | shorter) - {word} - _REAL_WORDS
+
+
+MISTYPED = {slip: word for word in _OFTEN_MISTYPED for slip in _slips(word)} | {
+    "limt": "limit", "limmit": "limit", "scor": "score", "scre": "score", "crdit": "credit", "credt": "credit",
+    "cancle": "cancel", "yse": "yes", "eys": "yes", "teh": "the", "humna": "human", "huamn": "human",
 }  # fmt: skip
 
 _WORD = re.compile(r"[^\W_]+")
@@ -129,9 +152,44 @@ def clean(text: str) -> str:
     "I don’t want it!" -> "i do not want it"; "Tô com quanto?" -> "estou com quanto".
     """
     folded = _spell_out(_STRETCHED.sub(r"\1", fold(_mark_accented_forms(text))))
-    words = [_CHAT_SPELLING.get(word, word) for word in _WORD.findall(folded)]
+    said = (MISTYPED.get(word, word) for word in _WORD.findall(folded))
+    words = [_CHAT_SPELLING.get(word, word) for word in said]
     joined = _ESTOU_WITHOUT_ACCENT.sub("eu estou", " ".join(words))
     return _NAO_ABBREVIATED.sub(lambda m: "nao " if m.group().endswith(" ") else "nao", joined)
+
+
+# "Ta" é "obrigado" no Reino Unido, e "ta ta" é "tchau". Em português os dois são "tá", que aceita
+# uma proposta: por isso só a conversa em inglês lê assim, e só quando a mensagem é isso e mais nada.
+_BRITISH_THANKS = re.compile(
+    r"(?:(?:ok|okay|oh|ah|cool|great|lovely|brilliant|no|nah|yes|yeah),? )?ta"
+    r"(?:,? (?:very much|muchly|mate|love|pal|x+|for (?:that|this|your help|the help)))?[\s.!]*",
+    re.IGNORECASE,
+)
+_BRITISH_GOODBYE = re.compile(r"(?:(?:ok|okay|right),? )?ta[\s-]?ta(?: for now)?[\s.!]*", re.IGNORECASE)
+_TA = re.compile(r"\bta\b", re.IGNORECASE)
+
+
+def british(text: str) -> str:
+    """ "Ta, mate" vira "thanks, mate", e "ta ta" vira "bye"."""
+    if _BRITISH_GOODBYE.fullmatch(text):
+        return "bye"
+    return _TA.sub("thanks", text) if _BRITISH_THANKS.fullmatch(text) else text
+
+
+def as_oneself(text: str, full_name: str) -> str:
+    """ "Raise Camila's limit", dito pela própria Camila, é sobre o limite dela.
+
+    Na demonstração quem escreve entrou como a cliente e a chama pelo nome. Só valem os nomes dela,
+    juntos: "Camila's friend's limit" e "o limite da Camila Prado", de outra família, são de outros.
+    """
+    if not full_name:
+        return text
+    first, *others = map(re.escape, full_name.split())
+    name = rf"\b{first}(?: (?:{'|'.join(others)}))*" if others else rf"\b{first}"
+    about = r"(?:limite?|score|credit|crédito|credito|card|cartão|cartao)\b"
+    text = re.sub(rf"{name}['’]s (?=(?:\w+ )?{about})", "my ", text, flags=re.IGNORECASE)
+    another = r"(?-i:(?! [A-ZÀ-Ý]))"
+    return re.sub(rf"({about}) d[aeo] {name}\b{another}", r"\1", text, flags=re.IGNORECASE)
 
 
 # Vírgula e ponto só separam orações quando não estão no meio de um número.

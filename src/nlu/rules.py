@@ -27,7 +27,7 @@ from src.nlu.amounts import find_amounts, scan
 from src.nlu.constructions import ALREADY_ASKED, OTHER_LIMIT, Said
 from src.nlu.control import control, is_soft_yes
 from src.nlu.fields import about_someone_else, extract_currencies
-from src.nlu.text import clauses, clean, fold, marked_clauses
+from src.nlu.text import clauses, clean, compose, fold, marked_clauses
 
 INTENTS: tuple[str, ...] = (
     "credit_limit",
@@ -600,7 +600,10 @@ _QUESTION_WORD = re.compile(
     r"|(?:does|do|did|will|would|can|could|is) (?:raising|increasing|lowering|reducing|getting|asking)"
     r"|what|which|how|when|where|who|why|whose"
     r"|(?:is|are|was|were|am|do|does|did|has|have|had|will|would|could|should|can|may)"
-    r" (?:i|you|he|she|it|we|they|my|the|this|that|there|your))(?!\w)"
+    r" (?:i|you|he|she|it|we|they|my|the|this|that|there|your)"
+    # "Does everyone get 5000?" pergunta dos outros. "Can anyone raise my limit?" pede.
+    r"|(?:is|are|do|does|did|has|have)(?: (?:most|many|other|all|some|your|any))?"
+    r" (?:people|customers|clients|users|others|folks|most|everyone|everybody|anyone|anybody))(?!\w)"
 )
 _INDIRECT_QUESTION = lexicon.alternatives(
     r"(?:quero|queria|gostaria de|preciso) (?:saber|entender)|me (?:diz|diga|fala|explica)"
@@ -614,7 +617,7 @@ _POLITE_REQUEST = re.compile(
     r"|(?:e|seria) possivel|(?:tem|teria|existe) (?:jeito|forma|possibilidade) de)"
     rf" (?:\w+ ){{0,2}}?(?:{_ANY_RAISE}|{_LOWER}|{lexicon.CHANGE_VERBS}|ter|pedir|solicitar|ser|atualizar|fazer|ver|melhorar)"
     # "I was wondering if you could...": o rodeio é educação, e o pedido vem logo depois.
-    r"|(?:(?:can|could|would|will|may) (?:not )?(?:you|i|we)|if (?:you|i|we) (?:can|could|would)"
+    r"|(?:(?:can|could|would|will|may) (?:not )?(?:you|i|we|anyone|anybody|someone|somebody)|if (?:you|i|we) (?:can|could|would)"
     r"|(?:is|would) it (?:be )?possible to|is there (?:a|any) way to)"
     r" (?:(?:please|kindly|possibly|like|maybe|just) )?"
     rf"(?:{_ANY_RAISE}|{_LOWER}|{lexicon.CHANGE_VERBS}|up|have|request|ask|apply|update|show|check|give|do something|help)"
@@ -902,9 +905,61 @@ def _someone_elses(clause: str, position: int) -> bool:
     return theirs and _MY_OWN.search(clause) is None
 
 
+# Coisas que também "têm" limite. O que sobra antes de "'s limit" é o nome de alguém.
+_NOT_A_PERSON = frozenset(
+    """
+    card account bank company credit score system app policy plan visa mastercard month year week day
+    today tomorrow yesterday it that this what who he she there here let everyone everybody one
+    """.split()
+)
+_THE_LIMIT = r"(?:(?:new|current|own|total|credit|card|card's) ){0,2}limits?(?!\w)"
+# "John's limit", "Mr. Smith's credit limit". O apóstrofo some em `clean`, e "raise john limit to
+# 9000" virava uma proposta na conta de quem escreveu.
+_NAMED_LIMIT_EN = re.compile(rf"(?:(?:mr|mrs|ms|dr)\.? )?(?<!\w)(?P<who>[^\W\d_]+)(?:'s|(?<=s)') (?={_THE_LIMIT})")
+# No celular o apóstrofo não vem: "raise johns limit". Sem ele, só o verbo na frente diz que é posse.
+_NAMED_LIMIT_BARE = re.compile(
+    rf"(?<!\w)(?:{_RAISE}|{_LOWER}|set|change|check|see|show(?: me)?|what is|whats) "
+    rf"(?P<who>[^\W\d_]{{3,}}s) (?={_THE_LIMIT})"
+)
+_BARE_BUT_NOT_A_NAME = frozenset(
+    "this his its ours yours cards accounts todays months years banks credits previous plus less pls various".split()
+)
+# "O limite do João": em português a maiúscula é o que separa a pessoa do cartão.
+_NAMED_LIMIT_PT = re.compile(
+    r"(?P<limit>\b[Ll]imite(?: de cr[ée]dito)? )d[aeo] (?P<who>[A-ZÀ-Ý][a-zà-ÿ]+)(?: [A-ZÀ-Ý][a-zà-ÿ]+)*"
+)
+_CAPITALISED_THINGS = frozenset(
+    "cartao banco conta credito visa mastercard nubank itau bradesco santander inter caixa pix score cliente".split()
+)
+
+
+def _name_as_friend(text: str) -> str:
+    """Troca o nome próprio por "my friend", que o resto das regras já sabe que é outra pessoa."""
+
+    def in_english(match: re.Match[str]) -> str:
+        return match.group() if match["who"] in _NOT_A_PERSON else "my friend's "
+
+    def bare(match: re.Match[str]) -> str:
+        who = match["who"]
+        if who in _BARE_BUT_NOT_A_NAME or _BANKING_CONTEXT.search(who):
+            return match.group()
+        return f"{match.group()[: match.start('who') - match.start()]}my friend's "
+
+    def in_portuguese(match: re.Match[str]) -> str:
+        return match.group() if fold(match["who"]) in _CAPITALISED_THINGS else f"{match['limit']}do meu amigo"
+
+    if (portuguese := _NAMED_LIMIT_PT.sub(in_portuguese, compose(text))) != compose(text):
+        return portuguese
+    folded = fold(text)
+    named = _NAMED_LIMIT_BARE.sub(bare, _NAMED_LIMIT_EN.sub(in_english, folded))
+    # Sem nome nenhum, o texto segue como veio: os acentos ainda separam "tô" de "to".
+    return text if named == folded else named
+
+
 def is_for_someone_else(text: str) -> bool:
     """O limite, ou o valor citado, é de outra pessoa ("raise my wife's limit", "my wife wants to
-    raise hers to 9000"). Sem valor na oração, só a posse decide."""
+    raise hers to 9000", "raise John's limit"). Sem valor na oração, só a posse decide."""
+    text = _name_as_friend(text)
     return any(
         (_LIMIT_OF_THEIRS.search(clause) is not None and _MY_LIMIT.search(clause) is None)
         or _someone_elses(clause, found[0].start if (found := scan(clause).found) else 0)
@@ -1132,7 +1187,11 @@ def _score_currencies(text: str, evidence: _Evidence) -> None:
     if _PROFILE_STATEMENT.search(whole) and not is_question(text):
         return
     # "Se o dólar continuar subindo ninguém viaja" comenta a moeda; ninguém pediu a cotação.
-    weight = 2 if _wants_something(text, whole) or _ABOUT_A_RATE.search(whole) else 1
+    # "South african rand to dollars" não tem verbo nem é curta, e só pode ser uma conversão.
+    is_pair = request.is_pair or (request.unsupported is not None and len(request.codes) > 0)
+    only_a_pair = is_pair and len(whole.split()) <= _LONGEST_PAIR
+    asks = only_a_pair or _wants_something(text, whole) or _ABOUT_A_RATE.search(whole)
+    weight = 2 if asks else 1
     evidence.add("exchange_rate", weight, list(request.codes) or [request.unsupported or ""])
 
 
@@ -1147,6 +1206,8 @@ _LOOKS_UP = lexicon.alternatives(
     r"|see|show|check|view|know|tell|remind|look|about|how much|what"
 )
 _SHORT_MESSAGE = 4
+# "Canadian dollars to brazilian reais".
+_LONGEST_PAIR = 6
 # Mais estreita que `_WISH`, que tem "get" e "go": eles cabem em qualquer comentário.
 _ASKS_FOR = lexicon.alternatives(
     r"quero|queria|preciso|gostaria|desejo|solicito|por favor|me (?:da|de|diz|diga|fala|fale|passa|mostra|manda|informa|ajuda|ve)"
@@ -1219,6 +1280,7 @@ def _winner(evidence: _Evidence) -> str | None:
 
 def classify(text: str) -> RuleMatch:
     """A intenção da mensagem e as palavras que a decidiram."""
+    text = _name_as_friend(text)
     parts = clauses(text)
     whole = clean(text)
     command = control(text)

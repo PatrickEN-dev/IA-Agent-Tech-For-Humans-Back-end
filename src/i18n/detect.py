@@ -48,8 +48,16 @@ _PORTUGUESE = frozenset(
     mil milhao milhoes reais cem duzentos trezentos vinte trinta quarenta cinquenta dez
     dois duas tres quatro cinco sete oito nove
     ingles portugues atualizar perfil entrevista melhorar ver saber ajuda ajudar falar fala
+    certeza novo nova
     """.split()
-)
+) - {"reais"}
+# "Reais" é o nome da moeda também em inglês ("£100 in reais"), e nós mesmos pedimos ao cliente
+# que o escreva. Sozinho, ele passava a conversa inteira para o português.
+
+# Portuguesas, mas também um "um..." de quem hesita, o "yes na" da Nigéria e o "ta" (obrigado) dos
+# britânicos. Acompanham outra palavra portuguesa; sozinhas não trocam o idioma de ninguém.
+_TOO_WEAK_ALONE = frozenset("um na o os em dos nos de da das com".split())
+_BARE_TA = re.compile(r"(?<!\w)ta(?!\w)")
 
 # "Marco", "Abril", "April" e "May" são nomes de gente. Só dizem o idioma perto de um
 # número ("15 de maio", "May 15").
@@ -90,6 +98,9 @@ def detect_language(text: str) -> Locale | None:
     skipped = _NAME_PARTICLES if is_name else frozenset()
     near_a_number = any(char.isdigit() for char in text)
 
+    # `clean` abre "tá" em "esta", e sem o acento a palavra pode ser a inglesa.
+    weak = _TOO_WEAK_ALONE | ({"esta"} if _BARE_TA.search(compose(text).lower()) else set())
+    certain = False
     votes: dict[Locale, int] = {"en": 0, "pt-BR": 0}
     for word in words:
         if word in skipped:
@@ -98,9 +109,13 @@ def detect_language(text: str) -> Locale | None:
             votes["en"] += 1
         elif word in _PORTUGUESE:
             votes["pt-BR"] += 1
+            certain = certain or word not in weak
         elif near_a_number and word in _MONTHS:
             votes[_MONTHS[word]] += 1
+            certain = True
 
+    if not certain:
+        votes["pt-BR"] = 0
     winner: Locale = "en" if votes["en"] > votes["pt-BR"] else "pt-BR"
     loser = votes["pt-BR" if winner == "en" else "en"]
     # Um nome com uma palavra do vocabulário ("Rosa Rate") não chega a duas.

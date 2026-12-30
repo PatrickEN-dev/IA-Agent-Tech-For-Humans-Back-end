@@ -535,7 +535,7 @@ _ERASES = _near(_ERASE_OR_EXPORT, _PERSONAL, 4)
 # "Everything you have on me deleted", "um arquivo com todos os meus dados".
 _THEN_ERASED = _near(_PERSONAL, _ERASE_OR_EXPORT, 3)
 _COPY_OF_MINE = re.compile(
-    r"(?<!\w)(file|list|copy|arquivo|relatorio|lista|copia|send me|give me|me manda|me envia|quero ver|want to see|see)(?: \w+){0,4}? "
+    r"(?<!\w)(file|list|copy|arquivo|relatorio|lista|copia|send me|give me|me manda|me envia|quero ver|want to see|see|show(?: me)?|view|(?:me )?mostr(?:a|e|ar)|ver)(?: \w+){0,4}? "
     r"((?:meus|minhas|my)(?: (?:personal|own|dados))? ?(?:dados(?! (?:financeiros|do cartao|bancarios))|informacoes|data|information))(?!\w)"
     r"|(?<!\w)(que|quais|what|which) ((?:\w+ )?(?:informac\w+|dados|data|information) (?:minhas?|meus?|of mine))(?!\w)"
 )

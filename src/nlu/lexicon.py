@@ -95,7 +95,7 @@ COUNT_NOUNS = (
 
 # Rótulos cujo número é um identificador. O número pode vir depois de "é", "número", "#".
 ID_LABELS = (
-    r"protocolo|protocol|ticket|chamado|ramal|extension|ext|agencia|branch|codigo|code|pin"
+    r"protocolo|protocol|reference|ref|reference number|confirmation number|ticket|chamado|ramal|extension|ext|agencia|branch|codigo|code|pin"
     r"|matricula|cep|zip|zip code|postcode|postal code|telefone|phone|celular|cell|cellphone"
     r"|mobile|whatsapp|whats|zap|fone|tel|rg|passaporte|passport|cnpj|cpf|pis|nis|final|ending"
     r"|ending in|ending with|last four|last 4|last digits|senha|password|passcode|cvv|cvc|token"
@@ -160,8 +160,11 @@ UNSUPPORTED_CURRENCIES = (
     r"|(?:chilean|colombian|uruguayan|cuban|dominican|philippine) pesos?"
     r"|pesos? (?:chilen\w+|colombian\w+|uruguai\w+|cuban\w+|dominican\w+)"
     r"|egyptian pounds?|libras? egipcias?"
-    r"|bitcoins?|btc|rupees?|rupias?|rands|korean won|won coreano|liras?|guaranis?"
-    r"|coroas? (?:sueca|norueguesa|dinamarquesa)s?|krone|krona"
+    r"|bitcoins?|btc|ethereum|rupees?|rupias?|(?:south african )?rands?|korean won|won coreano|liras?|guaranis?"
+    r"|coroas? (?:sueca|norueguesa|dinamarquesa)s?|krone[rn]?|krona|kronor"
+    # As que quem escreve inglês mais cita. "Won", "try" e "rub" são palavras, e ficam de fora.
+    r"|nairas?|cedis?|shillings?|dirhams?|riyals?|shekels?|baht|ringgits?|zloty|zlotys|forints?|roubles?|rubles?|dinars?|taka"
+    r"|inr|zar|ngn|ghs|kes|aed|ils|sek|nok|dkk|pln|krw|hkd|sgd|nzd|thb"
     # "peso" sem dizer de onde. O de dois países é atendido e tem nome próprio na lista acima.
     r"|pesos?(?! (?:argentinos?|mexicanos?)(?!\w))"
 )
@@ -342,6 +345,9 @@ YES_EN = (
     r"|(?:yes )?that would be (?:great|lovely|nice|perfect|wonderful|brilliant|fine|ideal)"
     r"|i am in|(?:sure )?why not"
     r"|(?:that )?sounds (?:good|great|fine|perfect)(?: to me)?|absolutely|go for it"
+    # Índia, África Ocidental e Reino Unido: "kindly proceed", "do the needful", "yes na", "aye".
+    r"|(?:please |kindly )*(?:proceed|go ahead|do so|do the needful)|yes (?:na|o|sha|sir|ma am|madam|boss)"
+    r"|aye|yeh|yh|ya|you bet|uh huh|mhm|righto|crack on|go on (?:then|now)"
 )
 # Concordância frouxa: "ok, cancela" é um cancelamento e "ok, obrigado" é um agradecimento.
 SOFT_YES = frozenset(
@@ -712,6 +718,8 @@ GENERATE_CPF = (
     r"|nao sei|nao tenho|pula|pular"
     r"|generate|make (?:one|it) up|invent one|pick one|pick any|you (?:choose|pick|decide)|any"
     r"|anything|whatever|do not have (?:one|it|a cpf|any)|do not know|skip"
+    r"|(?:create|make|get|give me|use|send me)(?: me)? (?:one|a number|a random (?:one|number)|a fake (?:one|number))"
+    r"|make up (?:one|a (?:cpf|number|random number))|random|rather not|no idea|surprise me"
 )
 SKIP_ANSWER = (
     r"pular|pula|pule|nao quero|prefiro nao|deixa|sem cep|nao|nao tenho|nao sei"
