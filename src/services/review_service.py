@@ -9,12 +9,13 @@ de volta o problema que o projeto diz ter resolvido.
 """
 
 import logging
+import unicodedata
 from dataclasses import replace
 
 from src.db.repositories import ClientRepository, DecisionRepository
 from src.db.unit_of_work import CreditUnit, run_credit_unit
 from src.i18n import plural, t
-from src.models.domain import Client, Decision, DossierItem, ReviewCase, ScoreEvent
+from src.models.domain import Client, Decision, DossierItem, ReviewCase
 from src.policy.credit_policy import CREDIT_POLICY, CreditPolicy
 from src.services.decision_service import close_review
 from src.utils import clock
@@ -22,10 +23,12 @@ from src.utils.cpf import mask_cpf
 from src.utils.exceptions import (
     ClientNotFoundError,
     DecisionNotFound,
+    ReviewAboveAuthority,
     ReviewAlreadyDecided,
     ReviewAlreadyOpen,
     ReviewNotAllowed,
     ReviewReasonRequired,
+    ReviewReasonTooLong,
 )
 from src.utils.formatting import format_brl, format_date
 
@@ -36,7 +39,19 @@ MAX_REASON_LENGTH = 500
 
 
 def _clean_reason(reason: str | None) -> str:
-    return " ".join((reason or "").split())[:MAX_REASON_LENGTH]
+    """O motivo em uma linha, sem caractere invisível nem de controle de direção."""
+    visible = "".join(
+        char for char in reason or "" if char.isspace() or unicodedata.category(char)[0] != "C"
+    )
+    text = " ".join(visible.split())
+    if len(text) > MAX_REASON_LENGTH:
+        raise ReviewReasonTooLong(maximum=MAX_REASON_LENGTH)
+    return text
+
+
+def _says_something(text: str) -> bool:
+    """"..." e "---" têm três caracteres e não são um motivo."""
+    return sum(char.isalnum() for char in text) >= MIN_REASON_LENGTH
 
 
 class ReviewService:
@@ -60,14 +75,11 @@ class ReviewService:
         """
         client = await self._clients.get_by_cpf(cpf)
         if client is None:
-            raise ClientNotFoundError(cpf)
-        history = await self._decisions.list_by_cpf(cpf)
-        events = await self._clients.list_score_events(cpf, limit=50)
-        return [
-            self._case(client, decision, history, events)
-            for decision in history
-            if decision.is_open_review or (include_decided and decision.decided_by == "analyst")
-        ]
+            raise ClientNotFoundError()
+        reviews = await self._decisions.list_reviews(cpf, include_decided=include_decided)
+        increases = await self._decisions.count_increases(cpf)
+        declarations = await self._clients.count_score_events(cpf)
+        return [self._case(client, review, increases - 1, declarations) for review in reviews]
 
     async def approve(self, cpf: str, protocol: str, reason: str) -> Decision:
         return await self._decide(cpf, protocol, reason, approved=True)
@@ -85,13 +97,19 @@ class ReviewService:
 
     async def _decide(self, cpf: str, protocol: str, reason: str, *, approved: bool) -> Decision:
         text = _clean_reason(reason)
-        if len(text) < MIN_REASON_LENGTH:
+        if not _says_something(text):
             raise ReviewReasonRequired()
 
         async def work(unit: CreditUnit) -> Decision:
             client, waiting = await self._load(unit, cpf, protocol)
             if not waiting.is_open_review:
                 raise ReviewAlreadyDecided()
+
+            # A alçada sai do score de hoje, não do que valia no pedido: ele pode ter caído.
+            if approved and waiting.requested > self._policy.analyst_authority(client.score):
+                raise ReviewAboveAuthority(
+                    maximum=format_brl(self._policy.analyst_authority(client.score))
+                )
 
             # Entre o pedido e a análise o limite pode ter subido por outra decisão: aprovar
             # nunca o reduz, e o registro encadeia no limite que valia agora há pouco.
@@ -133,7 +151,7 @@ class ReviewService:
             client, denied = await self._load(unit, cpf, protocol)
             if denied.is_open_review:
                 return denied
-            if not denied.can_request_review:
+            if not denied.can_request_review or denied.requested <= client.limite_atual:
                 raise ReviewNotAllowed()
             if await unit.open_review(cpf) is not None:
                 raise ReviewAlreadyOpen()
@@ -180,8 +198,8 @@ class ReviewService:
         self,
         client: Client,
         decision: Decision,
-        history: list[Decision],
-        events: list[ScoreEvent],
+        other_increases: int,
+        declarations: int,
     ) -> ReviewCase:
         rows: list[tuple[str, str]] = [
             ("requested", format_brl(decision.requested)),
@@ -196,6 +214,14 @@ class ReviewService:
                 ),
             ),
         ]
+        if decision.is_open_review:
+            # O que mudou desde o pedido, e até onde quem analisa pode ir com o score de hoje.
+            if client.limite_atual != decision.limit_before:
+                rows.append(("limit_now", format_brl(client.limite_atual)))
+            if client.score != decision.score_before:
+                rows.append(("score_now", str(client.score)))
+            authority = self._policy.analyst_authority(client.score)
+            rows.append(("authority", format_brl(authority)))
 
         if decision.declaration is not None:
             profile = decision.declaration.profile
@@ -223,14 +249,9 @@ class ReviewService:
         else:
             rows.append(("interview", t("review.value.no_interview")))
 
-        if events:
-            rows.append(("declarations", plural("review.value.declarations", len(events))))
-        previous = [
-            item
-            for item in history
-            if item.kind == "limit_increase" and item.protocol != decision.protocol
-        ]
-        rows.append(("previous", plural("review.value.previous", len(previous))))
+        if declarations:
+            rows.append(("declarations", plural("review.value.declarations", declarations)))
+        rows.append(("previous", plural("review.value.previous", other_increases)))
         if decision.customer_reason:
             rows.append(("customer_reason", decision.customer_reason))
 

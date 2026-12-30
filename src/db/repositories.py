@@ -211,6 +211,11 @@ class ClientRepository:
         async with session_scope() as session:
             return await fetch_score_events(session, cpf, limit)
 
+    async def count_score_events(self, cpf: str) -> int:
+        async with session_scope() as session:
+            stmt = select(func.count()).where(ScoreEventModel.cpf_cliente == strip_cpf(cpf))
+            return int(await session.scalar(stmt) or 0)
+
 
 class ScoreLimitRepository:
     async def read_all(self) -> tuple[ScoreBand, ...]:
@@ -229,6 +234,27 @@ class DecisionRepository:
         async with session_scope() as session:
             where = LimitRequestModel.cpf_cliente == strip_cpf(cpf)
             return await fetch_decisions(session, where, limit=limit)
+
+    async def list_reviews(self, cpf: str, *, include_decided: bool = False) -> list[Decision]:
+        """Os pedidos que passaram por uma pessoa, sem corte por quantidade.
+
+        Filtrar a lista geral depois de lida fazia o pedido em aberto sumir da fila assim que o
+        cliente tomasse outras cinquenta decisões.
+        """
+        reviewed = LimitRequestModel.status_pedido == "pending_review"
+        if include_decided:
+            reviewed |= LimitRequestModel.decided_by == "analyst"
+        async with session_scope() as session:
+            owner = LimitRequestModel.cpf_cliente == strip_cpf(cpf)
+            return await fetch_decisions(session, owner, reviewed)
+
+    async def count_increases(self, cpf: str) -> int:
+        async with session_scope() as session:
+            stmt = select(func.count()).where(
+                LimitRequestModel.cpf_cliente == strip_cpf(cpf),
+                LimitRequestModel.kind == "limit_increase",
+            )
+            return int(await session.scalar(stmt) or 0)
 
     async def get(self, cpf: str, protocol: str) -> Decision | None:
         async with session_scope() as session:

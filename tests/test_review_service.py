@@ -13,10 +13,12 @@ from src.services.review_service import ReviewService
 from src.utils.exceptions import (
     ClientNotFoundError,
     DecisionNotFound,
+    ReviewAboveAuthority,
     ReviewAlreadyDecided,
     ReviewAlreadyOpen,
     ReviewNotAllowed,
     ReviewReasonRequired,
+    ReviewReasonTooLong,
 )
 from tests.credit_helpers import answers, make_client, reload
 
@@ -31,7 +33,8 @@ async def waiting_case(requested: int = 20000):
     return client, decision
 
 
-async def denied_case(requested: int = 20000):
+async def denied_case(requested: int = 2500):
+    """Teto de 1.000: acima da faixa de análise automática, dentro da alçada de 3.000."""
     client = await make_client(score=315, limit="500")
     decision = (await decisions.apply_increase(client.cpf, Decimal(requested))).decision
     assert decision.outcome == "denied"
@@ -62,12 +65,93 @@ async def test_rejection_keeps_the_limit() -> None:
     assert not decided.can_request_review
 
 
-@pytest.mark.parametrize("reason", ["", "   ", "ok", None])
+@pytest.mark.parametrize(
+    "reason", ["", "   ", "ok", None, "...", "-- !! --", "\u200b\u200b\u200b\u200b", "\u202e\u2066ab"]
+)
 async def test_reason_is_mandatory(reason) -> None:
     client, waiting = await waiting_case()
     with pytest.raises(ReviewReasonRequired):
         await reviews.approve(client.cpf, waiting.protocol, reason)
     assert (await reload(client)).limite_atual == 8000
+
+
+async def test_reason_is_stored_as_written_or_not_at_all() -> None:
+    client, waiting = await waiting_case()
+    with pytest.raises(ReviewReasonTooLong) as error:
+        await reviews.reject(client.cpf, waiting.protocol, "a" * 501)
+    assert "500" in error.value.message
+    decided = await reviews.reject(
+        client.cpf, waiting.protocol, "Renda\u202e não\n\ncomprovada\u200b 😀 " + "a" * 400
+    )
+    assert decided.analyst_reason == "Renda não comprovada 😀 " + "a" * 400
+
+
+# Teto de hoje e alçada de três vezes ele.
+@pytest.mark.parametrize(
+    ("score", "limit", "requested", "allowed"),
+    [
+        (315, "500", "2000", True),
+        (315, "500", "3000", True),
+        (315, "500", "3000.01", False),
+        (315, "500", "15000", False),
+        (920, "50000", "150000", True),
+        (920, "50000", "1000000", False),
+    ],
+)
+async def test_analyst_has_a_limit_too(score, limit, requested, allowed) -> None:
+    """Contestar uma recusa de 900.000 e ter alguém que clica em aprovar liberava 900.000."""
+    client = await make_client(score=score, limit=limit)
+    denied = (await decisions.apply_increase(client.cpf, Decimal(requested))).decision
+    await reviews.request_review(client.cpf, denied.protocol)
+    if allowed:
+        decided = await reviews.approve(client.cpf, denied.protocol, "Conferido")
+        assert (await reload(client)).limite_atual == decided.limit_after == Decimal(requested)
+        return
+    with pytest.raises(ReviewAboveAuthority) as error:
+        await reviews.approve(client.cpf, denied.protocol, "Conferido")
+    assert (error.value.code, error.value.status_code) == ("above_authority", 409)
+    assert (await reload(client)).limite_atual == Decimal(limit)
+    # Continua na fila, e recusar está sempre ao alcance de quem analisa.
+    rejected = await reviews.reject(client.cpf, denied.protocol, "Acima da alçada")
+    assert rejected.outcome == "denied"
+
+
+async def test_authority_follows_the_score_of_today() -> None:
+    """Pediu com score 720. Quando a pessoa abre o caso, uma entrevista ruim já o derrubou."""
+    client, waiting = await waiting_case(20000)
+    await decisions.apply_interview(client.cpf, answers("0", "DESEMPREGADO", "3000", 3, True))
+    score = (await reload(client)).score
+    assert score == 432
+    with use_locale("pt-BR"):
+        dossier = {i.label: i.value for i in (await reviews.list_cases(client.cpf))[0].dossier}
+    assert dossier["Score no pedido"].startswith("720 ")
+    assert dossier["Score hoje"] == "432"
+    assert dossier["Você pode aprovar até"] == "R$ 9.000,00"
+    with pytest.raises(ReviewAboveAuthority):
+        await reviews.approve(client.cpf, waiting.protocol, "Aprovado")
+
+
+async def test_open_case_never_falls_off_the_queue() -> None:
+    """A fila lia as cinquenta decisões mais novas: pedir centavos escondia o caso em aberto."""
+    client, waiting = await waiting_case()
+    for _ in range(51):
+        await decisions.apply_increase(client.cpf, Decimal(10))
+    assert [c.decision.protocol for c in await reviews.list_cases(client.cpf)] == [waiting.protocol]
+    case = await reviews.get_case(client.cpf, waiting.protocol)
+    with use_locale("en"):
+        dossier = {i.label: i.value for i in (await reviews.list_cases(client.cpf))[0].dossier}
+    assert case.decision.protocol == waiting.protocol
+    assert dossier["Other increase requests"] == "51 requests"
+
+
+async def test_denial_overtaken_by_the_limit_has_nothing_to_contest() -> None:
+    client = await make_client(score=315, limit="500")
+    smaller = (await decisions.apply_increase(client.cpf, Decimal(1500))).decision
+    larger = (await decisions.apply_increase(client.cpf, Decimal(2000))).decision
+    await reviews.request_review(client.cpf, larger.protocol)
+    await reviews.approve(client.cpf, larger.protocol, "Conferido")
+    with pytest.raises(ReviewNotAllowed):
+        await reviews.request_review(client.cpf, smaller.protocol)
 
 
 async def test_two_analysts_at_once_decide_once() -> None:
@@ -80,6 +164,7 @@ async def test_two_analysts_at_once_decide_once() -> None:
         )
         failures = [result for result in results if isinstance(result, Exception)]
         assert [type(failure) for failure in failures] == [ReviewAlreadyDecided]
+        assert (failures[0].code, failures[0].status_code) == ("already_decided", 409)
 
         stored = await decisions.get_decision(client.cpf, waiting.protocol)
         expected = 20000 if stored.outcome == "approved" else 8000
@@ -123,12 +208,12 @@ async def test_customer_can_contest_a_denial() -> None:
     assert "Troquei de emprego" in values
 
     await reviews.approve(client.cpf, denied.protocol, "Contrato novo conferido")
-    assert (await reload(client)).limite_atual == 20000
+    assert (await reload(client)).limite_atual == 2500
 
 
 async def test_only_one_review_open_even_when_contesting() -> None:
     client, first = await denied_case()
-    second = (await decisions.apply_increase(client.cpf, Decimal(30000))).decision
+    second = (await decisions.apply_increase(client.cpf, Decimal(3000))).decision
     results = await asyncio.gather(
         reviews.request_review(client.cpf, first.protocol),
         reviews.request_review(client.cpf, second.protocol),
@@ -181,7 +266,8 @@ async def test_dossier_has_only_facts_the_bank_knows() -> None:
     assert dossier == {
         "Valor pedido": "R$ 20.000,00",
         "Limite no pedido": "R$ 8.000,00",
-        "Score": "720 (base 720), teto R$ 15.000,00",
+        "Score no pedido": "720 (base 720), teto R$ 15.000,00",
+        "Você pode aprovar até": "R$ 45.000,00",
         "Entrevista": "Nenhuma: o score vem só do histórico",
         "Outros pedidos de aumento": "0 pedidos",
     }
