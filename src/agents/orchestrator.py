@@ -10,7 +10,7 @@ from src.agents.credito import CreditAgent
 from src.agents.entrevista import InterviewAgent
 from src.config import get_settings
 from src.db.repositories import ClientRepository
-from src.i18n import plural, t
+from src.i18n import get_locale, plural, t
 from src.models.domain import Client
 from src.models.schemas import (
     InterviewRequest,
@@ -19,13 +19,15 @@ from src.models.schemas import (
     UnifiedChatRequest,
     UnifiedChatResponse,
 )
+from src.observability.metrics import measure_turn
+from src.observability.trace import identify
 from src.services.auth_attempts import AuthAttemptTracker, auth_attempt_tracker
 from src.services.auth_service import AuthService
 from src.services.llm_service import BANKING_INTENTS, GREETING_PHRASES, LLMService
 from src.services.signup_service import SignupError, SignupService
-from src.services.telemetry import telemetry
 from src.utils.cpf import format_cpf, is_valid_cpf, mask_cpf
 from src.utils.formatting import format_brl, format_date, format_datetime_brt
+from src.utils.logging_config import request_id_var
 from src.utils.profile_extractor import extract_profile
 from src.utils.text_normalizer import (
     contains_any,
@@ -237,6 +239,9 @@ class OrchestratorSession:
         self.flow_misses = 0
         # Aviso a ser prefixado na proxima resposta (ex.: sessao expirada)
         self.pending_notice: str | None = None
+        # O turno começou sem autenticação: é nele que o cliente digita CPF, data e nome,
+        # então nada dele vai para o modelo, mesmo que a autenticação termine no meio.
+        self.identity_turn = True
         self.last_activity = time.monotonic()
         self._max_history = max_history
 
@@ -356,22 +361,12 @@ class Orchestrator:
     async def process_message(self, request: UnifiedChatRequest) -> UnifiedChatResponse:
         """Um turno de conversa, com o custo do turno medido.
 
-        O envelope de telemetria fica aqui e não em cada handler: é o único ponto por
-        onde todo turno passa, então a medição não pode divergir entre caminhos.
+        O trace é aberto aqui e não em cada handler: é o único ponto por onde todo turno
+        passa, então a medição não pode divergir entre caminhos. Ele é contado também
+        quando o turno falha, que é justamente quando interessa.
         """
-        started = time.perf_counter()
-        llm_calls_before = self._llm_service.llm_calls
-        llm_ms_before = self._llm_service.llm_ms
-        try:
-            response = await self._process_message(request)
-        finally:
-            llm_calls = self._llm_service.llm_calls - llm_calls_before
-            telemetry.record_turn(
-                used_llm=llm_calls > 0,
-                turn_ms=(time.perf_counter() - started) * 1000,
-                llm_ms=self._llm_service.llm_ms - llm_ms_before,
-            )
-        return response
+        with measure_turn(request_id=request_id_var.get(), locale=get_locale()):
+            return await self._process_message(request)
 
     async def _process_message(self, request: UnifiedChatRequest) -> UnifiedChatResponse:
         self._cleanup_expired_sessions()
@@ -379,6 +374,8 @@ class Orchestrator:
         session_id, session = self._resolve_session(request.session_id)
         session.touch()
         message = request.message.strip()
+        identify(session.user_name)
+        session.identity_turn = session.token is None
 
         if session.locked:
             return self._build_response(
@@ -467,12 +464,9 @@ class Orchestrator:
 
     # ---------------------------------------------------------------- auth flow
 
-    async def _classify_pre_auth(self, message: str) -> str | None:
-        """Antes da autenticacao: regras sempre; LLM apenas se nao houver digitos."""
-        intent = self._llm_service.classify_with_rules(message)
-        if intent is None and not has_digits(message):
-            intent = await self._llm_service.classify_intent(message)
-        return intent
+    def _classify_pre_auth(self, message: str) -> str | None:
+        """Antes da autenticação, só regras: este é o turno em que se digita CPF e nome."""
+        return self._llm_service.classify_with_rules(message)
 
     @staticmethod
     def _is_plausible_birthdate(birthdate: date) -> bool:
@@ -527,7 +521,7 @@ class Orchestrator:
         cpf = extract_cpf_from_text(message)
 
         if not cpf:
-            intent = await self._classify_pre_auth(message)
+            intent = self._classify_pre_auth(message)
 
             if intent == "goodbye":
                 return await self._say_goodbye(session_id, session, message)
@@ -614,7 +608,7 @@ class Orchestrator:
         date_parts = parse_date_from_text(message)
 
         if not date_parts:
-            intent = await self._classify_pre_auth(message)
+            intent = self._classify_pre_auth(message)
 
             if intent == "goodbye":
                 return await self._say_goodbye(session_id, session, message)
@@ -1652,8 +1646,8 @@ class Orchestrator:
         humanized_message = await self._llm_service.humanize_response(
             user_message=user_message,
             technical_response=technical_message,
-            conversation_context=session.conversation_history,
             user_name=session.user_name,
+            allow_llm=not session.identity_turn,
         )
         return self._build_response(
             session_id, session, humanized_message, authenticated, redirect
