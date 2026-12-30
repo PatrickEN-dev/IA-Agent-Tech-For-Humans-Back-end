@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from src.models.domain import DecidedBy, Decision, DecisionKind, Origin, ReviewCase
 from src.models.money import Money, MoneyOut
 from src.models.schemas import MAX_MESSAGE_PAYLOAD, InterviewRequest, LocalizedRequest
-from src.policy.credit_policy import Outcome
+from src.policy.credit_policy import CREDIT_POLICY, Outcome
 from src.policy.explanation import Counterfactual, Factor, Simulation, explain
 
 
@@ -46,6 +46,8 @@ class DecisionView(BaseModel):
     score_before: int
     score_after: int
     ceiling: MoneyOut
+    # O fim da faixa que vai direto para uma pessoa. Nulo se o score não dá direito a ela.
+    review_limit: MoneyOut | None
     policy_version: str
     rule_id: str
     decided_by: DecidedBy
@@ -124,6 +126,8 @@ class SimulationView(BaseModel):
     score_after: int
     ceiling_now: MoneyOut
     ceiling_after: MoneyOut
+    # Como `ceiling_after`, vale para o score simulado.
+    review_limit: MoneyOut | None
     outcome: Outcome | None
     factors: list[FactorView]
     next_band: NextBandView | None
@@ -138,6 +142,7 @@ class SimulationView(BaseModel):
             score_after=simulation.score_after,
             ceiling_now=simulation.ceiling_now,
             ceiling_after=simulation.ceiling_after,
+            review_limit=CREDIT_POLICY.review_limit(simulation.score_after),
             outcome=simulation.outcome,
             factors=_factors(simulation.factors),
             next_band=(
@@ -183,6 +188,7 @@ def _decision_fields(decision: Decision) -> dict:
         "score_before": decision.score_before,
         "score_after": decision.score_after,
         "ceiling": decision.ceiling,
+        "review_limit": CREDIT_POLICY.review_limit(decision.score_after),
         "policy_version": decision.policy_version,
         "rule_id": decision.rule_id,
         "decided_by": decision.decided_by,

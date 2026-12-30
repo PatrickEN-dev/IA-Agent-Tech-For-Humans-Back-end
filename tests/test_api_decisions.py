@@ -116,6 +116,22 @@ async def test_simulation_without_a_question_shows_where_the_customer_is(
     assert body["best_case"] == {"score": 549, "ceiling": 5000.0}
 
 
+@pytest.mark.parametrize(
+    ("score", "limit", "ends_at"), [(720, "8000", 22500.0), (600, "1000", 12000.0), (599, "1000", None)]
+)
+async def test_where_human_review_ends(client: AsyncClient, score, limit, ends_at) -> None:
+    """A régua da tela vai até aqui, e a política tem de concordar com ela centavo por centavo."""
+    visitor = await new_visitor(score=score, limit=limit)
+    edge = Decimal(str(ends_at or 7500))
+    for amount, outcome in ((edge, "pending_review" if ends_at else "denied"), (edge + 1, "denied")):
+        body = {"requested_limit": float(amount)}
+        simulated = await client.post("/credit/simulate", json=body, headers=visitor.headers)
+        assert simulated.json()["review_limit"] == ends_at
+        assert simulated.json()["outcome"] == outcome
+    decision = await client.get(f"/decisions/{await ask(visitor, 90000)}", headers=visitor.headers)
+    assert decision.json()["review_limit"] == ends_at
+
+
 async def test_simulation_answers_in_the_language_of_the_body(client: AsyncClient) -> None:
     """A tela em inglês em um navegador em português: quem manda é a tela."""
     visitor = await new_visitor(score=315, limit="500")
@@ -266,6 +282,20 @@ async def test_answer_never_lands_in_the_conversation_of_another_customer(
         visitor.session.identify(other.cpf, other.client.nome, ())
     assert (await deciding).status_code == 200
     assert visitor.session.messages == []
+
+
+async def test_answer_waits_for_the_turn_in_progress(client: AsyncClient) -> None:
+    """Sem a espera, ela cairia entre a pergunta do cliente e a resposta do assistente."""
+    visitor = await new_visitor()
+    protocol = await ask(visitor, 20000)
+    async with visitor.session.lock:
+        deciding = asyncio.create_task(decide(client, visitor, protocol))
+        while (await reload(visitor.client)).limite_atual != 20000:
+            await asyncio.sleep(0.01)
+        await asyncio.sleep(0.05)
+        assert visitor.session.messages == []
+    assert (await deciding).status_code == 200
+    assert len(visitor.session.messages) == 1
 
 
 async def test_refused_decision_says_nothing_in_the_chat(client: AsyncClient) -> None:

@@ -220,6 +220,12 @@ class CreditPolicy:
             None,
         )
 
+    def review_limit(self, score: int) -> Decimal | None:
+        """O maior valor que vai direto para uma pessoa. `None` se o score não chega a isso."""
+        if score < self.review_min_score:
+            return None
+        return self.ceiling_for(score) * self.review_multiplier
+
     def analyst_authority(self, score: int) -> Decimal:
         """O maior valor que uma pessoa pode aprovar para este score."""
         return self.ceiling_for(score) * self.analyst_multiplier
