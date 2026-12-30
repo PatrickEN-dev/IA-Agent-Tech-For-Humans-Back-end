@@ -720,7 +720,12 @@
     "cep": "A CEP is a Brazilian postal code. I only use it to fill in your city and state, and it's optional.",
     "reais": "Every amount here is in Brazilian reais. The symbol is R$, the code is BRL, and one of them is a real. Ask me for the exchange rate if you'd like to compare.",
     "work": "Both are kinds of work in Brazil. CLT is a job on the books, with an employer. MEI is a registered one-person business.",
-    "limit": "Your credit limit is the most you can use at any one time. Your score sets the highest limit I can approve on the spot, and a request above it is either sent to a person or denied."
+    "limit": "Your credit limit is the most you can use at any one time. Your score sets the highest limit I can approve on the spot, and a request above it is either sent to a person or denied.",
+    "built": "Patrick Almeida built me as a portfolio project, and the code is open. Rules written in code read your message first. A language model is only asked when they don't recognise it, or to write a polite opening line, and it never decides anything.",
+    "model_on": "The model connected now is {model}, and the line under each answer says whether it was used.",
+    "model_off": "No model is connected right now, so every answer comes from the rules.",
+    "decide": "The credit policy decides. It is code, and the AI model has no say in it. Your score sets a ceiling: a request up to it is approved right away, one a little above it goes to a person if the score is {score} or higher, and the rest is denied, with the reason. Nothing changes until you confirm.",
+    "data": "What you write is kept only while this conversation lasts."
   },
   "two_subjects": {
     "one_at_a_time": "You asked for more than one thing, so let's take them one at a time. When we finish this one, just ask me to {others}.",

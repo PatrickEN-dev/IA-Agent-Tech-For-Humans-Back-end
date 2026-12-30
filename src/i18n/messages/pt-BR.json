@@ -720,7 +720,12 @@
     "cep": "Uso o CEP só para preencher cidade e estado, e ele é opcional.",
     "reais": "Todos os valores aqui estão em reais. Se quiser comparar com outra moeda, é só me pedir a cotação.",
     "work": "CLT é o emprego com carteira assinada. MEI é o microempreendedor individual, que tem CNPJ e trabalha por conta própria.",
-    "limit": "O limite de crédito é o máximo que você pode usar de uma vez. Seu score define até quanto eu aprovo na hora, e um pedido acima disso vai para uma pessoa ou é negado."
+    "limit": "O limite de crédito é o máximo que você pode usar de uma vez. Seu score define até quanto eu aprovo na hora, e um pedido acima disso vai para uma pessoa ou é negado.",
+    "built": "Fui feito por Patrick Almeida como projeto de portfólio, e o código é aberto. Regras escritas em código leem a sua mensagem primeiro. Um modelo de linguagem só entra quando elas não a reconhecem, ou para escrever uma frase de abertura gentil, e ele nunca decide nada.",
+    "model_on": "O modelo ligado agora é o {model}, e a linha embaixo de cada resposta diz se ele foi usado.",
+    "model_off": "Nenhum modelo está ligado agora, então toda resposta vem das regras.",
+    "decide": "Quem decide é a política de crédito. Ela é código, e o modelo de IA não opina. Seu score define um teto: até ele, o pedido é aprovado na hora; um pouco acima, vai para uma pessoa, se o score for de {score} ou mais; o resto é negado, com o motivo. Nada muda antes de você confirmar.",
+    "data": "O que você escreve fica guardado só enquanto esta conversa durar."
   },
   "two_subjects": {
     "one_at_a_time": "Você pediu mais de uma coisa, então vou por partes. Quando terminarmos esta, é só me pedir para {others}.",

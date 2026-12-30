@@ -6,9 +6,12 @@ para sempre, um pedido perdido ou, no pior caso, um limite gravado por um "ok ob
 
 import pytest
 
+from src.conversation.about import topic_of
+from src.conversation.session import State
 from src.i18n import t
 from src.nlu.fields import extract_currencies, extract_dependents
 from src.nlu.rules import classify
+from src.policy.credit_policy import CREDIT_POLICY
 from tests.chat_helpers import Talk, talk_as
 from tests.conftest import ChatClient
 from tests.login_helpers import Chat
@@ -132,6 +135,56 @@ async def test_why_is_about_the_question_on_screen(
     assert data["message"].startswith(said("about.cep", locale)) and data["expects"] == "cep"
 
 
+@pytest.mark.parametrize(
+    ("text", "topic"),
+    [("who built you?", "built"), ("who made this?", "built"), ("how was this built?", "built"),
+     ("which model are you using?", "built"), ("are you using ChatGPT?", "built"),
+     ("what's your tech stack?", "built"), ("quem te criou?", "built"), ("qual modelo você usa?", "built"),
+     ("você usa o ChatGPT?", "built"), ("como isso foi feito?", "built"),
+     ("how do you decide?", "decide"), ("how are decisions made?", "decide"),
+     ("como você decide?", "decide"), ("como a decisão é tomada?", "decide"),
+     ("what happens to my data?", "data"), ("where does my data go?", "data"),
+     ("vocês guardam o que eu escrevo?", "data"),
+     ("is there a human behind this?", "who"), ("isso é um banco de verdade?", "who"),
+     ("hey, what can you actually do?", "can"), ("what are you able to do?", "can")],
+)  # fmt: skip
+async def test_questions_of_someone_evaluating_the_project(client: ChatClient, text: str, topic: str) -> None:
+    """É o que quem avalia digita primeiro, e a resposta era "não sei se entendi bem"."""
+    talk = await talk_as(client)
+    data = await talk.say(text)
+    told = said(
+        f"about.{topic}",
+        data["locale"],
+        menu=said("menu.list", data["locale"]),
+        score=CREDIT_POLICY.review_min_score,
+    )
+    assert data["message"].startswith(told), data["message"]
+    assert await talk.decisions() == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["who made this purchase?", "who made this decision?", "who made this change to my limit?", "who created this debt",
+     "quem fez essa compra?", "meu limite mudou, quem fez isso?", "how is it made up?", "how is it calculated?",
+     "what happens to my limit?", "how do you decide which currency to use for my trip", "is this used for my score?"],
+)  # fmt: skip
+def test_a_question_about_the_account_is_not_about_the_project(text: str) -> None:
+    assert topic_of(text, State.AUTHENTICATED) not in ("built", "data", "decide", "who"), text
+
+
+@pytest.mark.parametrize("text", ["how do you decide?", "como você decide?"])
+async def test_with_a_decision_on_record_the_question_is_about_it(client: ChatClient, text: str) -> None:
+    talk = await talk_as(client)
+    data = await talk.say("quero 60 mil de limite", text)
+    assert data["message"].count("BA-") == 1
+
+
+async def test_the_model_question_says_if_one_is_connected(client: ChatClient) -> None:
+    talk = await talk_as(client)
+    data = await talk.say("which model are you using?")
+    assert said("about.model_off", "en") in data["message"]
+
+
 @pytest.mark.parametrize(("text", "ask"), [("quem é você?", "quero 12 mil de limite"), ("who are you?", "I want a 12000 limit")])
 async def test_the_question_does_not_lose_the_card(client: ChatClient, text: str, ask: str) -> None:
     talk = await talk_as(client)
@@ -173,7 +226,7 @@ async def test_wanting_more_without_a_number(client: ChatClient, limit: str, mor
     assert data["state"] == "credit_increase_flow" and "15" in data["message"]
 
 
-@pytest.mark.parametrize(("ask", "yes"), [("quero aumentar meu limite", "pode ser"), ("raise my limit", "yeah that sounds good")])
+@pytest.mark.parametrize(("ask", "yes"), [("quero aumentar meu limite", "pode ser"), ("raise my limit", "yeah that sounds good"), ("raise my limit", "ok do that")])
 async def test_yes_to_a_suggested_amount(client: ChatClient, ask: str, yes: str) -> None:
     """ "Consigo até 15 mil. Qual valor?" "Pode ser." repetia "qual valor?" sem fim."""
     talk = await talk_as(client)

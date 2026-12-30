@@ -12,8 +12,12 @@ from src.config import get_settings
 from src.conversation.session import State
 from src.i18n import t
 from src.nlu.text import clauses, clean
+from src.policy.credit_policy import CREDIT_POLICY
 
-Topic = Literal["who", "can", "safe", "cpf", "birthdate", "cep", "reais", "work", "limit"]
+Topic = Literal[
+    "who", "can", "safe", "built", "decide", "data",
+    "cpf", "birthdate", "cep", "reais", "work", "limit",
+]  # fmt: skip
 
 
 def _words(pattern: str) -> re.Pattern[str]:
@@ -24,10 +28,46 @@ _WHO = _words(
     r"quem (?:e|sao|seria) (?:voce|voces|tu)|(?:com quem|quem) (?:eu )?(?:estou falando|falo|fala)"
     r"|(?:qual (?:e )?(?:o )?)?seu nome|(?:voce|voces|isso|isto|ai) e (?:um |uma |o |a )?"
     r"(?:robo|bot|humano|humana|pessoa|maquina|ia|gente|real|de verdade)"
-    r"|(?:who|what) are you|who (?:am i|is this|are we)(?: (?:talking|speaking)(?: (?:to|with))?)?"
+    # "What are you able to do?" pergunta o que ele faz.
+    r"|(?:who|what) are you(?! (?:able|for|good|offering))|who (?:am i|is this|are we)(?: (?:talking|speaking)(?: (?:to|with))?)?"
     r"|(?:what is )?your name"
     r"|(?:are you|is this|am i (?:talking|speaking) (?:to|with)) (?:a |an )?(?:real )?"
     r"(?:human|person|robot|bot|machine|ai|chatbot|real)"
+    r"|is there (?:a |an )?(?:real |actual )?(?:human|person|someone|somebody) (?:behind|there|reading)"
+    r"|(?:isso|isto|esse|este|aqui) (?:aqui )?e (?:um )?banco (?:real|de verdade)|(?:connected|linked) to a real bank"
+)
+# Quem avalia o projeto pergunta disto antes de pedir limite. Só como oração inteira: "who made this
+# purchase?" e "how do you decide my score?" são sobre a conta.
+def _project(pattern: str) -> re.Pattern[str]:
+    return re.compile(rf"(?:(?:so|and|but|hey|e|mas|entao) )?(?:{pattern})(?: (?:exactly|here|aqui))?")
+
+
+_THIS = r"(?:you|this|it|(?:this|the) (?:site|app|bot|chat|chatbot|assistant|demo|project|thing|website))"
+_ISTO = r"(?:voce|isso|isto|(?:esse|este|o) (?:site|app|chat|robo|assistente|projeto|sistema))"
+_AI = r"chat ?gpt|gpt|claude|gemini|openai|anthropic|llama|(?:an? )?(?:llm|language model)|(?:um )?modelo de (?:linguagem|ia)"
+_BUILT = _project(
+    rf"who (?:built|made|created|designed|developed|programmed|coded|is behind) {_THIS}"
+    rf"|how (?:was|were|is|are) {_THIS} (?:built|created|developed|trained|programmed)|how (?:was|were) {_THIS} made"
+    r"|(?:what|which) (?:ai|llm|model|ai model|language model|tech stack|stack|technology)"
+    rf" (?:(?:are|do) you (?:using|use|run on|based on|built on)|is (?:behind )?{_THIS}|powers {_THIS})"
+    rf"|(?:are you|is {_THIS}|do you) (?:using |use |based on |powered by |running on |run on |just )?(?:{_AI})"
+    r"|(?:what is|tell me about) (?:your|the) (?:tech )?stack"
+    rf"|quem (?:te (?:criou|fez|construiu|desenvolveu|programou)|(?:criou|construiu|desenvolveu|programou) {_ISTO})"
+    rf"|como {_ISTO} foi (?:feit[oa]|criad[oa]|construid[oa]|desenvolvid[oa]|programad[oa])"
+    rf"|(?:qual|que) (?:e o )?(?:modelo|ia|llm)(?: de (?:ia|linguagem))? (?:que )?{_ISTO} (?:usa|roda)"
+    rf"|{_ISTO} (?:usa|e|roda) (?:o )?(?:{_AI})"
+)
+_DECIDE = _project(
+    r"how (?:do|does) (?:you|it|this|the (?:bank|assistant)) (?:decide|make (?:your |the |its )?decisions?)"
+    r"|how are (?:the |your |credit )*decisions made|who (?:decides|makes the decisions?)"
+    r"|como (?:e que )?(?:voces?|o banco) (?:decidem?|tomam? (?:a |as )?decis(?:ao|oes))"
+    r"|como (?:a decisao e tomada|as decisoes sao tomadas)|quem (?:e que )?(?:decide|toma a decisao)"
+)
+_DATA = _project(
+    r"what (?:happens|do you do|will you do) (?:to|with) my (?:data|messages|info|information)"
+    r"|where (?:does|do|is) my (?:data|messages|info|information)(?: (?:go|stored|kept))?"
+    r"|voces? (?:guardam?|salvam?|gravam?|armazenam?) (?:o que eu (?:escrevo|digito|falo)|(?:as )?(?:minhas )?(?:mensagens|conversas))"
+    r"|para onde vao (?:os )?meus dados"
 )
 # Só como frase inteira: "me ajuda a aumentar o limite" já diz com o quê.
 _CAN = re.compile(
@@ -36,7 +76,8 @@ _CAN = re.compile(
     r"|(?:com |em )?(?:o )?que (?:voce|voces) (?:pode|podem|consegue|conseguem)(?: me)? ajudar"
     r"|como (?:e que )?(?:isso|isto|voce|esse chat|o chat)? ?(?:funciona|pode me ajudar)"
     r"|(?:me )?ajud(?:a|e)(?: aqui| por favor)?|(?:preciso de|quero) ajuda"
-    r"|what (?:else )?(?:can|do) you (?:do|help(?: me)? with|offer)(?: (?:here|for me))?"
+    r"|what (?:else )?(?:can|do) you (?:actually |really )?(?:do|help(?: me)? with|offer)(?: (?:here|for me))?"
+    r"|what are you (?:able to do|for|good (?:at|for))"
     r"|what (?:else )?can i (?:do|ask|ask you)(?: here)?|how can you help(?: me)?"
     r"|how does (?:this|it) work|(?:please )?help(?: me)?(?: please)?|i need (?:some )?help"
 )
@@ -130,6 +171,14 @@ def glossary(text: str) -> Topic | None:
     return next((topic for topic, asked in _GLOSSARY.items() if asked.fullmatch(said)), None)
 
 
+def _asks(pattern: re.Pattern[str], text: str) -> bool:
+    return any(pattern.fullmatch(clause) for clause in clauses(text))
+
+
+def asks_how_we_decide(text: str) -> bool:
+    return _asks(_DECIDE, text)
+
+
 def topic_of(text: str, state: State) -> Topic | None:
     """Sobre o que é a pergunta, ou `None` se ela não é sobre o assistente."""
     said = clean(text)
@@ -155,15 +204,24 @@ def topic_of(text: str, state: State) -> Topic | None:
         return next(named, _ASKED_IN[state])
     if _SAFE.search(said) or _SAFE_TO_TELL.search(said):
         return "safe"
+    if _asks(_BUILT, text):
+        return "built"
+    if _asks(_DECIDE, text):
+        return "decide"
+    if _asks(_DATA, text):
+        return "data"
     if _WHO.search(said):
         return "who"
-    return "can" if any(_CAN.fullmatch(clause) for clause in clauses(text)) else None
+    return "can" if _asks(_CAN, text) else None
 
 
-def describe(topic: Topic, state: State) -> str:
+def describe(topic: Topic, state: State, *, model: str | None = None) -> str:
+    """`model` é o que está ligado agora, e só entra na resposta sobre como isto foi feito."""
     settings = get_settings()
-    text = t(f"about.{topic}", menu=t("menu.list"))
-    if topic == "safe":
+    text = t(f"about.{topic}", menu=t("menu.list"), score=CREDIT_POLICY.review_min_score)
+    if topic == "built":
+        return f"{text} {t('about.model_on', model=model) if model else t('about.model_off')}"
+    if topic in ("safe", "data"):
         return f"{text} {t('my_data.privacy')}"
     signing_in = state in (State.COLLECTING_CPF, State.COLLECTING_BIRTHDATE)
     if topic == "cpf" and signing_in and settings.demo_mode and settings.signup_enabled:

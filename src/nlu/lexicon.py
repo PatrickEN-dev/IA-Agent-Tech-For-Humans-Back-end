@@ -341,7 +341,7 @@ YES_EN = (
     r"yes|yeah|yea|yes i do|yes i would|sure|sure thing|of course|certainly|definitely"
     r"|yes i (?:want|accept|agree|confirm)(?: (?:it|that|this|to))?|yes you (?:can|may)|by all means|for sure"
     r"|that is fine(?: (?:with|by) me)?|fine by me|let us go with (?:that|it)|i will take it"
-    r"|ok|okay|okey|all right|alright|go ahead|go on|do it|please do|please|let us do it"
+    r"|ok|okay|okey|all right|alright|go ahead|go on|do it|do that|please do|please|let us do it"
     r"|let us do that|let us go|that is right|that is correct|correct|right|exactly"
     r"|confirm|confirmed|i confirm|i do|i would|i would like that|i would love to|i think so"
     r"|looks good|looks right|perfect|great|i accept|i agree|agreed|deal|true|cool|awesome"

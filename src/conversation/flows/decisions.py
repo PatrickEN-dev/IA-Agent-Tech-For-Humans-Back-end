@@ -8,6 +8,7 @@ import re
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 
+from src.conversation import about
 from src.conversation.actions import ActionDesk, ProposedAction, describe_action
 from src.conversation.flow import OneTurnFlow, Reply, Turn
 from src.conversation.flows.credit_offers import (
@@ -47,6 +48,7 @@ _WHAT_CHANGES = re.compile(
     # "What can I do here?" quer saber do assistente, não da recusa.
     r"|(?<!\w)what (?:do i (?:need|have) to|can i|should i) do(?!\w)(?! (?:here|with|on) ?(?!it|that))"
     r"|(?<!\w)how (?:do|can) i get (?:it|that|there)(?!\w)"
+    r"|(?<!\w)what (?:would|do|will) i need (?:to (?:get|have|do|reach)|for) (?:it|that|this)(?!\w)"
     r"|(?<!\w)(?:o que|como|what|how)(?: \w+){0,5} (?:aprovad[oa]|aprovar|aprovem|aprovacao|approved"
     r"|approve|approval|get a yes)(?!\w)"
 )
@@ -211,6 +213,8 @@ class DecisionFlow(OneTurnFlow):
         else:
             decision = _asked_about(said, await self._decisions.list_decisions(cpf))
         if decision is None:
+            if about.asks_how_we_decide(turn.text):
+                return _closing(about.describe("decide", turn.session.state), None)
             return self._nothing_on_record(standing)
 
         add_step("tool", t("trace.decision_record"), decision.protocol)

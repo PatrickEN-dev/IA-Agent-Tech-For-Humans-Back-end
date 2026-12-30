@@ -164,7 +164,9 @@ class Dispatcher:
         # "Is that in dollars?" cita uma moeda, e as regras leem uma cotação.
         asks_a_word = about.glossary(turn.text) is not None
         keeps_the_cpf = not session.signed_in and about.refuses_the_cpf(turn.text)
-        if not (ours or asks_a_word or keeps_the_cpf):
+        # Depois do login a pergunta pode ser sobre uma decisão gravada, e quem sabe é o fluxo dela.
+        asks_how = not session.signed_in and about.asks_how_we_decide(turn.text)
+        if not (ours or asks_a_word or keeps_the_cpf or asks_how):
             return None
         topic = about.topic_of(turn.text, session.state)
         in_flow = session.signed_in and session.state in self._by_state
@@ -172,7 +174,10 @@ class Dispatcher:
             # "Ajuda" no meio de um fluxo é sobre a pergunta dele, e quem a explica é ele.
             return None
         decided_by("rule")
-        text = about.describe(topic, session.state)
+        status = self._llm.gateway.status()
+        text = about.describe(
+            topic, session.state, model=status["model"] if status["enabled"] else None
+        )
         if self._something_open(session):
             again = self._ask_again(session)
             asked_at_the_end = again.offer is not None and again.offer.question
