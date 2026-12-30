@@ -174,7 +174,12 @@ class DecisionService:
     # --------------------------------------------------------------- consulta
 
     async def list_decisions(self, cpf: str) -> list[Decision]:
-        return await self._decisions.list_by_cpf(cpf)
+        """As cinquenta mais recentes."""
+        decisions = await self._decisions.list_by_cpf(cpf)
+        if not decisions:
+            # Uma conta que já acabou não é uma conta sem histórico: aqui ela vira o erro de sempre.
+            await self.standing(cpf)
+        return decisions
 
     async def get_decision(self, cpf: str, protocol: str) -> Decision:
         """A decisão deste cliente. O protocolo de outra pessoa responde o mesmo que um falso."""

@@ -8,12 +8,14 @@ from fastapi.routing import APIRoute
 from httpx import AsyncClient
 
 from src.api.conversation_routes import current_customer
-from src.api.services import decision_service
+from src.api.services import client_repository, decision_service
 from src.config import get_settings
 from src.conversation.session import session_store
+from src.db.seed import seed_database
 from src.main import app
 from tests.api_helpers import new_visitor
 from tests.credit_helpers import reload
+from tests.test_demo import REAL_SEED
 
 # (método, rota, corpo). Uma rota nova com dado de cliente entra aqui e ganha todos os testes.
 SESSION_ROUTES = [
@@ -100,11 +102,51 @@ async def test_one_visitor_never_reaches_the_other(
     else:
         assert response.status_code in (200, 204)
         assert case.protocol not in response.text
+        if path == "/credit/simulate":
+            # A conta feita é a do Bruno, de score 550, e não a dela, de 720.
+            assert response.json()["score_now"] == 550
         assert "Olinda" not in response.text and "ana@example.com" not in response.text
     assert (await reload(ana.client), await decision_service.list_decisions(ana.cpf)) == before
     # Nem a conversa dela recebe mensagem, nem a sessão dela cai.
     assert ana.session.revision == revision
     assert session_store.get(ana.session.id) is ana.session
+
+
+@every_session_route
+async def test_ended_account_is_404_and_not_an_empty_one(
+    client: AsyncClient, method, path, body
+) -> None:
+    """A cópia pode vencer com a sessão aberta. "Nenhuma decisão" seria mentira sobre outra conta."""
+    visitor = await new_visitor()
+    await client_repository.delete_visitor(visitor.cpf)
+    url = path.format(protocol="BA-2026-AAAAAA")
+    response = await client.request(method, url, json=body, headers=visitor.headers)
+    # Apagar o que já não existe é o que o cliente queria.
+    assert response.status_code == (204 if method == "DELETE" else 404)
+
+
+async def test_two_visitors_who_type_the_same_public_cpf(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """João não é persona, mas o CPF e a data dele estão no CSV do repositório."""
+    monkeypatch.setattr(get_settings(), "data_dir", REAL_SEED)
+    await seed_database(reset=True)
+    visitors = []
+    for _ in range(2):
+        session_id = (await client.post("/unified/init")).json()["session_id"]
+        for message in ("835.170.926-30", "22/03/1985"):
+            answer = await client.post(
+                "/unified/chat", json={"session_id": session_id, "message": message}
+            )
+        assert answer.json()["user_name"] == "João"
+        visitors.append({"X-Session-Id": answer.json()["session_id"]})
+
+    ana, bruno = visitors
+    ana_cpf = session_store.get(ana["X-Session-Id"]).cpf
+    await decision_service.apply_increase(ana_cpf, Decimal(11000))
+    assert len((await client.get("/review/cases", headers=ana)).json()["items"]) == 1
+    for path in ("/review/cases", "/decisions"):
+        assert (await client.get(path, headers=bruno)).json() == {"items": []}
 
 
 @every_session_route
