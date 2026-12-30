@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
@@ -130,6 +131,13 @@ async def test_no_currency_is_ever_quoted_at_one_to_one(agent, provider, code) -
                 assert code in error.message and "{" not in error.message
         return
     assert rate.source == "fallback" and rate.rate != 1.0
+
+
+@pytest.mark.parametrize("locale", ["pt-BR", "en"])
+def test_refusal_lists_exactly_the_currencies_we_quote(locale) -> None:
+    with use_locale(locale):
+        message = UnsupportedCurrency(code="###").message
+    assert set(re.findall(r"\b[A-Z]{3}\b", message)) == set(SUPPORTED_CURRENCIES)
 
 
 async def test_unknown_code_is_refused(agent, provider) -> None:

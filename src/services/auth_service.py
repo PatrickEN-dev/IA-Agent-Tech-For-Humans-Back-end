@@ -14,7 +14,7 @@ from src.config import Settings, get_settings
 from src.db.repositories import ClientRepository
 from src.models.domain import Client
 from src.services.auth_attempts import AuthAttemptTracker, auth_attempt_tracker
-from src.utils.cpf import is_valid_cpf, mask_cpf, strip_cpf
+from src.utils.cpf import is_valid_cpf, mask_cpf
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +70,6 @@ class AuthService:
         `visitor` identifica quem está tentando (a sessão, o IP) e só pesa nas personas, que
         são públicas: errar três vezes a data da Maria tranca a Maria para quem errou.
         """
-        cpf = strip_cpf(cpf)
         if self._attempts.is_locked(cpf):
             logger.warning("CPF %s bloqueado: credencial nem foi conferida", mask_cpf(cpf))
             return CredentialCheck("locked", 0)
