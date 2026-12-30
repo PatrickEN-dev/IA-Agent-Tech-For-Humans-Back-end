@@ -1,89 +1,23 @@
 """Os fluxos que ainda não têm módulo próprio em `src/conversation/flows`.
 
-Login, cadastro, crédito e entrevista seguem aqui até serem movidos um a um. O motor da conversa os
-alcança por `src/conversation/legacy.py`; sessão, idioma, comandos e troca de assunto já não são
-assunto deste arquivo.
+Crédito e entrevista seguem aqui até serem movidos. O motor da conversa os alcança por
+`src/conversation/legacy.py`; sessão, idioma, comandos e troca de assunto já não são assunto deste
+arquivo.
 """
-
-import logging
-from collections.abc import Awaitable, Callable
-from datetime import date
 
 from src.agents.credito import CreditAgent
 from src.agents.entrevista import InterviewAgent
-from src.config import get_settings
 from src.conversation.flow import Reply
-from src.conversation.session import Offer, PendingRequest, Session, State
-from src.db.repositories import ClientRepository
+from src.conversation.session import Offer, Session, State
 from src.i18n import plural, t
-from src.models.domain import Client
 from src.models.money import round_money
 from src.models.schemas import CreditLimitResponse, InterviewRequest, LimitIncreaseRequest
-from src.services.auth_attempts import AuthAttemptTracker, auth_attempt_tracker
-from src.services.auth_service import AuthService
-from src.services.llm_service import BANKING_INTENTS, GREETING_PHRASES, LLMService
-from src.services.signup_service import SignupError, SignupService
-from src.utils import clock
-from src.utils.cpf import format_cpf, is_valid_cpf, mask_cpf
-from src.utils.formatting import format_brl, format_date
+from src.services.llm_service import BANKING_INTENTS, LLMService
+from src.utils.formatting import format_brl
 from src.utils.profile_extractor import extract_profile
-from src.utils.text_normalizer import (
-    contains_any,
-    count_digits,
-    extract_cpf_from_text,
-    has_digits,
-    normalize_text,
-    parse_boolean_response,
-    parse_date_from_text,
-)
-
-logger = logging.getLogger(__name__)
-
-CPF_LENGTH = 11
-MAX_CUSTOMER_AGE_YEARS = 120
+from src.utils.text_normalizer import parse_boolean_response
 
 MIN_AUTO_LIMIT_VALUE = 100.0
-
-# Frases que abrem o auto-cadastro. Ficam separadas das intenções bancárias porque
-# valem antes da autenticação, que é justamente onde o visitante trava.
-SIGNUP_PHRASES = [
-    "criar conta",
-    "criar uma conta",
-    "abrir conta",
-    "abrir uma conta",
-    "quero criar conta",
-    "quero me cadastrar",
-    "me cadastrar",
-    "cadastrar",
-    "cadastro",
-    "nao tenho conta",
-    "nao tenho cadastro",
-    "nao sou cliente",
-    "sou novo",
-    "sou nova",
-    "novo cliente",
-    "criar perfil",
-    "quero testar",
-]
-
-# "gera um pra mim": o visitante não quer inventar um CPF válido na mão.
-GENERATE_CPF_PHRASES = [
-    "gera",
-    "gere",
-    "gerar",
-    "qualquer um",
-    "tanto faz",
-    "escolhe",
-    "escolha",
-    "voce escolhe",
-    "pode gerar",
-    "nao sei",
-    "nao tenho",
-    "pula",
-    "pular",
-]
-
-SKIP_PHRASES = ["pular", "pula", "nao quero", "prefiro nao", "deixa", "sem cep", "nao"]
 
 # Ordem em que a entrevista pergunta o que ainda falta. Dirigir o fluxo por campo (e não
 # por estado fixo) é o que permite pular perguntas já respondidas na frase de abertura.
@@ -97,8 +31,6 @@ INTERVIEW_QUESTIONS: list[tuple[str, State, str]] = [
 
 # O que repetir quando o cliente manda uma mensagem vazia no meio de uma etapa.
 STATE_PROMPTS: dict[State, str] = {
-    State.COLLECTING_CPF: "auth.ask_cpf",
-    State.COLLECTING_BIRTHDATE: "auth.ask_birthdate",
     State.CREDIT_INCREASE_FLOW: "credit.ask_value",
     State.INTERVIEW_CONFIRM: "interview.confirm_short",
     **{state: question for _, state, question in INTERVIEW_QUESTIONS},
@@ -114,44 +46,22 @@ def intent_label(intent: str | None) -> str:
 
 
 class Orchestrator:
-    """Os quatro fluxos ainda não movidos. Cada método público atende uma mensagem de um deles."""
+    """Os dois fluxos ainda não movidos. Cada método público atende uma mensagem de um deles."""
 
     def __init__(
         self,
         *,
-        sign_in: Callable[[Session, Client], Awaitable[Client]],
         credit_agent: CreditAgent | None = None,
         interview_agent: InterviewAgent | None = None,
-        client_repository: ClientRepository | None = None,
-        auth_service: AuthService | None = None,
         llm_service: LLMService | None = None,
-        attempt_tracker: AuthAttemptTracker | None = None,
-        signup_service: SignupService | None = None,
     ):
-        self._settings = get_settings()
-        self._sign_in = sign_in
-        self._clients = client_repository or ClientRepository()
-        self._attempts = attempt_tracker or auth_attempt_tracker
-        self._auth_service = auth_service or AuthService(
-            client_repository=self._clients, attempt_tracker=self._attempts
-        )
         self._llm_service = llm_service or LLMService()
         self._parser = self._llm_service.parser
 
-        self._signup_service = signup_service or SignupService(self._clients)
         self._credit_agent = credit_agent or CreditAgent()
         self._interview_agent = interview_agent or InterviewAgent()
 
     # ---------------------------------------------------------------- entradas do adaptador
-
-    async def handle_auth(self, session: Session, message: str) -> Reply:
-        # "criar conta" vale antes da autenticação: é exatamente onde o visitante que
-        # não tem CPF nesta base fica sem saída.
-        if self._signup_available() and self._wants_signup(message):
-            return self._start_signup(session)
-        if session.state == State.COLLECTING_CPF:
-            return await self._handle_cpf_collection(session, message)
-        return await self._handle_birthdate_collection(session, message)
 
     async def start_credit(self, session: Session, intent: str, message: str) -> Reply:
         if intent == "credit_limit":
@@ -164,365 +74,6 @@ class Orchestrator:
 
     async def start_interview(self, session: Session, intent: str, message: str) -> Reply:
         return self._start_interview(session, message)
-
-    # ---------------------------------------------------------------- auth flow
-
-    def _classify_pre_auth(self, message: str) -> str | None:
-        """Antes da autenticação, só regras: este é o turno em que se digita CPF e nome."""
-        return self._llm_service.classify_with_rules(message)
-
-    @staticmethod
-    def _is_plausible_birthdate(birthdate: date) -> bool:
-        today = clock.today_br()
-        if birthdate > today:
-            return False
-        return today.year - birthdate.year <= MAX_CUSTOMER_AGE_YEARS
-
-    def _register_failed_attempt(
-        self,
-        session: Session,
-        cpf: str | None = None,
-        *,
-        already_counted: bool = False,
-    ) -> bool:
-        """Conta uma tentativa falha. Retorna True se o atendimento travou.
-
-        A contagem é dupla de propósito: por sessão (para encerrar esta conversa) e,
-        quando há um CPF na jogada, por CPF no tracker compartilhado — assim abrir uma
-        aba nova não zera o contador de quem está chutando CPF alheio. `already_counted` diz
-        que o `AuthService` já gastou a tentativa do CPF ao conferir a data.
-        """
-        session.auth_attempts += 1
-
-        if cpf and not already_counted:
-            self._attempts.register_failure(cpf)
-
-        cpf_locked = bool(cpf) and self._attempts.is_locked(cpf)
-        session_locked = session.auth_attempts >= self._settings.max_auth_attempts
-
-        if session_locked or cpf_locked:
-            session.locked = True
-            session.state = State.GOODBYE
-            logger.warning(
-                "Atendimento bloqueado (sessao=%s, cpf=%s)",
-                session_locked,
-                mask_cpf(cpf) if cpf else "-",
-            )
-            return True
-        return False
-
-    def _not_found_message(self) -> str:
-        demo = self._settings.demo_mode and self._settings.signup_enabled
-        return t("auth.cpf_not_found_demo" if demo else "auth.cpf_not_found")
-
-    def _locked_response(self, session: Session) -> Reply:
-        message = t("auth.locked_now", attempts=self._settings.max_auth_attempts)
-        # Bloqueio sem saída é um beco: o visitante fecha a aba e vai embora.
-        message += t(
-            "auth.locked_now_demo" if self._settings.demo_mode else "auth.locked_now_retry"
-        )
-        return self._build_response(session, message)
-
-    async def _handle_cpf_collection(
-        self, session: Session, message: str
-    ) -> Reply:
-        cpf = extract_cpf_from_text(message)
-
-        if not cpf:
-            intent = self._classify_pre_auth(message)
-
-            if intent in BANKING_INTENTS:
-                session.pending_request = PendingRequest(intent, message)
-                return await self._build_humanized_response(
-                    session,
-                    technical_message=t(
-                        "auth.ask_cpf_for_intent", intent=intent_label(intent)
-                    ),
-                    user_message=message,
-                )
-
-            if intent == "greeting":
-                return await self._build_humanized_response(
-                    session,
-                    technical_message=t("auth.ask_cpf_greeting"),
-                    user_message=message,
-                )
-
-            if has_digits(message) and self._register_failed_attempt(session):
-                return self._locked_response(session)
-
-            digits = count_digits(message)
-            if 0 < digits < CPF_LENGTH:
-                # Digitou um CPF incompleto: dizer quantos digitos vieram ajuda mais que "invalido"
-                return self._build_response(
-                    session,
-                    plural("auth.cpf_incomplete", digits, expected=CPF_LENGTH),
-                )
-
-            greeted = contains_any(normalize_text(message), GREETING_PHRASES)
-            return await self._build_humanized_response(
-                session,
-                technical_message=t(
-                    "auth.cpf_missing_after_greeting" if greeted else "auth.cpf_missing_friendly"
-                ),
-                user_message=message,
-            )
-
-        # Antes de qualquer consulta: um CPF bloqueado não entra nem por uma conversa nova.
-        if self._auth_service.is_locked(cpf):
-            return self._build_response(session, t("auth.cpf_locked"))
-
-        # Dígitos verificadores antes de consultar a base: "não é um CPF" é uma
-        # informação diferente de "não encontrei", e não custa uma ida ao banco.
-        if not is_valid_cpf(cpf):
-            if self._register_failed_attempt(session, cpf=cpf):
-                return self._locked_response(session)
-            return await self._build_humanized_response(
-                session,
-                technical_message=t("auth.cpf_check_digits"),
-                user_message=message,
-            )
-
-        client = await self._clients.get_by_cpf(cpf)
-        if not client:
-            if self._register_failed_attempt(session, cpf=cpf):
-                return self._locked_response(session)
-            return await self._build_humanized_response(
-                session,
-                technical_message=self._not_found_message(),
-                user_message=message,
-            )
-
-        session.flow_data("auth")["cpf"] = cpf
-        session.state = State.COLLECTING_BIRTHDATE
-
-        return await self._build_humanized_response(
-            session,
-            technical_message=t("auth.cpf_ok"),
-            user_message=message,
-        )
-
-    async def _handle_birthdate_collection(
-        self, session: Session, message: str
-    ) -> Reply:
-        date_parts = parse_date_from_text(message)
-
-        if not date_parts:
-            intent = self._classify_pre_auth(message)
-
-            if intent in BANKING_INTENTS:
-                session.pending_request = PendingRequest(intent, message)
-                return await self._build_humanized_response(
-                    session,
-                    technical_message=t(
-                        "auth.ask_birthdate_for_intent", intent=intent_label(intent)
-                    ),
-                    user_message=message,
-                )
-
-            if intent == "greeting":
-                return await self._build_humanized_response(
-                    session,
-                    technical_message=t("auth.ask_birthdate_greeting"),
-                    user_message=message,
-                )
-
-            if has_digits(message) and self._register_failed_attempt(session):
-                return self._locked_response(session)
-
-            return await self._build_humanized_response(
-                session,
-                technical_message=t("auth.birthdate_format_friendly"),
-                user_message=message,
-            )
-
-        try:
-            day, month, year = date_parts
-            birthdate = date(year, month, day)
-        except ValueError:
-            if self._register_failed_attempt(session):
-                return self._locked_response(session)
-            return await self._build_humanized_response(
-                session,
-                technical_message=t("auth.birthdate_format_friendly"),
-                user_message=message,
-            )
-
-        if not self._is_plausible_birthdate(birthdate):
-            # Data no futuro ou idade impossivel: quase sempre erro de digitacao (ano),
-            # entao explicamos em vez de so dizer "incorreta".
-            if self._register_failed_attempt(session):
-                return self._locked_response(session)
-            return self._build_response(
-                session,
-                t("auth.birthdate_implausible", date=format_date(birthdate)),
-            )
-
-        cpf = session.flow_data("auth")["cpf"]
-        check = await self._auth_service.verify_credentials(
-            cpf, birthdate, visitor=session.visitor
-        )
-        if check.status == "locked":
-            session.state = State.COLLECTING_CPF
-            return self._build_response(session, t("auth.cpf_locked"))
-
-        if check.client is None:
-            if self._register_failed_attempt(session, cpf=cpf, already_counted=True):
-                return self._locked_response(session)
-            return await self._build_humanized_response(
-                session,
-                technical_message=t("auth.birthdate_wrong_friendly"),
-                user_message=message,
-            )
-
-        await self._sign_in(session, check.client)
-        return Reply(t("auth.success", name=check.client.nome), warm=True)
-
-    # ---------------------------------------------------------------- signup
-
-    def _signup_available(self) -> bool:
-        return self._settings.demo_mode and self._settings.signup_enabled
-
-    @staticmethod
-    def _wants_signup(message: str) -> bool:
-        return contains_any(normalize_text(message), SIGNUP_PHRASES)
-
-    def _start_signup(self, session: Session) -> Reply:
-        session.flow_data("signup").clear()
-        session.state = State.SIGNUP_NAME
-        session.flow_misses = 0
-        return self._build_response(
-            session,
-            t("signup.start"),
-        )
-
-    def cancel_signup(self, session: Session) -> Reply:
-        return Reply(t("signup.cancelled"), state=State.COLLECTING_CPF)
-
-    async def handle_signup(
-        self, session: Session, message: str
-    ) -> Reply:
-        data = session.flow_data("signup")
-        state = session.state
-
-        if state == State.SIGNUP_NAME:
-            try:
-                data["nome"] = self._signup_service.validate_name(message)
-            except SignupError as exc:
-                return self._build_response(session, exc.message)
-            session.state = State.SIGNUP_BIRTHDATE
-            return self._build_response(
-                session,
-                t("signup.ask_birthdate", name=data["nome"].split()[0]),
-            )
-
-        if state == State.SIGNUP_BIRTHDATE:
-            parts = parse_date_from_text(message)
-            if not parts:
-                return self._build_response(
-                    session,
-                    t("signup.birthdate_unreadable"),
-                )
-            try:
-                day, month, year = parts
-                birthdate = date(year, month, day)
-            except ValueError:
-                return self._build_response(
-                    session,
-                    t("signup.birthdate_nonexistent"),
-                )
-            try:
-                self._signup_service.validate_birthdate(birthdate)
-            except SignupError as exc:
-                return self._build_response(session, exc.message)
-            data["data_nascimento"] = birthdate.isoformat()
-            session.state = State.SIGNUP_CPF
-            return self._build_response(
-                session,
-                t("signup.ask_cpf"),
-            )
-
-        if state == State.SIGNUP_CPF:
-            normalized = normalize_text(message)
-            cpf: str | None = extract_cpf_from_text(message)
-
-            if cpf is None:
-                if not contains_any(normalized, GENERATE_CPF_PHRASES):
-                    return self._build_response(
-                        session,
-                        t("signup.cpf_not_found_in_text"),
-                    )
-                try:
-                    cpf = await self._signup_service.suggest_cpf()
-                except SignupError as exc:
-                    return self._build_response(session, exc.message)
-
-            if not is_valid_cpf(cpf):
-                return self._build_response(
-                    session,
-                    t("signup.cpf_check_digits"),
-                )
-
-            try:
-                data["cpf"] = await self._signup_service.ensure_cpf_available(cpf)
-            except SignupError as exc:
-                return self._build_response(session, exc.message)
-            session.state = State.SIGNUP_CEP
-            return self._build_response(
-                session,
-                t("signup.ask_cep", cpf=format_cpf(cpf)),
-            )
-
-        if state == State.SIGNUP_CEP:
-            normalized = normalize_text(message)
-            cep = None if contains_any(normalized, SKIP_PHRASES) else message
-            return await self._finish_signup(session, data, cep)
-
-        session.state = State.SIGNUP_NAME
-        return self._build_response(
-            session, t("signup.restart")
-        )
-
-    async def _finish_signup(
-        self,
-        session: Session,
-        data: dict,
-        cep: str | None,
-    ) -> Reply:
-        try:
-            result = await self._signup_service.register(
-                nome=data["nome"],
-                cpf=data.get("cpf"),
-                data_nascimento=date.fromisoformat(data["data_nascimento"]),
-                cep=cep,
-            )
-        except SignupError as exc:
-            if exc.code == "cpf_taken":
-                # Já existe: o caminho útil é entrar, não cadastrar de novo.
-                session.state = State.COLLECTING_CPF
-                return self._build_response(session, exc.message)
-            session.state = State.SIGNUP_NAME
-            data.clear()
-            return self._build_response(
-                session,
-                t("signup.retry", error=exc.message),
-            )
-
-        client = result.client
-
-        greeting = t(
-            "signup.created_with_place" if result.address_label else "signup.created",
-            name=client.first_name,
-            place=result.address_label,
-            cpf=format_cpf(client.cpf),
-            birthdate=format_date(date.fromisoformat(client.data_nascimento)),
-            score=client.score,
-            limit=format_brl(client.limite_atual),
-            ceiling=format_brl(result.max_limit_for_score),
-        )
-
-        await self._sign_in(session, client)
-        return Reply(greeting)
 
     # ---------------------------------------------------------------- credit
 

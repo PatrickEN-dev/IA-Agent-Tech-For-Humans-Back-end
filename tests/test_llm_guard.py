@@ -324,7 +324,7 @@ def test_resposta_com_fato_ou_cadastro_nao_vai_ao_modelo(locale: str) -> None:
     facts = {"limit": "R$ 500,00", "requested": "R$ 900,00", "ceiling": "R$ 1.000,00", "protocol": "BA-2026-7F3K9Q"}
     for key in ("credit.approved", "credit.denied", "credit.pending_review", "credit.already_covered"):
         assert states_facts(reply(locale, key, **facts), locale), key
-    for key in ("auth.ask_birthdate", "auth.cpf_missing_after_greeting", "signup.restart"):
+    for key in ("auth.ask_birthdate", "auth.cpf_missing_demo", "signup.cancelled"):
         assert states_facts(reply(locale, key), locale), key
 
 
