@@ -71,6 +71,9 @@ _UNDO = re.compile(
     r"(?<!\w)(?:cancel\w*|desfa\w*|revert\w*|anterior|antig[oa]|antes|original"
     r"|undo|reverse|take back|previous|old|former|restore)(?!\w)"
 )
+_PUT_BACK = re.compile(
+    r"(?:put|change|set|bring|move) it back|(?:volta|voltar|deixa) (?:como|ao que|para o que) (?:era|estava)"
+)
 # Sozinhos, "quero desfazer" e "me arrependi" só têm assunto logo depois de uma mudança de limite.
 _JUST_UNDO = re.compile(
     r"(?:(?:wait|espera|actually|na verdade|nao|no|ah) )*(?:me arrependi(?: disso)?|i regret (?:it|that)"
@@ -112,7 +115,9 @@ _STOP_OFFERING = re.compile(
     r"(?<!\w)(?:(?:para|pare|parem|chega) (?:\w+ ){0,3}(?:ofere\w+|ofertas?|insist\w+)"
     r"|nao aguento mais(?: \w+){0,4} (?:ofertas?|ofere\w+|limite|credito)"
     r"|(?:stop|quit|enough) (?:\w+ ){0,3}(?:offer\w*|spam\w*|push\w*|sell\w*|bother\w*)"
-    r"|(?:sick|tired) of (?:\w+ ){0,4}(?:offers?|credit|limit))(?!\w)"
+    r"|(?:sick|tired) of (?:\w+ ){0,4}(?:offers?|credit|limit)"
+    r"|you (?:\w+ )?keep (?:trying|offering|pushing|raising)"
+    r"|voces? (?:\w+ )?(?:fica|ficam|vive|vivem) (?:tentando|oferecendo|empurrando|querendo))(?!\w)"
 )
 _A_LIMIT = re.compile(r"(?<!\w)(?:limites?|limits?)(?!\w)")
 # "E se eu pedir 10 mil?", "vocês aprovam 10 mil?": perguntam o resultado antes de pedir.
@@ -607,12 +612,16 @@ class CreditFlow(Flow):
         """ "Cancela esse aumento": o que está na tela, o que está na fila ou o que já foi feito."""
         session = turn.session
         proposal = self._actions.open_action(session)
+        decisions = await self._decisions.list_decisions(session.cpf)
+        last = next((item for item in decisions if item.limit_after != item.limit_before), None)
         if proposal and proposal.type == "limit_increase":
+            restores = last is not None and proposal.proposed == last.limit_before
+            if restores and _PUT_BACK.search(clean(turn.text)):
+                # O cartão aberto já devolve o limite antigo: recusá-lo faria o contrário do pedido.
+                return await self._raise(turn, last.limit_before, standing)
             self._actions.reject(session, proposal.id)
             return Reply.done(t("action.rejected"))
 
-        decisions = await self._decisions.list_decisions(session.cpf)
-        last = next((item for item in decisions if item.limit_after != item.limit_before), None)
         waiting = standing.open_review
         if waiting and (last is None or waiting.created_at > last.created_at):
             return Reply.done(describe_waiting(waiting), offer=withdraw_offer(waiting))

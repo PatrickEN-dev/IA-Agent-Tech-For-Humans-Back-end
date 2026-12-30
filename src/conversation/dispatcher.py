@@ -273,6 +273,9 @@ class Dispatcher:
         if self._from_context(turn) is None and (about_me := self._about_me(turn)):
             return about_me
         intent = await self._understand(turn)
+        if action and session.action_in_focus and intent == "reject":
+            # "Para de me oferecer limite" recusa o cartão sem dizer "não".
+            return await self.reject(turn, action.id)
         if action and session.action_in_focus and intent in _NOT_AN_ANSWER_TO_A_CARD:
             session.flow_misses += 1
             text = t("action.confirm", summary=describe_action(action))
