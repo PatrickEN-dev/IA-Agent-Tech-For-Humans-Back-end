@@ -345,12 +345,14 @@ _INDIRECT_QUESTION = lexicon.alternatives(
 # "Pode aumentar meu limite?" e "can I get a higher limit?" pedem uma ação com educação.
 _POLITE_REQUEST = re.compile(
     r"(?<!\w)(?:"
-    r"(?:voce |voces )?(?:pode|podem|poderia|consegue|conseguem|da para|daria para|tem como"
+    r"(?:voce |voces )?(?:pode|podem|poderia|poderiam|consegue|conseguem|da para|daria para|tem como"
     r"|teria como|sera que da para|posso|como (?:faco|eu faco|fazer) para|que tal|como"
     r"|(?:e|seria) possivel|(?:tem|teria|existe) (?:jeito|forma|possibilidade) de)"
     rf" (?:\w+ ){{0,2}}?(?:{_RAISE}|{_LOWER}|{lexicon.CHANGE_VERBS}|ter|pedir|solicitar|ser|atualizar|fazer|ver)"
-    r"|(?:(?:can|could|would|will|may) (?:not )?(?:you|i|we)|(?:is|would) it (?:be )?possible to"
-    r"|is there (?:a|any) way to) (?:please |kindly |possibly )?"
+    # "I was wondering if you could...": o rodeio é educação, e o pedido vem logo depois.
+    r"|(?:(?:can|could|would|will|may) (?:not )?(?:you|i|we)|if (?:you|i|we) (?:can|could|would)"
+    r"|(?:is|would) it (?:be )?possible to|is there (?:a|any) way to)"
+    r" (?:(?:please|kindly|possibly|like|maybe|just) )?"
     rf"(?:{_RAISE}|{_LOWER}|{lexicon.CHANGE_VERBS}|have|request|ask|apply|update|show|check)"
     r"|how (?:do|can|could|would) i (?:\w+ ){0,1}?"
     rf"(?:{_RAISE}|{_LOWER}|{lexicon.CHANGE_VERBS}|request|ask|apply|update|improve)"

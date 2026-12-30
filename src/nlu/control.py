@@ -28,8 +28,9 @@ _YES_UNIT = f"(?:{lexicon.YES_PT}|{lexicon.YES_EN})"
 _YES_WHERE = r"(?:sim|pode ser|yes) (?:no|na|nos|nas|em|on|in)(?: \w+){1,3}"
 _YES = re.compile(rf"{_YES_UNIT}(?: {_YES_UNIT})*|{_YES_WHERE}")
 _ACCEPTS_WITH_A_QUESTION = re.compile(_YES_WHERE)
-# "simmm", "nãooo", "yesss": a letra repetida é ênfase, não outra palavra.
-_STRETCHED = re.compile(r"([^\W\d_])\1{2,}")
+# "simm", "yess", "naoo": ênfase com uma letra a mais, só como mensagem inteira. Com três ou mais
+# letras quem resolve é `text.clean`.
+_DOUBLED_END = re.compile(r"([^\W\d_])\1$")
 _NO = _whole(rf"(?:nao |no )*(?:{lexicon.NO_PT}|{lexicon.NO_EN})(?: nao)?")
 _CANCEL = _whole(lexicon.CANCEL_PT, lexicon.CANCEL_EN)
 _GOODBYE = _whole(lexicon.GOODBYE_PT, lexicon.GOODBYE_EN)
@@ -122,9 +123,13 @@ def goes_back(text: str) -> bool:
 
 
 def is_soft_yes(text: str) -> bool:
-    """ "ok", "beleza", "great": concorda, mas também só acusa recebimento."""
+    """ "ok", "beleza", "great": concorda, mas também só acusa recebimento.
+
+    "Ok obrigado", sem a vírgula, é a mesma cortesia. Lida como um "sim" claro, ela confirmava um
+    aumento de limite.
+    """
     parts = clauses(text)
-    return bool(parts) and parts[0] in lexicon.SOFT_YES
+    return bool(parts) and any(form in lexicon.SOFT_YES for form in _forms(parts[0]))
 
 
 def control(text: str) -> Control | None:
@@ -134,7 +139,6 @@ def control(text: str) -> Control | None:
     "exit"/"quit" cancelam: em inglês as duas palavras são ditas a um formulário, não a
     uma pessoa, e cancelar é a leitura que menos custa se estiver errada.
     """
-    text = _STRETCHED.sub(r"\1", text)
     whole = clean(text)
     if whole in _SINGLE_LETTERS:
         return _SINGLE_LETTERS[whole]
@@ -152,7 +156,7 @@ def control(text: str) -> Control | None:
     first, rest = _match_clause(parts[0]), parts[1:]
     if first is None:
         # "sim sim, pode": sem vírgula a frase inteira ainda pode ser uma resposta.
-        return _match_clause(whole) if len(parts) > 1 else None
+        return _match_clause(whole if len(parts) > 1 else _DOUBLED_END.sub(r"\1", whole))
 
     later = {_match_clause(clause) for clause in rest}
     if first == "no" and "goodbye" in later:
