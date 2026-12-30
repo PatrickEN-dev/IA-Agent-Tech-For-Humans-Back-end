@@ -106,15 +106,17 @@ Every score change writes an event in the same transaction, so each credit decis
 ## Security
 
 - Three sign-in attempts per customer ID (not per session), then a timed lockout
-- Rate limits on chat, sign-in and sign-up
-- 15-minute JWTs on the direct endpoints
-- Customer IDs masked in every log line
+- Rate limits per visitor on every route, per chat session, and one global limit for model calls
+- 15-minute JWTs on the direct endpoints. A published or short signing secret stops the boot outside demo mode
+- Customer IDs, e-mails and birth dates masked in every log line, and tracebacks without values
+- What each control stops, the test that proves it, and what is still open: [threat model](docs/THREAT-MODEL.md)
 - An ID plus a birth date is not strong authentication. It was a requirement of the original challenge, and all data is fictional.
 
 ## Observability
 
 - `X-Request-ID` on every request, carried into all logs of that turn
 - Optional JSON logs
+- `/health/live` and `/health/ready` for the platform. The second one checks the database and its seed
 - `/health` reports how many turns called the model. In a full demo run of 30 turns, 2 did (6.7%).
 
 ## Run it locally
@@ -144,6 +146,10 @@ python scripts/eval_intents.py            # classifier accuracy
 The front-end repository has 24 unit tests (Vitest) and 9 browser tests (Playwright).
 
 ## More documentation
+
+- [Decision records](docs/adr/README.md): seven choices, each with the option that was rejected
+- [Threat model](docs/THREAT-MODEL.md)
+- [Runbook](docs/RUNBOOK.md)
 
 The [Portuguese README](README.pt-BR.md) has the full endpoint list, test data, environment
 variables and deployment notes.

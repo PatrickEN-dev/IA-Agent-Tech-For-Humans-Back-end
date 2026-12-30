@@ -245,6 +245,8 @@ codificados. Os testes usam uma base própria e isolada (`tests/conftest.py`).
 | Método | Rota | Descrição |
 |---|---|---|
 | `GET` | `/health` | Status, versão, modo demo e contadores de uso do LLM |
+| `GET` | `/health/live` | O processo responde |
+| `GET` | `/health/ready` | Dá para atender: banco semeado, modo e modelo (503 se não der) |
 | `POST` | `/api/unified/init` | Abre uma sessão de chat |
 | `POST` | `/api/unified/chat` | Envia uma mensagem ao orquestrador |
 | `GET` | `/api/unified/session/{id}` | Retoma a conversa após um F5 (404 se expirou) |
@@ -288,12 +290,15 @@ com a API mockada no browser — não dependem deste repositório).
 - **CPF + data de nascimento não é autenticação forte.** É a restrição do desafio.
   Mitigado por: três tentativas por CPF (não por sessão — abrir aba nova não zera o
   contador), bloqueio com janela de expiração, rate limit por IP e dados fictícios.
-- **Rate limit** em `/unified/chat` (60/min), `/triage/authenticate` (10/min) e `/signup`
-  (5/min), desligável por configuração.
+- **Limite de requisições** por visitante em toda rota, por sessão de chat, e um só para todos nas
+  chamadas ao modelo. Todo 429 diz em `Retry-After` quando voltar. O endereço do visitante só vale
+  quando vem do proxy do front, identificado por `PROXY_SECRET`.
 - **JWT** de 15 minutos para os endpoints diretos; a sessão de chat vive no servidor.
-- **CPF mascarado em todo log** (`529.***.***-25`).
-- **Cabeçalhos de segurança** no front (`X-Frame-Options`, `X-Content-Type-Options`,
-  `Referrer-Policy`, `Permissions-Policy`).
+- **CPF, e-mail e data de nascimento mascarados em todo log**, e exceções registradas sem a
+  mensagem, que repete valores.
+- **Corpo de até 64 KB, CORS fechado e cabeçalhos de segurança** em toda resposta da API.
+- O que cada controle barra, o teste que prova e o que ainda está aberto:
+  [modelo de ameaças](docs/THREAT-MODEL.md).
 - **Prompt injection** barrado por verificação determinística, não por instrução no prompt.
 
 ---
@@ -314,7 +319,7 @@ com a API mockada no browser — não dependem deste repositório).
 O plano gratuito hiberna o serviço após 15 minutos sem tráfego, e acordar leva cerca de um
 minuto. O front avisa que o assistente está iniciando, mas a rede de segurança não
 substitui a solução: um monitor externo (cron-job.org ou UptimeRobot) chamando
-`GET /health` a cada 10 minutos mantém o serviço de pé.
+`GET /health/live` a cada 10 minutos mantém o serviço de pé.
 
 O workspace tem 750 horas de instância por mês, e um serviço sempre ativo consome no
 máximo 744 em um mês de 31 dias — cabe, desde que este seja o único serviço gratuito do
@@ -350,16 +355,17 @@ As principais; a lista completa e comentada está em [`.env.example`](.env.examp
 | Variável | Descrição | Padrão |
 |---|---|---|
 | `DATABASE_URL` | SQLite local ou Postgres | `sqlite+aiosqlite:///./data/banco_agil.db` |
-| `DEMO_RESET_ON_START` | Recria o banco pelo seed a cada boot | `true` |
+| `DEMO_RESET_ON_START` | Recria o banco pelo seed a cada boot | `false` (`true` no Render) |
 | `DEMO_MODE` | Liga personas e auto-cadastro | `true` |
 | `SIGNUP_ENABLED` | Permite criar conta de teste | `true` |
 | `CPF_PROVIDER` | `mock` ou `serpro` | `mock` |
 | `USE_LANGCHAIN` | Ativa classificação e humanização por LLM | `false` |
 | `LLM_PROVIDER` / `OPENAI_API_KEY` | Provedor e chave | `openai` / — |
-| `RATE_LIMIT_ENABLED` | Limite de requisições por IP | `true` |
+| `RATE_LIMIT_ENABLED` | Limites por visitante e por sessão | `true` |
+| `PROXY_SECRET` | O mesmo no proxy do front; sem ele, os visitantes dividem a cota | vazio |
 | `JSON_LOGS` | Log estruturado em uma linha por evento | `false` |
 | `MAX_AUTH_ATTEMPTS` / `AUTH_LOCKOUT_MINUTES` | Tentativas e janela de bloqueio por CPF | `3` / `15` |
-| `JWT_SECRET_KEY` | Avisa no log se ficar no padrão | `dev-secret-key…` |
+| `JWT_SECRET_KEY` | Obrigatória com `DEMO_MODE=false`; na demonstração, sorteada a cada boot | vazio |
 
 ---
 
@@ -374,9 +380,9 @@ As principais; a lista completa e comentada está em [`.env.example`](.env.examp
 │   ├── fix_client_cpfs.py      # Corrige/valida os CPFs da base (idempotente)
 │   └── smoke_integration.py    # Smoke manual contra um servidor rodando
 ├── src/
-│   ├── main.py                 # App, lifespan (seed), request id, rate limit, /health
+│   ├── main.py                 # App, lifespan (seed), erros, /health
 │   ├── config.py               # Settings (pydantic-settings)
-│   ├── api/routes.py           # Endpoints; instancia e injeta agentes e serviços
+│   ├── api/                    # Endpoints, sondas e o que vale para toda requisição
 │   ├── agents/
 │   │   ├── orchestrator.py     # Máquina de estados da conversa
 │   │   ├── triagem.py          # Autenticação com limite de tentativas por CPF
@@ -397,10 +403,12 @@ As principais; a lista completa e comentada está em [`.env.example`](.env.examp
 ## Documentação
 
 - [Guia para avaliadores](README-RECRUTADOR.md)
+- [Decisões de arquitetura](docs/adr/README.md), [modelo de ameaças](docs/THREAT-MODEL.md) e
+  [runbook](docs/RUNBOOK.md), em inglês
 - [Documentação técnica](docs/DOCUMENTACAO-TECNICA.md)
 - [Arquitetura híbrida](docs/arquitetura-hibrida-v2.md)
 - [Otimização de tokens](docs/otimizacao-tokens.md)
-- [Plano de evolução](docs/PLANO-EVOLUCAO.md)
+- [Plano de evolução](docs/PLANO-EVOLUCAO.md), histórico
 
 ## Licença
 

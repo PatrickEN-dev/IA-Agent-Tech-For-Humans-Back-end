@@ -257,6 +257,8 @@ score_final = clamp(soma_componentes, 0, 1000)
 | Metodo | Rota | Descricao |
 |--------|------|-----------|
 | `GET` | `/health` | Health check (versao e se o LLM esta ativo) |
+| `GET` | `/health/live` | O processo responde |
+| `GET` | `/health/ready` | Banco semeado e respondendo (503 se nao) |
 | `POST` | `/triage/authenticate` | Autentica usuario |
 | `POST` | `/unified/init` | Inicializa orquestrador unificado |
 | `POST` | `/unified/chat` | Envia mensagem para orquestrador |
@@ -468,7 +470,7 @@ limpa. Em producao, `false` e Postgres externo.
 
 | Variavel | Descricao | Padrao |
 |----------|-----------|--------|
-| `JWT_SECRET_KEY` | Chave secreta JWT | (obrigatoria) |
+| `JWT_SECRET_KEY` | Assina os tokens, 32 bytes ou mais. Na demo, vazio sorteia uma por boot | (obrigatoria com `DEMO_MODE=false`) |
 | `JWT_EXPIRATION_MINUTES` | Tempo expiracao token | 15 |
 | `USE_LANGCHAIN` | Ativar classificacao LLM | false |
 | `LLM_PROVIDER` | Provedor preferido (openai/anthropic) | openai |
@@ -485,10 +487,11 @@ limpa. Em producao, `false` e Postgres externo.
 | `EXCHANGE_API_URL` | URL API de cambio | api.exchangerate-api.com |
 | `DATA_DIR` | Diretorio dos CSVs usados como seed | src/data |
 | `DATABASE_URL` | SQLite local ou Postgres | sqlite+aiosqlite:///./data/banco_agil.db |
-| `DEMO_RESET_ON_START` | Recria o banco pelo seed a cada boot | true |
+| `DEMO_RESET_ON_START` | Recria o banco pelo seed a cada boot | false (true no Render) |
 | `DEMO_MODE` / `SIGNUP_ENABLED` | Personas e auto-cadastro | true / true |
 | `CPF_PROVIDER` | `mock` (offline) ou `serpro` | mock |
-| `RATE_LIMIT_ENABLED` | Limite de requisicoes por IP | true |
+| `RATE_LIMIT_ENABLED` | Limites por visitante e por sessao | true |
+| `PROXY_SECRET` | Segredo dividido com o proxy do front; sem ele a cota e de todos | vazio |
 | `JSON_LOGS` | Log estruturado, filtravel por request_id | false |
 | `LOG_LEVEL` | Nivel de log | INFO |
 
@@ -518,16 +521,8 @@ pytest tests/test_restrictions.py -v
 
 ### Render.com
 
-O projeto inclui `render.yaml` configurado para deploy automatico:
-
-```yaml
-services:
-  - type: web
-    name: agente-bancario
-    env: python
-    buildCommand: pip install -r requirements.txt
-    startCommand: python app.py
-```
+O `render.yaml` descreve o servico inteiro, que roda a partir do `Dockerfile`. O passo a passo do
+primeiro deploy e o que fazer quando algo falha estao em [RUNBOOK.md](RUNBOOK.md).
 
 ### Docker Production
 
@@ -535,7 +530,7 @@ services:
 docker build -t agente-bancario:prod .
 docker run -d \
   -p 8000:8000 \
-  -e JWT_SECRET_KEY=sua-chave-secreta \
+  -e JWT_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')" \
   -e USE_LANGCHAIN=true \
   -e OPENAI_API_KEY=sk-xxx \
   agente-bancario:prod
@@ -674,9 +669,10 @@ documentada como tal. As mitigacoes:
   chutando CPF alheio.
 - **Bloqueio com janela de expiracao** (`AUTH_LOCKOUT_MINUTES`): sem isso, tres erros de
   terceiros trancariam um CPF ate o processo reiniciar.
-- **Rate limit por IP** em `/unified/chat` (60/min), `/triage/authenticate` (10/min) e
-  `/signup` (5/min), desligavel por `RATE_LIMIT_ENABLED` — a suite de testes o desliga.
-- **CPF mascarado em todo log** (`529.***.***-25`), via `src/utils/cpf.py`.
+- **Limite por visitante e por sessao** (`src/services/rate_limit.py`), desligavel por
+  `RATE_LIMIT_ENABLED`. A suite o desliga, menos em `tests/test_rate_limit.py`.
+- **CPF mascarado em todo log** (`529.***.***-25`), via `src/utils/cpf.py`, e uma segunda mascara no
+  formatador do log (`src/utils/logging_config.py`).
 - **JWT de 15 minutos** para os endpoints diretos.
 
 ### Prompt injection
