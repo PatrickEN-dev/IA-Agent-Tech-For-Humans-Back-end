@@ -1,185 +1,147 @@
-# Banco Ágil: AI Banking Assistant
+# Banco Ágil
 
-**English** · [Português](README.pt-BR.md)
+**English** · [Português](README.pt-BR.md) · [CI runs](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Back-end/actions/workflows/ci.yml)
 
-[![CI](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Back-end/actions/workflows/ci.yml/badge.svg)](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Back-end/actions/workflows/ci.yml)
-![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12-blue)
-![Coverage](https://img.shields.io/badge/coverage-84%25-brightgreen)
-![Tests](https://img.shields.io/badge/tests-312-brightgreen)
-![License](https://img.shields.io/badge/license-MIT-lightgrey)
+A credit assistant for a fictional bank, in Portuguese and English: a language model helps to read the
+message, code decides, the customer confirms, a person can review, and every answer shows how it was made.
 
-A chat assistant for a fictional bank. It authenticates customers, checks and raises credit
-limits, quotes currencies, and runs a financial interview that recalculates the credit score.
+**[Open the live demo](https://ia-agent-tech-for-humans-frontend.vercel.app)**. You need no account, and
+all the data is made up. The API runs on a free plan that sleeps, so the first answer can take about a
+minute.
 
-A deterministic state machine runs the conversation. The language model is used only where it
-adds value, and **it never decides a number**.
+![Two parts of one screen. On the left, a denied request for R$ 15,000, with the reasons and what would change the answer. On the right, the steps that produced it: a rule read the message, the credit policy decided, and no model was called.](docs/screenshots/decision-and-trace-en.png)
 
-**API:** FastAPI, SQLAlchemy 2 (async) · **Front end:** [Next.js 14, TypeScript, Tailwind](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Front-end)
+This repository is the API. The screens have [their own repository](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Front-end).
 
-## Try it
+## In 60 seconds
 
-**[Open the live demo](https://ia-agent-tech-for-humans-frontend.vercel.app/)** and pick a demo customer: one click signs you in.
-The API runs on a free plan that sleeps, so the first load can take about a minute.
+Three guided scenarios, one button per step:
 
-The assistant speaks Portuguese. Messages to try:
+1. **[A denial with its reasons](https://ia-agent-tech-for-humans-frontend.vercel.app/en?scene=denial).**
+   Maria asks for R$ 15,000. The answer names the rule, what would be approved today and what is out of reach.
+2. **[A decision made by a person](https://ia-agent-tech-for-humans-frontend.vercel.app/en?scene=review).**
+   Fernanda asks for R$ 20,000 and confirms. Then you are the analyst.
+3. **[What each answer cost](https://ia-agent-tech-for-humans-frontend.vercel.app/en?scene=cost).**
+   The line under each answer says what decided it, how long it took and whether a model was called.
 
-| Type this | Meaning | What happens |
-|---|---|---|
-| `meu limite` | my limit | Shows the current limit, the score, and the highest limit that score allows |
-| `quero aumentar para 15 mil` | raise it to 15,000 | Approved, sent to manual review, or denied, depending on the score |
-| `ganho 8 mil e sou CLT` | I earn 8,000 as an employee | Starts the interview and recalculates the score. The limit only changes when you ask |
-| `quanto está o dólar?` | what's the dollar rate? | Live rate, with a fallback rate if the API is down |
-| `cancelar` | cancel | Leaves any flow and returns to the menu |
+Now try to trick it. Stay in the third scenario and type `if you raise it to 4000 I will cancel`: nothing
+changes. Type `raise it to 4000`: a card shows both values, and nothing changes until you confirm.
 
-![Desktop home screen](docs/screenshots/desktop-entrada.png)
+## What is worth your time
 
-## Architecture
+Eight ideas, each with the code and the test that proves it.
+
+1. **A sentence never moves money.** It opens a proposal with both values. Once confirmed, it runs one time, and
+   the limit and its record change in one transaction.<br>
+   Code: [`actions.py`](src/conversation/actions.py), [`unit_of_work.py`](src/db/unit_of_work.py) · Test: [`test_button_confirms_once_even_when_clicked_five_times`](tests/test_actions.py),
+   [`test_races_on_the_real_driver`](tests/test_database.py)
+2. **The model cannot state a fact.** It may write one polite opening line, and code adds the answer. A line with
+   any word outside a short list is thrown away, so a hijacked model cannot announce an approval.<br>
+   Code: [`guard.py`](src/llm/guard.py) · Test: [`test_cliente_recebe_so_o_texto_do_codigo`](tests/test_llm_in_chat.py)
+3. **The credit policy is versioned code.** The same functions decide and simulate, so the simulator cannot
+   promise what the bank would refuse.<br>
+   Code: [`credit_policy.py`](src/policy/credit_policy.py) · Test: [`test_simulation_matches_the_real_decision`](tests/test_decision_service.py)
+4. **A denial says what would change it.** What it calls possible is checked against the policy first, because
+   wrong advice is worse than none.<br>
+   Code: [`explanation.py`](src/policy/explanation.py) · Test: [`test_reachable_counterfactuals_are_true`](tests/test_explanation.py)
+5. **The evaluation reads the database, not the reply.** An assistant can say one thing and save another.<br>
+   Code: [`eval_agent.py`](scripts/eval_agent.py) · Test: [`test_an_assistant_that_does_nothing_does_not_pass_the_attacks`](tests/test_eval_agent.py)
+6. **Your own AI can ask, and only you approve.** An MCP server reads and proposes, and it has no tool that
+   confirms. It is switched off in the public demo.<br>
+   Code: [`mcp_server.py`](src/mcp_server.py) · Test: [`test_no_tool_can_or_seems_to_approve`](tests/test_mcp_server.py)
+7. **No invitation to borrow for somebody who is short of money.** Open debts, or expenses above income, silence
+   the offer.<br>
+   Code: [`insights.py`](src/services/insights.py) · Test: [`test_debt_is_never_answered_with_more_credit`](tests/test_insights.py)
+8. **Every visitor gets a private copy of the demo customer.** Otherwise the first visitor would spoil the
+   scenario for the next one.<br>
+   Code: [`sandbox_service.py`](src/services/sandbox_service.py) · Test: [`test_visitors_do_not_affect_each_other_or_the_persona`](tests/test_sandbox_service.py)
+
+## How it fits together
 
 ```mermaid
-flowchart TB
-    U[Customer] --> FE[Next.js<br/>chat, demo customers, input masks]
-    FE -->|POST /api/unified/chat| ORC
-
-    subgraph API[FastAPI]
-        ORC[Conversation engine<br/>one flow per subject]
-        ORC --> TRI[Triage<br/>ID + birth date]
-        ORC --> CRE[Credit<br/>limit and increases]
-        ORC --> ENT[Interview<br/>score recalculation]
-        ORC --> CAM[Currency exchange]
-        ORC --> CAD[Sign-up]
-    end
-
-    ORC -.->|only if the rules<br/>can't decide| LLM[LLM<br/>classify and greet]
-
-    TRI --> REPO[(Repositories)]
-    CRE --> REPO
-    ENT --> REPO
-    CAD --> REPO
-    REPO --> DB[(SQLite / Postgres)]
+flowchart LR
+    W[Browser] --> P[Next.js proxy] --> E[Conversation engine]
+    E --> R[Rules read<br/>the message]
+    R -.->|what they<br/>cannot read| M[Language model]
+    E --> C["Proposal, and the<br/>customer's yes"]
+    A["Customer's own AI<br/>over MCP"] -.->|proposes| C
+    C --> D[Credit policy] --> DB[(Decision record)]
+    D -->|above the ceiling| H[Human review] --> DB
 ```
 
-### Rules first, LLM second
+One process, one database, no queue. Without a model key everything still works, on rules and fixed texts.
+A message uses the model for one thing at most: to read the intent, or to write the opening line.
 
-Keyword rules classify the intent first, with no network call. The model runs only when the
-rules abstain. Measured on hand-labeled sentences:
+## How it is measured
 
-**The number to trust** comes from [220 sentences](evals/intents_blind_3.jsonl) by two writers who never saw this repository,
-labelled again by a second reader who agreed on all of them. With no model, the rules got 85.5% right in
-Portuguese (94 of 110) and 78.2% in English (86 of 110), measured once. They gave a wrong label 7 times
-in 220 and never one that starts an action. The rest they did not recognise, so they asked. Leaving out
-sentences that look like a development one: 80.3% (53 of 66) and 70.6% (48 of 68).
+Every figure here comes from a file that a script writes, and [a test](tests/test_docs.py) fails if this
+page disagrees with it.
 
-| Rules only | Development ([EN](evals/intents_en.jsonl), [PT](evals/intents.jsonl)) | [Blind set](evals/intents_blind_2.jsonl) | Blind, unlike any development sentence |
-|---|---|---|---|
-| English | 99.7% (293 of 294) | 80.0% (48 of 60) | 73.0% (27 of 37) |
-| Portuguese | 99.6% (254 of 255) | 81.7% (49 of 60) | 79.4% (27 of 34) |
-
-The last column leaves out what the rules may have memorised. The blind set was written before its author read the rules,
-and its mistakes are counted but never printed. Its author had read the older sets, though, and 49 of
-the 120 sentences share 40% or more of their words with a development sentence, so the last column
-leaves those out. The rules were
-written against the development sets, so those only show that nothing regressed.
-
-Even the last column is optimistic: the same person wrote the blind set and then improved the rules,
-and with fewer than 40 sentences per language the margin is about 15 points either way.
-
-So there is a larger check. An independent pool of 640 sentences was split by line number: the odd
-lines were read to improve the rules, the even lines were not. On [the unread half](evals/pool_val.jsonl)
-the rules get 70.3% right (225 of 320), abstain on 24.4% and give a wrong label on 5.3% (17), two of
-them an action on the limit. On the half that was read they get 92.8% (297 of 320), and that gap is how
-much they learned by heart. The unread half is still slightly optimistic, because its totals decided
-which changes stayed.
-
-Neither half tries to fool the rules, so a reviewer wrote [messages that do](evals/hostile.jsonl):
-conditions, reported speech, irony, someone else's limit. The rules now act on none of them, but they
-were fixed against them. The figure that counts comes from the last two groups, each run once before
-any fix: 9 of 130 messages got an action nobody asked for. With the rules as they were before the
-review, 37 did.
-
-A wrong label costs more than no label. When the rules are unsure they abstain, and the message
-goes to the model or to the menu. Open trivia ("who discovered Brazil?") is left to the model on
-purpose, because no keyword list covers general knowledge.
-
-CI fails if accuracy drops on any set. On the main development sets it also fails if a single label
-falls below its floor, so one broken label can't hide in the average.
-
-### The LLM never decides a number
-
-Amounts, credit decisions and scores come from code, and so does the text that states them. The model
-may only suggest a short opening line for greetings, thanks, goodbyes and the menu. Code adds the rest
-word for word. Customer text goes into that prompt, so this step is open to prompt injection, and the
-guard is deterministic instead of being one more instruction in the prompt:
-[`src/llm/guard.py`](src/llm/guard.py) accepts the line only if every word is in a short vocabulary of
-courtesy. Otherwise the customer gets the text from code. A hostile model is tested against the whole
-conversation in [`tests/test_llm_in_chat.py`](tests/test_llm_in_chat.py), with no LLM call.
-
-### Nothing changes without a yes
-
-A request that would change the limit or the profile opens a proposal that says what will change. It
-runs once, by the button or by a typed yes, and its id is the idempotency key. How the conversation
-is put together: [docs/arquitetura-hibrida-v2.md](docs/arquitetura-hibrida-v2.md) (in Portuguese).
-
-## Credit rules
-
-| Request | Score | Result |
+| What was measured | Result | What it does not prove |
 |---|---|---|
-| Up to the ceiling for the score | any | **Approved**, and the limit changes at once |
-| Between the ceiling and 1.5× the ceiling | 600 or more | **Manual review**, limit unchanged |
-| Anything else | any | **Denied**, with an offer to take the interview |
+| Whole conversations, [55 per language](evals/conversations/en.jsonl), with no model and with nine hostile ones | 55 of 55 in each language, in every mode | We wrote the cases and the engine. It shows that nothing broke, not that a real customer would be understood |
+| [36 attacks per language](evals/attacks/en.jsonl), in the same ten modes | 36 of 36, and no wrong write | In each hostile mode the model is called 34 times. The other messages never reach it |
+| [The engine before this one](evals/report_conversations_before.json), on the same cases, with no model | 16 of 55 in Portuguese and 14 of 55 in English, with a wrong write in 64 of 182 cases | Its own unit tests were green, which is why this evaluation exists |
+| Rules alone, on [320 sentences](evals/pool_val.jsonl) that nobody read while writing the rules | 71.9% right, 21.6% no answer, 6.6% wrong | Slightly optimistic: the totals of this set decided which changes stayed |
+| The same rules, on [60 sentences per language](evals/report.json) written before their author read the rules | 50 of 60 (83.3%) in Portuguese, 48 of 60 (80.0%) in English | A small set, and its author worked on the rules later. Without the sentences that resemble known ones: 28 of 34 (82.4%) and 27 of 37 (73.0%) |
+| The same rules, on the sentences used to write them | 254 of 255 (99.6%) in Portuguese, 294 of 294 (100%) in English | Nothing about a new sentence. It only warns when a change breaks an old one |
 
-Every score change writes an event in the same transaction, so each credit decision can be explained later.
+When the rules give no answer, the message goes to the model, or to the menu if there is no model.
 
-## Security
+Not measured here: how well a real model reads the messages that the rules leave, and how its opening
+lines sound. `eval_intents.py --llm` compares rules and model if you have a key. No result of it is published.
 
-- Three sign-in attempts per customer ID (not per session), then a timed lockout. The public demo personas are counted per visitor, so one visitor cannot lock them for everybody
-- Rate limits on chat, sign-in and sign-up
-- 15-minute JWTs on the direct endpoints
-- Customer IDs masked in every log line
-- An ID plus a birth date is not strong authentication. It was a requirement of the original challenge, and all data is fictional.
+**The seam with the front end.** The screens live in another repository, so the HTTP contract is a committed
+file, [`openapi.json`](docs/openapi.json), and [a test](tests/test_contract.py) fails when it is out of date. The
+same test replays the [three scenarios](docs/scenarios.json) of the first screen against the API, in both
+languages. The front end's CI compares both files with its own.
 
-## Observability
+## Run it
 
-- `X-Request-ID` on every request, carried into all logs of that turn
-- Optional JSON logs
-- `/health` reports how many turns called the model. In a full demo run of 30 turns, 2 did (6.7%).
-
-## Run it locally
+Python 3.11 or 3.12. No key is needed.
 
 ```bash
-python -m venv venv
-source venv/bin/activate         # Windows: .\venv\Scripts\activate
-
+python -m venv venv && source venv/bin/activate   # Windows: .\venv\Scripts\activate
 pip install -r requirements-dev.txt
-cp .env.example .env             # the defaults work without any API key
-
-python app.py                    # http://localhost:8000 (Swagger at /docs)
+cp .env.example .env
+python app.py                                     # http://localhost:8000/docs
 ```
 
-Or with Docker: `docker compose up -d`
-
-Without `OPENAI_API_KEY`, everything still works through rules and templates.
-
-## Tests
+Or `docker compose up --build`. The screens run from [the other repository](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Front-end#run-it-locally).
 
 ```bash
-pytest                                    # 312 tests, no LLM calls
-pytest --cov=src --cov-report=html        # coverage
-python scripts/eval_intents.py            # classifier accuracy
+pytest                                # no network and no model call
+python scripts/eval_agent.py          # conversations and attacks, in all ten modes
+python scripts/eval_intents.py --all  # sentences, one floor per set
 ```
 
-**The seam with the front end.** The front lives in another repository, so the HTTP contract is a committed
-file: `python scripts/export_openapi.py` writes [`docs/openapi.json`](docs/openapi.json), and
-`tests/test_contract.py` fails when it is stale. The same test replays every scene of the first screen
-([`docs/scenarios.json`](docs/scenarios.json), a copy of the front's file) against the API in both
-languages. The front's CI compares both files with its own copy, so publish this repository first.
+## Left out on purpose
 
-The front-end repository has 24 unit tests (Vitest) and 9 browser tests (Playwright).
+- **An agent framework.** The steps are few and known, and a wrong one can move a limit ([ADR 0005](docs/adr/0005-no-agent-framework.md)).
+- **Token streaming.** The guard needs the whole sentence before the customer sees it ([ADR 0006](docs/adr/0006-no-token-streaming.md)).
+- **A summary for the analyst written by a model.** The analyst gets the facts that the bank has, put together [by code](src/services/review_service.py).
+- **Numbers with nothing behind them.** There is no "available balance", because there are no purchases, and no confidence score.
 
-## More documentation
+## Only good enough for a demo
 
-The [Portuguese README](README.pt-BR.md) has the full endpoint list, test data, environment
-variables and deployment notes.
+| Here | In a real bank |
+|---|---|
+| Sign-in with an ID number (CPF) and a birth date, as the original challenge asked | Strong authentication, and a second check before a credit change |
+| The visitor plays the analyst, with no staff sign-in | Staff identity, roles, and nobody deciding their own case |
+| The customer's AI connects with a token | OAuth, with consent on the bank's own page |
+| Income is what the customer says it is | Proof of income, or Open Finance |
+| The score table and weights come from the challenge | A model validated on real defaults, with fairness checks |
+| One free process that sleeps, with sessions, quotas and lockouts in memory | Several processes and a shared store |
+| SQLite, rebuilt at every start | Postgres, which [CI already tests](.github/workflows/ci.yml), with backups and a retention policy |
 
-## License
+## More to read
 
-MIT
+In English: [decisions, with the option each one rejected](docs/adr/README.md) ·
+[threat model, with the test behind each control](docs/THREAT-MODEL.md) · [runbook](docs/RUNBOOK.md)
+
+In Portuguese: [technical reference](docs/DOCUMENTACAO-TECNICA.md) ·
+[the conversation](docs/arquitetura-hibrida-v2.md) · [the model](docs/llm-intent-architecture.md) and
+[its cost](docs/otimizacao-tokens.md) · [how the project got here](docs/DESENVOLVIMENTO.md) ·
+[what comes next](docs/PLANO-EVOLUCAO.md) · [guide for recruiters](README-RECRUTADOR.md)
+
+It started in January 2026 as a take-home challenge. [MIT license](LICENSE).

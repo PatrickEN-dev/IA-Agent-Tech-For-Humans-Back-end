@@ -166,6 +166,18 @@ class TestModeloSequestrado:
         assert "R$" not in await say(client, session_id, "queria resolver um negócio")
 
 
+class TestUmaChamadaPorMensagem:
+    @pytest.mark.parametrize("intent", ["thanks", "greeting", "goodbye", "confirm", "reject", "off_topic", "other"])
+    async def test_uma_mensagem_usa_o_modelo_uma_vez(
+        self, client: AsyncClient, install: Install, intent: str
+    ) -> None:
+        """Se ele já leu a intenção, não escreve também a abertura: seriam duas esperas e duas contas."""
+        provider = install(FakeProvider(intent=intent))
+        session_id = await sign_in(client)
+        await say(client, session_id, "queria resolver um negócio")
+        assert [system for system, _ in provider.prompts] == [CLASSIFY_SYSTEM]
+
+
 class TestMetrica:
     async def test_um_turno_com_modelo_entre_cinco_sem(
         self, client: AsyncClient, root_client: AsyncClient, install: Install

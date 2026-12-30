@@ -1,139 +1,58 @@
-# Minha Jornada no Desenvolvimento do Agente Bancario Inteligente
+# Como o projeto chegou aqui
 
-## Sobre o Desenvolvedor
+O README mostra o resultado. Esta página conta o que estava errado no caminho, porque é daí que vieram as
+decisões.
 
-Este documento contém minhas reflexões pessoais sobre o desenvolvimento deste projeto, os desafios que enfrentei, as decisões que tomei e o aprendizado que obtive ao longo do caminho.
+## Janeiro de 2026: o desafio
 
----
+Um desafio técnico pediu um banco com quatro agentes (triagem, crédito, entrevista e câmbio), entrada por CPF e
+data de nascimento, dados em CSV e uma fórmula de score. Tudo isso continua no projeto: as rotas diretas são os
+quatro agentes, os CSVs são a carga inicial e a fórmula está intacta dentro da política de crédito.
 
-## O Desafio
+Na primeira versão, o modelo lia a intenção de cada mensagem e uma busca por pedaços de palavra ficava de reserva.
+Depois ele reescrevia cada resposta em um tom mais simpático.
 
-Quando recebi este teste técnico, sabia que seria uma oportunidade única de mergulhar no universo de agentes de IA aplicados a um contexto bancário. O desafio não era apenas técnico, mas também conceitual: como criar um agente que fosse ao mesmo tempo inteligente, seguro, eficiente e, acima de tudo, humanizado?
+## Setembro de 2026: uma demonstração que outra pessoa consegue usar
 
----
+O primeiro problema era de quem abria o site. Ele pedia um CPF que o visitante não tinha, e quem digitava o
+próprio era bloqueado depois de três tentativas. Vieram os clientes de demonstração, o cadastro de teste e o
+banco de dados no lugar dos CSVs. Vieram também o CI, o primeiro conjunto de frases rotuladas e as
+regras na frente do modelo ([ADR 0001](adr/0001-rules-before-model.md)).
 
-## Principais Dificuldades Enfrentadas
+Ao conferir os dados, 19 dos 20 CPFs da base não passavam na conta dos dígitos verificadores. Foram trocados por
+CPFs sintéticos válidos, e [um script](../scripts/fix_client_cpfs.py) confere isso no CI.
 
-### 1. Restringir o Agente ao Contexto Bancário
+## Dezembro de 2026: testes verdes e um assistente que errava
 
-Um dos maiores desafios foi garantir que o agente se mantivesse estritamente no contexto bancário, sem desviar para assuntos fora do escopo. A natureza dos modelos de linguagem é responder a qualquer tipo de pergunta, então precisei implementar múltiplas camadas de proteção:
+O projeto foi atacado de propósito, com a pergunta "como eu faço isto gravar uma coisa que o cliente não pediu?".
+Era fácil:
 
-- **Filtros de palavras proibidas** para detectar e rejeitar tentativas de desvio de contexto
-- **Prompts cuidadosamente estruturados** que reforçam constantemente o papel do agente como assistente bancário
-- **Validação de intenções** que classifica as mensagens e só permite aquelas relacionadas aos serviços oferecidos
-- **Respostas de redirecionamento educadas** quando o usuário tenta sair do escopo
+| O que acontecia | O que mudou |
+|---|---|
+| "Não aumenta para 10 mil" e "meu limite era 5 mil antes?" aumentavam o limite | Nada é gravado sem um cartão confirmado ([ADR 0003](adr/0003-propose-and-confirm.md)) |
+| Uma resposta reescrita podia dizer "aprovado" em cima de uma recusa, sem trocar número nenhum | O modelo só escreve uma frase de abertura ([ADR 0002](adr/0002-opening-line-only.md)) |
+| Repetir a mesma entrevista subia o score a cada vez | A conta parte do score de base, e uma entrevista conta a cada 30 dias |
+| O limite mudava em uma transação e o registro em outra | As duas escritas vivem em uma só |
+| "Encaminhei para análise" não levava a ninguém | Existe a fila, com uma pessoa que decide e escreve o motivo |
+| Um visitante aprovava o aumento e o seguinte já não via o roteiro | Cada visitante usa uma cópia |
+| Um cliente que escrevia em inglês recebia português | Os textos existem nas duas línguas, e a conversa segue a do cliente |
 
-Essa foi uma batalha constante entre deixar o agente suficientemente flexível para entender variações de linguagem natural e rígido o suficiente para não fugir do propósito.
+Os testes passavam porque conferiam a resposta de cada função. Ninguém olhava o fim da conversa. A avaliação de
+conversas nasceu daí: ela lê o banco depois de cada caso. O motor antigo, medido por ela sem modelo, acertou 16 de
+55 conversas em português e 14 de 55 em inglês, e gravou errado em 64 de 182 casos
+([relatório](../evals/report_conversations_before.json)).
 
-### 2. Humanizar as Respostas do Agente
+## O que ficou de lição
 
-Criar respostas que não parecessem "robotizadas" foi outro grande desafio. O usuário final não deveria sentir que está conversando com uma máquina, mas sim com um atendente real do banco. Para isso:
+- **Um número alto pode não querer dizer nada.** As regras acertam 99,6% das frases de português que serviram para
+  escrevê-las e 71,9% das que ninguém leu. O primeiro número só serve para avisar que algo quebrou.
+- **Conferir o texto não basta.** O guarda antigo comparava os números antes e depois da reescrita. Era a pergunta
+  errada, e só trocar o que o modelo podia escrever resolveu.
+- **Pedir ao modelo que se comporte não é um controle.** O que importa está em código, com um teste ao lado.
+- **Um framework não era o que faltava.** Uma máquina de estados pequena deu conta, e dá para testar cada passo
+  ([ADR 0005](adr/0005-no-agent-framework.md)).
 
-- Implementei uma **camada de humanização** que transforma respostas técnicas em linguagem natural e acolhedora
-- Configurei o agente para **personalizar as respostas** usando o nome do cliente quando disponível
-- Criei **fluxos de conversa naturais** com saudações, despedidas e transições suaves entre assuntos
-- Adicionei **sugestões contextuais** que antecipam as necessidades do cliente (por exemplo, sugerir a entrevista após uma solicitação de aumento negada)
+## Uso de IA no desenvolvimento
 
-### 3. Otimizar o Consumo de Tokens
-
-O custo de tokens em APIs de LLM pode escalar rapidamente, especialmente em um sistema de atendimento com muitas interações. Precisei encontrar o equilíbrio entre qualidade das respostas e eficiência de consumo:
-
-- **Compactei os prompts** substituindo prefixos verbosos por abreviações que o modelo entende igualmente bem
-- **Reduzi instruções redundantes** mantendo apenas o essencial para o modelo compreender o contexto
-- **Otimizei o histórico de conversas** limitando o tamanho e usando formatação mais enxuta
-- **Implementei cache de respostas** para perguntas frequentes
-- **Documentei todas as otimizações** no arquivo `otimizacao-tokens.md` com estimativas de economia
-
-A pesquisa para essas otimizações me levou por vários vídeos no YouTube, documentações técnicas e muitas conversas com o Claude para entender as melhores práticas do mercado.
-
----
-
-## Processo de Desenvolvimento
-
-### Pesquisa e Aprendizado
-
-Para construir este projeto, realizei extensa pesquisa em diversas fontes:
-
-- **Documentação oficial** do FastAPI, LangChain e OpenAI
-- **Vídeos técnicos** sobre otimização de prompts e engenharia de LLMs
-- **Artigos e discussões** sobre boas práticas em sistemas de agentes
-- **Função search do Claude** para tirar dúvidas pontuais e explorar alternativas
-
-Todo o código gerado com assistência de IA foi cuidadosamente revisado, testado e validado por mim. Assumo total responsabilidade pelo que está sendo entregue, tendo pleno domínio e consciência de cada componente implementado.
-
-### Testes Extensivos
-
-Realizei diversos testes simulando múltiplos cenários:
-
-- Fluxos completos de autenticação com dados válidos e inválidos
-- Tentativas de burlar o contexto bancário
-- Solicitações de aumento de limite em diferentes faixas de score
-- Entrevistas financeiras com variações de perfil
-- Consultas de câmbio com diferentes moedas
-- Conversas naturais para testar a humanização
-
-Acredito ter chegado a um resultado muito sólido com essa bateria de testes.
-
----
-
-## Reflexões e Aprendizados
-
-### O que Aprendi
-
-Este projeto foi uma jornada de muito aprendizado:
-
-1. **Arquitetura de Agentes**: Compreendi como estruturar sistemas com múltiplos agentes especializados que colaboram entre si através de um orquestrador central.
-
-2. **Máquinas de Estado**: Aprendi a gerenciar fluxos de conversa complexos usando estados bem definidos e transições controladas.
-
-3. **Engenharia de Prompts**: Descobri que menos é mais - prompts concisos e bem estruturados frequentemente superam prompts verbosos.
-
-4. **Trade-offs de Design**: Entendi as escolhas entre flexibilidade (LLM) e determinismo (regras), optando por um sistema híbrido com fallback.
-
-### Dúvidas que Permaneceram
-
-Ainda tenho algumas dúvidas sobre qual seria o melhor design pattern para este tipo de projeto:
-
-- **Orquestrador centralizado vs. Agentes autônomos**: Optei pelo orquestrador, mas me pergunto se agentes mais independentes teriam vantagens em escalabilidade.
-- **Event Sourcing**: Seria benéfico para rastreabilidade completa das interações?
-- **CQRS**: Faria sentido separar comandos de consultas neste contexto?
-
-Essas são reflexões para continuar estudando e evoluindo como desenvolvedor.
-
----
-
-## Sobre a Entrega
-
-### Escalabilidade
-
-Acredito que o projeto está bem estruturado para escalar:
-
-- **Arquitetura modular** permite adicionar novos agentes facilmente
-- **Serviços desacoplados** facilitam substituição de componentes (ex: trocar CSV por banco de dados)
-- **Configurações via ambiente** possibilitam ajustes sem alteração de código
-- **Docker ready** para deploy em qualquer infraestrutura
-
-### Nota para os Recrutadores
-
-Coloquei US$ 10 de crédito na OpenAI para que vocês possam testar o projeto com o agente de IA funcionando plenamente. Sintam-se à vontade para explorar todas as funcionalidades!
-
-O sistema também funciona perfeitamente sem a API da OpenAI, utilizando o fallback baseado em regras, mas a experiência com o LLM é significativamente mais rica e demonstra melhor o potencial da solução.
-
----
-
-## Considerações Finais
-
-Desenvolver este projeto após meu horário de trabalho foi um desafio considerável, mas também uma experiência extremamente gratificante. Cada dificuldade superada representou um aprendizado valioso.
-
-Reconheço que sempre há espaço para melhorias - nenhum software está verdadeiramente "pronto". Porém, acredito firmemente que esta entrega cumpre com os requisitos propostos e demonstra minha capacidade de:
-
-- Resolver problemas complexos com soluções pragmáticas
-- Pesquisar e aprender novas tecnologias rapidamente
-- Produzir código limpo, testável e bem documentado
-- Pensar em escalabilidade e manutenibilidade desde o início
-
-Agradeço a oportunidade de participar deste processo seletivo e estou à disposição para discutir qualquer aspecto do projeto.
-
----
-
-*Desenvolvido com dedicação, muito café e algumas madrugadas.*
+O código foi escrito com assistência de IA. O que está nesta documentação foi conferido no código e, onde dá, é
+conferido de novo a cada mudança por [`tests/test_docs.py`](../tests/test_docs.py).
