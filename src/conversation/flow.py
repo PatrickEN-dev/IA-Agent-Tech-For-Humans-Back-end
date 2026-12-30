@@ -9,11 +9,17 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from functools import cached_property
 
-from src.conversation.actions import ActionType, ProposedAction, Settled, describe_decision
+from src.conversation.actions import (
+    ACTION_ECHO,
+    ActionType,
+    ProposedAction,
+    Settled,
+    describe_decision,
+)
 from src.conversation.session import AgentType, Expects, Offer, Session, State
 from src.i18n import Locale, t
 from src.models.domain import Decision
-from src.nlu.control import Control, control, is_soft_yes
+from src.nlu.control import Control, control, is_plain_yes, is_soft_yes
 from src.nlu.rules import RuleMatch, classify
 from src.services.insights import Insight
 
@@ -51,6 +57,13 @@ class Turn:
         return classify(self.text)
 
     @cached_property
+    def plain_yes(self) -> bool:
+        """Um "sim" sem nada que mude o que foi aceito. "Sim, espera" não é um."""
+        card = self.session.action if self.session.action_in_focus else None
+        echo = ACTION_ECHO.get(card.type) if card else None
+        return "?" not in self.text and is_plain_yes(self.text, repeating=echo)
+
+    @cached_property
     def explicit_yes(self) -> bool:
         """Um "sim" que autoriza gravar: curto, claro, sem ressalva e dado a esta pergunta.
 
@@ -59,10 +72,9 @@ class Turn:
         respondia à pergunta anterior, e confirmaria uma proposta que ninguém leu.
         """
         return (
-            self.control == "yes"
+            self.plain_yes
             and not self.sent_unaware
             and not is_soft_yes(self.text)
-            and "?" not in self.text
             and len(self.text.split()) <= _MAX_YES_WORDS
         )
 

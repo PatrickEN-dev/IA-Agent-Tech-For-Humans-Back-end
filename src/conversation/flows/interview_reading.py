@@ -196,10 +196,14 @@ def asks_for_a_rate(text: str) -> bool:
 
 
 # "Salva" e "save it" repetem o verbo do próprio resumo.
-_SAVE = r"(?:grav(?:a|e|ar)|salv(?:a|e|ar)|save)(?: (?:it|this|isso|ai|tudo|nada|anything))?"
-_SAVES = re.compile(rf"(?:(?:pode|please|sim|yes) )?{_SAVE}(?: (?:please|por favor))?")
+_SAVE = r"(?:grav(?:a|e|ar)|salv(?:a|e|ar)|save)"
+_SAVES = re.compile(
+    rf"(?:(?:pode|please|sim|yes) )?{_SAVE}(?: (?:it|this|isso|ai|tudo))?(?: (?:please|por favor))?"
+)
+# "Salva nada" recusa sem dizer "não" antes do verbo.
 _KEEPS_OUT = re.compile(
     rf"(?:nao (?:quero |precisa |pode |e para )?|(?:i )?do not (?:want to )?){_SAVE}"
+    rf"(?: (?:it|this|isso|ai|tudo|nada|anything))?|{_SAVE} (?:nada|nothing)(?: nao)?"
 )
 # Uma frase maior do que isto costuma trazer uma ressalva junto do "sim".
 _MAX_YES_WORDS = 5
@@ -291,7 +295,7 @@ def approves(turn: Turn) -> bool:
     if turn.sent_unaware or "?" in turn.text:
         return False
     return _SAVES.fullmatch(clean(turn.text)) is not None or (
-        turn.control == "yes"
+        turn.plain_yes
         and len(clauses(turn.text)) <= 1
         and len(turn.text.split()) <= _MAX_YES_WORDS
     )

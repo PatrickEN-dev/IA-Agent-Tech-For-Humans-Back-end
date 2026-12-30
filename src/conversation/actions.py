@@ -8,6 +8,7 @@ Existe uma proposta aberta por sessão. Uma nova substitui a anterior, e a subst
 mais ser confirmada: o cartão antigo na tela não vale um pedido que o cliente já refez.
 """
 
+import re
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -18,6 +19,7 @@ from src.config import get_settings
 from src.conversation.session import Session
 from src.i18n import t
 from src.models.domain import Decision, Origin
+from src.nlu import lexicon
 from src.policy.credit_policy import FinancialProfile
 from src.services.decision_service import DecisionResult, DecisionService, InterviewResult
 from src.utils import clock
@@ -32,6 +34,22 @@ ACTION_INTENT: dict[ActionType, str] = {
     "limit_increase": "request_increase",
     "limit_decrease": "decrease_limit",
     "profile_update": "interview",
+}
+
+
+def _echo(verbs: str, noun: str) -> re.Pattern[str]:
+    return re.compile(
+        rf"(?:(?:pode|quero|please|you can|i want to) )?(?:{verbs})"
+        r"(?: (?:it|(?:(?:o|the) )?(?:(?:meu|my) )?limite?))?"
+        rf"|(?:(?:eu|i) )?(?:quero|confirmo|aceito|confirm|want|accept) (?:(?:o|a|esse|essa|the|this) )?(?:{noun})"
+    )
+
+
+# O que o cliente pode repetir do cartão junto do "sim". O verbo contrário fica de fora: "sim, reduz"
+# em um pedido de aumento diz que alguém entendeu errado.
+ACTION_ECHO: dict[ActionType, re.Pattern[str]] = {
+    "limit_increase": _echo(lexicon.RAISE_VERBS, "aumento|increase"),
+    "limit_decrease": _echo(lexicon.LOWER_VERBS, "reducao|decrease|reduction"),
 }
 
 _SETTLED_KEPT = 20
