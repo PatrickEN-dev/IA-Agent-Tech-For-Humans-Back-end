@@ -15,6 +15,7 @@ from src.agents.entrevista import describe_interview
 from src.conversation.actions import ActionDesk, ProposedAction, Settled, describe_profile
 from src.conversation.flow import Flow, Reply, Turn
 from src.conversation.flows.interview_reading import (
+    FIELDS,
     Guess,
     approves,
     find_doubt,
@@ -117,6 +118,16 @@ class InterviewFlow(Flow):
     def accepts(self, turn: Turn) -> bool:
         """ "Ganho 8 mil" responde à oferta de entrevista tão bem quanto um "sim"."""
         return bool(extract_profile(statements(turn.text)).filled())
+
+    def step_back(self, session: Session) -> Reply | None:
+        """Esquece a resposta anterior e pergunta de novo. Na primeira pergunta, não há para onde."""
+        data = session.flow_data(self.name)
+        asked = ASKED_IN.get(session.state)
+        before = FIELDS[: FIELDS.index(asked)] if asked else FIELDS
+        if not before:
+            return None
+        data.update({before[-1]: None, "guess": None, "fixing": None, "last": None})
+        return self._ask_missing(session, [])
 
     def cancel(self, session: Session) -> Reply:
         self._forget(session)

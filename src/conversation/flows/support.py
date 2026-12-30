@@ -5,6 +5,7 @@ traz uma oferta. Oferecer limite a quem acabou de perder o cartão era o pior er
 """
 
 import re
+from dataclasses import replace
 
 from src.conversation.actions import ActionDesk
 from src.conversation.flow import OneTurnFlow, Reply, Turn
@@ -14,6 +15,7 @@ from src.i18n import t
 from src.nlu.text import clean
 from src.policy.credit_policy import CREDIT_POLICY
 from src.services.decision_service import DecisionService, find_protocol
+from src.services.insights import Insight
 from src.services.support_service import PROTOCOL_PREFIX, SupportCase, SupportService
 from src.utils import clock
 from src.utils.formatting import format_brl, format_date
@@ -84,6 +86,11 @@ class SupportFlow(OneTurnFlow):
     # ----------------------------------------------------------------- urgência
 
     async def _urgent(self, turn: Turn) -> Reply:
+        # Um código, para a tela pôr o aviso dela sem ler o texto.
+        warning = Insight("urgent_security", t("insight.urgent_security"))
+        return replace(await self._tell_what_to_do(turn), insight=warning)
+
+    async def _tell_what_to_do(self, turn: Turn) -> Reply:
         session = turn.session
         parts = [t("support.urgent")]
         if session.cpf is None:

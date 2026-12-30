@@ -31,14 +31,14 @@ class SignIn:
             await self.sign_out(session)
         self._store.rotate(session)
         own = await self._sandboxes.private_copy(client, session.id)
-        self._adopt(session, own, sandboxed=own.cpf != client.cpf)
+        self._adopt(session, own)
         return own
 
     async def reset(self, session: Session) -> Client:
         """Recomeça a demonstração com uma cópia nova da mesma persona."""
         own = await self._sandboxes.reset(session.id)
         session.start_over()
-        self._adopt(session, own, sandboxed=True)
+        self._adopt(session, own)
         return own
 
     async def sign_out(self, session: Session) -> None:
@@ -47,10 +47,9 @@ class SignIn:
             await self._sandboxes.delete_by_session(session.id)
         session.start_over()
 
-    def _adopt(self, session: Session, client: Client, *, sandboxed: bool) -> None:
+    def _adopt(self, session: Session, client: Client) -> None:
         born = date.fromisoformat(client.data_nascimento)
         written = (client.data_nascimento, *(format_date(born, code) for code in ("pt-BR", "en")))
-        session.identify(client.cpf, client.nome, written)
-        session.sandboxed = sandboxed
+        session.identify(client.cpf, client.nome, written, account=client.visitor_account)
         session.new_token = self._auth.create_token(client.cpf)
         self._store.mark_signed_in(session)

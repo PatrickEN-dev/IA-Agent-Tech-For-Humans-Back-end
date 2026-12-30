@@ -183,8 +183,9 @@ class DecisionFlow(OneTurnFlow):
             protocol=closed.protocol,
             limit=format_brl(closed.limit_after),
         )
-        # Sem o cartão da decisão: ele mostraria "recusado" para quem desistiu por conta própria.
-        return _closing(text, None)
+        # A tela só para de esperar uma pessoa quando recebe este protocolo encerrado. O motivo que
+        # vai junto diz que foi o cliente quem desistiu.
+        return _closing(text, None, decision=closed)
 
     # -------------------------------------------------------------------- rever
 

@@ -7,12 +7,12 @@ Uma rota que precisa do cliente pede `current_customer`; uma que só precisa da 
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Header, Request, status
 
 from src.api.dependencies import require_demo_mode
 from src.api.services import demo_service, engine
 from src.conversation.session import Session, session_store
-from src.i18n import Locale, negotiate_locale, t
+from src.i18n import Locale, negotiate_locale
 from src.models.chat_schemas import (
     ActionRequest,
     ChatRequest,
@@ -23,7 +23,7 @@ from src.models.chat_schemas import (
     SessionSnapshot,
 )
 from src.services.rate_limit import limit
-from src.utils.exceptions import PersonaNotFound
+from src.utils.exceptions import PersonaNotFound, SessionNotFound, SignInRequired
 
 
 async def _session_id_in_body(request: Request) -> str | None:
@@ -46,7 +46,7 @@ async def current_session(
     """
     session = session_store.get(x_session_id or await _session_id_in_body(request))
     if session is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail=t("api.session_not_found"))
+        raise SessionNotFound()
     if request.method != "GET":
         # Pedir uma revisão é atividade; a consulta automática da tela a cada 5 s não é.
         session_store.touch(session)
@@ -59,7 +59,7 @@ CurrentSession = Annotated[Session, Depends(current_session)]
 def current_customer(session: CurrentSession) -> str:
     """O CPF do cliente desta sessão. 401 se ninguém se identificou nela."""
     if session.cpf is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail=t("api.sign_in_required"))
+        raise SignInRequired()
     return session.cpf
 
 

@@ -7,17 +7,16 @@ que diz o que será apagado. Um "ok" ou o pedido repetido só trazem a pergunta 
 import re
 
 from src.config import get_settings
-from src.conversation.flow import Flow, Reply, Turn
+from src.conversation.flow import OneTurnFlow, Reply, Turn
 from src.conversation.flows.auth import AuthFlow
 from src.conversation.session import Offer, Session, State
 from src.conversation.sign_in import SignIn
-from src.db.repositories import SANDBOX_ORIGIN, ClientRepository, DecisionRepository
 from src.i18n import t
-from src.models.domain import Client
+from src.models.domain import AccountData, Client
 from src.nlu import lexicon
 from src.nlu.text import clauses, clean
+from src.services.account_service import AccountService
 from src.utils.cpf import mask_cpf
-from src.utils.exceptions import ClientNotFoundError
 from src.utils.formatting import format_brl
 
 _ERASE = lexicon.alternatives(
@@ -34,21 +33,14 @@ _PRACTICE = lexicon.alternatives(
 )
 
 
-class MyDataFlow(Flow):
+class MyDataFlow(OneTurnFlow):
     name = "my_data"
     intents = frozenset({"my_data"})
     # Quem pergunta o que fazemos com o CPF costuma perguntar antes de digitá-lo.
     before_sign_in = intents
 
-    def __init__(
-        self,
-        clients: ClientRepository,
-        decisions: DecisionRepository,
-        sign_in: SignIn,
-        login: AuthFlow,
-    ) -> None:
-        self._clients = clients
-        self._decisions = decisions
+    def __init__(self, accounts: AccountService, sign_in: SignIn, login: AuthFlow) -> None:
+        self._accounts = accounts
         self._sign_in = sign_in
         self._login = login
 
@@ -56,25 +48,17 @@ class MyDataFlow(Flow):
         session = turn.session
         if session.cpf is None:
             return self._before_sign_in(turn)
-        client = await self._clients.get_by_cpf(session.cpf)
-        if client is None:
-            raise ClientNotFoundError()
+        account = await self._accounts.export(session.cpf)
 
         # A única oferta deste fluxo é apagar. Quem responde a ela não fala dos dados de novo.
         answering = turn.offer is not None and turn.rules.intent not in self.intents
         if answering and turn.explicit_yes:
-            return await self._erase(session, client)
+            return await self._erase(session, session.cpf)
         if answering or self._wants_to_erase(turn.text):
-            return self._confirm_erase(client)
+            return self._confirm_erase(account.client)
         if _PRACTICE.search(clean(turn.text)):
             return Reply.done(f"{t('my_data.privacy')}\n\n{t('my_data.you_can_ask')}")
-        return Reply.done(await self._summary(client))
-
-    async def handle(self, turn: Turn) -> Reply:
-        raise RuntimeError(f"O fluxo {self.name} não tem estados")
-
-    def prompt(self, session: Session) -> Reply:
-        raise RuntimeError(f"O fluxo {self.name} não tem estados")
+        return Reply.done(self._summary(account))
 
     @staticmethod
     def _wants_to_erase(text: str) -> bool:
@@ -97,18 +81,18 @@ class MyDataFlow(Flow):
 
     @staticmethod
     def _confirm_erase(client: Client) -> Reply:
-        if client.origem == "seed":
+        if client.is_from_seed:
             return Reply.done(t("my_data.kept_seed"))
         return Reply.done(t("my_data.confirm_erase"), offer=Offer("my_data"))
 
-    async def _erase(self, session: Session, client: Client) -> Reply:
+    async def _erase(self, session: Session, cpf: str) -> Reply:
         """As decisões e as entrevistas saem junto, por cascata, e a sessão esquece o cliente."""
-        await self._clients.delete_visitor(client.cpf)
+        await self._accounts.delete(cpf)
         await self._sign_in.sign_out(session)
         return Reply(t("my_data.erased"), state=State.GOODBYE)
 
-    async def _summary(self, client: Client) -> str:
-        decisions = await self._decisions.list_by_cpf(client.cpf, limit=None)
+    def _summary(self, account: AccountData) -> str:
+        client, decisions = account.client, account.decisions
         interviews = sum(decision.kind == "interview" for decision in decisions)
         place = " - ".join(part for part in (client.cidade, client.uf, client.cep) if part)
         lines = [
@@ -131,9 +115,9 @@ class MyDataFlow(Flow):
 
     @staticmethod
     def _how_long_it_is_kept(client: Client) -> str:
-        if client.origem == "seed":
+        if client.is_from_seed:
             return t("my_data.kept_seed")
-        if client.origem == SANDBOX_ORIGIN:
+        if client.visitor_account == "sandbox":
             kept = t("my_data.kept_sandbox", minutes=get_settings().session_ttl_minutes)
         else:
             kept = t("my_data.kept_signup")

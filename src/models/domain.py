@@ -19,6 +19,8 @@ from src.policy.credit_policy import (
 DecisionKind = Literal["limit_increase", "limit_decrease", "interview"]
 DecidedBy = Literal["policy", "analyst"]
 Origin = Literal["chat", "api", "external_agent"]
+# sandbox: cópia de um cliente de demonstração. signup: a conta que o visitante abriu.
+VisitorAccount = Literal["sandbox", "signup"]
 # refused: uma regra disse não. error: algo quebrou do nosso lado.
 AgentCallOutcome = Literal["ok", "refused", "error"]
 
@@ -53,6 +55,13 @@ class Client:
     def is_from_seed(self) -> bool:
         """O CPF e a data dele estão no CSV do repositório: qualquer um entra, e ninguém é dono."""
         return self.origem == "seed"
+
+    @property
+    def visitor_account(self) -> VisitorAccount | None:
+        """Que conta do visitante é esta, ou `None` se os dados não são dele."""
+        if self.origem == "sandbox":
+            return "sandbox"
+        return "signup" if self.origem == "signup" else None
 
     @property
     def first_name(self) -> str:

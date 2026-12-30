@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from src.i18n import Locale
 from src.models.credit_schemas import DecisionView
-from src.models.domain import Origin
+from src.models.domain import Origin, VisitorAccount
 from src.models.money import MoneyOut
 from src.models.schemas import MAX_MESSAGE_PAYLOAD, RedirectAction
 
@@ -73,6 +73,8 @@ class SessionSignals(BaseModel):
     locale: Locale
     # Primeiro nome do cliente identificado.
     user_name: str | None = None
+    # Sem ela, a tela não mostra "Seus dados", "Reiniciar minha demo" nem "Conectar sua IA".
+    account: VisitorAccount | None = None
     current_agent: str
     available_actions: list[str] = []
     expects: str | None = None

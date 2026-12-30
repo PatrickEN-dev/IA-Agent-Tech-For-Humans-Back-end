@@ -23,7 +23,7 @@ from src.conversation.flows.support import SupportFlow
 from src.conversation.responses import Responder
 from src.conversation.session import session_store
 from src.conversation.sign_in import SignIn
-from src.db.repositories import ClientRepository, DecisionRepository
+from src.db.repositories import ClientRepository
 from src.services.account_service import AccountService
 from src.services.address_service import AddressService
 from src.services.agent_access_service import AgentAccessService
@@ -67,7 +67,7 @@ login = AuthFlow(auth_service, client_repository, sign_in)
 flows: list[Flow] = [
     login,
     SignupFlow(signup_service, sign_in, login),
-    MyDataFlow(client_repository, DecisionRepository(), sign_in, login),
+    MyDataFlow(account_service, sign_in, login),
     CreditFlow(decision_service, action_desk),
     DecisionFlow(decision_service, review_service, action_desk),
     SupportFlow(support_service, decision_service, action_desk),

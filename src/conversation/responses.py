@@ -22,6 +22,7 @@ from src.models.chat_schemas import (
 from src.models.credit_schemas import DecisionView
 from src.models.schemas import RedirectAction
 from src.observability.trace import TurnTrace, add_step, current_trace, decided_by
+from src.policy.credit_policy import CREDIT_POLICY
 from src.services.insights import InsightService
 from src.services.llm_service import LLMService
 
@@ -119,21 +120,30 @@ class Responder:
             if session.paused is None or session.paused.flow != ended.name:
                 session.data.pop(ended.name, None)
 
-        offer = self._resume_offer(session, reply) or reply.offer
+        text = reply.text
+        offer = reply.offer
+        if resume := self._resume_offer(session, reply):
+            offer, text = resume, _without_closing_question(text)
         session.offer = offer
         session.action_in_focus = reply.action is not None
         session.expects = reply.expects or (
             "yes_no" if offer or reply.action else EXPECTED_ANSWER.get(session.state)
         )
-        return f"{reply.text}\n\n{offer.question}" if offer and offer.question else reply.text
+        return f"{text}\n\n{offer.question}" if offer and offer.question else text
 
     def _resume_offer(self, session: Session, reply: Reply) -> Offer | None:
-        """Atendido o outro assunto, oferece voltar ao que ficou pela metade. Uma vez só."""
+        """Atendido o outro assunto, oferece voltar ao que ficou pela metade. Uma vez só.
+
+        Uma resposta que já pergunta outra coisa no próprio texto ("Quer pedir um aumento?") fica
+        com a pergunta dela: com duas no ar, o "sim" abriria a errada. A volta fica para depois.
+        """
         paused = session.paused
+        asks_in_text = reply.offer is not None and not reply.offer.question
         if (
             paused is None
             or paused.offered
             or reply.action
+            or asks_in_text
             or session.state is not State.AUTHENTICATED
         ):
             return None
@@ -161,6 +171,7 @@ class Responder:
             "authenticated": session.signed_in,
             "locale": session.locale,
             "user_name": session.first_name,
+            "account": session.account,
             "current_agent": session.agent.value,
             "available_actions": self._available_actions(session),
             "expects": session.expects,
@@ -190,6 +201,9 @@ class Responder:
         trace = current_trace()
         if trace is None:
             return None
+        if any(step.kind == "policy" for step in trace.steps):
+            # A prévia que abriu a proposta também foi conta da política.
+            trace.policy_version = CREDIT_POLICY.version
         if decision is not None:
             trace.policy_version = decision.policy_version
             outcome = t(f"trace.outcome.{decision.outcome}")
@@ -198,6 +212,15 @@ class Responder:
         trace.close()
         settings = get_settings()
         return trace.to_dict() if settings.demo_mode and settings.trace_public else None
+
+
+def _without_closing_question(text: str) -> str:
+    """Tira o "posso ajudar com mais alguma coisa?" do fim, quando outra pergunta vai no lugar."""
+    question = t("menu.anything_else")
+    for closing in (f"{question}\n{t('menu.list')}", question):
+        if text.endswith(closing):
+            return text.removesuffix(closing).rstrip()
+    return text
 
 
 def _explain_silence(trace: TurnTrace, *, identity: bool) -> None:

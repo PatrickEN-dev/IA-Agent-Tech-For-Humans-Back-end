@@ -89,7 +89,7 @@ class ExchangeFlow(Flow):
     name = "exchange"
     agent = AgentType.EXCHANGE
     intents = frozenset({"exchange_rate"})
-    states = frozenset({State.EXCHANGE_FLOW, State.EXCHANGE_FROM, State.EXCHANGE_TO})
+    states = frozenset({State.EXCHANGE_FROM, State.EXCHANGE_TO})
 
     def __init__(self, rates: ExchangeAgent) -> None:
         self._rates = rates

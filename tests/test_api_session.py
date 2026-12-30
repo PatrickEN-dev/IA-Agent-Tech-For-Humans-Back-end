@@ -61,7 +61,7 @@ async def test_unknown_session_is_404(client: AsyncClient, method, path, body) -
     url = path.format(protocol="BA-2026-AAAAAA")
     for headers in ({}, {"X-Session-Id": ""}, {"X-Session-Id": "inventada"}):
         response = await client.request(method, url, json=body, headers=headers)
-        assert (response.status_code, response.json()["detail"]) == (404, "Sessão não encontrada")
+        assert (response.status_code, response.json()["detail"]["code"]) == (404, "session_not_found")
 
 
 @every_session_route
@@ -70,7 +70,7 @@ async def test_expired_session_is_404(client: AsyncClient, method, path, body) -
     visitor.session.last_activity -= get_settings().session_ttl_minutes * 60 + 1
     url = path.format(protocol="BA-2026-AAAAAA")
     response = await client.request(method, url, json=body, headers=visitor.headers)
-    assert (response.status_code, response.json()["detail"]) == (404, "Sessão não encontrada")
+    assert (response.status_code, response.json()["detail"]["code"]) == (404, "session_not_found")
 
 
 @every_session_route
@@ -78,7 +78,8 @@ async def test_session_without_a_customer_is_401(client: AsyncClient, method, pa
     url = path.format(protocol="BA-2026-AAAAAA")
     headers = {"X-Session-Id": session_store.create("en").id, "Accept-Language": "en"}
     response = await client.request(method, url, json=body, headers=headers)
-    assert (response.status_code, response.json()["detail"]) == (401, "Please sign in to continue.")
+    detail = {"code": "sign_in_required", "message": "Please sign in to continue."}
+    assert (response.status_code, response.json()["detail"]) == (401, detail)
 
 
 @every_session_route

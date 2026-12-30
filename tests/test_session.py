@@ -9,6 +9,8 @@ from httpx import ASGITransport, AsyncClient
 from src.api.conversation_routes import CurrentCustomer, CurrentSession
 from src.config import Settings
 from src.conversation.session import SessionStore, State, session_store
+from src.main import domain_error_handler
+from src.utils.exceptions import DomainError
 from tests.llm_fakes import Clock
 
 
@@ -146,7 +148,7 @@ def test_only_a_change_of_the_interface_language_counts(store: SessionStore) -> 
 
 # ------------------------------------------------------- a dependência das outras rotas
 
-_app = FastAPI()
+_app = FastAPI(exception_handlers={DomainError: domain_error_handler})
 
 
 @_app.get("/session")

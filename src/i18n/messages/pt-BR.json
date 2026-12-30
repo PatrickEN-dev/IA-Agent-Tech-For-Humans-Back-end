@@ -113,12 +113,12 @@
   },
   "offer": {
     "yes_or_no": "Não entendi bem. Você quer {intent}? Responda sim ou não.",
-    "off_topic": "Com isso eu não consigo ajudar, só com assuntos do banco. Você quer {intent}? Responda sim ou não."
+    "off_topic": "Com isso eu não consigo ajudar, só com assuntos do banco. Você quer {intent}? Responda sim ou não.",
+    "again": "Você quer {intent}? Responda sim ou não."
   },
   "credit": {
-    "limit": "Seu limite atual: {limit}\nScore: {score}\nTeto do score: {ceiling}\n\n{hint}",
-    "hint_increase": "Deseja solicitar aumento de limite?",
-    "hint_interview": "Seu limite já está no teto do seu score. Se quiser ir além, posso atualizar seu perfil financeiro e reavaliar o score, que pode subir ou descer. Vamos?",
+    "limit": "Seu limite atual: {limit}\nScore: {score}\nTeto do score: {ceiling}",
+    "hint_interview": "Seu limite já está no teto do seu score. Se quiser ir além, posso atualizar seu perfil financeiro e reavaliar o score, que pode subir ou descer.",
     "ask_value_intro": "Vou te ajudar a solicitar um aumento no seu limite de crédito. Qual valor você gostaria de ter como novo limite?",
     "ask_value": "Qual valor você gostaria de ter como novo limite?",
     "already_covered": "O valor de {requested} já está disponível: seu limite atual é de {limit}.",
@@ -128,12 +128,12 @@
     "after_interview": "Limite atual: {limit}\nScore: {score}\nTeto do score: {ceiling}\n\nPosso ajudar com mais alguma coisa?",
     "hint_top": "Seu limite já está no maior valor que aprovo na hora para o seu score.",
     "hint_above": "Seu limite foi concedido com um score maior que o de hoje e continua valendo. Por enquanto, não consigo aprovar um aumento na hora.",
-    "hint_above_interview": "Seu limite foi concedido com um score maior que o de hoje e continua valendo. Se quiser, posso atualizar seu perfil financeiro e reavaliar o score. Vamos?",
+    "hint_above_interview": "Seu limite foi concedido com um score maior que o de hoje e continua valendo. Se quiser, posso atualizar seu perfil financeiro e reavaliar o score, que pode subir ou descer.",
     "pending_review": "Seu pedido de {requested} precisa da análise de uma pessoa, porque passa do que aprovo sozinho. Ele já está na fila do time de crédito, com o protocolo {protocol}. Seu limite segue em {limit} até a resposta.",
     "pending_review_declared": "O valor de {requested} cabe no seu teto, mas depende do que você declarou na entrevista, então uma pessoa vai conferir. O pedido já está na fila do time de crédito, com o protocolo {protocol}. Seu limite segue em {limit} até a resposta.",
     "review_already_open": "Você já tem um pedido de {requested} em análise desde {date}, com o protocolo {protocol}. Assim que uma pessoa responder, abrimos outro se você quiser.",
     "denied_with_offer": "Não consigo aprovar {requested} agora. Com o seu score atual, o teto é {ceiling} e seu limite é {limit}. Posso aprovar até {offer} na hora, se você pedir.",
-    "hint_room": "Hoje consigo aprovar até {offer} na hora. Quer pedir um aumento?",
+    "hint_room": "Hoje consigo aprovar até {offer} na hora.",
     "hint_review": "Seu pedido de {requested} está em análise, com o protocolo {protocol}. Posso ajudar com mais alguma coisa?",
     "ask_value_up_to": "Seu limite é de {limit}, e hoje consigo aprovar até {offer} na hora. Qual valor você gostaria de ter como novo limite?",
     "ask_lower": "Seu limite hoje é de {limit}. Para quanto você quer reduzir?",
@@ -153,7 +153,9 @@
     "lower_note": "Se depois você quiser subir de novo, o pedido passa pela análise do momento.",
     "lower_closes_review": "Seu pedido de {requested}, que está em análise, será encerrado.",
     "lowered": "Pronto! Seu limite passou de {before} para {after}.",
-    "nothing_to_undo": "Não encontrei nenhum aumento para desfazer. Seu limite hoje é de {limit}. Para quanto você quer reduzir?"
+    "nothing_to_undo": "Não encontrei nenhum aumento para desfazer. Seu limite hoje é de {limit}. Para quanto você quer reduzir?",
+    "offer_increase": "Quer pedir um aumento?",
+    "offer_update": "Vamos começar?"
   },
   "interview": {
     "intro": "Vamos lá! São cinco perguntas rápidas. Com as respostas eu recalculo o seu score, que pode subir ou descer. O seu limite só muda se você pedir.",
@@ -385,11 +387,9 @@
     }
   },
   "api": {
-    "session_not_found": "Sessão não encontrada",
     "persona_not_found": "Persona não encontrada",
     "rate_limited": "Muitas requisições em pouco tempo. Aguarde alguns segundos e tente novamente.",
-    "internal_error": "Erro interno. Tente novamente em instantes.",
-    "sign_in_required": "Entre na sua conta para continuar."
+    "internal_error": "Erro interno. Tente novamente em instantes."
   },
   "error": {
     "rate_unavailable": "Não consegui a cotação de {from_currency} para {to_currency} agora. Prefiro não chutar um valor: tente de novo em alguns minutos.",
@@ -415,7 +415,10 @@
     "scenario_not_found": "Não encontrei este cenário.",
     "report_not_found": "O relatório de avaliação não está disponível neste servidor.",
     "invalid_credentials": "O CPF e a data de nascimento não correspondem a nenhuma conta.",
-    "cep_not_found": "Não encontrei esse CEP."
+    "cep_not_found": "Não encontrei esse CEP.",
+    "session_not_found": "Sessão não encontrada. Ela pode ter terminado.",
+    "sign_in_required": "Entre na sua conta para continuar.",
+    "action_already_done": "Você já tinha confirmado esta proposta e ela foi executada, então recusar agora não desfaz nada. Se quiser mudar de novo, é só me dizer."
   },
   "policy": {
     "reason": {
@@ -541,7 +544,8 @@
     "limit_above_ceiling": "Seu limite de {limit} foi concedido com um score maior. Hoje o teto do seu score é {ceiling}, então não consigo aprovar novos aumentos na hora.",
     "clear_debts_first": "Você declarou dívidas em aberto. Quitar o que deve pode render até {points} pontos no seu score em uma próxima entrevista.",
     "room_to_grow": "Seu score já permite um limite de até {offer}. Hoje ele é de {limit}.",
-    "interview_may_help": "Seu limite está no teto do seu score, {ceiling}. Uma entrevista financeira pode levar esse teto a até {best_ceiling}, mas o score também pode descer."
+    "interview_may_help": "Seu limite está no teto do seu score, {ceiling}. Uma entrevista financeira pode levar esse teto a até {best_ceiling}, mas o score também pode descer.",
+    "urgent_security": "Se o seu cartão ou a sua conta estão em risco, fale agora com o seu banco pelo número oficial."
   },
   "flow": {
     "resume": "Quer continuar {flow} de onde paramos?"

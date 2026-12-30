@@ -117,6 +117,16 @@ class ReviewNotAllowed(DomainError):
     status_code = 409
 
 
+class SessionNotFound(DomainError):
+    code = "session_not_found"
+    status_code = 404
+
+
+class SignInRequired(DomainError):
+    code = "sign_in_required"
+    status_code = 401
+
+
 class PersonaNotFound(DomainError):
     code = "persona_not_found"
     status_code = 404

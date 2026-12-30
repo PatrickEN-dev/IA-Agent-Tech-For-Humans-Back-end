@@ -75,6 +75,13 @@ class ActionGone(DomainError):
     status_code = 409
 
 
+class ActionAlreadyDone(DomainError):
+    """Recusar uma proposta que já foi confirmada não desfaz nada, e o cliente precisa saber."""
+
+    code = "action_already_done"
+    status_code = 409
+
+
 class ActionExpired(DomainError):
     code = "action_expired"
     status_code = 409
@@ -147,6 +154,8 @@ class ActionDesk:
 
     @staticmethod
     def reject(session: Session, action_id: str) -> None:
+        if action_id in session.settled:
+            raise ActionAlreadyDone()
         if session.action is None or session.action.id != action_id:
             raise ActionGone()
         session.action = None

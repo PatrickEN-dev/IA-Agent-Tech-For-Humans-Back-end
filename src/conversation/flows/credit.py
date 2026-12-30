@@ -283,9 +283,8 @@ class CreditFlow(Flow):
             limit=format_brl(standing.client.limite_atual),
             score=standing.client.score,
             ceiling=format_brl(standing.ceiling),
-            hint=hint,
         )
-        return Reply.done(text, offer=offer)
+        return Reply.done("\n\n".join(part for part in (text, hint) if part), offer=offer)
 
     @staticmethod
     def _next_step(standing: CreditStanding) -> tuple[str, Offer | None]:
@@ -300,13 +299,13 @@ class CreditFlow(Flow):
             return t("credit.hint_review", requested=requested, protocol=waiting.protocol), None
         if standing.best_offer is not None:
             hint = t("credit.hint_room", offer=format_brl(standing.best_offer))
-            return hint, Offer("request_increase")
+            return hint, Offer("request_increase", question=t("credit.offer_increase"))
         if standing.standing == "below_ceiling":
-            return t("credit.hint_increase"), Offer("request_increase")
+            return "", Offer("request_increase", question=t("credit.offer_increase"))
         above = standing.standing == "above_ceiling"
         if standing.interview_can_help:
             key = "hint_above_interview" if above else "hint_interview"
-            return t(f"credit.{key}"), Offer("interview")
+            return t(f"credit.{key}"), Offer("interview", question=t("credit.offer_update"))
         return t("credit.hint_above" if above else "credit.hint_top"), None
 
     # ----------------------------------------------------------------- perguntar

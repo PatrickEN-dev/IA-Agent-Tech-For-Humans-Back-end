@@ -113,12 +113,12 @@
   },
   "offer": {
     "yes_or_no": "I didn't quite get that. Would you like to {intent}? Please answer yes or no.",
-    "off_topic": "I can't help with that, only with banking. Would you like to {intent}? Please answer yes or no."
+    "off_topic": "I can't help with that, only with banking. Would you like to {intent}? Please answer yes or no.",
+    "again": "Would you like to {intent}? Please answer yes or no."
   },
   "credit": {
-    "limit": "Current limit: {limit}\nScore: {score}\nScore ceiling: {ceiling}\n\n{hint}",
-    "hint_increase": "Would you like to request a limit increase?",
-    "hint_interview": "Your limit is already at the ceiling for your score. To go higher, I can update your financial profile and reassess your score, which may go up or down. Shall we?",
+    "limit": "Current limit: {limit}\nScore: {score}\nScore ceiling: {ceiling}",
+    "hint_interview": "Your limit is already at the ceiling for your score. To go higher, I can update your financial profile and reassess your score, which may go up or down.",
     "ask_value_intro": "I'll help you request an increase to your credit limit. What would you like your new limit to be?",
     "ask_value": "What would you like your new limit to be?",
     "already_covered": "{requested} is already available: your current limit is {limit}.",
@@ -128,12 +128,12 @@
     "after_interview": "Current limit: {limit}\nScore: {score}\nScore ceiling: {ceiling}\n\nCan I help with anything else?",
     "hint_top": "Your limit is already the highest I can approve on the spot for your score.",
     "hint_above": "Your limit was granted when your score was higher, and it still stands. I can't approve an increase on the spot for now.",
-    "hint_above_interview": "Your limit was granted when your score was higher, and it still stands. If you like, I can update your financial profile and reassess your score. Shall we?",
+    "hint_above_interview": "Your limit was granted when your score was higher, and it still stands. If you like, I can update your financial profile and reassess your score, which may go up or down.",
     "pending_review": "Your request for {requested} needs a person to look at it, because it is above what I can approve on my own. It is now in the credit team's queue under protocol {protocol}. Your limit stays at {limit} until they answer.",
     "pending_review_declared": "{requested} fits within your ceiling, but it depends on what you declared in the interview, so a person will check it. The request is now in the credit team's queue under protocol {protocol}. Your limit stays at {limit} until they answer.",
     "review_already_open": "You already have a request for {requested} under review since {date}, protocol {protocol}. Once a person answers it, we can open another one if you like.",
     "denied_with_offer": "I can't approve {requested} right now. With your current score, the ceiling is {ceiling} and your limit is {limit}. I can approve up to {offer} right away if you ask for it.",
-    "hint_room": "I can approve up to {offer} right away today. Would you like to request an increase?",
+    "hint_room": "I can approve up to {offer} right away today.",
     "hint_review": "Your request for {requested} is under review, protocol {protocol}. Can I help with anything else?",
     "ask_value_up_to": "Your limit is {limit}, and I can approve up to {offer} right away today. What would you like your new limit to be?",
     "ask_lower": "Your limit is {limit} today. What would you like to lower it to?",
@@ -153,7 +153,9 @@
     "lower_note": "If you want to raise it again later, that request will be assessed at that time.",
     "lower_closes_review": "Your request for {requested}, which is under review, will be closed.",
     "lowered": "Done! Your limit went from {before} to {after}.",
-    "nothing_to_undo": "I couldn't find an increase to undo. Your limit is {limit} today. What would you like to lower it to?"
+    "nothing_to_undo": "I couldn't find an increase to undo. Your limit is {limit} today. What would you like to lower it to?",
+    "offer_increase": "Would you like to request an increase?",
+    "offer_update": "Shall we start?"
   },
   "interview": {
     "intro": "Let's do it! It's five quick questions. I'll use your answers to recalculate your score, which can go up or down. Your limit only changes if you ask for it.",
@@ -385,11 +387,9 @@
     }
   },
   "api": {
-    "session_not_found": "Session not found",
     "persona_not_found": "Demo customer not found",
     "rate_limited": "Too many requests in a short time. Wait a few seconds and try again.",
-    "internal_error": "Internal error. Please try again in a moment.",
-    "sign_in_required": "Please sign in to continue."
+    "internal_error": "Internal error. Please try again in a moment."
   },
   "error": {
     "rate_unavailable": "I couldn't get the rate from {from_currency} to {to_currency} right now. I'd rather not guess, so please try again in a few minutes.",
@@ -415,7 +415,10 @@
     "scenario_not_found": "I couldn't find this scenario.",
     "report_not_found": "The evaluation report is not available on this server.",
     "invalid_credentials": "The CPF and date of birth don't match any account.",
-    "cep_not_found": "I couldn't find that postal code (CEP)."
+    "cep_not_found": "I couldn't find that postal code (CEP).",
+    "session_not_found": "Session not found. It may have ended.",
+    "sign_in_required": "Please sign in to continue.",
+    "action_already_done": "You had already confirmed this proposal and it went through, so declining it now doesn't undo anything. If you want to change it again, just tell me."
   },
   "policy": {
     "reason": {
@@ -541,7 +544,8 @@
     "limit_above_ceiling": "Your limit of {limit} was granted when your score was higher. Your score ceiling is {ceiling} today, so I can't approve new increases on the spot.",
     "clear_debts_first": "You declared outstanding debt. Paying off what you owe could add up to {points} points to your score in a future interview.",
     "room_to_grow": "Your score already supports a limit of up to {offer}. Today it is {limit}.",
-    "interview_may_help": "Your limit is at your score ceiling, {ceiling}. A financial interview could raise that ceiling to as much as {best_ceiling}, but your score can also go down."
+    "interview_may_help": "Your limit is at your score ceiling, {ceiling}. A financial interview could raise that ceiling to as much as {best_ceiling}, but your score can also go down.",
+    "urgent_security": "If your card or your account is at risk, call your bank on its official number now."
   },
   "flow": {
     "resume": "Would you like to pick up {flow} where we left off?"

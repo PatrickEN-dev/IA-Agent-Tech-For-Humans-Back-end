@@ -27,6 +27,7 @@ from src.config import Settings, get_settings
 from src.i18n import Locale, detect_language, requested_language
 from src.llm.redaction import mask_identity
 from src.models.credit_schemas import DecisionView
+from src.models.domain import VisitorAccount
 from src.utils import clock
 from src.utils.cpf import format_cpf
 
@@ -43,20 +44,17 @@ class AgentType(str, Enum):
 
 
 class State(str, Enum):
-    WELCOME = "welcome"
     COLLECTING_CPF = "collecting_cpf"
     COLLECTING_BIRTHDATE = "collecting_birthdate"
     AUTHENTICATED = "authenticated"
     CREDIT_FLOW = "credit_flow"
     CREDIT_INCREASE_FLOW = "credit_increase_flow"
-    INTERVIEW_FLOW = "interview_flow"
     INTERVIEW_INCOME = "interview_income"
     INTERVIEW_EMPLOYMENT = "interview_employment"
     INTERVIEW_EXPENSES = "interview_expenses"
     INTERVIEW_DEPENDENTS = "interview_dependents"
     INTERVIEW_DEBTS = "interview_debts"
     INTERVIEW_CONFIRM = "interview_confirm"
-    EXCHANGE_FLOW = "exchange_flow"
     EXCHANGE_FROM = "exchange_from"
     EXCHANGE_TO = "exchange_to"
     SIGNUP_NAME = "signup_name"
@@ -160,8 +158,9 @@ class Session:
     cpf: str | None = None
     user_name: str | None = None
     signed_in_at: float | None = None
-    # O cliente é uma cópia de persona, que precisa ser mantida viva e apagada no fim.
-    sandboxed: bool = False
+    # A tela mostra "Seus dados" e "Reiniciar" por aqui. `None` também é um cliente do seed usado
+    # fora da demonstração: esses dados não são do visitante.
+    account: VisitorAccount | None = None
     # Só a resposta do turno que fez o login leva o token.
     new_token: str | None = None
     auth_attempts: int = 0
@@ -191,6 +190,11 @@ class Session:
     @property
     def signed_in(self) -> bool:
         return self.cpf is not None
+
+    @property
+    def sandboxed(self) -> bool:
+        """O cliente é uma cópia, que precisa ser mantida viva e apagada no fim."""
+        return self.account == "sandbox"
 
     @property
     def first_name(self) -> str | None:
@@ -252,8 +256,15 @@ class Session:
         while len(self.answers) > _ANSWERS_KEPT:
             self.answers.popitem(last=False)
 
-    def identify(self, cpf: str, name: str, private_texts: tuple[str, ...]) -> None:
-        self.cpf, self.user_name = cpf, name
+    def identify(
+        self,
+        cpf: str,
+        name: str,
+        private_texts: tuple[str, ...],
+        *,
+        account: VisitorAccount | None = None,
+    ) -> None:
+        self.cpf, self.user_name, self.account = cpf, name, account
         self.private_texts = (cpf, format_cpf(cpf), *private_texts)
         self.state, self.agent, self.expects = State.AUTHENTICATED, AgentType.TRIAGE, None
         self.locked, self.auth_attempts = False, 0
@@ -266,6 +277,9 @@ class Session:
         Refaz o objeto em vez de limpar campo por campo: um campo novo é esquecido por padrão, e
         nada de um cliente chega ao próximo porque alguém não lembrou de zerá-lo aqui.
         """
+        # O id de antes do login guarda este mesmo dicionário, com o nome do cliente e o token. Um
+        # reenvio não pode trazê-los de volta depois da despedida ou de apagar a conta.
+        self.answers.clear()
         fresh = Session(
             id=self.id,
             locale=self.locale,

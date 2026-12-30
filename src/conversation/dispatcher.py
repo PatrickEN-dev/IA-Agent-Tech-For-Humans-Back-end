@@ -10,6 +10,7 @@ from dataclasses import replace
 
 from src.conversation.actions import (
     ACTION_INTENT,
+    ActionAlreadyDone,
     ActionDesk,
     ActionExpired,
     ActionGone,
@@ -102,7 +103,7 @@ class Dispatcher:
         if action and session.action_in_focus:
             return Reply(t("action.confirm", summary=describe_action(action)), action=action)
         if session.offer:
-            return self._repeat_offer(session.offer, "offer.yes_or_no")
+            return self._repeat_offer(session.offer, "offer.again")
         flow = self._by_state.get(session.state)
         if flow:
             return flow.prompt(session)
@@ -341,7 +342,7 @@ class Dispatcher:
         action = turn.session.action
         try:
             self._actions.reject(turn.session, action_id)
-        except ActionGone as exc:
+        except (ActionAlreadyDone, ActionGone) as exc:
             return Reply(exc.message)
         owner = self._by_action.get(action.type) if action else None
         return await owner.declined(turn) if owner else Reply(t("action.rejected"))
