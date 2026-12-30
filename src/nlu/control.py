@@ -39,6 +39,20 @@ _HUMAN = lexicon.alternatives(f"{lexicon.HUMAN_REQUEST_PT}|{lexicon.HUMAN_REQUES
 _MY_JOB = lexicon.alternatives(lexicon.HUMAN_IS_MY_JOB)
 _SOFT_NEGATION = lexicon.alternatives(r"nao quero|nao preciso|do not want|do not need")
 
+# "Voltar" abandona o que está em curso, a não ser onde existe uma pergunta anterior.
+_GO_BACK = _whole(
+    r"(?:quero |pode |posso |vamos )?voltar?"
+    r"(?: (?:atras|um passo|uma (?:etapa|pergunta)|(?:para )?a (?:pergunta |etapa )?anterior))?"
+    r"|errei(?: aqui| essa| esta)?|digitei errado|me enganei",
+    r"(?:(?:i want to|can i|let me|can we) )?go back(?: (?:one|a) (?:step|question))?|back"
+    r"|previous (?:question|step)|i made a (?:mistake|typo)|i (?:got|typed) (?:it|that) wrong",
+)
+
+# "Sorry" sozinho pede para repetir. Com algo depois, é só educação antes da resposta.
+_APOLOGY = re.compile(
+    r"(?:me )?desculp[ae]|foi mal|perdao|(?:i am )?(?:so )?sorry|excuse me|pardon(?: me)?"
+)
+
 _COURTESY = _whole(
     lexicon.THANKS_PT, lexicon.THANKS_EN, lexicon.GREETING_PT, lexicon.GREETING_EN,
     rf"(?:{lexicon.LEADING_FILLERS})",
@@ -101,6 +115,12 @@ def _takes_it_back(clause: str) -> bool:
     return _match_clause(clause) == "yes" and not polite
 
 
+def goes_back(text: str) -> bool:
+    """ "voltar", "errei", "go back": quer a pergunta anterior. "Voltar ao menu" não quer."""
+    parts = clauses(text)
+    return bool(parts) and any(_GO_BACK.fullmatch(form) for form in _forms(parts[0]))
+
+
 def is_soft_yes(text: str) -> bool:
     """ "ok", "beleza", "great": concorda, mas também só acusa recebimento."""
     parts = clauses(text)
@@ -121,6 +141,9 @@ def control(text: str) -> Control | None:
     parts = clauses(text)
     if not parts:
         return _emoji(text)
+
+    if len(parts) > 1 and _APOLOGY.fullmatch(parts[0]):
+        parts = parts[1:]
 
     # "obrigado, tchau" e "ok, cancela": a cortesia da frente não é a resposta.
     while len(parts) > 1 and _COURTESY.fullmatch(parts[0]) and _match_clause(parts[1]):

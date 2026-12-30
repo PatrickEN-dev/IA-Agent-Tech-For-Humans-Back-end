@@ -125,6 +125,11 @@ class Flow(ABC):
         e o cliente já respondeu "10 mil"."""
         return False
 
+    def step_back(self, session: Session) -> Reply | None:
+        """Volta à pergunta anterior deste fluxo, ou `None` se não há uma. Sem ela, "voltar"
+        cancela."""
+        return None
+
     def cancel(self, session: Session) -> Reply:
         return Reply.done(
             t("menu.cancelled", flow=t(f"flow_label.{self.name}"), menu=t("menu.list"))

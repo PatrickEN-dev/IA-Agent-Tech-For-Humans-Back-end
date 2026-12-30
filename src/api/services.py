@@ -13,12 +13,15 @@ from src.conversation.actions import ActionDesk
 from src.conversation.dispatcher import Dispatcher
 from src.conversation.engine import ConversationEngine
 from src.conversation.flow import Flow
+from src.conversation.flows.auth import AuthFlow
 from src.conversation.flows.exchange import ExchangeFlow
-from src.conversation.legacy import auth_flow, credit_flow, interview_flow, signup_flow
+from src.conversation.flows.my_data import MyDataFlow
+from src.conversation.flows.signup import SignupFlow
+from src.conversation.legacy import credit_flow, interview_flow
 from src.conversation.responses import Responder
 from src.conversation.session import session_store
 from src.conversation.sign_in import SignIn
-from src.db.repositories import ClientRepository
+from src.db.repositories import ClientRepository, DecisionRepository
 from src.services.address_service import AddressService
 from src.services.auth_service import AuthService
 from src.services.cpf_provider import build_cpf_provider
@@ -51,18 +54,16 @@ sign_in = SignIn(session_store, sandbox_service, auth_service)
 action_desk = ActionDesk(decision_service)
 
 orchestrator = Orchestrator(
-    sign_in=sign_in,
     credit_agent=credit_agent,
     interview_agent=interview_agent,
-    client_repository=client_repository,
-    auth_service=auth_service,
     llm_service=llm_service,
-    signup_service=signup_service,
 )
+login = AuthFlow(auth_service, client_repository, sign_in)
 # Um fluxo por linha. Mover um deles é trocar a linha.
 flows: list[Flow] = [
-    auth_flow(orchestrator),
-    signup_flow(orchestrator),
+    login,
+    SignupFlow(signup_service, sign_in, login),
+    MyDataFlow(client_repository, DecisionRepository(), sign_in, login),
     credit_flow(orchestrator),
     interview_flow(orchestrator),
     ExchangeFlow(exchange_agent),

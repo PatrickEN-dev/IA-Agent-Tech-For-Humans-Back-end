@@ -9,7 +9,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from src.nlu.control import control, is_soft_yes
+from src.nlu.control import control, goes_back, is_soft_yes
 
 MESSAGES: dict[str | None, list[str]] = {
     "cancel": [
@@ -293,3 +293,31 @@ def test_answers_found_in_review(message: str, expected: str | None) -> None:
 def test_a_question_mark_takes_the_yes_away(answer: str) -> None:
     assert control(answer) == "yes"
     assert control(f"{answer}?") is None
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("sorry", "repeat"),
+        ("sorry, what?", "repeat"),
+        ("sorry, my cpf is 123.456.789-09", None),
+        ("sorry, I meant 7000", None),
+        ("sorry, no", "no"),
+        ("desculpa, cancela", "cancel"),
+    ],
+)
+def test_an_apology_is_not_the_message(text: str, expected: str | None) -> None:
+    """ "Sorry, my cpf is ..." só repetia a pergunta, e o CPF novo se perdia."""
+    assert control(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("voltar", True), ("quero voltar", True), ("voltar uma pergunta", True), ("errei", True),
+        ("go back", True), ("previous question", True), ("I made a mistake", True),
+        ("voltar ao menu", False), ("back to menu", False), ("cancelar", False), ("cancel", False),
+    ],
+)  # fmt: skip
+def test_going_back_is_not_giving_up(text: str, expected: bool) -> None:
+    assert goes_back(text) is expected

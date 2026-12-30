@@ -26,7 +26,8 @@
     "request_increase": "solicitar o aumento de limite",
     "exchange_rate": "ver a cotação",
     "interview": "atualizar seu perfil financeiro",
-    "fallback": "seguir com isso"
+    "fallback": "seguir com isso",
+    "my_data": "apagar os seus dados"
   },
   "flow_label": {
     "increase": "a solicitação de aumento",
@@ -42,10 +43,9 @@
       "other": "Encontrei só {count} dígitos, mas o CPF tem {expected} dígitos. Pode conferir e enviar de novo?"
     },
     "cpf_missing_friendly": "Não consegui identificar um CPF válido. São 11 dígitos, pode me passar?",
-    "cpf_missing_after_greeting": "Para eu poder te ajudar, preciso primeiro confirmar seus dados. Poderia me informar seu CPF, por favor?",
-    "cpf_check_digits": "Esse número não é um CPF válido — os dígitos verificadores não batem. Pode conferir e enviar de novo?",
+    "cpf_check_digits": "Esse número não é um CPF válido: os dígitos verificadores não batem. Pode conferir e enviar de novo?",
     "cpf_not_found": "Não encontrei esse CPF na nossa base. Verifique os números e tente novamente.",
-    "cpf_not_found_demo": "Não encontrei esse CPF na nossa base. Este é um ambiente de demonstração, então ele não teria mesmo os seus dados reais. Você pode entrar como um cliente de demonstração ou criar uma conta de teste agora — é só dizer \"criar conta\".",
+    "cpf_not_found_demo": "Não encontrei esse CPF na nossa base. Este é um ambiente de demonstração, então ele não teria mesmo os seus dados reais. Você pode entrar como um cliente de demonstração ou criar uma conta de teste agora: é só dizer \"criar conta\".",
     "cpf_ok": "CPF validado! Agora, qual é a sua data de nascimento?",
     "ask_birthdate": "Agora preciso da sua data de nascimento (DD/MM/AAAA).",
     "ask_birthdate_for_intent": "Anotado! Para {intent}, só falta confirmar sua data de nascimento (DD/MM/AAAA).",
@@ -57,10 +57,18 @@
     "locked_now": "Por segurança, encerrei este atendimento após {attempts} tentativas de autenticação sem sucesso.",
     "locked_now_demo": "\n\nComo este é um ambiente de demonstração, você pode continuar de duas formas: entrar como um cliente de demonstração ou criar uma conta de teste. Basta iniciar um novo atendimento.",
     "locked_now_retry": " Se precisar, inicie uma nova conversa.",
-    "cpf_locked": "Por segurança, o acesso com esse CPF está bloqueado por alguns minutos, depois de várias tentativas sem sucesso. Tente de novo mais tarde ou entre com outro CPF."
+    "cpf_locked": "Por segurança, o acesso com esse CPF está bloqueado por alguns minutos, depois de várias tentativas sem sucesso. Tente de novo mais tarde ou entre com outro CPF.",
+    "welcome_back": "Que bom ter você de volta! Me informe o seu CPF para eu confirmar quem é você.",
+    "cancelled": "Tudo bem. Quando quiser entrar, é só me informar o seu CPF.",
+    "back_to_cpf": "Sem problema, vamos corrigir. Qual é o CPF certo?",
+    "cpf_missing_demo": "Não encontrei um CPF na sua mensagem. Me envie os 11 dígitos ou, se ainda não tem conta aqui, diga \"criar conta\".",
+    "cpf_too_long": "Encontrei {count} dígitos, mas o CPF tem {expected}. Pode conferir e enviar de novo?",
+    "birthdate_noted": "Anotei a sua data de nascimento. Agora me informe o seu CPF.",
+    "birthdate_wrong_read_back": "Li a data como {date}, e ela não bate com os nossos registros. Quer tentar de novo?",
+    "not_offered": "Isso eu ainda não faço por aqui. O que eu faço:\n{menu}"
   },
   "signup": {
-    "start": "Vamos abrir sua conta de demonstração — leva menos de um minuto.\n\nComo você quer ser chamado? Me diga um nome e um sobrenome.\n(Dados fictícios, por favor: este ambiente é só para testes.)",
+    "start": "Vamos abrir sua conta de demonstração. Leva menos de um minuto.\n\nComo você quer ser chamado? Me diga um nome e um sobrenome.\n(Dados fictícios, por favor: este ambiente é só para testes.)",
     "cancelled": "Sem problema, cancelei o cadastro. Se quiser entrar com uma conta existente, me informe o CPF.",
     "ask_birthdate": "Prazer, {name}! Qual é a sua data de nascimento? (DD/MM/AAAA)",
     "birthdate_unreadable": "Não consegui ler a data. Use o formato DD/MM/AAAA, por exemplo 15/05/1990.",
@@ -68,13 +76,21 @@
     "ask_cpf": "Agora o CPF da conta de teste. Você pode digitar um CPF válido qualquer ou dizer \"gera um pra mim\" que eu crio um número válido para você.",
     "cpf_not_found_in_text": "Não encontrei 11 dígitos aí. Envie o CPF ou diga \"gera um pra mim\".",
     "cpf_check_digits": "Esse número não passa na validação de dígitos verificadores. Envie outro ou diga \"gera um pra mim\".",
-    "ask_cep": "Anotado: {cpf}.\n\nPor último, qual o seu CEP? Uso só para preencher cidade e estado — pode dizer \"pular\" se preferir.",
-    "restart": "Vamos recomeçar o cadastro. Qual é o seu nome completo?",
-    "retry": "{error}\n\nVamos tentar de novo: qual é o seu nome completo?",
+    "ask_cep": "Anotado: {cpf}.\n\nPor último, qual é o seu CEP? Uso só para preencher cidade e estado. Se preferir, diga \"pular\".",
     "created": "Conta criada, {name}!\n\nCPF: {cpf}\nNascimento: {birthdate}\nScore inicial: {score}\nLimite: {limit} (teto do seu score: {ceiling})\n\nGuarde o CPF e a data: é com eles que você entra de novo.",
     "created_with_place": "Conta criada, {name}! Bem-vindo em {place}.\n\nCPF: {cpf}\nNascimento: {birthdate}\nScore inicial: {score}\nLimite: {limit} (teto do seu score: {ceiling})\n\nGuarde o CPF e a data: é com eles que você entra de novo.",
     "created_api": "Conta criada para {name}. Entre com o CPF {cpf} e a data de nascimento informada.",
-    "suggested_cpf_notice": "CPF fictício gerado para testes: passa na validação de dígitos verificadores e não pertence a ninguém."
+    "suggested_cpf_notice": "CPF fictício gerado para testes: passa na validação de dígitos verificadores e não pertence a ninguém.",
+    "ask_name": "Como você quer ser chamado? Me diga um nome e um sobrenome.",
+    "ask_birthdate_again": "Qual é a sua data de nascimento? (DD/MM/AAAA)",
+    "confirm_birthdate": "Só para eu não trocar o dia pelo mês: você nasceu em {date}?",
+    "birthdate_not_confirmed": "Certo. Me envie de novo com o nome do mês, por exemplo: 25 de março de 1992.",
+    "ask_cep_again": "Qual é o seu CEP? Se preferir, diga \"pular\".",
+    "cep_unreadable": "O CEP tem 8 dígitos. Envie de novo ou diga \"pular\", porque ele é opcional.",
+    "hello": "Olá! {question}",
+    "noted": "Anotado: {value}.",
+    "fix_field": "Sem problema, vamos corrigir. {question}",
+    "request_noted": "Anotado, cuido disso assim que a sua conta estiver pronta."
   },
   "signup_error": {
     "cpf_generation_failed": "Não consegui gerar um CPF livre agora. Tente novamente em instantes.",
@@ -85,7 +101,7 @@
     "name_incomplete": "Preciso do nome e do sobrenome para abrir a conta.",
     "name_too_long": "Esse nome é longo demais.",
     "disabled": "O cadastro não está disponível.",
-    "cpf_invalid": "Esse número não é um CPF válido — os dígitos verificadores não batem.",
+    "cpf_invalid": "Esse número não é um CPF válido: os dígitos verificadores não batem.",
     "cpf_rejected": "Não foi possível usar esse CPF para abrir conta agora.",
     "cpf_taken": "Já existe uma conta com esse CPF. Se for sua, é só entrar com o CPF e a data de nascimento.",
     "name_invalid": "Isso não parece um nome. Me diga nome e sobrenome, só com letras."
@@ -273,7 +289,12 @@
       "scored": "score recalculado",
       "recorded_only": "registrado sem mudar o score"
     },
-    "flow": "Assunto da conversa"
+    "flow": "Assunto da conversa",
+    "identity": "Identidade",
+    "identity_ok": "CPF e data conferem",
+    "identity_private_copy": "CPF e data conferem, e a conversa trabalha em uma cópia só dela",
+    "identity_refused": "CPF e data não conferem",
+    "identity_locked": "CPF bloqueado: a data nem foi comparada"
   },
   "guard": {
     "rule": {
@@ -474,5 +495,24 @@
       "scored": "Perfil atualizado. Seu score passou de {score_before} para {score_after}.",
       "recorded_only": "Guardei suas respostas. Elas ainda não mudam o score, que segue em {score_after}."
     }
+  },
+  "my_data": {
+    "privacy": "Este é um ambiente de demonstração, com dados fictícios. Uso o CPF e a data de nascimento só para confirmar quem é você, e retiro CPF, data, e-mail, CEP e nome do texto antes de qualquer chamada ao modelo de IA. As decisões de crédito são do código, não do modelo.",
+    "you_can_ask": "Você pode perguntar \"quais dados vocês têm sobre mim?\" ou dizer \"apagar meus dados\" quando quiser.",
+    "sign_in_first": "Faço isso assim que eu confirmar quem é você.",
+    "summary": "Isto é o que guardo sobre você:",
+    "line_name": "Nome: {name}",
+    "line_cpf": "CPF: {cpf}",
+    "line_birthdate": "Data de nascimento: guardada só para confirmar quem é você",
+    "line_email": "E-mail: {email}",
+    "line_place": "Endereço: {place}",
+    "line_credit": "Score {score}, limite {limit}",
+    "line_history": "Pedidos de limite: {requests}, entrevistas de perfil: {interviews}",
+    "kept_sandbox": "Esta conta é uma cópia só sua do cliente de demonstração. Ela é apagada quando você encerra a conversa ou depois de {minutes} minutos parada.",
+    "kept_signup": "Esta conta fica guardada para você entrar de novo com o CPF e a data de nascimento.",
+    "kept_seed": "Esta conta faz parte da base fixa da demonstração e não pode ser apagada por aqui.",
+    "how_to_erase": "Para apagar tudo, diga \"apagar meus dados\".",
+    "confirm_erase": "Isso apaga a sua conta, os pedidos de limite e as entrevistas, e encerra esta conversa. Não dá para desfazer. Posso apagar tudo? Responda sim ou não.",
+    "erased": "Pronto, apaguei a sua conta e tudo o que havia nela. Obrigado pela visita! Se quiser começar de novo, é só mandar uma mensagem."
   }
 }

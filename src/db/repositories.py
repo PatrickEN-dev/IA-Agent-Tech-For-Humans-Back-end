@@ -230,7 +230,7 @@ class ScoreLimitRepository:
 class DecisionRepository:
     """Consulta das decisões. Sempre dentro de um cliente: o protocolo sozinho não abre nada."""
 
-    async def list_by_cpf(self, cpf: str, limit: int = 50) -> list[Decision]:
+    async def list_by_cpf(self, cpf: str, limit: int | None = 50) -> list[Decision]:
         async with session_scope() as session:
             where = LimitRequestModel.cpf_cliente == strip_cpf(cpf)
             return await fetch_decisions(session, where, limit=limit)
