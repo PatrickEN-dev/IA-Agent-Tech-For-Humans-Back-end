@@ -48,6 +48,22 @@ _SAFE = _words(
 )
 _WHY = _words(r"por ?que|pq|para que|what (?:do you need|is) .* for|why|precisa\w* mesmo")
 _WHAT_IS_A_CPF = _words(r"(?:o )?que (?:e|significa)(?: (?:o|um|esse|isso de))? cpf|what is (?:a |my |the )?cpf")
+_WHAT_IS_A_CEP = _words(r"(?:o )?que (?:e|significa)(?: (?:o|um|esse|isso de))? cep|what is (?:a |my |the )?cep")
+# Logo depois da pergunta, "what's that?" é sobre o que acabamos de pedir; "what's this?" é o site.
+_WHAT_IS_THAT = re.compile(r"(?:(?:and|sorry|wait|e|mas) )?(?:what (?:is|are) (?:that|it|those)|(?:o )?que (?:e|seria) isso)")
+_WHAT_IS_THIS = re.compile(
+    r"(?:(?:so|hey|hi|hello|wait|e|mas|oi|ola) )?(?:(?:what|where) (?:is|am) (?:this|i)|(?:o )?que (?:site|lugar|chat) e (?:esse|este))"
+    r"(?: (?:site|app|page|place|website|chat|thing))?(?: (?:about|exactly))?"
+)
+# Quem não é do Brasil, ou só quer olhar, não tem CPF nenhum para dar.
+_NO_BRAZILIAN_ID = _words(
+    r"(?:i am|i am not|not) (?:a |an )?(?:brazilian|from brazil|in brazil|american|british|indian|canadian|foreigner|european|tourist)"
+    r"|(?:do not|never) (?:live|lived) in brazil|not have a brazilian|outside (?:of )?brazil"
+    r"|nao (?:sou|moro)(?: \w+){0,2} (?:brasil|brasileir[oa])|sou estrangeir[oa]"
+    r"|(?:try|test|see|use|open|start|the|a) (?:\w+ )?demo(?: (?:account|customer|user))?|demo (?:account|customer|user|login)"
+    r"|(?:just )?(?:look|looking|browse|browsing) around|(?:just|only) (?:testing|browsing|looking)"
+    r"|(?:log|sign) (?:me )?in as \w+"
+)
 # Quem não lembra o número, ou não quer dar o de verdade, tem outro caminho aqui.
 _WITHOUT_CPF = _words(
     r"(?:nao|nem) (?:sei|lembro|me lembro|quero|vou|posso|gosto de)(?: \w+){0,5} cpf"
@@ -85,6 +101,14 @@ def topic_of(text: str, state: State) -> Topic | None:
         return "cpf"
     if state is State.COLLECTING_CPF and _DOES_NOT_KNOW.fullmatch(said):
         return "cpf"
+    if _WHAT_IS_A_CEP.search(said):
+        return "cep"
+    if _ASKED_IN.get(state) in ("cpf", "cep") and _WHAT_IS_THAT.fullmatch(said):
+        return _ASKED_IN[state]
+    if state is State.COLLECTING_CPF and _NO_BRAZILIAN_ID.search(said):
+        return "cpf"
+    if state is State.COLLECTING_CPF and _WHAT_IS_THIS.fullmatch(said):
+        return "who"
     if state in _ASKED_IN and _WHY.search(said):
         named = (topic for topic, pattern in _NAMED.items() if pattern.search(said))
         # "Por que precisa disso?" é sobre o que acabamos de pedir.

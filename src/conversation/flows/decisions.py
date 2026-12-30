@@ -8,7 +8,7 @@ import re
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 
-from src.conversation.actions import ActionDesk
+from src.conversation.actions import ActionDesk, ProposedAction, describe_action
 from src.conversation.flow import OneTurnFlow, Reply, Turn
 from src.conversation.flows.credit_offers import (
     counter_offer,
@@ -44,7 +44,8 @@ _WHAT_CHANGES = re.compile(
     r"|changes|missing|different)(?!\w)"
     r"|(?<!\w)(?:o que|oque|como) (?:e que )?(?:eu )?(?:faco|posso fazer|devo fazer|tenho que fazer"
     r"|preciso(?: fazer)?)(?!\w)"
-    r"|(?<!\w)what (?:do i (?:need|have) to|can i|should i) do(?!\w)"
+    # "What can I do here?" quer saber do assistente, não da recusa.
+    r"|(?<!\w)what (?:do i (?:need|have) to|can i|should i) do(?!\w)(?! (?:here|with|on) ?(?!it|that))"
     r"|(?<!\w)how (?:do|can) i get (?:it|that|there)(?!\w)"
     r"|(?<!\w)(?:o que|como|what|how)(?: \w+){0,5} (?:aprovad[oa]|aprovar|aprovem|aprovacao|approved"
     r"|approve|approval|get a yes)(?!\w)"
@@ -68,6 +69,12 @@ _HOW_IS_IT = re.compile(
     r"(?:^e|(?<!\w)(?:como|onde|a quantas) (?:esta|ta|anda|vai|ficou|andam|estao)(?: indo)?"
     r"|(?<!\w)(?:how|where) (?:is|are)|(?<!\w)(?:how|what) about) "
     r"(?:(?:o|a|os|as) )?(?:meus?|minhas?|my) (?:pedidos?|solicitac(?:ao|oes)|requests?)(?!\w)"
+)
+# "Show me my past requests": o mais novo com o estado dele é o que há para mostrar.
+_MY_PAST_REQUESTS = re.compile(
+    r"(?<!\w)(?:(?:show|see|list|view|check|ver|mostr\w+|lista\w*)(?: \w+){0,2} )?(?:my|meus|minhas) "
+    r"(?:(?:past|previous|old|last|latest|recent|other|earlier|ultim[oa]s|antig[oa]s) )?"
+    r"(?:requests|applications|decisions|pedidos|solicitacoes|decisoes)(?: (?:anteriores|antig[oa]s|passad[oa]s))?"
 )
 # "Status", "alguma novidade?", "quanto tempo demora?": só têm assunto depois de um pedido.
 _ANY_NEWS = re.compile(
@@ -97,6 +104,7 @@ _CHANGE = re.compile(
 _ABOUT_A_REQUEST = frozenset(
     {"request_increase", "explain_decision", "request_status", "request_review", "withdraw_request"}
 )
+_LIMIT_CARDS = frozenset({"limit_increase", "limit_decrease"})
 _AFTER_A_DECISION = frozenset(
     {"request_increase", "decrease_limit", "interview", "explain_decision", "request_status",
      "request_review", "withdraw_request", "amount_only"}
@@ -141,7 +149,7 @@ class DecisionFlow(OneTurnFlow):
             return "request_status"
         if turn.rules.intent not in (None, "reject"):
             return None
-        if _HOW_IS_IT.search(said):
+        if _HOW_IS_IT.search(said) or _MY_PAST_REQUESTS.fullmatch(said):
             return "request_status"
         if (find_protocol(turn.text) or "").startswith("BA"):
             return "request_status" if _PROGRESS.search(said) else "explain_decision"
@@ -220,10 +228,18 @@ class DecisionFlow(OneTurnFlow):
             return _closing(text, offer)
         if wants_out:
             return _closing(t("decision.nothing_to_withdraw"), None)
+        if proposal is not None and proposal.type in _LIMIT_CARDS:
+            return self._not_sent_yet(proposal)
 
         decisions = await self._decisions.list_decisions(session.cpf)
         last = next((item for item in decisions if item.kind == "limit_increase"), None)
         return _closing(_describe_last(last) if last else t("decision.no_request"), None)
+
+    @staticmethod
+    def _not_sent_yet(card: ProposedAction) -> Reply:
+        """O pedido é o cartão na tela. "Você ainda não pediu nada" parecia negar o que se vê."""
+        question = t("action.confirm", summary=describe_action(card))
+        return Reply(f"{t('action.not_sent_yet')}\n\n{question}", action=card)
 
     async def _withdraw(self, turn: Turn) -> Reply:
         """Só um "sim" à pergunta encerra o pedido. Um palpite do modelo ou um "sim, espera" não."""
@@ -254,6 +270,10 @@ class DecisionFlow(OneTurnFlow):
         standing = await self._decisions.standing(cpf)
         if standing.open_review is not None:
             return _closing(describe_waiting(standing.open_review), None)
+        card = self._actions.open_action(turn.session)
+        if card is not None and card.expected_outcome == "pending_review":
+            # "Quero que uma pessoa veja" é o que este cartão faz. Falta só confirmar.
+            return self._not_sent_yet(card)
 
         reason = None
         offer = turn.offer if turn.offer and turn.offer.intent == "request_review" else None

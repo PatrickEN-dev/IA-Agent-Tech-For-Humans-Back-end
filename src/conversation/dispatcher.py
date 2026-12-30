@@ -5,6 +5,7 @@ se decide a quem entregar o turno.
 """
 
 import logging
+import re
 from collections.abc import Awaitable, Iterable
 from dataclasses import replace
 
@@ -26,7 +27,7 @@ from src.conversation.sign_in import SignIn
 from src.i18n import get_locale, requested_language, t
 from src.nlu.amounts import scan
 from src.nlu.control import goes_back, is_polite_no, is_soft_yes
-from src.nlu.text import has_digits
+from src.nlu.text import clean, has_digits
 from src.observability.trace import add_step, decided_by
 from src.services.llm_service import LLMService
 from src.utils.exceptions import ClientNotFoundError, DomainError, LimitChanged
@@ -40,6 +41,12 @@ _NOT_AN_ANSWER_TO_A_CARD = (None, "confirm", "off_topic", "thanks", "greeting")
 _MISSES_BEFORE_HINT = 2
 # Uma oferta é um convite: perguntada duas vezes sem um sim ou um não, ela sai do caminho.
 _MISSES_BEFORE_LETTING_GO = 2
+# "That's it" no menu encerra a conversa. No meio de uma pergunta só fecha a resposta anterior, e sair
+# dali apagaria o cadastro ou a entrevista pela metade.
+_ONLY_THAT = re.compile(
+    r"(?:(?:and|e|ok) )?(?:that is|this is|it is) (?:it|all|everything)|nothing else|nada mais"
+    r"|(?:(?:e|era) )?so isso|(?:isso )?e tudo|e isso"
+)
 # O que um fluxo pode ler no meio de outro. Só perguntas: um pedido de limite ou um "por quê?"
 # dito ali responde à pergunta que está aberta.
 _READ_IN_ANY_FLOW = frozenset(
@@ -194,7 +201,7 @@ class Dispatcher:
             return reply
         if turn.control == "human" and (reply := await self._open(turn, "human_handoff")):
             return reply
-        if turn.control == "goodbye":
+        if turn.control == "goodbye" and not (flow and _ONLY_THAT.fullmatch(clean(turn.text))):
             decided_by("rule")
             return await self._goodbye(session)
         if turn.control == "cancel" and flow:

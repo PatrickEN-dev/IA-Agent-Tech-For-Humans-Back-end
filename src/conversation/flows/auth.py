@@ -193,7 +193,8 @@ class AuthFlow(Flow):
             return t("auth.ask_cpf_for_intent", intent=_label(request))
         # "Sou cliente há 20 anos" tem dois dígitos e nenhuma tentativa de dizer o CPF.
         tried = digits >= _DIGITS_OF_AN_ATTEMPT or clean(text).replace(" ", "").isdigit()
-        if tried and digits < CPF_LENGTH:
+        # Uma data sozinha também é só algarismos, e deles não sobra nenhum para o CPF.
+        if tried and 0 < digits < CPF_LENGTH:
             return plural("auth.cpf_incomplete", digits, expected=CPF_LENGTH)
         if digits > CPF_LENGTH:
             return t("auth.cpf_too_long", count=digits, expected=CPF_LENGTH)
