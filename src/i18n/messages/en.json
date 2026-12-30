@@ -215,6 +215,68 @@
     "b": "Hi{name}! How's it going? ",
     "c": "Hello{name}! Great to have you here! "
   },
+  "trace": {
+    "llm_classify": "Model reads the message",
+    "llm_rewrite": "Model suggests an opening line",
+    "llm_sent": "{model}: read {input_tokens} tokens and wrote {output_tokens}. Text sent: \"{sent}\"",
+    "llm_timeout": "{model} did not answer in time",
+    "llm_error": "{model} failed ({error})",
+    "skipped": {
+      "disabled": "Model off: no key is configured",
+      "budget_spent": "Today's token budget is spent: rules only until tomorrow",
+      "breaker_open": "Provider unstable: paused after repeated failures",
+      "deadline": "This turn ran out of time for the model",
+      "identity": "This turn has personal data, so nothing was sent",
+      "greeted": "The reply already starts with a greeting"
+    },
+    "intent_model": "Intent read by the model",
+    "intent_cache": "Intent already known",
+    "intent_invalid": "Answer outside the agreed format, treated as an abstention",
+    "intent": {
+      "credit_limit": "see the limit",
+      "request_increase": "ask for a higher limit",
+      "decrease_limit": "lower the limit",
+      "exchange_rate": "exchange rate",
+      "interview": "update the financial profile",
+      "explain_decision": "understand a decision",
+      "request_status": "check on a request",
+      "score_info": "ask about the score",
+      "human_handoff": "talk to a person",
+      "urgent_security": "fraud, theft or loss",
+      "my_data": "see or delete personal data",
+      "unsupported_service": "a service this assistant doesn't offer",
+      "thanks": "say thanks",
+      "greeting": "say hello",
+      "goodbye": "end the conversation",
+      "confirm": "accept the offer",
+      "reject": "decline the offer",
+      "off_topic": "not about banking",
+      "other": "no clear intent: the model abstained"
+    },
+    "guard": "Guard checks the opening line",
+    "guard_passed": "Courtesy only: no number, decision, link or request for data",
+    "guard_rejected": "Opening line dropped: {reasons}. Only the text from the code was sent."
+  },
+  "guard": {
+    "rule": {
+      "number_invented": "a number the code did not write",
+      "number_missing": "a number is missing",
+      "number_moved": "a number was repeated or moved",
+      "currency": "a currency that was not in the reply",
+      "decision": "announces a decision the code did not make",
+      "decision_missing": "the decision is missing",
+      "negation": "a negation changed",
+      "question": "asks a question the code did not ask",
+      "question_missing": "the question to the customer is missing",
+      "credential": "mentions a password, code or card",
+      "link": "points to a link or website",
+      "contact": "points to another contact channel",
+      "language": "is in another language",
+      "claim": "says something the code did not say",
+      "format": "uses symbols or disguised letters",
+      "length": "length is outside the allowed range"
+    }
+  },
   "api": {
     "session_not_found": "Session not found",
     "persona_not_found": "Demo customer not found",
