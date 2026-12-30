@@ -5,10 +5,14 @@
 
 import pytest
 
+from src.nlu.fields import without_identity
 from src.nlu.signup import (
+    extract_cep,
     extract_name,
+    field_to_correct,
     is_existing_customer,
     wants_generated_cpf,
+    wants_login,
     wants_signup,
     wants_to_skip,
 )
@@ -58,6 +62,9 @@ def test_name(message: str, expected: str | None) -> None:
         "open an account please",
         "não sou cliente",
         "sou novo aqui",
+        "cadastro",
+        "cadastro, por favor",
+        "quero fazer cadastro",
     ],
 )
 def test_wants_an_account(message: str) -> None:
@@ -145,3 +152,54 @@ def test_refusing_a_generated_cpf() -> None:
     assert not wants_generated_cpf("don't generate one")
     assert not wants_generated_cpf("não gera")
     assert wants_generated_cpf("não tenho, gera um")
+
+
+@pytest.mark.parametrize(
+    ("message", "field"),
+    [
+        ("errei minha data, é 11/10/1990", "birthdate"),
+        ("a data tá errada", "birthdate"),
+        ("I got my birthday wrong", "birthdate"),
+        ("errei o cpf", "cpf"),
+        ("esse não é meu cpf", "cpf"),
+        ("I typed the wrong CPF", "cpf"),
+        ("quero corrigir meu nome", "name"),
+        ("I want to change my name", "name"),
+        ("the postal code is wrong", "cep"),
+        ("my name is correct", None),
+        ("João Silva", None),
+        ("11/10/1990", None),
+        ("quero mudar meu limite", None),
+    ],
+)
+def test_the_field_that_is_wrong(message: str, field: str | None) -> None:
+    assert field_to_correct(message) == field
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        ("entrar", True), ("sim, é minha", True), ("log in", True), ("it's mine", True),
+        ("sign in please", True), ("sign up", False), ("minha data é 11/10/1990", False),
+    ],
+)  # fmt: skip
+def test_prefers_the_existing_account(message: str, expected: bool) -> None:
+    assert wants_login(message) is expected
+
+
+@pytest.mark.parametrize(
+    ("message", "cep"),
+    [
+        ("01310-100", "01310100"), ("meu cep é 01310 100", "01310100"), ("01.310-100", "01310100"),
+        ("1310100", None), ("529.982.247-25", None), ("52998224725", None), ("15/05/1990", None),
+    ],
+)  # fmt: skip
+def test_postal_code(message: str, cep: str | None) -> None:
+    assert extract_cep(message) == cep
+
+
+def test_the_request_is_kept_without_the_credential() -> None:
+    assert without_identity("quero 12 mil, cpf 526.859.556-31, nasci em 15 de maio de 1990") == (
+        "quero 12 mil, cpf , nasci em"
+    )
+    assert without_identity("João Silva") == "João Silva"

@@ -6,6 +6,7 @@ um cadastro novo e "quero cancelar" virava o nome da pessoa.
 """
 
 import re
+from typing import Literal
 
 from src.nlu import lexicon
 from src.nlu.control import control
@@ -14,6 +15,14 @@ from src.nlu.text import clauses, clean, count_digits, fold
 
 _REQUEST = lexicon.alternatives(lexicon.SIGNUP_REQUEST)
 _ALREADY = lexicon.alternatives(lexicon.ALREADY_CUSTOMER)
+# "Cadastro" sozinho é o pedido inteiro de quem chega. No meio de uma frase é só um assunto.
+_BARE_REQUEST = re.compile(r"(?:(?:quero )?(?:(?:um|o|meu) )?cadastro|cadastrar|cadastre me|registrar)(?: por favor)?")
+_LOGIN = re.compile(
+    r"(?:(?:(?:quero|prefiro|vou) )?(?:entrar|logar|login|fazer (?:o )?login)"
+    r"(?: (?:na minha conta|nela|com (?:esse|este) cpf))?|(?:(?:essa|ela) )?(?:conta )?e minha"
+    r"|(?:(?:i want to|i would like to|let me) )?(?:log|sign)(?: me)? in(?: to my account)?"
+    r"|(?:it|that|this) is mine|(?:it|that|this) is my account)(?: (?:por favor|please))?"
+)
 _REFUSED = lexicon.alternatives(
     r"nao (?:quero|preciso|vou|desejo)(?: \w+){0,2}|(?:do not|not) (?:want|need|going)(?: \w+){0,2}"
 )
@@ -24,6 +33,23 @@ _DO_NOT_GENERATE = lexicon.alternatives(
 _SKIP = re.compile(rf"(?:{lexicon.SKIP_ANSWER})(?: .*)?")
 
 _CEP_DIGITS = 8
+_CEP = re.compile(r"(?<![\d.])\d{2}\.?\d{3}[-.\s]?\d{3}(?![\d.]?\d)")
+
+SignupField = Literal["name", "birthdate", "cpf", "cep"]
+_FIELD_NAMES: dict[SignupField, re.Pattern[str]] = {
+    "name": lexicon.alternatives(r"nome|sobrenome|name|surname"),
+    "birthdate": lexicon.alternatives(
+        r"data|nascimento|aniversario|idade|date|birth|birthday|birthdate"
+    ),
+    "cpf": lexicon.alternatives(r"cpf"),
+    "cep": lexicon.alternatives(r"cep|endereco|postal code|zip(?: code)?|address"),
+}
+_IS_WRONG = lexicon.alternatives(
+    r"errei|errad[oa]|erro|troquei|trocar|troca|corrigir|corrige|corrija|mudar|muda|alterar|altera"
+    r"|incorret[oa]|outr[oa]|me enganei|nao e (?:(?:o|a|esse|este|essa|esta) )?(?:(?:o|a) )?(?:meu|minha)"
+    r"|wrong|incorrect|mistake|mistyped|misspelled|typo|change|fix|edit|another|different"
+    r"|(?<!is )correct|not my"
+)
 
 _GREETING = re.compile(r"^\W*(?:oi|ola|hi|hello|hey)\b[\s,.!]+(?=\w)", re.IGNORECASE)
 _LEAD_IN = re.compile(rf"^\W*(?:{lexicon.NAME_LEAD_INS})\s+", re.IGNORECASE)
@@ -40,9 +66,35 @@ def wants_signup(text: str) -> bool:
     """Quer abrir uma conta. Um CPF na mensagem, ou "já sou cliente", dizem que não."""
     if extract_cpf(text) or is_existing_customer(text):
         return False
-    return any(
-        _REQUEST.search(clause) and not _REFUSED.search(clause) for clause in clauses(text)
+    parts = clauses(text)
+    return any(_BARE_REQUEST.fullmatch(clause) for clause in parts) or any(
+        _REQUEST.search(clause) and not _REFUSED.search(clause) for clause in parts
     )
+
+
+def wants_login(text: str) -> bool:
+    """ "entrar", "é minha", "log in": prefere a conta que já existe."""
+    return any(_LOGIN.fullmatch(clause) for clause in clauses(text))
+
+
+def field_to_correct(text: str) -> SignupField | None:
+    """O campo que a pessoa diz que errou ou quer trocar ("errei minha data", "wrong CPF")."""
+    for clause in clauses(text):
+        if _IS_WRONG.search(clause) is None:
+            continue
+        named = [
+            (match.start(), name)
+            for name, pattern in _FIELD_NAMES.items()
+            if (match := pattern.search(clause))
+        ]
+        if named:
+            return min(named)[1]
+    return None
+
+
+def extract_cep(text: str) -> str | None:
+    match = _CEP.search(text)
+    return re.sub(r"\D", "", match.group()) if match else None
 
 
 def wants_generated_cpf(text: str) -> bool:

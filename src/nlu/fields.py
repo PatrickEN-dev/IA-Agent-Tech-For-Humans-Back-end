@@ -16,7 +16,7 @@ from src.nlu.amounts import LocatedAmount, scan
 from src.nlu.control import control
 from src.nlu.dates import DateMatch, extract_date, find_dates
 from src.nlu.lexicon import EmploymentType
-from src.nlu.text import clauses, clean, fold
+from src.nlu.text import clauses, clean, compose, fold
 from src.utils.cpf import is_valid_cpf, strip_cpf
 
 __all__ = [
@@ -31,6 +31,7 @@ __all__ = [
     "extract_debts",
     "extract_dependents",
     "extract_employment",
+    "without_identity",
 ]
 
 # ------------------------------------------------------------------ CPF
@@ -64,6 +65,21 @@ def extract_cpf(text: str) -> CpfMatch | None:
         return None
     value = next((candidate for candidate in candidates if is_valid_cpf(candidate)), candidates[0])
     return CpfMatch(value, is_valid_cpf(value))
+
+
+def without_identity(text: str) -> str:
+    """A mensagem sem o CPF e sem a data completa: o que sobra é o pedido que veio junto.
+
+    "Quero 12 mil de limite, meu cpf é ..." guarda o pedido para depois do login, e guardá-lo
+    não pode significar guardar a credencial.
+    """
+    # `fold` tem o comprimento de `compose`, então as posições valem nos dois.
+    kept = list(compose(text))
+    spans = [(parts.start, parts.end) for parts in find_dates(text)]
+    spans.extend(match.span() for match in _CPF.finditer(_without_dates(text)))
+    for start, end in spans:
+        kept[start:end] = " " * (end - start)
+    return " ".join("".join(kept).split())
 
 
 # ------------------------------------------------------------------ sim ou não
