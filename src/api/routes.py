@@ -1,130 +1,50 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from slowapi.util import get_remote_address
+"""As rotas da API: os routers por assunto e, por enquanto, as do chat."""
 
-from src.agents.cambio import ExchangeAgent
-from src.agents.credito import CreditAgent
-from src.agents.entrevista import InterviewAgent
-from src.agents.orchestrator import Orchestrator
-from src.agents.triagem import TriageAgent
-from src.config import get_settings
-from src.db.repositories import ClientRepository
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+
+from src.api import account_routes, credit_routes, demo_routes, exchange_routes
+from src.api.dependencies import require_demo_mode
+from src.api.services import (
+    address_service,
+    client_repository,
+    cpf_provider,
+    credit_agent,
+    demo_service,
+    exchange_agent,
+    llm_service,
+    orchestrator,
+    signup_service,
+    triage_agent,
+)
 from src.i18n import t
 from src.models.schemas import (
-    AddressResponse,
-    AuthRequest,
-    AuthResponse,
-    CreditLimitResponse,
     DemoLoginRequest,
-    DemoPersonasResponse,
-    ExchangeRateResponse,
-    InterviewRequest,
-    InterviewResponse,
-    LimitIncreaseRequest,
-    LimitIncreaseResponse,
     SessionSnapshotResponse,
-    SignupRequest,
-    SignupResponse,
-    SuggestedCpfResponse,
     UnifiedChatRequest,
     UnifiedChatResponse,
 )
-from src.services.address_service import AddressService
-from src.services.auth_service import AuthService, get_current_cpf
-from src.services.cpf_provider import build_cpf_provider
-from src.services.decision_service import DecisionService
-from src.services.demo_service import DemoService
-from src.services.llm_service import LLMService
 from src.services.rate_limit import limit
-from src.services.signup_service import SignupError, SignupService
-from src.utils.cpf import format_cpf
 from src.utils.formatting import format_brl
 
+# `src/main.py` e os testes buscam os serviços por aqui.
+__all__ = [
+    "address_service",
+    "client_repository",
+    "cpf_provider",
+    "credit_agent",
+    "exchange_agent",
+    "llm_service",
+    "orchestrator",
+    "router",
+    "signup_service",
+    "triage_agent",
+]
+
 router = APIRouter()
-
-# Uma instancia de cada servico/agente para todo o processo: o orquestrador e os
-# endpoints diretos compartilham cache de LLM, cliente HTTP de cambio e contadores.
-client_repository = ClientRepository()
-
-auth_service = AuthService(client_repository=client_repository)
-llm_service = LLMService()
-decision_service = DecisionService()
-address_service = AddressService()
-cpf_provider = build_cpf_provider()
-signup_service = SignupService(
-    client_repository, address_service=address_service, cpf_provider=cpf_provider
-)
-demo_service = DemoService(client_repository)
-
-triage_agent = TriageAgent(client_repository, auth_service, llm_service)
-credit_agent = CreditAgent(decision_service=decision_service)
-interview_agent = InterviewAgent(decision_service=decision_service)
-exchange_agent = ExchangeAgent()
-orchestrator = Orchestrator(
-    credit_agent=credit_agent,
-    interview_agent=interview_agent,
-    exchange_agent=exchange_agent,
-    client_repository=client_repository,
-    auth_service=auth_service,
-    llm_service=llm_service,
-    signup_service=signup_service,
-)
-
-
-def _require_demo_mode() -> None:
-    """Endpoints de demonstração não existem fora dela — 404, não 403.
-
-    403 confirmaria que a rota existe; 404 não conta nada a quem está sondando.
-    """
-    if not get_settings().demo_mode:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
-
-
-def _require_signup_enabled() -> None:
-    settings = get_settings()
-    if not (settings.demo_mode and settings.signup_enabled):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
-
-
-# ------------------------------------------------------------------ autenticação
-
-
-@router.post("/triage/authenticate", response_model=AuthResponse)
-@limit("auth")
-async def authenticate(request: Request, payload: AuthRequest) -> AuthResponse:
-    return await triage_agent.authenticate(payload, visitor=get_remote_address(request))
-
-
-# ------------------------------------------------------------------ crédito
-
-
-@router.get("/credit/limit", response_model=CreditLimitResponse)
-async def get_credit_limit(cpf: str = Depends(get_current_cpf)) -> CreditLimitResponse:
-    return await credit_agent.get_limit(cpf)
-
-
-@router.post("/credit/request_increase", response_model=LimitIncreaseResponse)
-async def request_limit_increase(
-    payload: LimitIncreaseRequest,
-    cpf: str = Depends(get_current_cpf),
-) -> LimitIncreaseResponse:
-    return await credit_agent.request_increase(cpf, payload, origin="api")
-
-
-@router.post("/interview/submit", response_model=InterviewResponse)
-async def submit_interview(
-    payload: InterviewRequest,
-    cpf: str = Depends(get_current_cpf),
-) -> InterviewResponse:
-    return await interview_agent.submit(cpf, payload, origin="api")
-
-
-@router.get("/exchange", response_model=ExchangeRateResponse)
-async def get_exchange_rate(
-    from_currency: str = Query(..., alias="from", min_length=3, max_length=3),
-    to_currency: str = Query(..., alias="to", min_length=3, max_length=3),
-    _cpf: str = Depends(get_current_cpf),
-) -> ExchangeRateResponse:
-    return await exchange_agent.get_rate(from_currency.upper(), to_currency.upper())
+router.include_router(account_routes.router)
+router.include_router(credit_routes.router)
+router.include_router(exchange_routes.router)
+router.include_router(demo_routes.router)
 
 
 # ------------------------------------------------------------------ chat unificado
@@ -152,22 +72,11 @@ async def get_session(session_id: str) -> SessionSnapshotResponse:
     return SessionSnapshotResponse(**snapshot)
 
 
-# ------------------------------------------------------------------ demonstração
-
-
-@router.get("/demo/personas", response_model=DemoPersonasResponse)
-async def list_demo_personas() -> DemoPersonasResponse:
-    _require_demo_mode()
-    settings = get_settings()
-    return DemoPersonasResponse(
-        demo_mode=True,
-        signup_enabled=settings.signup_enabled,
-        aviso=t("demo.notice"),
-        personas=await demo_service.list_personas(),
-    )
-
-
-@router.post("/unified/demo-login", response_model=UnifiedChatResponse)
+@router.post(
+    "/unified/demo-login",
+    response_model=UnifiedChatResponse,
+    dependencies=[Depends(require_demo_mode)],
+)
 async def demo_login(payload: DemoLoginRequest) -> UnifiedChatResponse:
     """Entra como uma persona em uma chamada só.
 
@@ -175,7 +84,6 @@ async def demo_login(payload: DemoLoginRequest) -> UnifiedChatResponse:
     CPF como se o visitante o tivesse digitado e deixaria a sessão autenticada pela
     metade se a segunda chamada falhasse.
     """
-    _require_demo_mode()
     client = await demo_service.get_persona(payload.persona_id)
     if client is None:
         raise HTTPException(
@@ -190,79 +98,4 @@ async def demo_login(payload: DemoLoginRequest) -> UnifiedChatResponse:
     )
     return await orchestrator.login_as_client(
         payload.session_id, client, greeting=greeting
-    )
-
-
-# ------------------------------------------------------------------ auto-cadastro
-
-
-@router.get("/signup/suggested-cpf", response_model=SuggestedCpfResponse)
-@limit("signup")
-async def suggested_cpf(request: Request) -> SuggestedCpfResponse:
-    _require_signup_enabled()
-    try:
-        cpf = await signup_service.suggest_cpf()
-    except SignupError as exc:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=exc.message) from exc
-    return SuggestedCpfResponse(
-        cpf=cpf,
-        cpf_formatado=format_cpf(cpf),
-        aviso=t("signup.suggested_cpf_notice"),
-    )
-
-
-@router.get("/address/{cep}", response_model=AddressResponse)
-async def lookup_address(cep: str) -> AddressResponse:
-    """Consulta de CEP via BrasilAPI, usada pelo cadastro para preencher cidade e UF."""
-    address = await address_service.lookup(cep)
-    if address is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail=t("api.cep_not_found")
-        )
-    return AddressResponse(
-        cep=address.cep,
-        logradouro=address.logradouro,
-        bairro=address.bairro,
-        cidade=address.cidade,
-        uf=address.uf,
-    )
-
-
-@router.post("/signup", response_model=SignupResponse, status_code=status.HTTP_201_CREATED)
-@limit("signup")
-async def signup(request: Request, payload: SignupRequest) -> SignupResponse:
-    _require_signup_enabled()
-    try:
-        result = await signup_service.register(
-            nome=payload.nome,
-            cpf=payload.cpf,
-            data_nascimento=payload.data_nascimento,
-            email=str(payload.email) if payload.email else None,
-            cep=payload.cep,
-        )
-    except SignupError as exc:
-        code = (
-            status.HTTP_409_CONFLICT
-            if exc.code == "cpf_taken"
-            else 422
-        )
-        raise HTTPException(
-            status_code=code, detail={"message": exc.message, "code": exc.code}
-        ) from exc
-
-    client = result.client
-    return SignupResponse(
-        cpf=client.cpf,
-        cpf_formatado=format_cpf(client.cpf),
-        nome=client.nome,
-        data_nascimento=client.data_nascimento,
-        score=client.score,
-        current_limit=client.limite_atual,
-        max_limit_for_score=result.max_limit_for_score,
-        cidade=client.cidade,
-        uf=client.uf,
-        endereco=result.address_label,
-        cpf_provider=result.cpf_provider,
-        cpf_verified_externally=result.cpf_verified_externally,
-        message=t("signup.created_api", name=client.first_name, cpf=format_cpf(client.cpf)),
     )
