@@ -6,13 +6,16 @@ de que o CPF *existe* e pertence ao titular é responsabilidade do
 """
 
 import re
+import secrets
 
 CPF_LENGTH = 11
 
 
 def strip_cpf(cpf: str) -> str:
     """Mantém apenas os dígitos de um CPF ("529.982.247-25" -> "52998224725")."""
-    return re.sub(r"\D", "", cpf or "")
+    # `[^0-9]`, e não `\D`: para o Python, "١٢٣" também são dígitos. Um CPF escrito assim passava
+    # na conta dos verificadores e virava uma segunda conta para o mesmo número.
+    return re.sub(r"[^0-9]", "", cpf or "")
 
 
 def _check_digit(digits: list[int], weight_start: int) -> int:
@@ -72,7 +75,19 @@ def generate_valid_cpf(seed: int) -> str:
     for _ in range(9):
         state = (state * 1_103_515_245 + 12_345) & 0x7FFFFFFF
         base.append((state >> 16) % 10)
+    return _with_check_digits(base)
 
+
+def random_valid_cpf() -> str:
+    """CPF sintético imprevisível, para contas criadas em tempo de execução.
+
+    O gerador determinístico é público e a seed era a contagem de clientes: qualquer um
+    recalculava, offline, o CPF das contas dos outros visitantes.
+    """
+    return _with_check_digits([secrets.randbelow(10) for _ in range(9)])
+
+
+def _with_check_digits(base: list[int]) -> str:
     # Evita a sequência de dígitos iguais, que seria rejeitada por `is_valid_cpf`.
     if len(set(base)) == 1:
         base[0] = (base[0] + 1) % 10

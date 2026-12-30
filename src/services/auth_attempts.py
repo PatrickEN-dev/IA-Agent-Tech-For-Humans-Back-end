@@ -1,12 +1,15 @@
 """Contagem de tentativas de autenticação por CPF, compartilhada entre chat e endpoint.
 
-Antes, o chat contava tentativas por sessão e o `TriageAgent` contava por CPF, em
-estruturas separadas: abrir uma sessão nova zerava o contador do chat, então três erros
-por sessão eram infinitos. Aqui a contagem é por CPF e vale para os dois caminhos.
+A contagem é por CPF, e não por sessão: abrir uma aba nova não dá tentativas novas a quem está
+chutando a data de nascimento de alguém.
 
-O estado vive em memória de propósito: é um freio contra força bruta casual em uma
-demo de processo único, não um controle de segurança distribuído. Em produção isso
-seria Redis com a mesma interface (ver `SessionStore` em `session_store.py`).
+A exceção são as personas da demonstração, cujo CPF e data são públicos. Ali não há segredo a
+proteger, e uma contagem única deixaria um visitante trancar a Maria para todos os outros:
+quem chama informa o visitante e cada um tem a sua.
+
+O estado vive em memória de propósito. É um freio contra força bruta em um processo único, não
+um controle distribuído, e um reinício zera a contagem. Com mais de um processo isto iria para
+o banco ou para um Redis.
 """
 
 import logging
@@ -17,6 +20,15 @@ from src.config import get_settings
 from src.utils.cpf import mask_cpf, strip_cpf
 
 logger = logging.getLogger(__name__)
+
+
+def _key(cpf: str, visitor: str | None) -> str:
+    digits = strip_cpf(cpf)
+    return digits if visitor is None else f"{digits}@{visitor}"
+
+
+# De quanto em quanto tempo os registros vencidos são descartados.
+_PURGE_INTERVAL_SECONDS = 60.0
 
 
 @dataclass
@@ -34,49 +46,62 @@ class AuthAttemptTracker:
     """
 
     _records: dict[str, AttemptRecord] = field(default_factory=dict)
+    _last_purge: float = 0.0
 
     @property
-    def _settings(self):  # type: ignore[no-untyped-def]
-        return get_settings()
+    def _max_attempts(self) -> int:
+        return get_settings().max_auth_attempts
 
-    def _record_for(self, cpf: str) -> AttemptRecord:
-        key = strip_cpf(cpf)
+    def _expired(self, record: AttemptRecord) -> bool:
+        window = get_settings().auth_lockout_minutes * 60
+        return time.monotonic() - record.last_failure > window
+
+    def _failures(self, key: str) -> int:
+        """Só lê. Consultar um CPF não pode criar registro, senão perguntar enche a memória."""
         record = self._records.get(key)
-        if record is None:
-            record = AttemptRecord()
-            self._records[key] = record
-            return record
+        return 0 if record is None or self._expired(record) else record.failures
 
-        lockout_seconds = self._settings.auth_lockout_minutes * 60
-        if record.failures and time.monotonic() - record.last_failure > lockout_seconds:
-            record.failures = 0
-        return record
+    def is_locked(self, cpf: str, visitor: str | None = None) -> bool:
+        return self._failures(_key(cpf, visitor)) >= self._max_attempts
 
-    def is_locked(self, cpf: str) -> bool:
-        return self._record_for(cpf).failures >= self._settings.max_auth_attempts
+    def remaining(self, cpf: str, visitor: str | None = None) -> int:
+        return max(0, self._max_attempts - self._failures(_key(cpf, visitor)))
 
-    def remaining(self, cpf: str) -> int:
-        record = self._record_for(cpf)
-        return max(0, self._settings.max_auth_attempts - record.failures)
+    def try_reserve(self, cpf: str, visitor: str | None = None) -> bool:
+        """Gasta uma tentativa antes de comparar a credencial. Falso se já está bloqueado.
+
+        Quem acerta chama `reset` e recebe tudo de volta.
+        """
+        if self.is_locked(cpf, visitor):
+            return False
+        self._purge_expired()
+        key = _key(cpf, visitor)
+        self._records[key] = AttemptRecord(self._failures(key) + 1, time.monotonic())
+        return True
 
     def register_failure(self, cpf: str) -> int:
         """Registra uma falha e devolve quantas tentativas ainda restam."""
-        record = self._record_for(cpf)
-        record.failures += 1
-        record.last_failure = time.monotonic()
-        remaining = max(0, self._settings.max_auth_attempts - record.failures)
+        self.try_reserve(cpf)
+        remaining = self.remaining(cpf)
         if remaining == 0:
             logger.warning("CPF %s bloqueado por excesso de tentativas", mask_cpf(cpf))
         return remaining
 
-    def reset(self, cpf: str) -> None:
-        self._records.pop(strip_cpf(cpf), None)
+    def reset(self, cpf: str, visitor: str | None = None) -> None:
+        self._records.pop(_key(cpf, visitor), None)
 
     def reset_all(self) -> None:
         """Usado pela fixture de testes: todos os testes autenticam com o mesmo CPF."""
         self._records.clear()
 
+    def _purge_expired(self) -> None:
+        now = time.monotonic()
+        if now - self._last_purge < _PURGE_INTERVAL_SECONDS:
+            return
+        self._last_purge = now
+        for key in [key for key, record in self._records.items() if self._expired(record)]:
+            del self._records[key]
 
-# Instância compartilhada pelo TriageAgent e pelo Orchestrator (ambos singletons
-# criados em src/api/routes.py).
+
+# Instância compartilhada por todos os canais de autenticação.
 auth_attempt_tracker = AuthAttemptTracker()

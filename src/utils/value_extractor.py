@@ -1,6 +1,6 @@
 import re
-from typing import Literal
 
+from src.policy.credit_policy import EmploymentType
 from src.utils.text_normalizer import contains_any, normalize_text
 
 NUMBERS_MAP = {
@@ -15,10 +15,10 @@ MULTIPLIERS = {"mil": 1000, "k": 1000, "milhao": 1_000_000, "milhoes": 1_000_000
 # Artigos em portugues; sozinhos geram falso positivo como valor monetario ("um" em "quero um aumento")
 AMBIGUOUS_NUMBER_WORDS = {"um", "uma"}
 
-EmploymentType = Literal["CLT", "FORMAL", "PUBLICO", "AUTONOMO", "MEI", "DESEMPREGADO"]
-
 EMPLOYMENT_SYNONYMS: list[tuple[EmploymentType, list[str]]] = [
     ("DESEMPREGADO", ["desempregado", "desempregada", "sem emprego", "sem trabalho", "procurando emprego", "desocupado", "nao trabalho", "estou parado", "parado", "parada", "afastado", "afastada", "sem renda fixa"]),
+    # Antes de servidor: "servidor aposentado" já não trabalha lá.
+    ("APOSENTADO", ["aposentado", "aposentada", "aposentadoria", "me aposentei", "pensionista", "retired", "retiree", "pensioner"]),
     ("PUBLICO", ["servidor publico", "servidora publica", "funcionario publico", "funcionaria publica", "setor publico", "concursado", "concursada", "governo", "servidor", "servidora", "municipal", "federal", "estadual", "prefeitura", "publico"]),
     ("AUTONOMO", ["autonomo", "autonoma", "por conta propria", "conta propria", "freelancer", "freela", "profissional liberal", "liberal", "independente", "prestador de servico", "pj", "pessoa juridica", "cnpj"]),
     ("MEI", ["mei", "microempreendedor", "microempreendedora", "micro empreendedor", "empreendedor individual", "pequeno negocio"]),

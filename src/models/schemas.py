@@ -3,6 +3,14 @@ from typing import Literal
 
 from pydantic import BaseModel, EmailStr, Field
 
+from src.models.money import Money, MoneyOrZero, MoneyOut
+from src.policy.credit_policy import (
+    MAX_DEPENDENTS,
+    EmploymentType,
+    LimitStanding,
+    RequestOutcome,
+)
+
 # Teto absoluto do payload; o limite "amigavel" (max_message_length) e tratado no orquestrador
 # com uma resposta de chat, nao com erro 422.
 MAX_MESSAGE_PAYLOAD = 10_000
@@ -24,34 +32,41 @@ class AuthResponse(BaseModel):
 class CreditLimitResponse(BaseModel):
     cpf: str
     # Limite efetivamente concedido ao cliente, persistido.
-    current_limit: float
+    current_limit: MoneyOut
     # Teto que o score sustenta hoje. Nao existe "disponivel": o MVP nao tem extrato
     # de compras, entao inventar um percentual seria mentir para o cliente.
-    max_limit_for_score: float
+    max_limit_for_score: MoneyOut
     score: int
+    # Acima do teto acontece: o limite foi concedido com um score maior que o de hoje.
+    standing: LimitStanding
+    # A entrevista levaria a um teto maior e conta para o score hoje.
+    interview_can_help: bool
 
 
 class LimitIncreaseRequest(BaseModel):
-    new_limit: float = Field(..., gt=0)
+    new_limit: Money
 
 
 class LimitIncreaseResponse(BaseModel):
     cpf: str
-    requested_limit: float
-    status: Literal["approved", "pending_analysis", "denied"]
+    requested_limit: MoneyOut
+    status: RequestOutcome
     # Limite depois da decisao: muda quando o pedido e aprovado.
-    current_limit: float
-    max_limit_for_score: float
+    current_limit: MoneyOut
+    max_limit_for_score: MoneyOut
     message: str
     offer_interview: bool = False
     interview_message: str | None = None
+    protocol: str
+    # Em uma recusa, o maior valor que seria aprovado na hora.
+    counter_offer: MoneyOut | None = None
 
 
 class InterviewRequest(BaseModel):
-    renda_mensal: float = Field(..., ge=0)
-    tipo_emprego: Literal["CLT", "FORMAL", "PUBLICO", "AUTONOMO", "MEI", "DESEMPREGADO"]
-    despesas: float = Field(..., ge=0)
-    num_dependentes: int = Field(..., ge=0, le=20)
+    renda_mensal: MoneyOrZero
+    tipo_emprego: EmploymentType
+    despesas: MoneyOrZero
+    num_dependentes: int = Field(..., ge=0, le=MAX_DEPENDENTS)
     tem_dividas: bool
 
 
@@ -62,16 +77,28 @@ class InterviewResponse(BaseModel):
     # Score que a entrevista sozinha produziu, antes de ser combinado com o historico.
     interview_score: int
     score_factors: dict[str, float]
-    current_limit: float
+    # A entrevista nao muda o limite, so o teto que o score sustenta.
+    current_limit: MoneyOut
+    max_limit_for_score: MoneyOut
     recommendation: str
     redirect_to: str
+    # Falso quando a entrevista ficou registrada sem contar, dentro do intervalo de 30 dias.
+    scored: bool
+    next_interview_at: datetime
+    protocol: str
 
 
 class ExchangeRateResponse(BaseModel):
     from_currency: str
     to_currency: str
     rate: float
+    # Mesmo valor de `as_of`, mantido para quem ja lia este campo.
     timestamp: datetime
+    # Quando o provedor publicou a taxa, e nao quando perguntamos.
+    as_of: datetime
+    source: Literal["live", "cached", "stale", "fallback"]
+    amount: MoneyOut | None = None
+    converted: MoneyOut | None = None
     message: str
 
 
@@ -110,8 +137,8 @@ class DemoPersona(BaseModel):
     cpf_formatado: str
     data_nascimento: str
     score: int
-    limite_atual: float
-    max_limit_for_score: float
+    limite_atual: MoneyOut
+    max_limit_for_score: MoneyOut
     # Uma linha explicando o que esse perfil demonstra ("score alto, pedidos aprovados").
     perfil: str
 
@@ -144,8 +171,8 @@ class SignupResponse(BaseModel):
     nome: str
     data_nascimento: str
     score: int
-    current_limit: float
-    max_limit_for_score: float
+    current_limit: MoneyOut
+    max_limit_for_score: MoneyOut
     cidade: str | None = None
     uf: str | None = None
     endereco: str | None = None

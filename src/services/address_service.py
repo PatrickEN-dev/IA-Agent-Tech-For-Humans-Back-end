@@ -76,14 +76,18 @@ class AddressService:
                 return None
             response.raise_for_status()
             payload = response.json()
-        except httpx.HTTPError as exc:
-            # Endereço é opcional: indisponibilidade da BrasilAPI não impede o cadastro.
+        except (httpx.HTTPError, ValueError) as exc:
+            # Endereço é opcional: indisponibilidade da BrasilAPI não impede o cadastro. Uma
+            # página de manutenção em HTML com status 200 cai aqui como `ValueError`.
             logger.warning("Consulta de CEP falhou (%s)", exc.__class__.__name__)
             return None
 
+        if not isinstance(payload, dict):
+            logger.warning("Consulta de CEP devolveu um formato inesperado")
+            return None
         cidade = payload.get("city")
         uf = payload.get("state")
-        if not cidade or not uf:
+        if not isinstance(cidade, str) or not isinstance(uf, str) or not cidade or not uf:
             return None
 
         return Address(

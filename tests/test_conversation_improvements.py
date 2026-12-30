@@ -161,7 +161,7 @@ class TestFlowHelp:
 
 class TestInterviewFeedback:
     @pytest.mark.asyncio
-    async def test_result_explains_score_direction_and_updates_limit_column(
+    async def test_result_explains_score_direction_and_keeps_the_limit(
         self, client: AsyncClient
     ) -> None:
         session_id = await authenticate(client)
@@ -184,9 +184,8 @@ class TestInterviewFeedback:
         assert stored.score != 750
         assert stored.score == _novo_score_na_mensagem(data["message"])
 
-        ceiling = await credit_agent._score_service.get_limit_for_score(stored.score)
-        # Limite nunca e reduzido por uma entrevista; ele acompanha o teto quando sobe.
-        assert stored.limite_atual >= ceiling or stored.limite_atual >= 5000.0
+        # A entrevista so mexe no score: o limite espera um pedido confirmado.
+        assert stored.limite_atual == 5000
 
         eventos = await client_repository.list_score_events(TEST_CPF)
         assert eventos, "a mudanca de score precisa deixar rastro"

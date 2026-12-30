@@ -12,7 +12,9 @@ from src.config import get_settings
 from src.db.repositories import ClientRepository
 from src.i18n import get_locale, plural, t
 from src.models.domain import Client
+from src.models.money import round_money
 from src.models.schemas import (
+    CreditLimitResponse,
     InterviewRequest,
     LimitIncreaseRequest,
     RedirectAction,
@@ -25,7 +27,9 @@ from src.services.auth_attempts import AuthAttemptTracker, auth_attempt_tracker
 from src.services.auth_service import AuthService
 from src.services.llm_service import BANKING_INTENTS, GREETING_PHRASES, LLMService
 from src.services.signup_service import SignupError, SignupService
+from src.utils import clock
 from src.utils.cpf import format_cpf, is_valid_cpf, mask_cpf
+from src.utils.exceptions import DomainError
 from src.utils.formatting import format_brl, format_date, format_datetime_brt
 from src.utils.logging_config import request_id_var
 from src.utils.profile_extractor import extract_profile
@@ -291,14 +295,16 @@ class Orchestrator:
         self._last_cleanup = time.monotonic()
 
         self._clients = client_repository or ClientRepository()
-        self._auth_service = auth_service or AuthService()
+        self._attempts = attempt_tracker or auth_attempt_tracker
+        self._auth_service = auth_service or AuthService(
+            client_repository=self._clients, attempt_tracker=self._attempts
+        )
         self._llm_service = llm_service or LLMService()
         self._parser = self._llm_service.parser
 
-        self._attempts = attempt_tracker or auth_attempt_tracker
         self._signup_service = signup_service or SignupService(self._clients)
-        self._credit_agent = credit_agent or CreditAgent(self._clients)
-        self._interview_agent = interview_agent or InterviewAgent(self._clients)
+        self._credit_agent = credit_agent or CreditAgent()
+        self._interview_agent = interview_agent or InterviewAgent()
         self._exchange_agent = exchange_agent or ExchangeAgent()
 
     def warmup(self) -> None:
@@ -470,23 +476,28 @@ class Orchestrator:
 
     @staticmethod
     def _is_plausible_birthdate(birthdate: date) -> bool:
-        today = date.today()
+        today = clock.today_br()
         if birthdate > today:
             return False
         return today.year - birthdate.year <= MAX_CUSTOMER_AGE_YEARS
 
     def _register_failed_attempt(
-        self, session: OrchestratorSession, cpf: str | None = None
+        self,
+        session: OrchestratorSession,
+        cpf: str | None = None,
+        *,
+        already_counted: bool = False,
     ) -> bool:
         """Conta uma tentativa falha. Retorna True se o atendimento travou.
 
         A contagem é dupla de propósito: por sessão (para encerrar esta conversa) e,
         quando há um CPF na jogada, por CPF no tracker compartilhado — assim abrir uma
-        aba nova não zera o contador de quem está chutando CPF alheio.
+        aba nova não zera o contador de quem está chutando CPF alheio. `already_counted` diz
+        que o `AuthService` já gastou a tentativa do CPF ao conferir a data.
         """
         session.auth_attempts += 1
 
-        if cpf:
+        if cpf and not already_counted:
             self._attempts.register_failure(cpf)
 
         cpf_locked = bool(cpf) and self._attempts.is_locked(cpf)
@@ -567,6 +578,10 @@ class Orchestrator:
                 ),
                 user_message=message,
             )
+
+        # Antes de qualquer consulta: um CPF bloqueado não entra nem por uma conversa nova.
+        if self._auth_service.is_locked(cpf):
+            return self._build_response(session_id, session, t("auth.cpf_locked"))
 
         # Dígitos verificadores antes de consultar a base: "não é um CPF" é uma
         # informação diferente de "não encontrei", e não custa uma ida ao banco.
@@ -667,11 +682,17 @@ class Orchestrator:
                 t("auth.birthdate_implausible", date=format_date(birthdate)),
             )
 
-        client = await self._clients.get_by_cpf(session.cpf)
-        if client is None or date.fromisoformat(client.data_nascimento) != birthdate:
-            # Aqui o CPF existe e está sendo testado contra datas: é exatamente o caso
-            # que a contagem por CPF precisa pegar, mesmo que troquem de sessão.
-            if self._register_failed_attempt(session, cpf=session.cpf):
+        check = await self._auth_service.verify_credentials(
+            session.cpf, birthdate, visitor=session_id
+        )
+        if check.status == "locked":
+            session.cpf = None
+            session.user_name = None
+            session.state = OrchestratorState.COLLECTING_CPF
+            return self._build_response(session_id, session, t("auth.cpf_locked"))
+
+        if check.client is None:
+            if self._register_failed_attempt(session, cpf=session.cpf, already_counted=True):
                 return self._locked_response(session_id, session)
             return await self._build_humanized_response(
                 session_id,
@@ -681,7 +702,7 @@ class Orchestrator:
             )
 
         return await self._complete_authentication(
-            session_id, session, client, birthdate, user_message=message
+            session_id, session, check.client, birthdate, user_message=message
         )
 
     async def _complete_authentication(
@@ -839,6 +860,10 @@ class Orchestrator:
                     session,
                     t("signup.birthdate_nonexistent"),
                 )
+            try:
+                self._signup_service.validate_birthdate(birthdate)
+            except SignupError as exc:
+                return self._build_response(session_id, session, exc.message)
             data["data_nascimento"] = birthdate.isoformat()
             session.state = OrchestratorState.SIGNUP_CPF
             return self._build_response(
@@ -870,7 +895,10 @@ class Orchestrator:
                     t("signup.cpf_check_digits"),
                 )
 
-            data["cpf"] = cpf
+            try:
+                data["cpf"] = await self._signup_service.ensure_cpf_available(cpf)
+            except SignupError as exc:
+                return self._build_response(session_id, session, exc.message)
             session.state = OrchestratorState.SIGNUP_CEP
             return self._build_response(
                 session_id,
@@ -1061,14 +1089,20 @@ class Orchestrator:
     # ---------------------------------------------------------------- credit
 
     @staticmethod
-    def _increase_hint(result) -> str:  # type: ignore[no-untyped-def]
-        """Só oferece aumento quando o score realmente sustenta um valor maior.
+    def _next_step(result: CreditLimitResponse) -> tuple[str, str | None]:
+        """O que dizer depois do limite e o que um "sim" abre, decididos juntos.
 
-        Oferecer "quer aumentar?" para quem já está no teto é a forma mais rápida de
-        levar o cliente a um "não" logo em seguida.
+        Os dois saíam de lugares diferentes: a frase oferecia a entrevista e o "sim" abria o
+        pedido de aumento. E só se oferece o que pode ajudar: quem já está no topo da tabela só
+        tem a perder com uma entrevista.
         """
-        below_ceiling = result.current_limit < result.max_limit_for_score
-        return t("credit.hint_increase" if below_ceiling else "credit.hint_interview")
+        if result.standing == "below_ceiling":
+            return t("credit.hint_increase"), "credit_increase"
+        above = result.standing == "above_ceiling"
+        if result.interview_can_help:
+            key = "hint_above_interview" if above else "hint_interview"
+            return t(f"credit.{key}"), "interview"
+        return t("credit.hint_above" if above else "credit.hint_top"), None
 
     async def _show_limit(
         self, session_id: str, session: OrchestratorSession, prefix: str = ""
@@ -1076,6 +1110,7 @@ class Orchestrator:
         session.current_agent = AgentType.CREDIT
         result = await self._credit_agent.get_limit(session.cpf)
 
+        hint, target = self._next_step(result)
         # Rótulos curtos no catálogo de propósito: o front monta a tabela de "Rótulo: valor"
         # só até três palavras, para não transformar frases inteiras em linha de tabela.
         response_message = prefix + t(
@@ -1083,15 +1118,17 @@ class Orchestrator:
             limit=format_brl(result.current_limit),
             score=result.score,
             ceiling=format_brl(result.max_limit_for_score),
-            hint=self._increase_hint(result),
+            hint=hint,
         )
 
-        redirect = RedirectAction(
-            should_redirect=True,
-            target_agent="credit_increase",
-            reason="Usuário pode querer aumentar limite após ver o atual",
-            suggested_action="request_increase",
-        )
+        redirect = None
+        if target is not None:
+            redirect = RedirectAction(
+                should_redirect=True,
+                target_agent=target,
+                reason="limit_shown",
+                suggested_action=REDIRECT_TARGET_INTENT[target],
+            )
         session.pending_redirect = redirect
         session.reset_flow()
         return self._build_response(
@@ -1119,7 +1156,8 @@ class Orchestrator:
     async def _process_increase(
         self, session_id: str, session: OrchestratorSession, value: float, prefix: str = ""
     ) -> UnifiedChatResponse:
-        request = LimitIncreaseRequest(new_limit=value)
+        # O parser devolve float; a política só aceita centavos inteiros.
+        request = LimitIncreaseRequest(new_limit=round_money(value))
         result = await self._credit_agent.request_increase(session.cpf, request)
 
         response_message = f"{prefix}{result.message}"
@@ -1344,15 +1382,24 @@ class Orchestrator:
     ) -> UnifiedChatResponse:
         data = session.collected_data
         interview_request = InterviewRequest(
-            renda_mensal=data["renda_mensal"],
+            renda_mensal=round_money(data["renda_mensal"]),
             tipo_emprego=data["tipo_emprego"],
-            despesas=data["despesas"],
+            despesas=round_money(data["despesas"]),
             num_dependentes=data["num_dependentes"],
             tem_dividas=data["tem_dividas"],
         )
         result = await self._interview_agent.submit(session.cpf, interview_request)
 
         session.reset_flow()
+
+        if not result.scored:
+            # Nada mudou: anunciar "entrevista concluída" e oferecer o limite novo seria falso.
+            return self._build_response(
+                session_id,
+                session,
+                f"{result.recommendation}\n\n{t('menu.anything_else')}",
+                authenticated=True,
+            )
 
         redirect = RedirectAction(
             should_redirect=True,
@@ -1418,7 +1465,13 @@ class Orchestrator:
         to_currency: str,
         prefix: str = "",
     ) -> UnifiedChatResponse:
-        result = await self._exchange_agent.get_rate(from_currency, to_currency)
+        try:
+            result = await self._exchange_agent.get_rate(from_currency, to_currency)
+        except DomainError as exc:
+            session.reset_flow()
+            return self._build_response(
+                session_id, session, prefix + exc.message, authenticated=True
+            )
 
         response_message = prefix + t(
             "exchange.answer",
@@ -1553,9 +1606,10 @@ class Orchestrator:
                 session_id,
                 session,
                 t(
-                    "credit.new_limit",
+                    "credit.after_interview",
                     limit=format_brl(result.current_limit),
                     score=result.score,
+                    ceiling=format_brl(result.max_limit_for_score),
                 ),
                 authenticated=True,
             )

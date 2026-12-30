@@ -94,7 +94,8 @@ class TestCreditAgent:
             json={"new_limit": 5000},
         )
         data = response.json()
-        assert data["status"] == "approved"
+        # Pedir o que ja se tem nao e um aumento aprovado: contava como aprovacao na trilha.
+        assert data["status"] == "already_covered"
 
 
 class TestInterviewAgent:

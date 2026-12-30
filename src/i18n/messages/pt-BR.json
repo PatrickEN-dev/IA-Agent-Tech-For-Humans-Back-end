@@ -57,7 +57,8 @@
     "success": "Autenticado com sucesso! Olá, {name}!",
     "locked_now": "Por segurança, encerrei este atendimento após {attempts} tentativas de autenticação sem sucesso.",
     "locked_now_demo": "\n\nComo este é um ambiente de demonstração, você pode continuar de duas formas: entrar como um cliente de demonstração ou criar uma conta de teste. Basta iniciar um novo atendimento.",
-    "locked_now_retry": " Se precisar, inicie uma nova conversa."
+    "locked_now_retry": " Se precisar, inicie uma nova conversa.",
+    "cpf_locked": "Por segurança, o acesso com esse CPF está bloqueado por alguns minutos, depois de várias tentativas sem sucesso. Tente de novo mais tarde ou entre com outro CPF."
   },
   "signup": {
     "start": "Vamos abrir sua conta de demonstração — leva menos de um minuto.\n\nComo você quer ser chamado? Me diga um nome e um sobrenome.\n(Dados fictícios, por favor: este ambiente é só para testes.)",
@@ -87,7 +88,8 @@
     "disabled": "O cadastro não está disponível.",
     "cpf_invalid": "Esse número não é um CPF válido — os dígitos verificadores não batem.",
     "cpf_rejected": "Não foi possível usar esse CPF para abrir conta agora.",
-    "cpf_taken": "Já existe uma conta com esse CPF. Se for sua, é só entrar com o CPF e a data de nascimento."
+    "cpf_taken": "Já existe uma conta com esse CPF. Se for sua, é só entrar com o CPF e a data de nascimento.",
+    "name_invalid": "Isso não parece um nome. Me diga nome e sobrenome, só com letras."
   },
   "offer": {
     "yes_or_no": "Não entendi bem. Você quer {intent}? Responda sim ou não.",
@@ -95,22 +97,28 @@
   },
   "credit": {
     "limit": "Seu limite atual: {limit}\nScore: {score}\nTeto do score: {ceiling}\n\n{hint}",
-    "new_limit": "Seu novo limite: {limit}\nScore: {score}\n\nPosso ajudar com mais alguma coisa?",
     "hint_increase": "Deseja solicitar aumento de limite?",
-    "hint_interview": "Seu limite já está no teto do seu score. Se quiser subir além disso, posso atualizar seu perfil financeiro e reavaliar o score. Vamos?",
+    "hint_interview": "Seu limite já está no teto do seu score. Se quiser ir além, posso atualizar seu perfil financeiro e reavaliar o score, que pode subir ou descer. Vamos?",
     "ask_value_intro": "Vou te ajudar a solicitar um aumento no seu limite de crédito. Qual valor você gostaria de ter como novo limite?",
     "ask_value": "Qual valor você gostaria de ter como novo limite?",
     "already_covered": "O valor de {requested} já está disponível: seu limite atual é de {limit}.",
     "approved": "Aprovado! Seu limite passou de {limit} para {requested}, já valendo a partir de agora.",
-    "pending_analysis": "Seu pedido de {requested} ficou acima do limite que aprovo automaticamente ({ceiling}), mas seu score permite análise manual. Encaminhei para o time de crédito e a resposta sai em até 2 dias úteis. Seu limite segue em {limit} até lá.",
     "denied": "Não consigo aprovar {requested} agora. Com o seu score atual, o teto é {ceiling} e seu limite é {limit}.",
-    "offer_interview": "Quer fazer uma entrevista financeira rápida? Com renda, despesas e vínculo de trabalho atualizados, posso reavaliar seu score e seu limite na hora."
+    "offer_interview": "Quer fazer uma entrevista financeira rápida? Com renda, despesas e trabalho atualizados, reavalio seu score na hora. Ele pode subir ou descer.",
+    "after_interview": "Limite atual: {limit}\nScore: {score}\nTeto do score: {ceiling}\n\nPosso ajudar com mais alguma coisa?",
+    "hint_top": "Seu limite já está no maior valor que aprovo na hora para o seu score.",
+    "hint_above": "Seu limite foi concedido com um score maior que o de hoje e continua valendo. Por enquanto, não consigo aprovar um aumento na hora.",
+    "hint_above_interview": "Seu limite foi concedido com um score maior que o de hoje e continua valendo. Se quiser, posso atualizar seu perfil financeiro e reavaliar o score. Vamos?",
+    "pending_review": "Seu pedido de {requested} precisa da análise de uma pessoa, porque passa do que aprovo sozinho. Ele já está na fila do time de crédito, com o protocolo {protocol}. Seu limite segue em {limit} até a resposta.",
+    "pending_review_declared": "O valor de {requested} cabe no seu teto, mas depende do que você declarou na entrevista, então uma pessoa vai conferir. O pedido já está na fila do time de crédito, com o protocolo {protocol}. Seu limite segue em {limit} até a resposta.",
+    "review_already_open": "Você já tem um pedido de {requested} em análise desde {date}, com o protocolo {protocol}. Assim que uma pessoa responder, abrimos outro se você quiser.",
+    "denied_with_offer": "Não consigo aprovar {requested} agora. Com o seu score atual, o teto é {ceiling} e seu limite é {limit}. Posso aprovar até {offer} na hora, se você pedir."
   },
   "interview": {
     "intro": "Ótimo! Vou te ajudar a atualizar seu perfil financeiro. Com essas informações, podemos avaliar melhores opções de crédito para você.",
     "already_noted": "Já anotei: {facts}.",
     "ask_income": "Qual é a sua renda mensal?",
-    "ask_employment": "Qual seu tipo de trabalho? CLT, autônomo, MEI, servidor público ou desempregado?",
+    "ask_employment": "Qual seu tipo de trabalho? CLT, autônomo, MEI, servidor público, aposentado ou desempregado?",
     "ask_expenses": "Qual o total das suas despesas mensais?",
     "ask_dependents": "Quantos dependentes você tem?",
     "ask_debts": "Você tem alguma dívida em aberto? (sim/não)",
@@ -132,15 +140,16 @@
     },
     "fact_with_debts": "com dívidas em aberto",
     "fact_without_debts": "sem dívidas",
-    "done": "Entrevista concluída!\n\nScore anterior: {previous}\nNovo score: {new}\n{change}\n\n{recommendation}\n\nDeseja consultar seu novo limite de crédito?",
+    "done": "Entrevista concluída!\n\nScore anterior: {previous}\nNovo score: {new}\n{change}\n\n{recommendation}\n\nQuer ver como ficou o seu limite?",
     "score_up": "Seu score subiu {delta} pontos com as informações atualizadas.",
     "score_down": "Seu score caiu {delta} pontos: o novo cálculo pesa renda, despesas, dependentes e dívidas informados agora.",
     "score_same": "Seu score se manteve o mesmo.",
     "head_up": "Seu score subiu de {previous} para {new}.",
     "head_down": "Seu score foi ajustado de {previous} para {new}.",
     "head_same": "Seu score permaneceu em {new}.",
-    "limit_up": " Com isso, seu limite passou de {previous} para {new}.",
-    "limit_same": " Seu limite segue em {new}."
+    "limit_same": "Seu limite segue em {limit}.",
+    "room": "Agora o teto do seu score é {ceiling}. Seu limite segue em {limit} até você pedir um aumento.",
+    "cooldown": "Anotei suas respostas, mas elas ainda não mudam o score, que segue em {score}: uma entrevista conta a cada 30 dias. A próxima conta a partir de {date}."
   },
   "employment": {
     "CLT": "CLT",
@@ -148,23 +157,8 @@
     "PUBLICO": "servidor público",
     "AUTONOMO": "autônomo",
     "MEI": "MEI",
-    "DESEMPREGADO": "sem vínculo no momento"
-  },
-  "factor": {
-    "most_important": "O que mais influenciou: {factors}.",
-    "helped": "{factor} contribuiu",
-    "hurt": "{factor} pesou contra",
-    "renda_vs_despesas": "a relação entre sua renda e suas despesas",
-    "dependentes": "o número de dependentes",
-    "dividas": "suas dívidas em aberto",
-    "tipo_de_emprego": {
-      "CLT": "seu vínculo CLT",
-      "FORMAL": "seu vínculo formal",
-      "PUBLICO": "seu vínculo de servidor público",
-      "AUTONOMO": "seu trabalho autônomo",
-      "MEI": "seu MEI",
-      "DESEMPREGADO": "a falta de vínculo empregatício no momento"
-    }
+    "DESEMPREGADO": "sem vínculo no momento",
+    "APOSENTADO": "aposentadoria"
   },
   "exchange": {
     "ask_from": "Qual moeda você quer converter? (USD, EUR, GBP, etc.)",
@@ -174,10 +168,12 @@
     "unknown_currency": "Moeda não reconhecida. Use: USD, EUR, GBP, JPY ou ARS.",
     "unknown_currency_with_brl": "Moeda não reconhecida. Use: BRL, USD, EUR, GBP, JPY ou ARS.",
     "rate": "1 {from_currency} = {rate} {to_currency} ({source})",
-    "source_live": "cotação em tempo real",
-    "source_cached": "cotação recente",
-    "source_fallback": "cotação indicativa",
-    "answer": "{rate}\nAtualizado em: {timestamp} (Brasília)\n\nQuer a cotação de outra moeda ou posso ajudar com mais alguma coisa?"
+    "source_live": "cotação de referência",
+    "source_cached": "cotação de referência",
+    "source_fallback": "valor aproximado, pode estar desatualizado",
+    "answer": "{rate}\nPublicada em: {timestamp} (Brasília)\n\nQuer a cotação de outra moeda ou posso ajudar com mais alguma coisa?",
+    "source_stale": "última cotação que consegui",
+    "conversion": "{amount} = {converted}"
   },
   "parser": {
     "income_negative": "O valor da renda não pode ser negativo. Qual é sua renda mensal?",
@@ -188,8 +184,8 @@
     "expenses_too_high": "Esse valor parece muito alto. Poderia confirmar suas despesas mensais?",
     "expenses_unsure": "Entendo. Tente pensar no total aproximado (aluguel, contas, alimentação, etc). Qual seria?",
     "expenses_missing": "Não consegui identificar o valor das despesas. Qual o total aproximado? Ex: 2000, 2k.",
-    "employment_options": "Opções: CLT (carteira assinada), Servidor Público, Autônomo/Freelancer, MEI, ou Desempregado. Qual é a sua?",
-    "employment_missing": "Qual seu tipo de trabalho? CLT, autônomo, MEI, servidor público ou desempregado?",
+    "employment_options": "Opções: CLT (carteira assinada), Servidor Público, Autônomo/Freelancer, MEI, Aposentado ou Desempregado. Qual é a sua?",
+    "employment_missing": "Qual seu tipo de trabalho? CLT, autônomo, MEI, servidor público, aposentado ou desempregado?",
     "dependents_negative": "O número de dependentes não pode ser negativo.",
     "dependents_too_high": "Esse número parece muito alto. Poderia confirmar?",
     "dependents_explained": "Dependentes são pessoas que dependem financeiramente de você (filhos, cônjuge, pais). Quantos você tem?",
@@ -204,11 +200,11 @@
   "demo": {
     "notice": "Ambiente de demonstração com dados fictícios. Não use seu CPF real: escolha um cliente de demonstração ou crie uma conta de teste.",
     "greeting": "Você entrou como {name} (cliente de demonstração).\nScore {score} · limite {limit}",
-    "profile": "Score {score} · limite {limit} · teto {ceiling} — {outcome}",
-    "outcome_low": "pedidos de aumento acima do teto são negados e levam à entrevista",
-    "outcome_medium": "aumentos modestos passam; os grandes são negados",
-    "outcome_good": "aumentos até 1,5x o teto vão para análise manual",
-    "outcome_top": "quase tudo é aprovado na hora"
+    "profile": "Score {score} · limite {limit} · teto {ceiling}: {outcome}",
+    "outcome_room_denial": "pedidos até {ceiling} são aprovados na hora; acima disso, negados e explicados",
+    "outcome_room_review": "pedidos até {ceiling} são aprovados na hora; até {review_limit}, uma pessoa analisa",
+    "outcome_full_denial": "o limite já está no teto, então qualquer aumento é negado e explicado",
+    "outcome_full_review": "o limite já está no teto; pedidos até {review_limit} vão para uma pessoa analisar"
   },
   "greeting_prefix": {
     "a": "Olá{name}! Tudo bem? ",
@@ -284,5 +280,146 @@
     "cep_not_found": "CEP não encontrado",
     "rate_limited": "Muitas requisições em pouco tempo. Aguarde alguns segundos e tente novamente.",
     "internal_error": "Erro interno. Tente novamente em instantes."
+  },
+  "error": {
+    "rate_unavailable": "Não consegui a cotação de {from_currency} para {to_currency} agora. Prefiro não chutar um valor: tente de novo em alguns minutos.",
+    "unsupported_currency": "Ainda não trabalho com a moeda {code}. Consigo cotar BRL, USD, EUR, GBP, JPY, ARS, CNY, CHF, CAD, AUD e MXN.",
+    "decision_not_found": "Não encontrei nenhuma decisão com esse protocolo.",
+    "idempotency_conflict": "Esta confirmação já foi usada em outro pedido. Comece um novo, por favor.",
+    "limit_changed": "Seu limite mudou depois que montei esta proposta, então não apliquei nada. Peça de novo para eu refazer a conta.",
+    "concurrent_update": "Outra operação na sua conta estava em andamento, e nada foi alterado. Tente de novo em instantes.",
+    "client_not_found": "Não encontrei esta conta. Se era uma demonstração, ela já terminou: é só começar outra.",
+    "invalid_amount": "Não consigo usar esse valor. Preciso de um valor maior que zero, com no máximo duas casas decimais e dentro da faixa que eu aceito.",
+    "invalid_profile": "Alguma resposta não faz sentido para mim. Confira a renda, as despesas, o tipo de trabalho e o número de dependentes.",
+    "review_reason_required": "Escreva o motivo da decisão. O cliente vai ler.",
+    "review_reason_too_long": "O motivo passou de {maximum} caracteres. Resuma, por favor.",
+    "already_decided": "Este pedido já foi encerrado.",
+    "above_authority": "Este valor passa da sua alçada: com o score de hoje, você pode aprovar até {maximum}.",
+    "review_already_open": "Você já tem um pedido em análise. Espere a resposta dele para abrir outro.",
+    "review_not_allowed": "Esta decisão não pode ser enviada para análise humana.",
+    "persona_not_found": "Cliente de demonstração não encontrado.",
+    "sandbox_not_found": "Não há demonstração em andamento nesta conversa. Escolha um cliente para começar."
+  },
+  "policy": {
+    "reason": {
+      "ALREADY_COVERED": "O valor pedido já cabe no seu limite de {limit}.",
+      "WITHIN_CEILING": "O valor cabe no teto de {ceiling} do seu score, que é {score}.",
+      "ABOVE_CEILING": "O valor passa do teto de {ceiling} do seu score, que é {score}.",
+      "WITHIN_REVIEW_BAND": "Com o seu score, pedidos até {review_limit} vão para uma pessoa analisar.",
+      "ABOVE_REVIEW_BAND": "O valor também passa de {review_limit}, até onde o pedido iria direto para análise humana.",
+      "SCORE_BELOW_REVIEW_MINIMUM": "Um pedido acima do teto só vai direto para análise humana a partir do score {review_min_score}.",
+      "DECLARED_INCOME_IMPLAUSIBLE": "A renda declarada foge do comum. Um aumento que dependa dela passa por uma pessoa.",
+      "DECLARED_EXPENSES_IMPLAUSIBLE": "As despesas declaradas são muito baixas para a renda. Um aumento que dependa delas passa por uma pessoa.",
+      "DECLARED_INCOME_JUMP": "A renda declarada é mais de 50% maior que a da entrevista anterior. Um aumento que dependa dela passa por uma pessoa.",
+      "LATEST_ANSWERS_LOWER": "As respostas mais recentes sustentam um teto menor que o de hoje. Um aumento que dependa da entrevista passa por uma pessoa.",
+      "LIMIT_ABOVE_INCOME_MULTIPLE": "O valor passa de {income_multiple} vezes a renda declarada.",
+      "CUSTOMER_LOWERED_LIMIT": "Você pediu para reduzir o seu limite.",
+      "NOTHING_TO_LOWER": "Seu limite é de {limit}, que não é maior que o valor pedido.",
+      "INTERVIEW_SCORED": "Suas respostas valem 40% do score. Os outros 60% vêm do seu histórico.",
+      "INTERVIEW_COOLDOWN": "Uma entrevista conta para o score a cada {cooldown_days} dias. Esta ficou registrada, mas não mudou o score.",
+      "CUSTOMER_REQUESTED_REVIEW": "Você pediu que uma pessoa revisasse a decisão.",
+      "ANALYST_APPROVED": "Uma pessoa do time de crédito analisou e aprovou o pedido.",
+      "ANALYST_REJECTED": "Uma pessoa do time de crédito analisou e não aprovou o pedido.",
+      "SUPERSEDED_BY_DECREASE": "Você reduziu o limite depois deste pedido, então ele foi encerrado.",
+      "SUPERSEDED_BY_INCREASE": "Um aumento aprovado depois deste pedido já cobre o valor, então ele foi encerrado.",
+      "WITHDRAWN_BY_CUSTOMER": "Você cancelou este pedido."
+    },
+    "factor": {
+      "history": "Histórico com o banco",
+      "income": "Renda comparada às despesas",
+      "employment": "Tipo de trabalho",
+      "dependents": "Dependentes",
+      "debts": "Dívidas em aberto"
+    },
+    "counterfactual": {
+      "LOWER_AMOUNT": "Um pedido de até {amount} seria aprovado na hora.",
+      "ABOVE_TOP_BAND": "Nenhum score aprova {requested} automaticamente: o maior teto da tabela é {top_limit}.",
+      "LOWER_EXPENSES": "Com despesas de até {expenses} por mês, em vez de {current_expenses}, seu score iria a {target_score} e {requested} seria aprovado na hora.",
+      "CLEAR_DEBTS": "Sem dívidas em aberto, seu score iria a {target_score} e {requested} seria aprovado na hora.",
+      "INTERVIEW_LATER": "Uma entrevista conta para o score a cada 30 dias. A sua próxima conta a partir de {date}.",
+      "SCORE_FOR_APPROVAL": {
+        "reachable": "Com um score de {target_score} (hoje é {score}), {requested} seria aprovado na hora. Uma entrevista com {interview_points} pontos ou mais, de {interview_max}, e renda a partir de {min_income} chega lá.",
+        "later": "Com um score de {target_score} (hoje é {score}), {requested} seria aprovado na hora. Uma nova entrevista pode chegar lá, mas a próxima só conta a partir de {date}.",
+        "unreachable": "Seria preciso um score de {target_score} (hoje é {score}) para aprovar {requested} na hora. Nem a melhor entrevista possível chega lá: ela levaria seu score a {best_score}."
+      },
+      "SCORE_FOR_REVIEW": {
+        "reachable": "Com um score de {target_score} (hoje é {score}), {requested} iria direto para uma pessoa analisar. Uma entrevista com {interview_points} pontos ou mais, de {interview_max}, chega lá.",
+        "later": "Com um score de {target_score} (hoje é {score}), {requested} iria direto para uma pessoa analisar. Uma nova entrevista pode chegar lá, mas a próxima só conta a partir de {date}.",
+        "unreachable": "Seria preciso um score de {target_score} (hoje é {score}) para {requested} ir direto para uma pessoa analisar. Nem a melhor entrevista possível chega lá: ela levaria seu score a {best_score}."
+      },
+      "NEXT_BAND": {
+        "reachable": "Com um score de {target_score} (hoje é {score}), seu teto passaria de {ceiling} para {next_limit}. Uma entrevista com {interview_points} pontos ou mais, de {interview_max}, chega lá.",
+        "later": "Com um score de {target_score} (hoje é {score}), seu teto passaria de {ceiling} para {next_limit}. Uma nova entrevista pode chegar lá, mas a próxima só conta a partir de {date}.",
+        "unreachable": "Com um score de {target_score} (hoje é {score}), seu teto passaria de {ceiling} para {next_limit}. Nem a melhor entrevista possível chega lá: ela levaria seu score a {best_score}."
+      }
+    },
+    "moved": {
+      "up": "O que mais ajudou: {factors}.",
+      "down": "O que mais pesou contra: {factors}.",
+      "gain": {
+        "income": "a folga entre sua renda e suas despesas",
+        "dependents": "o número de dependentes",
+        "no_dependents": "não ter dependentes",
+        "debts": "não ter dívidas em aberto"
+      },
+      "loss": {
+        "income": "despesas que consomem {percent}% da sua renda",
+        "no_income": "não ter renda declarada",
+        "expenses_above_income": "despesas maiores que a sua renda",
+        "dependents": "o número de dependentes",
+        "debts": "as dívidas em aberto"
+      },
+      "employment": {
+        "CLT": "seu trabalho com carteira assinada",
+        "FORMAL": "seu vínculo formal",
+        "PUBLICO": "seu trabalho no serviço público",
+        "APOSENTADO": "sua aposentadoria",
+        "AUTONOMO": "seu trabalho autônomo",
+        "MEI": "seu trabalho como MEI",
+        "DESEMPREGADO": "estar sem trabalho no momento"
+      }
+    }
+  },
+  "review": {
+    "dossier": {
+      "requested": "Valor pedido",
+      "limit": "Limite no pedido",
+      "limit_now": "Limite hoje",
+      "score": "Score no pedido",
+      "score_now": "Score hoje",
+      "authority": "Você pode aprovar até",
+      "income": "Renda declarada",
+      "expenses": "Despesas declaradas",
+      "employment": "Tipo de trabalho",
+      "dependents": "Dependentes",
+      "debts": "Dívidas em aberto",
+      "interview": "Entrevista",
+      "alert": "Alerta",
+      "declarations": "Declarações registradas",
+      "previous": "Outros pedidos de aumento",
+      "customer_reason": "O que o cliente escreveu"
+    },
+    "value": {
+      "score": "{score} (base {base_score}), teto {ceiling}",
+      "interview": "{points} de {max_points} pontos em {date}, declarados e não verificados",
+      "no_interview": "Nenhuma: o score vem só do histórico",
+      "declarations": {
+        "one": "{count} entrevista",
+        "other": "{count} entrevistas"
+      },
+      "previous": {
+        "one": "{count} pedido",
+        "other": "{count} pedidos"
+      }
+    }
+  },
+  "insight": {
+    "review_approved": "Uma pessoa do time de crédito aprovou o seu pedido de {requested} (protocolo {protocol}).",
+    "review_rejected": "Uma pessoa do time de crédito analisou o seu pedido de {requested} e não aprovou (protocolo {protocol}). Posso mostrar o motivo.",
+    "review_open": "Seu pedido de {requested} ainda está em análise (protocolo {protocol}).",
+    "limit_above_ceiling": "Seu limite de {limit} foi concedido com um score maior. Hoje o teto do seu score é {ceiling}, então não consigo aprovar novos aumentos na hora.",
+    "clear_debts_first": "Você declarou dívidas em aberto. Quitar o que deve pode render até {points} pontos no seu score em uma próxima entrevista.",
+    "room_to_grow": "Seu score já permite um limite de até {offer}. Hoje ele é de {limit}.",
+    "interview_may_help": "Seu limite está no teto do seu score, {ceiling}. Uma entrevista financeira pode levar esse teto a até {best_ceiling}, mas o score também pode descer."
   }
 }

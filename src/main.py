@@ -5,6 +5,7 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from slowapi.errors import RateLimitExceeded
@@ -24,6 +25,7 @@ from src.i18n import negotiate_locale, t, use_locale
 from src.models.schemas import HealthResponse
 from src.services.rate_limit import limiter
 from src.services.telemetry import telemetry
+from src.utils.exceptions import DomainError
 from src.utils.logging_config import request_id_var, setup_logging
 
 APP_VERSION = "0.3.0"
@@ -115,6 +117,25 @@ async def rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONRe
             "detail": t("api.rate_limited", negotiate_locale(request.headers.get("Accept-Language")))
         },
     )
+
+
+@app.exception_handler(DomainError)
+async def domain_error_handler(request: Request, exc: DomainError) -> JSONResponse:
+    """Um tradutor só para as regras de negócio, no lugar de um `try` por rota."""
+    with use_locale(negotiate_locale(request.headers.get("Accept-Language"))):
+        content = {"detail": {"code": exc.code, "message": exc.message}}
+    return JSONResponse(status_code=exc.status_code, content=content)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """Diz qual campo falhou, sem devolver o que foi enviado.
+
+    O padrão do FastAPI repete o valor na resposta: um `Infinity` virava erro 500, porque não
+    existe em JSON, e um CPF digitado errado voltava em claro.
+    """
+    detail = [{key: error[key] for key in ("loc", "msg", "type")} for error in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": detail})
 
 
 @app.exception_handler(Exception)

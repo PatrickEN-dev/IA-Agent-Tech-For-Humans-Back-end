@@ -69,7 +69,7 @@ async def test_request_limit_increase_same_limit(
     )
     assert response.status_code == 200
     data = response.json()
-    assert data["status"] == "approved"
+    assert data["status"] == "already_covered"
     assert "ja esta disponivel" in _fold(data["message"])
 
 
