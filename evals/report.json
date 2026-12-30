@@ -919,19 +919,19 @@
       "lang": "en",
       "role": "validation",
       "total": 160,
-      "correct": 118,
-      "accuracy": 0.7375,
-      "strict_accuracy": 0.7375,
-      "strict_correct": 118,
+      "correct": 119,
+      "accuracy": 0.7438,
+      "strict_accuracy": 0.7438,
+      "strict_correct": 119,
       "relabelled": 0,
-      "coverage": 0.6875,
-      "abstained_when_unsure": 32,
+      "coverage": 0.6937,
+      "abstained_when_unsure": 31,
       "wrong_label": 10,
-      "wrong_action": 2,
+      "wrong_action": 1,
       "unseen": {
         "total": 136,
-        "correct": 98,
-        "accuracy": 0.7206
+        "correct": 99,
+        "accuracy": 0.7279
       },
       "floor": 70,
       "wrong_ceiling": 7.5,
@@ -946,7 +946,7 @@
           11
         ],
         "decrease_limit": [
-          4,
+          5,
           7
         ],
         "exchange_rate": [
