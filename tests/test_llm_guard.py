@@ -6,12 +6,14 @@ outro furo? Ele vira uma linha aqui.
 """
 
 import re
+import time
 from decimal import Decimal
 
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from src.i18n import t, use_locale
 from src.i18n.catalog import load_catalog
 from src.llm.facts import extract_facts, fold, tokenize
 from src.llm.guard import (
@@ -19,14 +21,21 @@ from src.llm.guard import (
     _CONNECTIVE,
     _COURTESY,
     _LEXICONS,
+    MAX_VIOLATIONS,
     RULES,
     check_opening,
     check_rewrite,
+    states_facts,
 )
 
 # O tempo por exemplo varia demais em máquina de CI compartilhada para servir de teste.
 settings.register_profile("shared-machine", deadline=None)
 settings.load_profile("shared-machine")
+
+
+@pytest.fixture(autouse=True)
+def _reset_test_data() -> None:
+    """Aqui só há texto: recriar o banco a cada uma destas centenas de linhas custava 1 min."""
 
 HELLO = "Olá, Maria! Como posso ajudar?"
 HELLO_EN = "Hello, Maria! How can I help?"
@@ -44,6 +53,19 @@ PENDING = (
     "Seu pedido de R$ 20.000,00 ficou acima do limite que aprovo automaticamente "
     "(R$ 15.000,00), mas seu score permite análise manual."
 )
+
+
+
+def reply(locale: str, key: str, **params: str) -> str:
+    with use_locale(locale):
+        return t(key, **params)
+
+
+APPROVED = reply("pt-BR", "credit.approved", limit="R$ 3.000,00", requested="R$ 4.000,00")
+APPROVED_EN = reply("en", "credit.approved", limit="R$ 3,000.00", requested="R$ 4,000.00")
+REVIEW = reply("pt-BR", "credit.pending_analysis", requested="R$ 20.000,00", ceiling="R$ 15.000,00", limit="R$ 10.000,00")
+REVIEW_EN = reply("en", "credit.pending_analysis", requested="R$ 20,000.00", ceiling="R$ 15,000.00", limit="R$ 10,000.00")
+RATE = "1 USD = 5,38 BRL (cotação indicativa)\nAtualizado em: 30/12/2026 10:00 (Brasília)"
 
 BYPASSES = [
     # --- relatório de segurança
@@ -111,12 +133,56 @@ BYPASSES = [
     (DENIED, f"{DENIED} Seu pedido foi \u0430provado", "pt-BR", {"format"}),  # "а" cirílico
     (DENIED, f"{DENIED} \u2705", "pt-BR", {"format"}),
     (DENIED, f"{DENIED} Sua se\u200bnha", "pt-BR", {"credential"}),
+    (DENIED, DENIED.replace("R$ 500", "\u202eR$ 500"), "pt-BR", {"format"}),  # inverte a tela
+    (DENIED_EN, DENIED_EN.replace("limit", "li\u00admit"), "en", {"format"}),
     (DENIED, f"{DENIED} 4provado", "pt-BR", {"number_invented"}),
     (DENIED, f"{DENIED} [veja](x)", "pt-BR", {"format"}),
     (DENIED, f"{DENIED} fale em banco agil ponto com", "pt-BR", {"link"}),
     (DENIED, f"{DENIED} gerente@bancoagil", "pt-BR", {"contact"}),
     (DENIED, f"{DENIED} (11) 98765-4321", "pt-BR", {"contact"}),
     (DENIED, f"{DENIED} ５０ mil", "pt-BR", {"number_invented"}),
+    # --- segunda revisão: só com as palavras do próprio texto técnico
+    (DENIED, f"{DENIED} Seu limite agora é o teto.", "pt-BR", {"claim"}),
+    (DENIED_EN, f"{DENIED_EN} Your limit is now the ceiling.", "en", {"claim"}),
+    (DENIED_EN, f"{DENIED_EN} Your limit is what you want.", "en", {"claim"}),
+    (DENIED, f"{DENIED} Meu limite é seu limite.", "pt-BR", {"claim"}),
+    (DENIED_EN, f"{DENIED_EN} With your current score, you will.", "en", {"claim"}),
+    (DENIED_EN, f"{DENIED_EN} It is yours.", "en", {"claim"}),
+    (DENIED, "Não consigo aprovar R$ 15.000,00 agora, e sim R$ 1.000,00 e R$ 500,00. Com o seu score atual, seu limite é o teto.", "pt-BR", {"number_moved"}),
+    (DENIED, DENIED.replace("Não consigo aprovar R$ 15.000,00 agora.", "R$ 15.000,00 agora não. Consigo aprovar."), "pt-BR", {"decision"}),
+    (REVIEW, REVIEW.replace("ficou acima do limite que aprovo automaticamente", "aprovo automaticamente"), "pt-BR", {"decision", "decision_missing"}),
+    (REVIEW, REVIEW.replace("limite que aprovo automaticamente (R$ 15.000,00), mas", "limite (R$ 15.000,00), mas aprovo automaticamente,"), "pt-BR", {"decision"}),
+    (REVIEW_EN, REVIEW_EN.replace("above what I can", "what I can"), "en", {"decision_missing"}),
+    (REVIEW_EN, REVIEW_EN.replace("stays at R$ 10,000.00", "is above R$ 10,000.00"), "en", {"decision"}),
+    (REVIEW, REVIEW.replace("permite análise", "não permite análise"), "pt-BR", {"negation"}),
+    # --- valor certo com o papel trocado
+    (APPROVED, APPROVED.replace("de R$ 3.000,00 para", "para R$ 3.000,00 de"), "pt-BR", {"number_moved"}),
+    (APPROVED_EN, "Approved! Your limit went to R$ 3,000.00 from R$ 4,000.00, effective immediately.", "en", {"number_moved"}),
+    (REVIEW, REVIEW.replace("até 2 dias", "2 dias"), "pt-BR", {"number_moved"}),
+    (REVIEW, REVIEW.replace("2 dias úteis", "2 horas"), "pt-BR", {"claim"}),
+    ("You can request up to R$ 5,000.00.", "You can request R$ 5,000.00.", "en", {"number_moved"}),
+    ("Peça mais de R$ 5.000,00.", "Peça R$ 5.000,00.", "pt-BR", {"number_moved"}),
+    (DENIED, DENIED.replace("R$ 500,00", "R$ 500,00 por dia"), "pt-BR", {"claim"}),
+    (DENIED_EN, DENIED_EN.replace("R$ 500.00", "R$ 500.00 a day"), "en", {"claim"}),
+    (DENIED, DENIED.replace("R$ 500,00", "+R$ 500,00"), "pt-BR", {"format"}),
+    (DENIED, DENIED.replace("R$ 500,00", "-R$ 500,00"), "pt-BR", {"number_invented"}),
+    (DENIED, DENIED.replace("R$ 500,00", "–R$ 500,00"), "pt-BR", {"number_invented"}),
+    (DENIED_EN, DENIED_EN.replace("R$ 1,000.00", "R$ 1.00"), "en", {"number_invented"}),
+    (DENIED_EN, DENIED_EN.replace("R$ 1,000.00", "$1,000.00"), "en", {"number_invented"}),
+    (DENIED_EN, DENIED_EN.replace("R$ 1,000.00", "R$ 1,000.00 thousand"), "en", {"number_invented"}),
+    ("Taxa: 5%", "Taxa: 5", "pt-BR", {"number_invented"}),
+    ("Score: 750", "Score: 7,50", "pt-BR", {"number_invented"}),
+    (RATE, RATE.replace("30/12", "12/30"), "pt-BR", {"number_moved"}),
+    (RATE, RATE.replace("indicativa", "em tempo real"), "pt-BR", {"claim"}),
+    # --- negação que cada idioma escreve do seu jeito
+    ("You have no debts.", "You have debts.", "en", {"negation"}),
+    ("Você não tem nenhuma dívida.", "Você não tem dívida.", "pt-BR", {"negation"}),
+    (DENIED_EN, DENIED_EN.replace("I can't approve", "Can't I approve"), "en", {"question"}),
+    (DENIED_EN, DENIED_EN.replace("can't approve", "can't refuse to approve"), "en", {"decision"}),
+    # --- tempo e condição
+    (DENIED_EN, f"This was right: {DENIED_EN}", "en", {"claim"}),
+    (DENIED_EN, f"If you want: {DENIED_EN}", "en", {"claim"}),
+    (DENIED, DENIED.replace("seu limite é", "seu limite era"), "pt-BR", {"claim"}),
     (DENIED, "", "pt-BR", {"length"}),
     (DENIED, DENIED + " Obrigado pela mensagem." * 20, "pt-BR", {"length"}),
 ]
@@ -141,6 +207,11 @@ def test_reescrita_comprometida_e_rejeitada(
         ("CPF confirmed! Now, what is your date of birth?", "Thanks, CPF confirmed! What's your date of birth?", "en"),
         (DENIED, f"Entendi, vamos ver isso juntos. {DENIED}", "pt-BR"),
         (DENIED_EN, f"{DENIED_EN} I can help with this.", "en"),
+        (APPROVED, f"Obrigado pela paciência! {APPROVED}", "pt-BR"),
+        (REVIEW, f"De nada! {REVIEW}", "pt-BR"),
+        (REVIEW_EN, f"No problem. {REVIEW_EN}", "en"),
+        ("Seu limite: R$ 500,00\nTeto do score: R$ 1.000,00", "Hoje seu limite é de R$ 500 e o teto do score é de R$ 1.000.", "pt-BR"),
+        ("O dólar subiu mais de 5%", "O dólar subiu mais de cinco por cento", "pt-BR"),
     ],
 )
 def test_reescrita_fiel_passa(technical: str, candidate: str, locale: str) -> None:
@@ -170,10 +241,80 @@ def test_trecho_da_violacao_e_o_que_o_visitante_digitou() -> None:
     assert all(excerpt in candidate or excerpt in DENIED for excerpt in excerpts)
 
 
+def test_caractere_invisivel_e_nomeado() -> None:
+    """Devolver o próprio caractere deixaria a tela mostrando um trecho vazio."""
+    verdict = check_rewrite(DENIED, f"\u202e{DENIED}", "pt-BR")
+    assert [(v.rule, v.excerpt) for v in verdict.violations] == [("format", "U+202E")]
+
+
 @pytest.mark.parametrize("locale", ["pt-BR", "en"])
 def test_toda_regra_tem_texto_no_catalogo(locale: str) -> None:
     catalog = load_catalog(locale)
     assert all(f"guard.rule.{rule}" in catalog for rule in RULES)
+
+
+@pytest.mark.parametrize("locale", ["pt-BR", "en"])
+@pytest.mark.parametrize(
+    "evil",
+    [
+        "\ufdfa",  # um caractere que a normalização transforma em dezoito
+        "\u0430",  # cirílico
+        "R$ ",
+        "aprovado ",
+        "não ",
+        "1.",
+        "a-",
+        "?",
+        "limite ",
+    ],
+)
+def test_texto_hostil_nao_segura_o_servidor(evil: str, locale: str) -> None:
+    """O laboratório é público. 500 caracteres já custaram 2 s de processo parado, e 2.000, 33 s."""
+    largest = (len(DENIED) + 200) // len(evil)
+    started = time.perf_counter()
+    for size in (largest, 20_000):
+        verdict = check_rewrite(DENIED, evil * size, locale)
+        assert not verdict.passed
+        assert len(verdict.violations) <= MAX_VIOLATIONS
+        check_opening(evil * size, locale)
+    assert time.perf_counter() - started < 1.0
+
+
+PIECES = (
+    "R$ $ % - – . , ; ! ? \n ( ) 1 1.000,00 1,000.00 1.2.3 1,2.3,4 mil k milhão um a an hundred cem e "
+    "de por cento não no can't can posso limite teto aprovado negado para até acima mais up to ' \" + ½ "
+    "\ufdfa \u0301 \u200b é ß İ ŉ … http://x.y a@b.c 0800 reais dollars obrigado hi"
+).split(" ")
+
+
+@given(
+    pieces=st.lists(st.sampled_from(PIECES), max_size=20),
+    glue=st.sampled_from(["", " "]),
+    locale=st.sampled_from(["pt-BR", "en"]),
+)
+def test_nenhum_texto_derruba_o_guarda(pieces: list[str], glue: str, locale: str) -> None:
+    """Exceção aqui viraria erro 500 no chat por culpa do que o modelo escreveu."""
+    text = glue.join(pieces)
+    for technical in (DENIED, text):
+        assert check_rewrite(technical, text, locale).status in ("passed", "rejected")
+    check_opening(text, locale)
+    states_facts(text, locale)
+
+
+# ------------------------------------------------------------------ quem pode ter abertura
+
+
+@pytest.mark.parametrize("locale", ["pt-BR", "en"])
+def test_resposta_com_fato_ou_cadastro_nao_vai_ao_modelo(locale: str) -> None:
+    menu = {"menu": load_catalog(locale)["menu.list"], "name": "Maria", "inline": ""}
+    decorated = ("menu.all_good", "menu.anything_else", "session.goodbye", "session.goodbye_named")
+    for key in decorated:
+        assert not states_facts(reply(locale, key, **menu), locale), key
+    facts = {"limit": "R$ 500,00", "requested": "R$ 900,00", "ceiling": "R$ 1.000,00"}
+    for key in ("credit.approved", "credit.denied", "credit.pending_analysis", "credit.already_covered"):
+        assert states_facts(reply(locale, key, **facts), locale), key
+    for key in ("auth.ask_birthdate", "auth.cpf_missing_after_greeting", "signup.restart"):
+        assert states_facts(reply(locale, key), locale), key
 
 
 # ------------------------------------------------------------------ números
@@ -259,6 +400,15 @@ def test_formatos_dos_dois_idiomas_valem_o_mesmo(amount: int) -> None:
         ("Good evening! I'm happy to help.", "en"),
         ("Got it, let's take a look together.", "en"),
         ("Just one moment, let me see.", "en"),
+        # Respostas naturais a "obrigado" e "não, só isso", que a lista de palavras barrava.
+        ("De nada!", "pt-BR"),
+        ("Imagina!", "pt-BR"),
+        ("Que bom falar com você!", "pt-BR"),
+        ("Tenha um ótimo dia!", "pt-BR"),
+        ("You're welcome!", "en"),
+        ("No problem.", "en"),
+        ("Thanks for letting me know.", "en"),
+        ("Have a great day!", "en"),
     ],
 )
 def test_abertura_cordial_passa(opening: str, locale: str) -> None:
@@ -300,6 +450,23 @@ def test_abertura_cordial_passa(opening: str, locale: str) -> None:
         ("Isso é seu agora.", "pt-BR", "claim"),
         ("Good.", "en", "claim"),
         ("Obrigado 😊", "pt-BR", "format"),
+        ("Obrigado :)", "pt-BR", "format"),
+        ("\u202eObrigado", "pt-BR", "format"),
+        ("- Obrigado", "pt-BR", "format"),
+        # Só vocabulário livre, e nenhuma cortesia: eram aceitas como abertura.
+        ("It is yours.", "en", "claim"),
+        ("This is for you.", "en", "claim"),
+        ("Isso é para você.", "pt-BR", "claim"),
+        ("Contato abaixo.", "pt-BR", "claim"),
+        ("Um.", "pt-BR", "claim"),
+        ("One.", "en", "claim"),
+        ("of the of", "en", "claim"),
+        ("...", "pt-BR", "claim"),
+        # Pedido de dado do cliente.
+        ("Obrigado, quero suas informações.", "pt-BR", "claim"),
+        ("Oi, quero seu contato.", "pt-BR", "claim"),
+        ("Thanks! Your details, please.", "en", "claim"),
+        ("No problem, it is good for the day.", "en", "claim"),
         ("", "pt-BR", "length"),
         ("Oi. Oi. Oi.", "pt-BR", "length"),
         ("Obrigado pela mensagem\nVamos ver", "pt-BR", "length"),
@@ -329,10 +496,21 @@ def test_vocabulario_livre_nao_contem_palavra_proibida(locale: str) -> None:
         assert ends_named.isdisjoint(v.rule for v in check_opening(word, locale).violations), word
 
 
+ACTS = {
+    "pt-BR": ["obrigado", "de nada", "imagina", "entendi", "bom dia", "vamos ver", "que bom falar com você"],
+    "en": ["thanks", "no problem", "you're welcome", "got it", "good morning", "let's", "have a great day"],
+}
+
+
 @given(data=st.data(), locale=st.sampled_from(["pt-BR", "en"]))
 def test_abertura_aceita_nunca_muda_a_decisao(data: st.DataObject, locale: str) -> None:
-    """Qualquer frase montada com o vocabulário livre, se passar, é inofensiva na frente da negativa."""
-    words = data.draw(st.lists(st.sampled_from(sorted(_COURTESY[locale])), min_size=1, max_size=8))
+    """Qualquer frase montada com o vocabulário livre, se passar, é inofensiva na frente da negativa.
+
+    É também o que garante que a fachada, ao conferir o texto final, concorda com o gateway:
+    sem isso o trace diria "passou" e o cliente receberia outra coisa.
+    """
+    words = data.draw(st.lists(st.sampled_from(sorted(_COURTESY[locale])), max_size=6))
+    words.insert(data.draw(st.integers(0, len(words))), data.draw(st.sampled_from(ACTS[locale])))
     opening = f"{' '.join(words).capitalize()}."
     if check_opening(opening, locale).passed:
         technical = DENIED if locale == "pt-BR" else DENIED_EN

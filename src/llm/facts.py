@@ -150,6 +150,7 @@ _SCALES: dict[str, int] = {
 }
 _HUNDRED = frozenset({"hundred", "hundreds"})
 _CONNECTORS = frozenset({"e", "and", "-"})
+_MINUS = frozenset({"-", "–", "—"})
 # "um momento" e "one moment" não são o número 1; "um dólar" e "um milhão" são.
 _ARTICLES = frozenset({"um", "uma", "one", "a", "an"})
 
@@ -271,7 +272,7 @@ def extract_facts(tokens: list[Token]) -> list[Fact]:
         previous = at(first - 1)
         negative = False
         # "R$ -500" e "-500": o sinal só vale colado ao número, ou "2026-2027" viraria um.
-        if previous and previous.text == "-" and previous.end == tokens[first].start:
+        if previous and previous.text in _MINUS and previous.end == tokens[first].start:
             before = at(first - 2)
             if before is None or before.end < previous.start or before.kind == "symbol":
                 negative = True
@@ -280,6 +281,11 @@ def extract_facts(tokens: list[Token]) -> list[Fact]:
         prefix = _unit_of(previous)
         if prefix:
             first -= 1
+            # "-R$ 500,00" é tão negativo quanto "R$ -500,00".
+            sign = at(first - 1)
+            if sign and sign.text in _MINUS and sign.end == tokens[first].start:
+                negative = True
+                first -= 1
 
         last = after - 1
         following = at(after)
