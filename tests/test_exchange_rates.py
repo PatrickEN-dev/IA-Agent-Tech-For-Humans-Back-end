@@ -1,6 +1,7 @@
 """Cotação: a verdade sobre a taxa e sobre quando ela foi publicada, com o provedor caindo."""
 
 import asyncio
+import json
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
@@ -11,11 +12,13 @@ from httpx import AsyncClient
 from src.agents.cambio import (
     CACHE_TTL,
     FALLBACK_AS_OF,
+    RETRY_AFTER,
     SUPPORTED_CURRENCIES,
     ExchangeAgent,
 )
 from src.i18n import use_locale
-from src.utils.exceptions import RateUnavailable, UnsupportedCurrency
+from src.utils.exceptions import InvalidAmount, RateUnavailable, UnsupportedCurrency
+from src.utils.formatting import format_rate
 from tests.credit_helpers import travel_to
 
 NOW = datetime(2026, 12, 30, 15, tzinfo=UTC)
@@ -89,6 +92,7 @@ async def test_cache_then_stale_while_the_provider_is_down(monkeypatch, agent, p
     assert (stale.source, stale.rate, stale.as_of) == ("stale", 5.38, PUBLISHED)
 
     provider.reply = GOOD
+    travel_to(monkeypatch, NOW + CACHE_TTL + timedelta(hours=20) + RETRY_AFTER)
     assert (await agent.get_rate("USD", "BRL")).source == "live"
 
 
@@ -170,3 +174,67 @@ async def test_chat_says_when_there_is_no_rate(client, valid_token, monkeypatch)
     payload = {"session_id": session_id, "message": "cotação do franco suíço"}
     answer = (await client.post("/unified/chat", json=payload)).json()
     assert "não consegui a cotação de chf" in answer["message"].lower()
+
+
+GARBLED = {
+    # `true` é o número 1 em Python: a cotação de um para um voltava por aqui.
+    "taxa booleana": {"time_last_updated": 1_798_588_802, "rates": {"BRL": True}},
+    "taxa que não cabe": {"time_last_updated": 1_798_588_802, "rates": {"BRL": 10**400}},
+    "data que não cabe": {"time_last_updated": 1e18, "rates": {"BRL": 5.38}},
+    "data booleana": {"time_last_updated": True, "rates": {"BRL": 5.38}},
+    "publicada no futuro": {"date": "2099-01-01", "rates": {"BRL": 5.38}},
+    "outra moeda": {"base": "EUR", "time_last_updated": 1_798_588_802, "rates": {"BRL": 6.2}},
+    "outra moeda, outro campo": {
+        "base_code": "EUR", "time_last_updated": 1_798_588_802, "rates": {"BRL": 6.2}
+    },
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("reply", GARBLED.values(), ids=GARBLED.keys())
+async def test_garbled_table_is_never_quoted(monkeypatch, agent, reply) -> None:
+    http = AsyncClient(
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, content=json.dumps(reply)))
+    )
+    monkeypatch.setattr(agent, "_get_client", lambda: http)
+    rate = await agent.get_rate("USD", "BRL")
+    assert (rate.source, rate.rate) == ("fallback", 5.38)
+
+
+async def test_published_time_keeps_its_own_timezone(agent, provider) -> None:
+    provider.reply = {"rates": {"BRL": 5.38}, "date": "2026-12-30T10:00:00-03:00"}
+    assert (await agent.get_rate("USD", "BRL")).as_of == datetime(2026, 12, 30, 13, tzinfo=UTC)
+
+
+async def test_outage_is_not_paid_for_on_every_question(monkeypatch, agent, provider) -> None:
+    """Com os dois provedores mudos, cada cotação esperava os dois tempos limite de novo."""
+    provider.reply = httpx.ReadTimeout("mudo")
+    for _ in range(5):
+        assert (await agent.get_rate("USD", "BRL")).source == "fallback"
+    assert len(provider.urls) == 2
+
+    travel_to(monkeypatch, NOW + RETRY_AFTER)
+    provider.reply = GOOD
+    assert (await agent.get_rate("USD", "BRL")).source == "live"
+
+
+@pytest.mark.parametrize("raw", ["-5", "0", "NaN", "Infinity", "1e40"])
+async def test_amount_that_cannot_be_converted(agent, provider, raw) -> None:
+    with pytest.raises(InvalidAmount):
+        await agent.get_rate("USD", "BRL", Decimal(raw))
+    assert provider.urls == []
+
+
+@pytest.mark.parametrize(
+    ("rate", "pt", "en"),
+    [
+        (5.38, "5,38", "5.38"),
+        (1450.0, "1.450,00", "1,450.00"),
+        (0.186, "0,1860", "0.1860"),
+        (0.0037, "0,0037", "0.0037"),
+        # Com quatro casas fixas, 0,00069 virava 0,0007.
+        (0.00069, "0,00069", "0.00069"),
+        (0.0000123456, "0,00001235", "0.00001235"),
+    ],
+)
+def test_small_rates_keep_their_digits(rate, pt, en) -> None:
+    assert (format_rate(rate, "pt-BR"), format_rate(rate, "en")) == (pt, en)
