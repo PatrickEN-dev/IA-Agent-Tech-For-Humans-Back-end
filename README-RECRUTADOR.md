@@ -29,10 +29,10 @@ não concorda com uma recusa pode pedir que uma pessoa olhe.
 ## Quanto ele entende
 
 O teste usa 60 frases em cada língua, escritas antes de o autor ler as regras do assistente. Sem usar
-inteligência artificial, ele entendeu 50 de 60 (83,3%) em português e 48 de 60 (80,0%) em inglês. Contando só as frases que não se
-parecem com nenhuma já conhecida, foram 28 de 34 (82,4%) e 27 de 37 (73,0%). São números um pouco otimistas,
-porque o mesmo autor trabalhou nas regras depois. Quando não entende, ele mostra um menu
-em vez de adivinhar, e às vezes erra o assunto. Mesmo assim, não muda o limite sem a confirmação do cliente.
+inteligência artificial, ele entendeu 50 de 60 (83,3%) em português e 48 de 60 (80,0%) em inglês. Contando só as
+frases que não se parecem com nenhuma já conhecida, foram 28 de 34 (82,4%) e 27 de 37 (73,0%). São números um
+pouco otimistas, porque o mesmo autor trabalhou nas regras depois. Quando não entende, ele mostra um menu em vez
+de adivinhar, e às vezes erra o assunto. Mesmo assim, não muda o limite sem a confirmação do cliente.
 
 ## Perguntas para a entrevista
 
