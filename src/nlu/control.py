@@ -91,22 +91,22 @@ def _emoji(text: str) -> Control | None:
     return answers.pop() if len(answers) == 1 else None
 
 
+_CONDITIONS_A_YES = lexicon.alternatives(lexicon.CONDITIONS_A_YES)
+_NOT_LEAVING_YET = lexicon.alternatives(lexicon.NOT_LEAVING_YET)
+
+
 def _qualifies(rest: list[str]) -> bool:
     """O que vem depois do "sim" muda o que foi aceito ("sim, mas a renda é 7 mil")."""
     return any(
         clause.split()[0] in lexicon.CONTRAST_WORDS
         or clause.startswith("so que ")
+        or _CONDITIONS_A_YES.match(clause)
         or any(char.isdigit() for char in clause)
         for clause in rest
     )
 
 
-# O que ainda é aceitar, depois do "sim": repetir o pedido, mandar seguir ou conferir os dados.
-_GOES_AHEAD = lexicon.alternatives(
-    f"{lexicon.WISH_VERBS}|{lexicon.RAISE_VERBS}|{lexicon.LOWER_VERBS}|{lexicon.CHANGE_VERBS}"
-    r"|pode|podem|confirm\w*|continu\w*|segue|seguir|prosseg\w*|proceed|manda|mandar|envia|enviar"
-    r"|faz|faca|fazer|do|send|submit|cert[oa]s?|corret[oa]s?|right|correct|agora mesmo|right now"
-)
+_GOES_AHEAD = lexicon.alternatives(lexicon.GOES_AHEAD)
 
 
 def _changes_the_subject(rest: list[str]) -> bool:
@@ -168,6 +168,14 @@ def control(text: str) -> Control | None:
         # "certo?" e "só isso?" perguntam. Contar como resposta gravaria um perfil ou
         # encerraria a conversa. "Pode ser no cartão?" já aceitou e pergunta outra coisa.
         return first if _ACCEPTS_WITH_A_QUESTION.fullmatch(parts[0]) else None
+    if first == "goodbye" and any(
+        _match_clause(clause) is None
+        and not _COURTESY.fullmatch(clause)
+        and (_NOT_LEAVING_YET.search(clause) or _CONDITIONS_A_YES.match(clause))
+        for clause in rest
+    ):
+        # Encerrar custa um novo login; perguntar o que falta não custa nada.
+        return None
     if first == "yes":
         if parts[0] in lexicon.SOFT_YES:
             for stronger in ("cancel", "goodbye", "no", "human"):
