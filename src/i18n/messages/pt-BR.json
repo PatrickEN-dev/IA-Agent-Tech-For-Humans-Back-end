@@ -110,7 +110,7 @@
     "intro": "Ótimo! Vou te ajudar a atualizar seu perfil financeiro. Com essas informações, podemos avaliar melhores opções de crédito para você.",
     "already_noted": "Já anotei: {facts}.",
     "ask_income": "Qual é a sua renda mensal?",
-    "ask_employment": "Qual seu tipo de trabalho? CLT, autônomo, MEI, servidor público ou desempregado?",
+    "ask_employment": "Qual seu tipo de trabalho? CLT, autônomo, MEI, servidor público, aposentado ou desempregado?",
     "ask_expenses": "Qual o total das suas despesas mensais?",
     "ask_dependents": "Quantos dependentes você tem?",
     "ask_debts": "Você tem alguma dívida em aberto? (sim/não)",
@@ -148,7 +148,8 @@
     "PUBLICO": "servidor público",
     "AUTONOMO": "autônomo",
     "MEI": "MEI",
-    "DESEMPREGADO": "sem vínculo no momento"
+    "DESEMPREGADO": "sem vínculo no momento",
+    "APOSENTADO": "aposentadoria"
   },
   "factor": {
     "most_important": "O que mais influenciou: {factors}.",
@@ -163,6 +164,7 @@
       "PUBLICO": "seu vínculo de servidor público",
       "AUTONOMO": "seu trabalho autônomo",
       "MEI": "seu MEI",
+      "APOSENTADO": "sua aposentadoria",
       "DESEMPREGADO": "a falta de vínculo empregatício no momento"
     }
   },
@@ -188,8 +190,8 @@
     "expenses_too_high": "Esse valor parece muito alto. Poderia confirmar suas despesas mensais?",
     "expenses_unsure": "Entendo. Tente pensar no total aproximado (aluguel, contas, alimentação, etc). Qual seria?",
     "expenses_missing": "Não consegui identificar o valor das despesas. Qual o total aproximado? Ex: 2000, 2k.",
-    "employment_options": "Opções: CLT (carteira assinada), Servidor Público, Autônomo/Freelancer, MEI, ou Desempregado. Qual é a sua?",
-    "employment_missing": "Qual seu tipo de trabalho? CLT, autônomo, MEI, servidor público ou desempregado?",
+    "employment_options": "Opções: CLT (carteira assinada), Servidor Público, Autônomo/Freelancer, MEI, Aposentado ou Desempregado. Qual é a sua?",
+    "employment_missing": "Qual seu tipo de trabalho? CLT, autônomo, MEI, servidor público, aposentado ou desempregado?",
     "dependents_negative": "O número de dependentes não pode ser negativo.",
     "dependents_too_high": "Esse número parece muito alto. Poderia confirmar?",
     "dependents_explained": "Dependentes são pessoas que dependem financeiramente de você (filhos, cônjuge, pais). Quantos você tem?",
@@ -199,7 +201,12 @@
     "limit_not_positive": "O valor do limite deve ser maior que zero.",
     "limit_out_of_range": "Esse valor está fora da faixa permitida.",
     "limit_missing": "Qual valor de limite deseja? Ex: 10000, 10k, ou dez mil.",
-    "currency_missing": "Informe a moeda: USD (dólar), EUR (euro), GBP (libra), JPY (iene), ou ARS (peso argentino)."
+    "currency_missing": "Informe a moeda: USD (dólar), EUR (euro), GBP (libra), JPY (iene), ou ARS (peso argentino).",
+    "value_too_low": "Esse valor parece baixo demais para um mês. Você quis dizer em milhares, como 3 mil?",
+    "value_in_reais": "Aqui eu trabalho com valores em reais. Quanto isso dá em R$?",
+    "value_monthly": "Preciso do valor por mês. Quanto dá, mais ou menos, em um mês?",
+    "value_total": "Preciso do valor total, não da diferença. Quanto ficaria no total?",
+    "value_single": "Não consegui ler um valor só na sua mensagem. Qual valor eu devo usar?"
   },
   "demo": {
     "notice": "Ambiente de demonstração com dados fictícios. Não use seu CPF real: escolha um cliente de demonstração ou crie uma conta de teste.",

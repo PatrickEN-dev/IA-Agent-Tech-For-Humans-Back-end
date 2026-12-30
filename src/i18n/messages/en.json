@@ -110,7 +110,7 @@
     "intro": "Great! I'll help you update your financial profile. With this information, we can look at better credit options for you.",
     "already_noted": "I've already noted: {facts}.",
     "ask_income": "What is your monthly income?",
-    "ask_employment": "What kind of work do you do? Employee, self-employed, small business owner (MEI), civil servant or unemployed?",
+    "ask_employment": "What kind of work do you do? Employee, self-employed, small business owner (MEI), civil servant, retired or unemployed?",
     "ask_expenses": "What are your total monthly expenses?",
     "ask_dependents": "How many dependents do you have?",
     "ask_debts": "Do you have any outstanding debt? (yes/no)",
@@ -148,7 +148,8 @@
     "PUBLICO": "civil servant",
     "AUTONOMO": "self-employed",
     "MEI": "small business owner (MEI)",
-    "DESEMPREGADO": "not employed right now"
+    "DESEMPREGADO": "not employed right now",
+    "APOSENTADO": "retired"
   },
   "factor": {
     "most_important": "What weighed the most: {factors}.",
@@ -163,6 +164,7 @@
       "PUBLICO": "your civil service job",
       "AUTONOMO": "your self-employment",
       "MEI": "your small business (MEI)",
+      "APOSENTADO": "your pension",
       "DESEMPREGADO": "not having a job right now"
     }
   },
@@ -188,8 +190,8 @@
     "expenses_too_high": "That amount looks very high. Could you confirm your monthly expenses?",
     "expenses_unsure": "I understand. Think of a rough total (rent, bills, food and so on). What would it be?",
     "expenses_missing": "I couldn't find an amount for your expenses. What's the rough total? E.g. 2000 or 2k.",
-    "employment_options": "Options: employee (CLT), civil servant, self-employed/freelancer, small business owner (MEI) or unemployed. Which one are you?",
-    "employment_missing": "What kind of work do you do? Employee, self-employed, small business owner (MEI), civil servant or unemployed?",
+    "employment_options": "Options: employee (CLT), civil servant, self-employed/freelancer, small business owner (MEI), retired or unemployed. Which one are you?",
+    "employment_missing": "What kind of work do you do? Employee, self-employed, small business owner (MEI), civil servant, retired or unemployed?",
     "dependents_negative": "The number of dependents can't be negative.",
     "dependents_too_high": "That number looks very high. Could you confirm it?",
     "dependents_explained": "Dependents are people who rely on you financially (children, spouse, parents). How many do you have?",
@@ -199,7 +201,12 @@
     "limit_not_positive": "The limit must be greater than zero.",
     "limit_out_of_range": "That amount is outside the allowed range.",
     "limit_missing": "What limit would you like? E.g. 10000, 10k or ten thousand.",
-    "currency_missing": "Tell me the currency: USD (dollar), EUR (euro), GBP (pound), JPY (yen) or ARS (Argentine peso)."
+    "currency_missing": "Tell me the currency: USD (dollar), EUR (euro), GBP (pound), JPY (yen) or ARS (Argentine peso).",
+    "value_too_low": "That looks too low for a month. Did you mean thousands, like 3 thousand?",
+    "value_in_reais": "I work with amounts in Brazilian reais. How much is that in R$?",
+    "value_monthly": "I need the monthly amount. Roughly how much is that per month?",
+    "value_total": "I need the total, not the difference. How much would it be in total?",
+    "value_single": "I couldn't read a single amount in your message. Which amount should I use?"
   },
   "demo": {
     "notice": "Demo environment with made-up data. Don't use your real CPF: pick a demo customer or create a test account.",

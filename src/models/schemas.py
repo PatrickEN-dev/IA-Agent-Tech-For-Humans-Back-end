@@ -3,6 +3,8 @@ from typing import Literal
 
 from pydantic import BaseModel, EmailStr, Field
 
+from src.nlu.lexicon import EmploymentType
+
 # Teto absoluto do payload; o limite "amigavel" (max_message_length) e tratado no orquestrador
 # com uma resposta de chat, nao com erro 422.
 MAX_MESSAGE_PAYLOAD = 10_000
@@ -49,7 +51,7 @@ class LimitIncreaseResponse(BaseModel):
 
 class InterviewRequest(BaseModel):
     renda_mensal: float = Field(..., ge=0)
-    tipo_emprego: Literal["CLT", "FORMAL", "PUBLICO", "AUTONOMO", "MEI", "DESEMPREGADO"]
+    tipo_emprego: EmploymentType
     despesas: float = Field(..., ge=0)
     num_dependentes: int = Field(..., ge=0, le=20)
     tem_dividas: bool
