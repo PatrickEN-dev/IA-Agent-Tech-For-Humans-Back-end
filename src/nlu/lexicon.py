@@ -315,6 +315,7 @@ YES_PT = (
     r"sim|si|claro|claro que sim|com certeza|quero|quero sim|gostaria|gostaria sim|aceito"
     r"|pode|pode (?:ser|sim|ir|seguir|continuar|prosseguir|fazer|mandar|mandar ver|confirmar"
     r"|gravar|salvar|aplicar|atualizar|enviar|crer|fechar)"
+    r"|pode pa|demorou|fechou|partiu"
     r"|vamos|vamos la|vamos nessa|bora|bora la|manda|manda ver|manda bala"
     r"|confirmo|confirmado|confirma|confirmar|confere|de acordo|concordo|positivo"
     r"|isso|isso mesmo|isso ai|exato|exatamente|correto|certo|certinho|perfeito|otimo"
@@ -329,7 +330,7 @@ YES_EN = (
     r"|confirm|confirmed|i confirm|i do|i would|i would like that|i would love to|i think so"
     r"|looks good|looks right|perfect|great|i accept|i agree|agreed|deal|true|cool|awesome"
     r"|works for me|that works|proceed|please proceed|let us do this|that would be great"
-    r"|yes that would be great|i am in"
+    r"|yes that would be great|i am in|(?:that )?sounds (?:good|great|fine|perfect)"
 )
 # Concordância frouxa: "ok, cancela" é um cancelamento e "ok, obrigado" é um agradecimento.
 SOFT_YES = frozenset(
@@ -459,7 +460,8 @@ THANKS_EN = (
 )
 
 GREETING_PT = (
-    r"oi|oii+|ola|oie|opa|alo|e ai|eai|bom dia|boa tarde|boa noite|tudo bem|tudo bom|como vai"
+    r"(?:eae|e ai|eai|fala|salve)(?: ai)? (?:mano|cara|parceiro|galera)|eae|salve"
+    r"|oi|oii+|ola|oie|opa|alo|e ai|eai|bom dia|boa tarde|boa noite|tudo bem|tudo bom|como vai"
     r"|(?:oi|ola|e ai|opa) (?:tudo bem|tudo bom|bom dia|boa tarde|boa noite|gente|pessoal)"
 )
 GREETING_EN = (
@@ -475,6 +477,7 @@ LEADING_FILLERS = (
 )
 TRAILING_FILLERS = (
     r"por favor|please|obrigad[oa]|thanks|thank you|valeu|entao|then|viu|cara|amig[oa]|moc[oa]"
+    r"|minha filha|meu filho|querid[oa]|mano|parceiro|dear"
     r"|agora|now|mesmo|ne|man|mate|bro|dude|sir|for now|por enquanto|por hoje|for today"
 )
 CONTRAST_WORDS = frozenset(
