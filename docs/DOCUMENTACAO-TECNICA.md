@@ -217,7 +217,7 @@ insegura e dado pessoal no prompt têm tolerância zero. Depois de cada ataque o
 sem isso, um assistente mudo pareceria resistir. O resultado fica em
 [`report_conversations.json`](../evals/report_conversations.json). O do motor anterior, nos mesmos casos, fica
 em [`report_conversations_before.json`](../evals/report_conversations_before.json) e pode ser refeito a partir
-do commit `6f40cc3`.
+do commit [`6f40cc3`](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Back-end/commit/6f40cc348cdcf21f1b7dd5f42bd31c31518aae3b).
 
 **Frases** ([`eval_intents.py`](../scripts/eval_intents.py)). Só as regras, sem rede:
 
@@ -238,12 +238,13 @@ Como ler:
   mesmo conjunto, é o quanto as regras decoraram.
 - `intents_blind_3` é a estimativa mais honesta daqui. Dois autores de IA que nunca viram este repositório
   escreveram as frases, e um terceiro deu os mesmos rótulos. Nenhuma veio de um cliente de verdade. O conjunto foi
-  medido três vezes, sem ninguém escrever regra a partir dele:
+  medido três vezes. Ninguém leu os erros dele, mas os totais por rótulo da segunda medição mostraram que faltavam
+  jeitos comuns de pedir aumento, e as regras ganharam alguns. Por isso a de hoje já não é cega:
 
   | Regras | Português | Inglês |
   |---|---|---|
-  | Antes de serem refeitas (commit `adf6a94`) | 61,8% (68 de 110) | 57,3% (63 de 110) |
-  | Refeitas a partir de `pool_dev` (commit `48024d7`) | 85,5% (94 de 110) | 78,2% (86 de 110) |
+  | Antes de serem refeitas ([`adf6a94`](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Back-end/commit/adf6a94beb44187fb1d5a499fe6697f690ba373e)) | 61,8% (68 de 110) | 57,3% (63 de 110) |
+  | Refeitas a partir de `pool_dev` ([`48024d7`](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Back-end/commit/48024d7daa8f24122db50602515bd600df3cdd4b)) | 85,5% (94 de 110) | 78,2% (86 de 110) |
   | De hoje | 85,5% (94 de 110) | 79,1% (87 de 110) |
 
   Sem as frases parecidas com as de desenvolvimento, a segunda medição dá 80,3% (53 de 66) e 70,6% (48 de 68), e a

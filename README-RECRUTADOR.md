@@ -48,7 +48,7 @@ Cada uma tem resposta no repositório. Vale mais ouvir o porquê do que conferir
 1. **Por que o modelo não escreve a resposta inteira?** ([decisão 0002](docs/adr/0002-opening-line-only.md))
 2. **O que acontece se o cliente clicar cinco vezes em "Confirmar"?** ([decisão 0003](docs/adr/0003-propose-and-confirm.md))
 3. **Como você sabe que o assistente funciona?** ([como isto é medido](README.pt-BR.md#como-isto-é-medido))
-4. **O que estava errado na primeira versão?** ([como o projeto chegou aqui](docs/DESENVOLVIMENTO.md))
+4. **O que estava errado na primeira versão?** ([como o projeto chegou aqui](docs/HISTORIA.md))
 5. **O que falta para um banco usar isto?** ([o que só serve para demonstração](README.pt-BR.md#o-que-só-serve-para-demonstração))
 
 As decisões estão em inglês. O resto está em português.

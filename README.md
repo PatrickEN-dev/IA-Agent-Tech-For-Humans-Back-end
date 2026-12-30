@@ -142,8 +142,9 @@ In English: [decisions, with the option each one rejected](docs/adr/README.md) �
 
 In Portuguese: [technical reference](docs/DOCUMENTACAO-TECNICA.md) ·
 [the conversation](docs/CONVERSA.md) · [the model](docs/MODELO.md) and
-[its cost](docs/CUSTO-DO-MODELO.md) · [how the project got here](docs/DESENVOLVIMENTO.md) ·
+[its cost](docs/CUSTO-DO-MODELO.md) · [how the project got here](docs/HISTORIA.md) ·
+[my own account of the first version](docs/DESENVOLVIMENTO.md) ·
 [what comes next](docs/PLANO-EVOLUCAO.md) · [guide for recruiters](README-RECRUTADOR.md)
 
-It started in January 2026 as a take-home challenge. The code and the test sentences were written with AI
-assistance, and no sentence came from a real customer. [MIT license](LICENSE).
+It started in January 2026 as a take-home challenge. No test sentence came from a real customer.
+[MIT license](LICENSE).

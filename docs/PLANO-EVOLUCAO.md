@@ -1,7 +1,7 @@
 # O que vem depois
 
 O plano de setembro de 2026 foi executado, e parte dele foi refeita em dezembro. O que mudou e por quê está em
-[como o projeto chegou aqui](DESENVOLVIMENTO.md). Esta página diz o que falta, em ordem, e o que decide se vale a
+[como o projeto chegou aqui](HISTORIA.md). Esta página diz o que falta, em ordem, e o que decide se vale a
 pena.
 
 ## Antes de mais funções: medir o que ainda é suposição
