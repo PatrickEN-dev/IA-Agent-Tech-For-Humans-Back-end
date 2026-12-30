@@ -8,6 +8,7 @@ from src.api import (
     decision_routes,
     demo_routes,
     exchange_routes,
+    me_routes,
     review_routes,
 )
 from src.api.dependencies import require_demo_mode
@@ -52,6 +53,7 @@ router.include_router(account_routes.router)
 router.include_router(credit_routes.router)
 router.include_router(decision_routes.router)
 router.include_router(review_routes.router)
+router.include_router(me_routes.router)
 router.include_router(exchange_routes.router)
 router.include_router(demo_routes.router)
 

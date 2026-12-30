@@ -10,6 +10,7 @@ from src.agents.entrevista import InterviewAgent
 from src.agents.orchestrator import Orchestrator
 from src.agents.triagem import TriageAgent
 from src.db.repositories import ClientRepository
+from src.services.account_service import AccountService
 from src.services.address_service import AddressService
 from src.services.auth_service import AuthService
 from src.services.cpf_provider import build_cpf_provider
@@ -25,6 +26,7 @@ auth_service = AuthService(client_repository=client_repository)
 llm_service = LLMService()
 decision_service = DecisionService()
 review_service = ReviewService(client_repository)
+account_service = AccountService(client_repository)
 address_service = AddressService()
 cpf_provider = build_cpf_provider()
 signup_service = SignupService(
