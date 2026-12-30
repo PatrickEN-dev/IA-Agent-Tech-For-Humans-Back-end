@@ -1,22 +1,29 @@
+import re
 import secrets
 from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal, Self
 
-from pydantic import PrivateAttr, model_validator
+from pydantic import NonNegativeInt, PositiveInt, PrivateAttr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# Segredos que já estiveram escritos neste repositório: quem lê o código consegue assinar um
-# token com eles. Passam dos 32 bytes, então o tamanho sozinho não os pega.
-PUBLISHED_JWT_SECRETS = frozenset(
-    {
-        "dev-secret-key-change-in-production",
-        "your-super-secret-key-change-in-production",
-    }
-)
 # O HS256 pede uma chave do tamanho do hash, no mínimo (RFC 7518, seção 3.2).
 MIN_SECRET_BYTES = 32
+# Um segredo escrito à mão quase sempre diz que é um segredo, e o de exemplo pede para ser trocado.
+# Uma lista dos que já estiveram no repositório deixava passar o mesmo texto entre aspas ou em
+# maiúsculas. Em um valor sorteado, a chance de aparecer uma destas palavras é desprezível.
+_WRITTEN_BY_HAND = re.compile(r"change|secret|segredo|password|example|exemplo", re.IGNORECASE)
+_MIN_DISTINCT_CHARACTERS = 8
+
+
+def is_guessable(secret: str) -> bool:
+    """Curto, repetitivo ou escrito à mão: alguém chega a este segredo sem ter visto o nosso."""
+    return (
+        len(secret.encode()) < MIN_SECRET_BYTES
+        or len(set(secret)) < _MIN_DISTINCT_CHARACTERS
+        or _WRITTEN_BY_HAND.search(secret) is not None
+    )
 
 
 class Settings(BaseSettings):
@@ -28,12 +35,16 @@ class Settings(BaseSettings):
         extra="ignore",
         # O erro de validação repete a entrada inteira, e aqui ela são as chaves de API.
         hide_input_in_errors=True,
+        # Um valor colado no painel costuma trazer uma quebra de linha no fim. No PROXY_SECRET ela
+        # fazia os dois lados nunca baterem, e nada no log dizia isso.
+        str_strip_whitespace=True,
     )
 
     # Vazio de propósito: na demonstração o boot sorteia um; fora dela, recusa subir.
     jwt_secret_key: str = ""
-    jwt_algorithm: str = "HS256"
-    jwt_expiration_minutes: int = 15
+    # Só os que assinam com o segredo acima. "none" subia, e todo login virava erro 500.
+    jwt_algorithm: Literal["HS256", "HS384", "HS512"] = "HS256"
+    jwt_expiration_minutes: PositiveInt = 15
 
     use_langchain: bool = False
     # Provedor preferido. O outro entra como reserva quando a chave dele também existe.
@@ -51,7 +62,7 @@ class Settings(BaseSettings):
     # Teto diário de tokens (UTC). Gasto o teto, o assistente segue só com regras.
     llm_daily_token_budget: int = 300_000
     # Teto de chamadas por minuto, somando todos os visitantes. Passando dele, só regras.
-    llm_calls_per_minute: int = 60
+    llm_calls_per_minute: NonNegativeInt = 60
     # Abaixo disto a classificação do modelo conta como abstenção.
     llm_min_confidence: float = 0.5
     llm_breaker_failures: int = 3
@@ -134,7 +145,7 @@ class Settings(BaseSettings):
     # Mensagens por sessão de chat, para o que o endereço não separa.
     rate_limit_session: str = "40/minute"
     # Maior corpo aceito. A mensagem mais longa que o schema permite cabe com folga.
-    max_body_bytes: int = 64 * 1024
+    max_body_bytes: PositiveInt = 64 * 1024
 
     max_auth_attempts: int = 3
     # Janela de bloqueio por CPF no endpoint /triage/authenticate apos esgotar as tentativas.
@@ -162,22 +173,22 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _require_real_secrets(self) -> Self:
-        """Segredo conhecido ou curto não assina token de cliente.
+        """Segredo que se adivinha não assina token de cliente.
 
         Na demonstração sorteia um por boot: os dados são fictícios, e um reinício já derruba as
         sessões de qualquer jeito. Fora dela o processo não sobe, porque um aviso no log de um
         serviço que funciona ninguém lê.
         """
-        if self.proxy_secret and len(self.proxy_secret.encode()) < MIN_SECRET_BYTES:
-            raise ValueError(f"PROXY_SECRET precisa de pelo menos {MIN_SECRET_BYTES} bytes")
-        published = self.jwt_secret_key in PUBLISHED_JWT_SECRETS
-        if not published and len(self.jwt_secret_key.encode()) >= MIN_SECRET_BYTES:
+        how = (
+            f"menor que {MIN_SECRET_BYTES} bytes, repetitivo ou escrito a mao. Gere um com:"
+            ' python -c "import secrets; print(secrets.token_urlsafe(48))"'
+        )
+        if self.proxy_secret and is_guessable(self.proxy_secret):
+            raise ValueError(f"PROXY_SECRET {how}")
+        if not is_guessable(self.jwt_secret_key):
             return self
         if not self.demo_mode:
-            raise ValueError(
-                f"JWT_SECRET_KEY ausente, publicada no repositorio ou menor que {MIN_SECRET_BYTES}"
-                " bytes. Gere uma com: python -c \"import secrets; print(secrets.token_urlsafe(48))\""
-            )
+            raise ValueError(f"JWT_SECRET_KEY ausente, {how}")
         self.jwt_secret_key = secrets.token_urlsafe(48)
         self._jwt_secret_was_drawn = True
         return self
