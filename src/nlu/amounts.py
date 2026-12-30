@@ -639,8 +639,12 @@ def scan(text: str) -> Scan:
                 if unit and re.fullmatch(r"\s+(?:e|and)\s+", folded[end : cents.start]):
                     value += cents.value / 100
                     end = consumed = unit.end()
-        elif (inside := _CURRENCY_IN.match(following)) and not _CONVERSION.search(folded):
-            currency = _currency_code(inside.group()) or currency
+        elif (
+            currency is None
+            and (inside := _CURRENCY_IN.match(following))
+            and not _CONVERSION.search(folded)
+        ):
+            currency = _currency_code(inside.group())
             end += inside.end()
 
         before, after = folded[begin:start], folded[end:limit]
@@ -709,7 +713,7 @@ _WISHED = re.compile(
 _ALTERNATIVE = re.compile(r"(?<!\w)(?:ou|or)(?!\w)")
 _REFUSED = re.compile(
     r"(?<!\w)(?:nao|not|instead of|em vez de|ao inves de|rather than|nem)\s+"
-    r"(?:(?:quero|queria|want|e|sao|por|para|a|os|as|preciso|need)\s+){0,2}$"
+    r"(?:(?:quero|queria|want|e|era|eram|foi|sao|por|para|a|os|as|preciso|need)\s+){0,2}$"
 )
 CORRECTION = re.compile(
     r"(?<!\w)(?:na verdade|quer dizer|ou melhor|melhor dizendo|digo|corrigindo|corrige"

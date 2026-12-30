@@ -111,7 +111,9 @@ def test_day_first_round_trip(value: date) -> None:
 
 @given(st.dates(min_value=date(1920, 1, 1), max_value=date(2026, 12, 31)))
 def test_month_names_are_never_ambiguous(value: date) -> None:
-    english = "January February March April May June July August September October November December"
+    english = (
+        "January February March April May June July August September October November December"
+    )
     name = english.split()[value.month - 1]
     for text in (f"{name} {value.day}, {value.year}", f"{value.day} {name} {value.year}"):
         match = extract_date(text)
