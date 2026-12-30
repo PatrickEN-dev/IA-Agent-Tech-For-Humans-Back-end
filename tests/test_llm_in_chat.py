@@ -5,7 +5,6 @@ mensagem atravessa redação, prazo, guarda e orquestrador como atravessaria em 
 """
 
 import asyncio
-import json
 import re
 from collections.abc import Callable
 
@@ -100,16 +99,19 @@ class TestPrivacidade:
         assert {system for system, _ in provider.prompts} <= {CLASSIFY_SYSTEM, *OPENING_SYSTEM.values()}
         assert "REGRA_NOVA" not in provider.sent
 
-    async def test_authenticate_corta_a_mensagem_antes_do_modelo(
+    async def test_login_pela_api_nao_chama_o_modelo(
         self, client: AsyncClient, install: Install
     ) -> None:
+        """É um turno de identidade como o do chat, e o nome do cliente não era mascarado aqui."""
         provider = install(FakeProvider())
         payload = {"cpf": "12345678909", "birthdate": "1990-05-15"}
-        response = await client.post(
-            "/triage/authenticate", json={**payload, "user_message": "xpto " * 1_900}
-        )
-        assert response.status_code == 200
-        assert len(json.loads(provider.prompts[0][1])["customer_message"]) <= 2_000
+        for message, intent in (("aqui é a maria silva, kd meu limiti", None), ("meu limite", "credit_limit")):
+            response = await client.post(
+                "/triage/authenticate", json={**payload, "user_message": message}
+            )
+            assert response.status_code == 200
+            assert response.json()["redirect_intent"] == intent
+        assert provider.prompts == []
 
         response = await client.post(
             "/triage/authenticate", json={**payload, "user_message": "x" * 400_000}

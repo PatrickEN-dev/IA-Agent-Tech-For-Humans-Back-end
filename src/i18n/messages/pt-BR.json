@@ -227,7 +227,8 @@
       "breaker_open": "Provedor instável: em pausa depois de falhas seguidas",
       "deadline": "O tempo deste turno para o modelo acabou",
       "identity": "Há dados pessoais neste turno, então nada foi enviado",
-      "greeted": "A resposta já começa com uma saudação"
+      "greeted": "A resposta já começa com uma cortesia",
+      "facts": "Resposta com valor, decisão ou dado de cadastro: só o código escreve"
     },
     "intent_model": "Intenção lida pelo modelo",
     "intent_cache": "Intenção já conhecida",
@@ -261,7 +262,7 @@
     "rule": {
       "number_invented": "número que o código não escreveu",
       "number_missing": "um número sumiu",
-      "number_moved": "número repetido ou trocado de lugar",
+      "number_moved": "número repetido, fora do lugar ou com outro sentido",
       "currency": "moeda que não estava na resposta",
       "decision": "anuncia uma decisão que o código não tomou",
       "decision_missing": "a decisão sumiu",

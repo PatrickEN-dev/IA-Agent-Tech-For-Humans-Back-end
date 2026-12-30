@@ -20,6 +20,7 @@ from src.llm.providers import (
     RETIRED_MODELS,
     LangChainProvider,
     ProviderReply,
+    _usage,
     build_providers,
     cost_usd,
     resolve_model,
@@ -119,6 +120,18 @@ class TestOpenAI:
         assert reply.content == "Obrigado pela mensagem."
 
 
+@pytest.mark.parametrize(
+    "usage", [None, {}, {"input_tokens": None, "output_tokens": None, "input_token_details": None}]
+)
+def test_uso_ausente_ou_nulo_vale_zero(usage: object) -> None:
+    """Somar `None` levantaria exceção depois da resposta boa, e o turno viraria erro 500."""
+
+    class Message:
+        usage_metadata = usage
+
+    assert ProviderReply("", **_usage(Message())).total_tokens == 0
+
+
 class TestAnthropic:
     async def test_corpo_da_classificacao(self) -> None:
         seen: list[dict[str, Any]] = []
@@ -167,6 +180,9 @@ class TestModelos:
         [
             ("gpt-4o-mini", "gpt-6-luna"),
             ("gpt-4o-mini-2024-07-18", "gpt-6-luna"),
+            ("gpt-4.1", "gpt-6-luna"),
+            ("gpt-4.1-nano", "gpt-6-luna"),
+            ("gpt-5-mini", "gpt-6-luna"),
             ("claude-3-5-haiku-20241022", "claude-haiku-5-5"),
         ],
     )

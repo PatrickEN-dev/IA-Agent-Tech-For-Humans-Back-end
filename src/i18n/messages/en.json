@@ -227,7 +227,8 @@
       "breaker_open": "Provider unstable: paused after repeated failures",
       "deadline": "This turn ran out of time for the model",
       "identity": "This turn has personal data, so nothing was sent",
-      "greeted": "The reply already starts with a greeting"
+      "greeted": "The reply already starts with a courtesy",
+      "facts": "This reply has an amount, a decision or sign-in details, so only the code writes it"
     },
     "intent_model": "Intent read by the model",
     "intent_cache": "Intent already known",
@@ -261,7 +262,7 @@
     "rule": {
       "number_invented": "a number the code did not write",
       "number_missing": "a number is missing",
-      "number_moved": "a number was repeated or moved",
+      "number_moved": "a number was repeated, moved or given another meaning",
       "currency": "a currency that was not in the reply",
       "decision": "announces a decision the code did not make",
       "decision_missing": "the decision is missing",

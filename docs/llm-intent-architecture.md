@@ -66,7 +66,7 @@ None
 ### Onde o LLM nao e consultado
 - Dentro de fluxos de coleta (renda, valor, moeda, sim/nao): o dado e extraido por parser; se
   falhar, apenas regras decidem se o usuario quer sair ("cancelar", "tchau", outra intencao)
-- Antes da autenticacao: e onde se digita CPF, data e nome, entao nada desses turnos sai
+- Antes da autenticacao, no chat ou em `POST /triage/authenticate`: e onde se digita CPF, data e nome, entao nada desses turnos sai
 
 ## Prompts
 
@@ -84,18 +84,21 @@ isso os turnos de identidade nao chamam o modelo nem com os dados mascarados.
 
 ## Humanizacao: o modelo so escreve a abertura
 
-O modelo sugere uma frase curta de cortesia no idioma do cliente. O texto com os fatos e anexado
-pelo codigo, letra por letra. `src/llm/guard.py` confere a frase:
+O modelo sugere uma frase curta de cortesia no idioma do cliente, so para saudacao, agradecimento,
+despedida e menu. Resposta com valor, decisao, recusa ou pergunta de cadastro nao chega ao modelo:
+quem barra e o proprio gateway (`states_facts`), para nenhum chamador poder esquecer. O texto do
+codigo e anexado letra por letra. `src/llm/guard.py` confere a frase:
 
-- **Mundo fechado.** So passa palavra de um vocabulario curto de cortesia. As listas de senha, link,
+- **Mundo fechado.** So passa palavra de um vocabulario curto de cortesia, e a frase precisa conter
+  uma cortesia de fato ("obrigado", "de nada", "vamos ver"). As listas de senha, link,
   contato e decisao servem para explicar a recusa, nao para sustenta-la.
 - **Rejeitou?** O cliente recebe o texto do codigo e o trace registra a regra e o trecho.
 - **`check_rewrite`** usa o mesmo motor para conferir uma reescrita inteira (laboratorio da demo):
   compara valores e nao strings, nos dois formatos, mais decisao, negacao, pergunta e idioma.
 
-Limite conhecido: o guarda compara o que a frase afirma, nao a entende. Uma recombinacao so com
-palavras do proprio texto tecnico pode mudar uma nuance. No chat isso nao acontece, porque o modelo
-nunca reescreve fatos.
+Limite conhecido: o guarda compara o que a frase afirma, nao a entende. Omitir um detalhe sem numero
+("uteis", em "2 dias uteis") ou trocar um pronome passa no laboratorio. No chat isso nao acontece,
+porque o modelo nunca reescreve fatos.
 
 ## Quando o provedor falha ou custa demais
 
@@ -104,6 +107,7 @@ nunca reescreve fatos.
 | Uma chamada passa de 2 s, ou o turno soma 3 s | Desiste e segue com regras e textos prontos |
 | 3 falhas seguidas | O disjuntor abre por 30 s; depois, uma chamada de teste |
 | Provedor principal fora e chave do outro presente | O outro responde no mesmo turno |
+| Resposta de erro do provedor | A reserva de tokens volta para o orcamento; so estouro de tempo a gasta |
 | Orcamento de tokens do dia gasto | Modelo desligado ate a virada (UTC), dito em `status()` |
 
 Disjuntor, orcamento e cache vivem em memoria: zeram quando o servidor gratuito dorme.

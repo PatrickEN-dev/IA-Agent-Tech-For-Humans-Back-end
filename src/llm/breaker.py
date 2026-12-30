@@ -77,7 +77,8 @@ class DailyBudget:
     """Teto de tokens por dia (UTC), reservado antes da chamada e acertado depois.
 
     Reservar antes importa: dez turnos simultâneos veriam o mesmo saldo e passariam todos.
-    Chamada que falha mantém a reserva, porque o provedor pode ter cobrado.
+    Chamada que estoura o tempo mantém a reserva, porque o provedor pode ter cobrado; a que
+    volta com erro a devolve.
     """
 
     def __init__(self, limit: int, *, today: Callable[[], date] = _utc_today) -> None:

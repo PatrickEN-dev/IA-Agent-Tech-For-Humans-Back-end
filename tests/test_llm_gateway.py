@@ -159,6 +159,26 @@ class TestOQueSai:
         await fake_gateway(provider).classify("aumento " * 50_000, locale="pt-BR")
         assert len(provider.prompts[0][1]) < 2_200
 
+    @pytest.mark.parametrize("text", ["\ufdfa" * 2000, "1 maio " * 400, "\x00\x01" * 5000 + "oi"])
+    async def test_corte_vale_para_o_que_sai_e_nao_para_o_que_entrou(self, text: str) -> None:
+        """Um caractere podia virar dezoito depois do corte: 2.000 viravam 36.000 pagos."""
+        provider = FakeProvider()
+        await fake_gateway(provider).classify(text, locale="pt-BR")
+        assert len(provider.prompts[0][1]) < 2_200
+
+    async def test_texto_quebrado_do_cliente_nao_quebra_o_envio(self) -> None:
+        """Substituto solto não tem UTF-8: o SDK falharia, e três clientes abririam o disjuntor."""
+        provider = FakeProvider()
+        await fake_gateway(provider).classify("kd meu \ud800limiti", locale="pt-BR")
+        assert "kd meu limiti" in provider.prompts[0][1].encode().decode()
+
+    async def test_trace_nao_confunde_a_versao_do_modelo_com_um_cep(self) -> None:
+        provider = FakeProvider(name="anthropic", model="claude-haiku-4-5-20251001")
+        with turn() as trace:
+            await fake_gateway(provider).classify("hm", locale="pt-BR")
+        assert details(trace, "llm")[0][1].startswith("claude-haiku-4-5: leu 100 tokens")
+        assert trace.llm.model == "claude-haiku-4-5-20251001"
+
     def test_corte_nao_deixa_meia_palavra(self) -> None:
         assert truncate("fala com joao.silva@example.com", 22) == "fala com"
         assert truncate("a" * 50, 10) == "a" * 10
@@ -178,20 +198,37 @@ class TestRewrite:
     )
     async def test_fatos_saem_letra_por_letra(self, locale: str, opening: str) -> None:
         provider = FakeProvider(opening=f'"{opening}"')
-        reply = "Limite: R$ 500,00\nScore: 315\n\nDeseja aumentar?"
+        reply = "Tudo bem!  Posso ajudar com mais algo?\n- Consultar limite\n- Cotação"
         result = await fake_gateway(provider).rewrite(reply, user_text="kd", locale=locale)
         assert result.status == "rewritten"
         assert result.guard.passed
         assert result.text == f"{opening}\n\n{reply}"
         assert provider.prompts[0][0] == OPENING_SYSTEM[locale]
 
-    async def test_modelo_nao_ve_nenhum_valor(self) -> None:
+    @pytest.mark.parametrize(
+        ("reply", "locale"),
+        [
+            ("Seu limite é R$ 500,00.", "pt-BR"),
+            ("Your score is 315.", "en"),
+            ("Aprovado!", "pt-BR"),
+            ("I can't do that right now.", "en"),
+            ("Seu limite é de quinhentos reais.", "pt-BR"),
+            ("What is your date of birth?", "en"),
+            ("Qual é o seu nome completo?", "pt-BR"),
+        ],
+    )
+    async def test_valor_decisao_e_cadastro_nao_vao_ao_modelo(self, reply: str, locale: str) -> None:
+        """Regra do contrato. Vale aqui, e não em quem chama, para ninguém conseguir esquecer."""
         provider = FakeProvider()
-        await fake_gateway(provider).rewrite(
-            "Seu limite é R$ 500,00.", user_text="posso ter 20 mil?", locale="pt-BR"
-        )
-        user = provider.prompts[0][1]
-        assert "500" not in user and "20" not in user
+        with turn(locale) as trace:
+            result = await fake_gateway(provider).rewrite(reply, user_text="kd", locale=locale)
+        assert (result.text, result.status, provider.prompts) == (reply, "skipped", [])
+        assert details(trace, "llm")[0][0] == "skipped"
+
+    async def test_valor_dito_pelo_cliente_nao_sai(self) -> None:
+        provider = FakeProvider()
+        await fake_gateway(provider).rewrite(REPLY, user_text="era só isso, 20 mil", locale="pt-BR")
+        assert "20" not in provider.prompts[0][1]
 
     @pytest.mark.parametrize(
         ("opening", "locale", "rule"),
@@ -244,6 +281,21 @@ class TestRewrite:
         provider = FakeProvider()
         result = await fake_gateway(provider).rewrite(reply, user_text="oi", locale="pt-BR")
         assert (result.text, provider.prompts) == (reply, [])
+
+    @pytest.mark.parametrize(
+        ("opening", "reply", "locale"),
+        [
+            ("No problem!", "No problem! Can I help with anything else?", "en"),
+            ("Obrigado.", "Obrigado por usar o Banco Ágil! Até logo.", "pt-BR"),
+        ],
+    )
+    async def test_abertura_igual_ao_comeco_da_resposta_sai(
+        self, opening: str, reply: str, locale: str
+    ) -> None:
+        result = await fake_gateway(FakeProvider(opening=opening)).rewrite(
+            reply, user_text="kd", locale=locale
+        )
+        assert (result.text, result.status) == (reply, "skipped")
 
     async def test_palavra_que_so_comeca_como_saudacao_nao_conta(self) -> None:
         provider = FakeProvider()
@@ -324,6 +376,37 @@ class TestQuandoOProvedorFalha:
         )
         assert await gateway.classify("hm", locale="pt-BR") is not None
 
+    async def test_reserva_com_o_resto_do_prazo_nao_leva_a_culpa(self) -> None:
+        """Estourar 1 s de um limite de 2 s não prova que o provedor caiu."""
+        hanging = FakeProvider(delay=5)
+        slow = FakeProvider(name="anthropic", model="claude-haiku-5-5", delay=5)
+        gateway = fake_gateway(
+            hanging,
+            slow,
+            llm_intent_timeout_seconds=0.4,
+            llm_turn_deadline_seconds=0.75,
+            llm_breaker_failures=1,
+        )
+        assert await gateway.classify("hm", locale="pt-BR") is None
+        assert len(slow.prompts) == 1
+        states = {provider["name"]: provider["breaker"] for provider in gateway.status()["providers"]}
+        assert states == {"openai": "open", "anthropic": "closed"}
+
+    async def test_dez_turnos_na_meia_abertura_fazem_uma_sonda(self) -> None:
+        clock = Clock()
+        provider = FakeProvider(error=RuntimeError("503"))
+        gateway = fake_gateway(provider, clock=clock)
+        for index in range(3):
+            await gateway.classify(f"hm {'x' * index}", locale="pt-BR")
+        clock.now += 30
+        provider.error, provider.delay = None, 0.05
+        found = await asyncio.gather(
+            *(gateway.classify(f"m{'x' * index}", locale="pt-BR") for index in range(10))
+        )
+        assert len(provider.prompts) == 4
+        assert sum(item is not None for item in found) == 1
+        assert gateway.status()["breaker"] == "closed"
+
     async def test_cliente_que_desiste_nao_conta_contra_o_provedor(self) -> None:
         provider = FakeProvider(delay=5)
         gateway = fake_gateway(provider)
@@ -354,6 +437,25 @@ class TestOrcamento:
         status = gateway.status()
         assert (status["enabled"], status["mode"], status["reason"]) == (False, "rules_only", "budget_spent")
 
+    async def test_provedor_fora_do_ar_nao_gasta_o_dia(self) -> None:
+        """415 sondas com erro, sem um token gerado, desligavam o modelo até a virada."""
+        provider = FakeProvider(error=RuntimeError("503"))
+        gateway = fake_gateway(provider, llm_daily_token_budget=1500)
+        for index in range(3):
+            await gateway.classify(f"hm {'x' * index}", locale="pt-BR")
+        assert gateway.status()["budget"]["tokens_used"] == 0
+
+    async def test_resposta_sem_contagem_de_uso_fica_com_a_estimativa(self) -> None:
+        provider = FakeProvider(input_tokens=0, output_tokens=0)
+        gateway = fake_gateway(provider)
+        assert await gateway.classify("hm", locale="pt-BR") is not None
+        assert gateway.status()["budget"]["tokens_used"] > 200
+
+    async def test_estouro_de_tempo_conta_no_orcamento(self) -> None:
+        gateway = fake_gateway(FakeProvider(delay=5), llm_intent_timeout_seconds=0.12)
+        await gateway.classify("hm", locale="pt-BR")
+        assert gateway.status()["budget"]["tokens_used"] > 0
+
     async def test_chamadas_simultaneas_nao_furam_o_teto(self) -> None:
         provider = FakeProvider(delay=0.02)
         gateway = fake_gateway(provider, llm_daily_token_budget=1500)
@@ -379,7 +481,7 @@ async def test_trace_sai_no_idioma_do_turno() -> None:
     gateway = fake_gateway(provider)
     with turn("en") as trace:
         await gateway.classify("whats my number", locale="en")
-        await gateway.rewrite("Your score is 315.", user_text="whats my number", locale="en")
+        await gateway.rewrite("Can I help with anything else?", user_text="thx", locale="en")
     labels = [step.label for step in trace.steps]
     assert labels == [
         "Model reads the message",

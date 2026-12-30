@@ -17,7 +17,7 @@ import re
 import time
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Literal
 
 from pydantic import ValidationError
@@ -25,7 +25,7 @@ from pydantic import ValidationError
 from src.config import Settings, get_settings
 from src.i18n import Locale, t, use_locale
 from src.llm.breaker import CircuitBreaker, DailyBudget
-from src.llm.guard import NOT_RUN, GuardVerdict, check_opening
+from src.llm.guard import NOT_RUN, GuardVerdict, check_opening, states_facts
 from src.llm.prompts import (
     CLASSIFY_SYSTEM,
     INTENT_SCHEMA,
@@ -42,14 +42,14 @@ from src.llm.providers import (
     build_providers,
     cost_usd,
 )
-from src.llm.redaction import IDENTITY_KINDS, redact
+from src.llm.redaction import IDENTITY_KINDS, Redaction, redact
 from src.observability.trace import TurnTrace, add_step, current_trace, decided_by
 from src.utils.text_normalizer import normalize_text
 
 logger = logging.getLogger(__name__)
 
 SkipReason = Literal[
-    "disabled", "budget_spent", "breaker_open", "deadline", "identity", "greeted"
+    "disabled", "budget_spent", "breaker_open", "deadline", "identity", "greeted", "facts"
 ]
 RewriteStatus = Literal["rewritten", "rejected", "unavailable", "skipped", "disabled"]
 
@@ -64,6 +64,9 @@ _GREETING = re.compile(
 )
 # O nome mascarado no texto do código é só um vocativo; os outros tipos são coleta de dados.
 _COLLECTED_IDENTITY = IDENTITY_KINDS - {"NAME"}
+# "claude-haiku-4-5-20251001": a data da versão não interessa ao trace, e a máscara de
+# identidade a leria como um CEP.
+_SNAPSHOT_DATE = re.compile(r"-20\d{2}-?\d{2}-?\d{2}$")
 
 
 @dataclass(frozen=True)
@@ -129,6 +132,10 @@ def truncate(text: str, limit: int) -> str:
         return text
     head = text[:limit]
     return head.rsplit(None, 1)[0] if any(char.isspace() for char in head) else head
+
+
+def _display_name(model: str) -> str:
+    return _SNAPSHOT_DATE.sub("", model)
 
 
 @dataclass(frozen=True)
@@ -242,7 +249,7 @@ class LLMGateway:
             self._skip(t("trace.llm_classify"), reason)
             return None
 
-        sent = redact(self._truncate(text), self._names(known_names)).text
+        sent = self._outbound(text, self._names(known_names)).text
         answer = await self._ask(
             t("trace.llm_classify"),
             CLASSIFY_SYSTEM,
@@ -280,7 +287,11 @@ class LLMGateway:
     async def rewrite(
         self, reply: str, *, user_text: str, locale: Locale, known_names: Iterable[str] = ()
     ) -> Rewrite:
-        """Põe uma frase cordial na frente de `reply`, que sai sempre igual, letra por letra."""
+        """Põe uma frase cordial na frente de `reply`, que sai sempre igual, letra por letra.
+
+        É para saudação, agradecimento, despedida e menu. Escolher a hora é de quem chama;
+        aqui fica a rede: resposta com valor, decisão ou dado cadastral não vai ao modelo.
+        """
         if not self._providers:
             return Rewrite(reply, "disabled")
         with use_locale(locale):
@@ -293,13 +304,15 @@ class LLMGateway:
         # Resposta que já cumprimenta não precisa de abertura, e duas saudações soam a robô.
         if _GREETING.match(normalize_text(reply)):
             return self._skip_rewrite(reply, label, "greeted")
+        if states_facts(reply, locale):
+            return self._skip_rewrite(reply, label, "facts")
         reason = self._blocked_by()
         if reason:
             return self._skip_rewrite(reply, label, reason)
 
         names = self._names(known_names)
-        message = redact(self._truncate(user_text), names)
-        context = redact(self._truncate(reply), names)
+        message = self._outbound(user_text, names)
+        context = self._outbound(reply, names)
         # Turno que coleta ou devolve identidade não vai ao modelo nem mascarado: aqui a
         # abertura é enfeite, e a máscara é redução de risco, não garantia.
         if message.has_identity or not _COLLECTED_IDENTITY.isdisjoint(context.kinds):
@@ -314,13 +327,17 @@ class LLMGateway:
         )
         if answer is None:
             return Rewrite(reply, "unavailable")
-        self._log_answer(label, answer, message.text)
+        self._log_answer(label, answer, f"{message.text} | {context.text}")
 
         opening = str(answer.reply.content or "").strip().strip('"“”').strip()
         verdict = check_opening(opening, locale)
         if not verdict.passed:
             self._log_rejection(verdict)
             return Rewrite(reply, "rejected", verdict)
+        first_sentence = re.split(r"[.!…]", normalize_text(opening))[0]
+        if normalize_text(reply).startswith(first_sentence):
+            # "No problem! No problem! Can I help...": cortesia repetida soa a robô.
+            return self._skip_rewrite(reply, label, "greeted")
         add_step("guard", t("trace.guard"), t("trace.guard_passed"))
         separator = "\n\n" if "\n" in reply else " "
         if opening[-1] not in ".!…":
@@ -363,19 +380,27 @@ class LLMGateway:
             try:
                 reply = await asyncio.wait_for(call(provider, system, user), timeout=allowed)
             except TimeoutError:
-                self._fail(label, provider, started, t("trace.llm_timeout", model=provider.model))
+                # A reserva fica: o provedor pode ter gerado, e cobrado, o que não chegou.
+                name = _display_name(provider.model)
+                self._fail(label, started, t("trace.llm_timeout", model=name))
+                # Quem só recebeu o resto do prazo do turno não teve chance de responder.
+                if allowed < timeout:
+                    breaker.release()
+                else:
+                    breaker.record_failure()
             except asyncio.CancelledError:
                 # O cliente desistiu da requisição; o provedor não tem culpa.
                 breaker.release()
                 raise
             except Exception as error:
+                # Resposta de erro não é cobrada. Sem devolver a reserva, um provedor fora do ar
+                # gastaria o orçamento do dia inteiro só com as sondas do disjuntor.
+                self._budget.settle(estimate, 0)
                 # Só o tipo: a mensagem de erro do SDK pode repetir o corpo enviado.
-                self._fail(
-                    label,
-                    provider,
-                    started,
-                    t("trace.llm_error", model=provider.model, error=type(error).__name__),
-                )
+                name = _display_name(provider.model)
+                detail = t("trace.llm_error", model=name, error=type(error).__name__)
+                self._fail(label, started, detail)
+                breaker.record_failure()
             finally:
                 # No finally para a chamada que falhou ou foi cancelada também contar.
                 elapsed = (time.perf_counter() - started) * 1000
@@ -383,7 +408,8 @@ class LLMGateway:
 
             if reply is not None:
                 breaker.record_success()
-                self._budget.settle(estimate, reply.total_tokens)
+                # Provedor que não informa o uso não ganha chamada de graça.
+                self._budget.settle(estimate, reply.total_tokens or estimate)
                 return _Answer(provider, reply, elapsed)
         if not attempted:
             self._skip(label, "breaker_open")
@@ -393,8 +419,8 @@ class LLMGateway:
         spent = trace.llm.ms / 1000 if trace else 0.0
         return self._settings.llm_turn_deadline_seconds - spent
 
-    def _fail(self, label: str, provider: Provider, started: float, detail: str) -> None:
-        self._breakers[provider.name].record_failure()
+    @staticmethod
+    def _fail(label: str, started: float, detail: str) -> None:
         logger.warning("LLM call failed: %s", detail)
         add_step(
             "llm", label, detail, ms=(time.perf_counter() - started) * 1000, status="error"
@@ -425,8 +451,15 @@ class LLMGateway:
                 return found
         return None
 
-    def _truncate(self, text: str) -> str:
-        return truncate(text, self._settings.llm_max_input_chars)
+    def _outbound(self, text: str, names: Iterable[str]) -> Redaction:
+        """O que pode sair do processo: cortado e sem identidade.
+
+        Corta duas vezes porque a retirada também aumenta o texto: "1" vira "[NUMBER_1]", e um
+        único caractere de compatibilidade do Unicode pode virar dezoito.
+        """
+        limit = self._settings.llm_max_input_chars
+        sent = redact(truncate(text, limit), names)
+        return replace(sent, text=truncate(sent.text, limit))
 
     @staticmethod
     def _names(extra: Iterable[str]) -> tuple[str, ...]:
@@ -443,10 +476,11 @@ class LLMGateway:
 
     @staticmethod
     def _log_answer(label: str, answer: _Answer, sent: str) -> None:
-        excerpt = sent if len(sent) <= MAX_SENT_EXCERPT else f"{sent[:MAX_SENT_EXCERPT]}…"
+        line = " ".join(sent.split())
+        excerpt = line if len(line) <= MAX_SENT_EXCERPT else f"{line[:MAX_SENT_EXCERPT]}…"
         detail = t(
             "trace.llm_sent",
-            model=answer.provider.model,
+            model=_display_name(answer.provider.model),
             input_tokens=answer.reply.input_tokens,
             output_tokens=answer.reply.output_tokens,
             sent=excerpt,

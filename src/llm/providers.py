@@ -46,8 +46,10 @@ MODELS: Mapping[str, ModelSpec] = MappingProxyType(
     }
 )
 
-# Modelos com desligamento anunciado (ou já feito) e o substituto que o provedor indica.
-# Os da OpenAI saem do ar em 14/01/2027, menos os gpt-5-nano, que saíram em 11/12/2026:
+# Modelos com desligamento anunciado (ou já feito) e quem entra no lugar: o menor modelo atual
+# do mesmo provedor. É o que a OpenAI indica para todos, menos gpt-5-mini (gpt-6.1-terra) e
+# gpt-4.1-nano (gpt-5.6-luna), que para escolher um rótulo dariam no mesmo.
+# gpt-4o e gpt-4.1 saem em 14/01/2027; gpt-4.1-nano saiu em 23/10/2026 e os gpt-5, em 11/12/2026:
 # https://developers.openai.com/api/docs/deprecations
 # https://platform.claude.com/docs/en/models/haiku-5-5/migration-guide
 RETIRED_MODELS: Mapping[str, str] = MappingProxyType(
@@ -57,8 +59,14 @@ RETIRED_MODELS: Mapping[str, str] = MappingProxyType(
         "gpt-4o-2024-11-20": "gpt-6-luna",
         "gpt-4o-mini": "gpt-6-luna",
         "gpt-4o-mini-2024-07-18": "gpt-6-luna",
+        "gpt-4.1": "gpt-6-luna",
+        "gpt-4.1-2025-04-14": "gpt-6-luna",
         "gpt-4.1-mini": "gpt-6-luna",
         "gpt-4.1-mini-2025-04-14": "gpt-6-luna",
+        "gpt-4.1-nano": "gpt-6-luna",
+        "gpt-4.1-nano-2025-04-14": "gpt-6-luna",
+        "gpt-5-mini": "gpt-6-luna",
+        "gpt-5-mini-2025-08-07": "gpt-6-luna",
         "gpt-5-nano": "gpt-6-luna",
         "gpt-5-nano-2025-08-07": "gpt-6-luna",
         "claude-3-haiku-20240307": "claude-haiku-5-5",
@@ -131,9 +139,9 @@ def _usage(message: Any) -> dict[str, int]:
     usage = getattr(message, "usage_metadata", None) or {}
     details = usage.get("input_token_details") or {}
     return {
-        "input_tokens": usage.get("input_tokens", 0),
+        "input_tokens": usage.get("input_tokens") or 0,
         "cached_input_tokens": details.get("cache_read") or 0,
-        "output_tokens": usage.get("output_tokens", 0),
+        "output_tokens": usage.get("output_tokens") or 0,
     }
 
 
