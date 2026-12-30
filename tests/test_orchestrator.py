@@ -167,6 +167,11 @@ async def test_unified_credit_increase_with_value(client: AsyncClient) -> None:
         "/unified/chat",
         json={"session_id": session_id, "message": "15000"},
     )
+    assert response.json()["proposed_action"]["proposed"] == 15000.0
+    response = await client.post(
+        "/unified/chat",
+        json={"session_id": session_id, "message": "sim"},
+    )
     assert response.status_code == 200
     data = response.json()
     assert (

@@ -20,7 +20,6 @@ class LegacyFlow(Flow):
     states: frozenset[State]
     on_message: Callable[[Session, str], Awaitable[Reply]]
     on_start: Callable[[Session, str, str], Awaitable[Reply]] | None = None
-    on_accepts: Callable[[str], bool] = lambda text: False
     on_cancel: Callable[[Session], Reply] | None = None
     agent: AgentType = AgentType.TRIAGE
     intents: frozenset[str] = frozenset()
@@ -36,9 +35,6 @@ class LegacyFlow(Flow):
 
     def prompt(self, session: Session) -> Reply:
         return Reply(t(STATE_PROMPTS[session.state]))
-
-    def accepts(self, turn: Turn) -> bool:
-        return self.on_accepts(turn.text)
 
     def cancel(self, session: Session) -> Reply:
         return self.on_cancel(session) if self.on_cancel else super().cancel(session)
@@ -75,19 +71,6 @@ def signup_flow(old: Orchestrator) -> Flow:
         ),
         on_message=old.handle_signup,
         on_cancel=old.cancel_signup,
-    )
-
-
-def credit_flow(old: Orchestrator) -> Flow:
-    return LegacyFlow(
-        name="increase",
-        agent=AgentType.CREDIT,
-        intents=frozenset({"credit_limit", "request_increase"}),
-        states=frozenset({State.CREDIT_FLOW, State.CREDIT_INCREASE_FLOW}),
-        on_start=old.start_credit,
-        on_message=old.handle_credit,
-        on_accepts=old.states_a_limit,
-        action_types=frozenset({"limit_increase", "limit_decrease"}),
     )
 
 

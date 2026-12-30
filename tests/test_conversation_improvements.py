@@ -6,7 +6,8 @@ import time
 import pytest
 from httpx import AsyncClient
 
-from src.api.routes import client_repository, credit_agent, triage_agent
+from src.api.routes import client_repository, triage_agent
+from src.api.services import decision_service
 from src.config import get_settings
 from tests.conftest import customer_cpf
 
@@ -51,18 +52,23 @@ class TestOfferAnsweredWithValue:
         # Responde "Deseja solicitar aumento?" direto com o valor, sem dizer "sim"
         data = await say(client, session_id, "10 mil")
         assert data["state"] == "authenticated"
-        assert "aprovado" in data["message"].lower()
-        assert "sim ou não" not in data["message"].lower()
+        assert data["proposed_action"]["proposed"] == 10000.0
+        data = await say(client, session_id, "sim")
+        assert data["decision"]["limit_after"] == 10000.0
 
     @pytest.mark.asyncio
-    async def test_denied_value_after_offer_suggests_interview(
+    async def test_denied_value_after_offer_makes_the_best_counter_offer(
         self, client: AsyncClient
     ) -> None:
         session_id = await authenticate(client)
         await say(client, session_id, "meu limite")
         data = await say(client, session_id, "100 mil")
-        assert "entrevista" in data["message"].lower()
-        assert data["redirect_suggestion"]["target_agent"] == "interview"
+        assert data["decision"]["outcome"] == "denied"
+        # A entrevista ainda é citada, mas o "sim" leva ao que pode ser aprovado agora.
+        assert "perfil financeiro" in data["message"].lower()
+        assert data["redirect_suggestion"]["target_agent"] == "credit_increase"
+        data = await say(client, session_id, "sim")
+        assert data["proposed_action"]["proposed"] == 15000.0
 
     @pytest.mark.asyncio
     async def test_negative_reply_with_number_is_still_a_rejection(
@@ -204,7 +210,7 @@ class TestResilience:
         async def boom(cpf: str):
             raise RuntimeError("csv indisponivel")
 
-        monkeypatch.setattr(credit_agent, "get_limit", boom)
+        monkeypatch.setattr(decision_service, "standing", boom)
         data = await say(client, session_id, "meu limite")
         assert data["state"] == "authenticated"
         assert data["authenticated"] is True

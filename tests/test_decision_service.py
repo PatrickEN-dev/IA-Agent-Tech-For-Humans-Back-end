@@ -91,8 +91,10 @@ async def test_chat_failure_message_is_true(client: AsyncClient, monkeypatch) ->
         payload = {"session_id": session_id, "message": message}
         await client.post("/unified/chat", json=payload)
 
-    monkeypatch.setattr(CreditUnit, "add_decision", _fail)
     payload = {"session_id": session_id, "message": "quero aumentar meu limite para 15000"}
+    session_id = (await client.post("/unified/chat", json=payload)).json()["session_id"]
+    monkeypatch.setattr(CreditUnit, "add_decision", _fail)
+    payload = {"session_id": session_id, "message": "sim"}
     answer = (await client.post("/unified/chat", json=payload)).json()
     assert "problema técnico" in answer["message"]
     assert (await reload(customer)).limite_atual == 8000

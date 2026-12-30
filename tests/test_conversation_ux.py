@@ -121,7 +121,7 @@ class TestCreditIncrease:
         session_id = await authenticate(client)
         data = await say(client, session_id, "quero aumentar meu limite para 100 mil")
         assert data["state"] == "authenticated"
-        assert "entrevista" in data["message"].lower()
+        assert data["decision"]["requested"] == 100000.0
         assert data["redirect_suggestion"] is not None
 
     @pytest.mark.asyncio
@@ -147,6 +147,8 @@ class TestCreditIncrease:
         session_id = await authenticate(client)
         await say(client, session_id, "quero aumento")
         data = await say(client, session_id, "12 mil")
+        assert data["proposed_action"]["expected_outcome"] == "approved"
+        data = await say(client, session_id, "sim")
         assert "aprovado" in data["message"].lower()
 
         # O limite mudou de verdade: a consulta seguinte precisa refletir isso.
