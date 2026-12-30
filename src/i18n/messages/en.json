@@ -298,7 +298,6 @@
   "api": {
     "session_not_found": "Session not found",
     "persona_not_found": "Demo customer not found",
-    "cep_not_found": "Postal code (CEP) not found",
     "rate_limited": "Too many requests in a short time. Wait a few seconds and try again.",
     "internal_error": "Internal error. Please try again in a moment.",
     "sign_in_required": "Please sign in to continue."
@@ -321,10 +320,12 @@
     "review_not_allowed": "This decision can't be sent to human review.",
     "persona_not_found": "Demo customer not found.",
     "sandbox_not_found": "There is no demo in progress in this conversation. Pick a customer to get started.",
-    "account_not_deletable": "This account is part of the demo and everyone uses it, so it can't be deleted.",
+    "account_not_deletable": "This account comes with the bank's sample data, so it can't be deleted here.",
     "scenario_not_found": "I couldn't find this scenario.",
     "report_not_found": "The evaluation report is not available on this server.",
     "action_gone": "This proposal was already settled or replaced by another one. Nothing changed just now.",
+    "invalid_credentials": "The CPF and date of birth don't match any account.",
+    "cep_not_found": "I couldn't find that postal code (CEP).",
     "action_expired": "This proposal expired and nothing was changed."
   },
   "policy": {

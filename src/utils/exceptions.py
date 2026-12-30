@@ -1,5 +1,6 @@
 from fastapi import HTTPException, status
 
+from src.config import get_settings
 from src.i18n import t
 
 
@@ -144,12 +145,18 @@ class ReportNotFound(DomainError):
     status_code = 404
 
 
+class CepNotFound(DomainError):
+    code = "cep_not_found"
+    status_code = 404
+
+
 class AuthenticationError(HTTPException):
     def __init__(self, remaining_attempts: int) -> None:
         super().__init__(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail={
-                "message": "Invalid CPF or birthdate",
+                "code": "invalid_credentials",
+                "message": t("error.invalid_credentials"),
                 "remaining_attempts": remaining_attempts,
             },
         )
@@ -167,7 +174,8 @@ class InvalidCPFError(HTTPException):
             # 422 literal: o nome da constante foi depreciado no Starlette recente.
             status_code=422,
             detail={
-                "message": "CPF is not valid (check digits failed)",
+                "code": "invalid_cpf",
+                "message": t("signup_error.cpf_invalid"),
                 "remaining_attempts": remaining_attempts,
             },
         )
@@ -178,8 +186,11 @@ class MaxAttemptsExceededError(HTTPException):
         super().__init__(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail={
-                "message": "Maximum authentication attempts exceeded",
+                "code": "cpf_locked",
+                "message": t("auth.cpf_locked"),
                 "remaining_attempts": 0,
             },
+            # O prazo inteiro, contado do último erro: nunca menos do que falta de verdade.
+            headers={"Retry-After": str(get_settings().auth_lockout_minutes * 60)},
         )
 
