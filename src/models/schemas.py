@@ -3,6 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, EmailStr, Field
 
+from src.i18n import Locale
 from src.models.money import Money, MoneyOrZero, MoneyOut
 from src.policy.credit_policy import (
     MAX_DEPENDENTS,
@@ -14,6 +15,12 @@ from src.policy.credit_policy import (
 # Teto absoluto do payload; o limite "amigavel" (max_message_length) e tratado no orquestrador
 # com uma resposta de chat, nao com erro 422.
 MAX_MESSAGE_PAYLOAD = 10_000
+
+
+class LocalizedRequest(BaseModel):
+    """Um pedido que pode dizer o idioma da tela, que vale mais que o do navegador."""
+
+    locale: Locale | None = None
 
 
 class AuthRequest(BaseModel):
@@ -127,6 +134,9 @@ class UnifiedChatResponse(BaseModel):
     redirect_suggestion: RedirectAction | None = None
 
 
+GoalCode = Literal["denied", "review", "approved", "at_ceiling"]
+
+
 class DemoPersona(BaseModel):
     """Cliente de demonstração pronto, para entrar em um clique."""
 
@@ -141,6 +151,8 @@ class DemoPersona(BaseModel):
     max_limit_for_score: MoneyOut
     # Uma linha explicando o que esse perfil demonstra ("score alto, pedidos aprovados").
     perfil: str
+    # O mesmo, em um código estável: o front escolhe o roteiro por ele, e não pela frase.
+    goal_code: GoalCode
 
 
 class DemoPersonasResponse(BaseModel):
