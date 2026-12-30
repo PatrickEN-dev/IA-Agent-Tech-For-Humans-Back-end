@@ -20,6 +20,7 @@ from src.conversation.responses import Responder
 from src.conversation.session import Offer, Paused, Session, State
 from src.conversation.sign_in import SignIn
 from src.i18n import requested_language, t
+from src.nlu.control import goes_back
 from src.nlu.text import has_digits
 from src.observability.trace import add_step, decided_by
 from src.services.llm_service import LLMService
@@ -124,7 +125,8 @@ class Dispatcher:
             return await self._goodbye(session)
         if turn.control == "cancel" and flow:
             decided_by("rule")
-            return flow.cancel(session)
+            earlier = flow.step_back(session) if goes_back(turn.text) else None
+            return earlier or flow.cancel(session)
         if turn.control == "repeat":
             decided_by("rule")
             return self._ask_again(session)
