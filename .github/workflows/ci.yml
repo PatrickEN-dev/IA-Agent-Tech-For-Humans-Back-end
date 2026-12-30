@@ -122,9 +122,9 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install pip-audit==2.10.1
-      # Resolve também o que os nossos pacotes puxam. Reprova qualquer aviso: se um dia houver um
-      # sem correção que não nos afete, a exceção entra aqui com `--ignore-vuln` e o motivo.
-      - run: pip-audit --requirement requirements.txt
+      # Os de produção, os de desenvolvimento e o que eles puxam. Reprova qualquer aviso: se um dia
+      # houver um sem correção que não nos afete, a exceção entra aqui com `--ignore-vuln` e o motivo.
+      - run: pip-audit --requirement requirements-dev.txt
 
   secrets:
     name: Segredos no histórico
