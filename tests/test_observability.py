@@ -21,7 +21,8 @@ class TestSessionSnapshot:
         await say(client, session_id, "12345678909")
         await say(client, session_id, "15/05/1990")
 
-        response = await client.get(f"/unified/session/{session_id}")
+        session_id = client.current_session(session_id)
+        response = await client.get("/unified/session", headers={"X-Session-Id": session_id})
         assert response.status_code == 200
 
         data = response.json()
@@ -34,7 +35,7 @@ class TestSessionSnapshot:
 
     @pytest.mark.asyncio
     async def test_snapshot_404_para_sessao_desconhecida(self, client: AsyncClient) -> None:
-        response = await client.get("/unified/session/nao-existe")
+        response = await client.get("/unified/session", headers={"X-Session-Id": "nao-existe"})
         assert response.status_code == 404
 
     @pytest.mark.asyncio
@@ -44,7 +45,8 @@ class TestSessionSnapshot:
         await say(client, session_id, "12345678909")
         await say(client, session_id, "15/05/1990")
 
-        data = (await client.get(f"/unified/session/{session_id}")).json()
+        headers = {"X-Session-Id": client.current_session(session_id)}
+        data = (await client.get("/unified/session", headers=headers)).json()
         assert "token" not in data
 
 

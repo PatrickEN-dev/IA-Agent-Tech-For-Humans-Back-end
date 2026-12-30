@@ -4,8 +4,7 @@ from fastapi import APIRouter, Depends, status
 
 from src.api.conversation_routes import CurrentCustomer, CurrentSession
 from src.api.dependencies import never_cache
-from src.api.services import account_service
-from src.conversation.session import session_store
+from src.api.services import account_service, engine
 from src.models.account_schemas import AccountDataView
 
 router = APIRouter(prefix="/me", dependencies=[Depends(never_cache)])
@@ -20,4 +19,4 @@ async def export_my_data(cpf: CurrentCustomer) -> AccountDataView:
 async def delete_my_account(cpf: CurrentCustomer, session: CurrentSession) -> None:
     """Apaga a conta, as entrevistas e as decisões, e encerra a conversa."""
     await account_service.delete(cpf)
-    session_store.remove(session)
+    await engine.end(session)

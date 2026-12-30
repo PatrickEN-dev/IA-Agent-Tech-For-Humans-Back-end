@@ -245,9 +245,9 @@ class TestPendingOffers:
         data = await say(client, session_id, "cotação do dólar")
         assert "USD" in data["message"]
 
+        # O "sim" responde à última pergunta, "quer ver outra moeda?", e não ao aumento de antes.
         data = await say(client, session_id, "sim")
-        assert data["state"] == "authenticated"
-        assert "posso te ajudar" in data["message"].lower()
+        assert data["state"] == "exchange_from"
 
     @pytest.mark.asyncio
     async def test_unclear_reply_keeps_offer(self, client: AsyncClient) -> None:

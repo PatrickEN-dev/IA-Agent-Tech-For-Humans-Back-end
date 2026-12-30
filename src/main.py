@@ -16,7 +16,6 @@ from src.api.routes import (
     cpf_provider,
     exchange_agent,
     llm_service,
-    orchestrator,
     router,
 )
 from src.config import get_settings
@@ -59,7 +58,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         settings.cpf_provider,
     )
 
-    orchestrator.warmup()
+    llm_service.warmup()
     yield
 
     await exchange_agent.aclose()
