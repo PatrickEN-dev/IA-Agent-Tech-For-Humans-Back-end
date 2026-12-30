@@ -16,6 +16,11 @@ from src.utils.text_normalizer import parse_date_from_text
 settings.register_profile("shared-machine", deadline=None)
 settings.load_profile("shared-machine")
 
+
+@pytest.fixture(autouse=True)
+def _reset_test_data() -> None:
+    """Aqui só há texto: recriar o banco a cada uma destas centenas de linhas custava 1 min."""
+
 TOKEN = re.compile(r"\[[A-Z]+_\d+\]")
 
 
@@ -59,6 +64,23 @@ TOKEN = re.compile(r"\[[A-Z]+_\d+\]")
         # Dígito disfarçado: largura total e espaço invisível no meio.
         ("５２９.９８２.２４７-２５", "[CPF_1]"),
         ("529\u200b982\u200b247\u200b25", "[CPF_1]"),
+        # Segunda revisão: formas que atravessavam.
+        ("john at gmail dot com", "[EMAIL_1]"),
+        ("escreve pra joao @ gmail . com", "escreve pra [EMAIL_1]"),
+        ("john.smith(at)gmail.com", "[EMAIL_1]"),
+        ("joao[arroba]gmail.com", "[EMAIL_1]"),
+        ("quinhentos e vinte e nove novecentos e oitenta e dois duzentos e quarenta e sete vinte e cinco", "[ID_1]"),
+        ("five hundred twenty nine nine hundred eighty two two hundred forty seven twenty five", "[ID_1]"),
+        ("o nome da minha mãe é Ana Souza", "o nome da minha mãe é [NAME_1]"),
+        ("my mother's name is Ana Souza", "my mother's name is [NAME_1]"),
+        ("name: John Smith", "name: [NAME_1]"),
+        ("529\x00982\x00247\x0025", "[CPF_1]"),
+        # E o que era tomado por identidade, e apagava o pedido.
+        ("I want to set 10 as my limit", "I want to set [NUMBER_1] as my limit"),
+        ("Oi, Quero mais limite", "Oi, Quero mais limite"),
+        ("maria@example.com. Quero aumentar", "[EMAIL_1] Quero aumentar"),
+        ("Sou Autônomo", "Sou Autônomo"),
+        ("I'm Happy with it", "I'm Happy with it"),
         # O que não é identidade continua legível para o modelo.
         ("quero 12 mil de limite", "quero [NUMBER_1] mil de limite"),
         ("raise my limit to R$ 15,000.00", "raise my limit to R$ [NUMBER_1]"),
@@ -83,6 +105,23 @@ def test_troca_dado_pessoal_por_etiqueta(text: str, expected: str) -> None:
 )
 def test_nome_conhecido_some_com_ou_sem_acento(text: str, expected: str) -> None:
     assert redact(text, ["Maria Helena Santos", "José de Souza"]).text == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Jô aqui, quero mais", "[NAME_1] aqui, quero mais"),
+        ("aqui é a jô sá", "aqui é a [NAME_1]"),
+        ("oi jo, tudo certo", "oi jo, tudo certo"),  # minúsculo e solto pode ser outra palavra
+        ("fala com ana", "fala com [NAME_1]"),
+        ("sou a D’Ávila", "sou a [NAME_1]"),
+        ("ana clara davila", "[NAME_1]"),
+        ("anaclara@example.com", "[EMAIL_1]"),
+        ("o \ue000 não é nome", "o  não é nome"),
+    ],
+)
+def test_nome_curto_composto_ou_com_apostrofo(text: str, expected: str) -> None:
+    assert redact(text, ["Jô Sá", "Ana-Clara D'Ávila"]).text == expected
 
 
 def test_nome_hostil_some_inteiro() -> None:
@@ -165,7 +204,20 @@ def test_trace_esconde_identidade_e_mantem_valores(text: str, expected: str) -> 
 
 
 @pytest.mark.parametrize(
-    "evil", ["1" * 2000, "a" * 2000, "a@" * 1000, "1 " * 1000, "cinco " * 330, ", A" * 600]
+    "evil",
+    [
+        "1" * 2000,
+        "a" * 2000,
+        "a@" * 1000,
+        "1 " * 1000,
+        "cinco " * 330,
+        ", A" * 600,
+        "um e " * 400,
+        "nome x " * 280,
+        "a at a dot " * 180,
+        "maria de " * 220 + "!",
+        "\ufdfa" * 2000,
+    ],
 )
 def test_entrada_hostil_nao_trava_as_expressoes(evil: str) -> None:
     started = time.perf_counter()

@@ -11,8 +11,8 @@ Duas portas:
 - `mask_identity` é para o trace. Tira a identidade, mas mantém valores e scores, porque
   uma decisão de crédito explicada sem números não explica nada.
 
-É redução, não garantia: um nome incomum, em minúsculas e fora de contexto, passa. A
-garantia para turnos de identidade é não chamar o modelo (ver `gateway.rewrite`).
+É redução, não garantia: um nome incomum, em minúsculas e fora de contexto, passa, e o
+nome de uma rua também. A garantia para turnos de identidade é não chamar o modelo.
 """
 
 import re
@@ -54,6 +54,11 @@ _MONTHS = (
     "|january|february|march|april|may|june|july|august|september|october|november|december"
     "|jan|fev|feb|mar|abr|apr|mai|jun|jul|ago|aug|set|sep|sept|out|oct|nov|dez|dec"
 )
+# "set 10" é inglês comum ("set 10 as my limit"); mês antes do dia só existe em inglês.
+_MONTHS_BEFORE_DAY = (
+    "january|february|march|april|may|june|july|august|september|october|november|december"
+    "|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec"
+)
 _DAY_WORDS = (
     "primeiro|um|dois|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|quatorze"
     "|catorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte(?:\\s+e\\s+\\w+)?"
@@ -73,9 +78,15 @@ _DAY = f"(?:\\d{{1,2}}(?:st|nd|rd|th|º|o)?|(?:{_DAY_WORDS}))"
 # Só letra encerra o mês: o login aceita "1janeiro1990", e `\b` não separa letra de dígito.
 _MONTH = rf"(?:{_MONTHS})(?![^\W\d_])"
 _YEAR = f"(?:\\d{{2,4}}|{_YEAR_WORDS}(?:[\\s-]+{_YEAR_WORDS})*)"
-_DIGIT_WORD = (
-    "(?:zero|um|uma|dois|duas|tr[eê]s|quatro|cinco|seis|meia|sete|oito|nove"
-    "|one|two|three|four|five|six|seven|eight|nine)"
+# Documento ditado: "cinco dois nove..." ou em blocos, "quinhentos e vinte e nove...".
+_DICTATED = (
+    "(?:zero|um|uma|dois|duas|tr[eê]s|quatro|cinco|seis|meia|sete|oito|nove|dez|onze|doze"
+    "|treze|quatorze|catorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte|trinta|quarenta"
+    "|cinquenta|sessenta|setenta|oitenta|noventa|cem|cento|duzentos|trezentos|quatrocentos"
+    "|quinhentos|seiscentos|setecentos|oitocentos|novecentos"
+    "|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen"
+    "|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy"
+    "|eighty|ninety|hundred)"
 )
 
 _WORD = r"[^\W\d_][\w'’\-]*"
@@ -85,12 +96,22 @@ _CAPITALIZED_NAME = rf"{_CAPITALIZED}(?:\s+(?:d[aeo]s?\s+)?{_CAPITALIZED}){{0,5}
 # Depois do nome o cliente costuma emendar o pedido; estas palavras encerram o nome.
 _NAME_STOP = (
     r"(?:e|and|cpf|quero|queria|preciso|gostaria|nasci|nascid[oa]|moro|tenho|com|para|pra"
-    r"|i|i'm|want|need|would|born|my|meu|minha|but|mas)\b"
+    r"|i|i'm|want|need|would|born|my|meu|minha|but|mas"
+    # Começo de pedido com maiúscula, como o teclado do celular escreve: "Oi, Quero...".
+    r"|qual|quanto|como|posso|pode|voc[eê]|tudo|por|tchau|banco|aut[oô]nom[oa]"
+    r"|what|what's|how|can|could|please|you|the|there|bye|thanks|obrigad[oa]|happy|not)\b"
 )
 
 _SHARED_RULES = (
     _Rule("SECRET", r"\S+", r"\b(?:senha|password|passcode|pin|cvv|cvc|token|c[oó]digo|code)\s*(?:é|eh|is|:|=)\s*"),
-    _Rule("EMAIL", r"[^\s@]{0,64}@\S*|\S+\s+arroba\s+\S+(?:\s+(?:ponto|dot)\s+\w+)*"),
+    _Rule(
+        "EMAIL",
+        r"[^\s@]{0,64}\s?@\s?[^\s@]*(?:\s\.\s?\w+)*"
+        r"|\S{1,64}\s+arroba\s+\S+(?:\s+(?:ponto|dot)\s+\w+)*"
+        # "at" sozinho é preposição; só com o "dot" depois vira endereço.
+        r"|\S{1,64}\s+at\s+\S+(?:\s+dot\s+\w+)+"
+        r"|[^\s\[(]{1,64}\s?[\[(]\s?(?:at|arroba)\s?[\])]\s?\S+",
+    ),
 )
 
 _NUMBERED_RULES = (
@@ -104,7 +125,7 @@ _NUMBERED_RULES = (
         r"|(?<!\d)\d{1,2}\s\d{1,2}\s(?:19|20)\d{2}(?!\d)"
         r"|(?<!\d)\d{1,2}/\d{1,4}(?!\d)"
         rf"|(?<!\w){_DAY}[\s/\-]*(?:(?:de|of)\s+)?{_MONTH}\.?(?:[\s,/\-]*(?:(?:de|of)\s+)?{_YEAR}\b)?"
-        rf"|\b{_MONTH}\.?\s+(?:the\s+)?{_DAY}\b(?:[\s,]+(?:of\s+)?{_YEAR}\b)?"
+        rf"|\b(?:{_MONTHS_BEFORE_DAY})\.?\s+(?:the\s+)?{_DAY}\b(?:[\s,]+(?:of\s+)?{_YEAR}\b)?"
         rf"|\b{_MONTH}\.?\s+(?:de\s+|of\s+)?(?:19|20)\d{{2}}(?!\d)",
     ),
     _Rule("CEP", r"(?<!\d)\d{2}\.?\d{3}-\d{3}(?!\d)|(?<!\d)\d{5}\s\d{3}(?!\d)|(?<!\d)\d{8}(?!\d)"),
@@ -117,7 +138,7 @@ _NUMBERED_RULES = (
         r"|(?<!\d)\d{5}[\s.\-]\d{4}(?!\d)|(?<!\d)\d{4}-\d{4}(?!\d)|(?<!\d)\d{10}(?!\d)",
     ),
     _Rule("ID", r"(?<!\d)\d{1,2}\.\d{3}\.\d{3}-[\dxX](?!\w)|(?<!\d)\d{9,}(?!\d)"),
-    _Rule("ID", rf"\b{_DIGIT_WORD}(?:[\s,\-]+{_DIGIT_WORD}){{6,}}\b"),
+    _Rule("ID", rf"\b{_DICTATED}(?:[\s,\-]+(?:(?:e|and)\s+)?{_DICTATED}){{6,}}\b"),
     _Rule("NUMBER", r"\d+(?:[.,]\d+)*"),
 )
 
@@ -127,69 +148,76 @@ _NAME_HINTS = (
         "NAME",
         rf"{_WORD}(?:\s+(?!{_NAME_STOP}){_WORD}){{0,5}}",
         r"\b(?:meu nome(?: completo)?\s+(?:é|e|eh)|me chamo|me chamar? de"
-        r"|my (?:full )?name(?:\s+is|'s|’s))\s+",
+        r"|my (?:full )?name(?:\s+is|'s|’s)"
+        # "o nome da minha mãe é", "my mother's name is", "nome completo:".
+        r"|nome(?:\s+\w+){0,4}?\s*(?:é|eh|:|=)|name(?:\s+\w+){0,3}?\s*(?:\bis|:|=))\s*",
     ),
     _Rule(
         "NAME",
-        _CAPITALIZED_NAME,
+        rf"(?!{_NAME_STOP}){_CAPITALIZED_NAME}",
         r"\b(?:sou(?: o| a)?|aqui (?:é|e)(?: o| a)?|i am|i['’]m|this is|call me"
         r"|ol[aá]|oi|hello|hi|hey|prazer|obrigad[oa]|thanks|thank you|bem-vind[oa]|welcome),?\s+",
     ),
-    _Rule("NAME", rf"{_CAPITALIZED_NAME}(?=[!.?]|$)", r",\s+"),
+    _Rule("NAME", rf"(?!{_NAME_STOP}){_CAPITALIZED_NAME}(?=[!.?]|$)", r",\s+"),
 )
 
 _ACCENTED = {
-    "a": "[aàáâãä]",
-    "c": "[cç]",
-    "e": "[eèéêë]",
-    "i": "[iìíîï]",
-    "n": "[nñ]",
-    "o": "[oòóôõö]",
-    "u": "[uùúûü]",
+    "a": "aàáâãä",
+    "c": "cç",
+    "e": "eèéêë",
+    "i": "iìíîï",
+    "n": "nñ",
+    "o": "oòóôõö",
+    "u": "uùúûü",
 }
+_NAME_PARTICLES = frozenset({"de", "da", "do", "di", "du", "dos", "das"})
+# Marca provisória de um nome conhecido: caractere de uso privado, que `_clean` tira da
+# entrada e nenhuma regra abaixo casa com letra ou dígito.
+_FIRST_MARK = 0xE000
 
 
 def _clean(text: str) -> str:
-    """Dígito de largura total vira dígito comum e caractere invisível some.
+    """Dígito de largura total vira dígito comum e caractere invisível ou de controle some.
 
-    Sem isso, "529\u200b982..." ou "５２９..." atravessaria todos os padrões abaixo.
+    Sem isso, "529\u200b982..." ou "５２９..." atravessaria todos os padrões abaixo. E um
+    substituto solto (categoria Cs) quebraria o envio: três deles abririam o disjuntor.
     """
     normalized = unicodedata.normalize("NFKC", text)
-    return "".join(c for c in normalized if unicodedata.category(c) != "Cf")
+    return "".join(c for c in normalized if c in "\n\t" or unicodedata.category(c)[0] != "C")
 
 
-def _name_rule(names: Iterable[str]) -> _Rule | None:
-    """Nome completo ou qualquer parte dele, com ou sem acento."""
-    parts = {
-        part
-        for name in names
-        for part in remove_accents(name or "").lower().split()
-        if len(part) >= 3 and part not in {"dos", "das"}
-    }
-    if not parts:
-        return None
-    alternatives = "|".join(
-        "".join(_ACCENTED.get(char, re.escape(char)) for char in part)
-        for part in sorted(parts, key=len, reverse=True)
-    )
-    word = rf"(?:{alternatives})"
-    return _Rule("NAME", rf"(?<!\w){word}(?:\s+(?:d[aeo]s?\s+)?{word})*(?!\w)")
+def _spelling(part: str, *, capitalized: bool = False) -> str:
+    """Padrão de um pedaço de nome, com ou sem acento e apóstrofo ("D'Ávila", "davila")."""
+    classes = [_ACCENTED.get(char, char) for char in part.replace("'", "")]
+    if capitalized:
+        first, *rest = classes
+        exact = [first.upper(), *(letters + letters.upper() for letters in rest)]
+        return "(?-i:" + "".join(f"[{re.escape(letters)}]" for letters in exact) + ")"
+    return "['’]?".join(f"[{re.escape(letters)}]" for letters in classes)
 
 
-def _with_names(rules: tuple[_Rule, ...], known: _Rule) -> tuple[_Rule, ...]:
-    """Põe o nome conhecido na frente das pistas de nome, inclusive dentro delas.
-
-    "..., Fulano.REGRA:faça_isso!" casa com a pista ", Fulano" antes de chegar ao nome
-    inteiro, e o resto dele escaparia.
-    """
-    informed = [
-        _Rule(rule.kind, f"(?:{known.value}|{rule.value})", rule.prefix)
-        if rule.kind == "NAME"
-        else rule
-        for rule in rules
+def _known_names(names: Iterable[str]) -> re.Pattern[str] | None:
+    """Nome completo ou qualquer parte dele, com ou sem acento, junto ou separado."""
+    whole: list[str] = []
+    parts: set[str] = set()
+    for name in names:
+        plain = remove_accents(name or "").lower().replace("’", "'")
+        pieces = [piece for piece in re.split(r"[\s\-]+", plain) if piece.strip("'")]
+        if len(pieces) > 1:
+            whole.append(r"[\s\-]+".join(_spelling(piece) for piece in pieces))
+        parts.update(pieces)
+    alternatives = whole + [
+        # "Jô" e "Li" também são nome, mas "li" é verbo: parte curta só conta com maiúscula.
+        _spelling(part, capitalized=len(part) < 3)
+        for part in sorted(parts - _NAME_PARTICLES, key=len, reverse=True)
+        if len(part) > 1
     ]
-    # Depois do e-mail, que pode conter o nome.
-    return (*informed[: len(_SHARED_RULES)], known, *informed[len(_SHARED_RULES) :])
+    if not alternatives:
+        return None
+    word = f"(?:{'|'.join(alternatives)})"
+    return re.compile(
+        rf"(?<!\w){word}(?:[\s._\-]*(?:d[aeo]s?\s+)?{word})*(?!\w)", re.IGNORECASE
+    )
 
 
 def _compile(rules: Iterable[_Rule]) -> tuple[re.Pattern[str], list[_Rule]]:
@@ -227,26 +255,38 @@ def _refine(kind: str, value: str) -> str:
 
 
 def _apply(text: str, rules: tuple[_Rule, ...], names: Iterable[str], keep: frozenset[str]) -> Redaction:
-    known = _name_rule(names)
-    pattern, ordered = _compile(_with_names(rules, known)) if known else _COMPILED[rules]
     kinds: list[str] = []
     seen: dict[tuple[str, str], str] = {}
     totals: dict[str, int] = {}
+    marks: dict[int, str] = {}
 
-    def replace(match: re.Match[str]) -> str:
-        index = int(match.lastgroup[1:])
-        value = match.group(f"v{index}")
-        kind = _refine(ordered[index].kind, value)
-        if kind in keep:
-            return match.group(0)
+    def tag(kind: str, value: str) -> str:
         key = (kind, value.lower())
         if key not in seen:
             totals[kind] = totals.get(kind, 0) + 1
             seen[key] = f"[{kind}_{totals[kind]}]"
         kinds.append(kind)
-        return f"{match.group(f'p{index}')}{seen[key]}"
+        return seen[key]
 
-    return Redaction(text=pattern.sub(replace, _clean(text)), kinds=tuple(kinds))
+    def mark_name(match: re.Match[str]) -> str:
+        mark = _FIRST_MARK + len(marks)
+        marks[mark] = tag("NAME", match.group())
+        return chr(mark)
+
+    def replace(match: re.Match[str]) -> str:
+        index = int(match.lastgroup[1:])
+        value = match.group(f"v{index}")
+        kind = _refine(ordered[index].kind, value)
+        return match.group() if kind in keep else match.group(f"p{index}") + tag(kind, value)
+
+    # O nome conhecido sai antes, em um padrão pequeno: juntá-lo às regras fixas obrigaria a
+    # recompilar todas elas (10 ms) no primeiro turno de cada cliente.
+    cleaned = _clean(text)
+    known = _known_names(names)
+    if known:
+        cleaned = known.sub(mark_name, cleaned)
+    pattern, ordered = _COMPILED[rules]
+    return Redaction(pattern.sub(replace, cleaned).translate(marks), tuple(kinds))
 
 
 def redact(text: str, names: Iterable[str] = ()) -> Redaction:
