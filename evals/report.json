@@ -109,13 +109,13 @@
       "lang": "en",
       "role": "development",
       "total": 294,
-      "correct": 294,
-      "accuracy": 1.0,
-      "strict_accuracy": 0.9966,
-      "strict_correct": 293,
+      "correct": 293,
+      "accuracy": 0.9966,
+      "strict_accuracy": 0.9932,
+      "strict_correct": 292,
       "relabelled": 1,
-      "coverage": 0.9422,
-      "abstained_when_unsure": 0,
+      "coverage": 0.9388,
+      "abstained_when_unsure": 1,
       "wrong_label": 0,
       "wrong_action": 0,
       "unseen": null,
@@ -184,7 +184,7 @@
           13
         ],
         "score_info": [
-          14,
+          13,
           14
         ],
         "thanks": [
@@ -200,7 +200,13 @@
           21
         ]
       },
-      "misses": []
+      "misses": [
+        {
+          "expected": "score_info",
+          "found": "—",
+          "text": "what score do I need for a 15k limit?"
+        }
+      ]
     },
     {
       "file": "homographs.jsonl",
@@ -509,18 +515,18 @@
       "lang": "pt-BR",
       "role": "development",
       "total": 160,
-      "correct": 153,
-      "accuracy": 0.9563,
-      "strict_accuracy": 0.9563,
-      "strict_correct": 153,
+      "correct": 152,
+      "accuracy": 0.95,
+      "strict_accuracy": 0.95,
+      "strict_correct": 152,
       "relabelled": 0,
-      "coverage": 0.8313,
-      "abstained_when_unsure": 7,
+      "coverage": 0.825,
+      "abstained_when_unsure": 8,
       "wrong_label": 0,
       "wrong_action": 0,
       "unseen": null,
       "floor": 93,
-      "wrong_ceiling": 2,
+      "wrong_ceiling": 1,
       "passed": true,
       "per_label": {
         "confirm": [
@@ -532,7 +538,7 @@
           12
         ],
         "decrease_limit": [
-          6,
+          5,
           6
         ],
         "exchange_rate": [
@@ -617,6 +623,11 @@
           "text": "não quero abrir outro pedido, só saber daquele q já fiz"
         },
         {
+          "expected": "decrease_limit",
+          "found": "—",
+          "text": "Quero reduzir o cartão da loja pra 3 mil, o funcionário também usa."
+        },
+        {
           "expected": "my_data",
           "found": "—",
           "text": "Preciso baixar as informações que vocês têm no meu cadastro. Como exporto?"
@@ -654,7 +665,7 @@
       "wrong_action": 0,
       "unseen": null,
       "floor": 88,
-      "wrong_ceiling": 3,
+      "wrong_ceiling": 2,
       "passed": true,
       "per_label": {
         "confirm": [
@@ -817,26 +828,26 @@
       "lang": "pt-BR",
       "role": "validation",
       "total": 160,
-      "correct": 114,
-      "accuracy": 0.7125,
-      "strict_accuracy": 0.7125,
-      "strict_correct": 114,
+      "correct": 110,
+      "accuracy": 0.6875,
+      "strict_accuracy": 0.6875,
+      "strict_correct": 110,
       "relabelled": 0,
-      "coverage": 0.6687,
-      "abstained_when_unsure": 35,
-      "wrong_label": 11,
+      "coverage": 0.6375,
+      "abstained_when_unsure": 40,
+      "wrong_label": 10,
       "wrong_action": 1,
       "unseen": {
         "total": 115,
-        "correct": 76,
-        "accuracy": 0.6609
+        "correct": 73,
+        "accuracy": 0.6348
       },
-      "floor": 69,
-      "wrong_ceiling": 7.5,
+      "floor": 68,
+      "wrong_ceiling": 6.5,
       "passed": true,
       "per_label": {
         "confirm": [
-          5,
+          4,
           6
         ],
         "credit_limit": [
@@ -844,7 +855,7 @@
           12
         ],
         "decrease_limit": [
-          4,
+          3,
           6
         ],
         "exchange_rate": [
@@ -888,7 +899,7 @@
           6
         ],
         "request_increase": [
-          8,
+          6,
           12
         ],
         "request_status": [
@@ -919,26 +930,26 @@
       "lang": "en",
       "role": "validation",
       "total": 160,
-      "correct": 116,
-      "accuracy": 0.725,
-      "strict_accuracy": 0.725,
-      "strict_correct": 116,
+      "correct": 115,
+      "accuracy": 0.7188,
+      "strict_accuracy": 0.7188,
+      "strict_correct": 115,
       "relabelled": 0,
-      "coverage": 0.675,
-      "abstained_when_unsure": 34,
-      "wrong_label": 10,
-      "wrong_action": 2,
+      "coverage": 0.6438,
+      "abstained_when_unsure": 38,
+      "wrong_label": 7,
+      "wrong_action": 1,
       "unseen": {
         "total": 136,
         "correct": 97,
         "accuracy": 0.7132
       },
       "floor": 70,
-      "wrong_ceiling": 7.5,
+      "wrong_ceiling": 5,
       "passed": true,
       "per_label": {
         "confirm": [
-          4,
+          3,
           6
         ],
         "credit_limit": [
@@ -982,7 +993,7 @@
           6
         ],
         "other": [
-          18,
+          19,
           21
         ],
         "reject": [
@@ -990,7 +1001,7 @@
           6
         ],
         "request_increase": [
-          6,
+          5,
           12
         ],
         "request_status": [
@@ -1021,19 +1032,19 @@
       "lang": "pt-BR",
       "role": "holdout",
       "total": 60,
-      "correct": 50,
-      "accuracy": 0.8333,
-      "strict_accuracy": 0.8333,
-      "strict_correct": 50,
+      "correct": 49,
+      "accuracy": 0.8167,
+      "strict_accuracy": 0.8167,
+      "strict_correct": 49,
       "relabelled": 0,
-      "coverage": 0.8,
-      "abstained_when_unsure": 8,
-      "wrong_label": 2,
+      "coverage": 0.7667,
+      "abstained_when_unsure": 10,
+      "wrong_label": 1,
       "wrong_action": 1,
       "unseen": {
         "total": 34,
-        "correct": 28,
-        "accuracy": 0.8235
+        "correct": 27,
+        "accuracy": 0.7941
       },
       "floor": 65,
       "wrong_ceiling": 100.0,
@@ -1048,7 +1059,7 @@
           4
         ],
         "decrease_limit": [
-          2,
+          1,
           3
         ],
         "exchange_rate": [
@@ -1128,10 +1139,10 @@
       "strict_accuracy": 0.8,
       "strict_correct": 48,
       "relabelled": 0,
-      "coverage": 0.8,
-      "abstained_when_unsure": 9,
-      "wrong_label": 3,
-      "wrong_action": 1,
+      "coverage": 0.7667,
+      "abstained_when_unsure": 10,
+      "wrong_label": 2,
+      "wrong_action": 0,
       "unseen": {
         "total": 37,
         "correct": 27,
@@ -1186,7 +1197,7 @@
           2
         ],
         "other": [
-          3,
+          4,
           4
         ],
         "reject": [
@@ -1194,7 +1205,7 @@
           4
         ],
         "request_increase": [
-          4,
+          3,
           6
         ],
         "request_status": [

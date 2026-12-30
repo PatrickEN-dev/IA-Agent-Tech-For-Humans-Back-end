@@ -750,8 +750,8 @@ esse papel; foram lidos para consertar as regras e hoje sao desenvolvimento.
 
 ```
 Regras (0 ms, sem rede)   desenvolvimento      conjunto cego     sem as parecidas
-  portugues:              99.6%  (254/255)     83.3%  (50/60)    82.3%  (28/34)
-  ingles:                 100%   (294/294)     80.0%  (48/60)    73.0%  (27/37)
+  portugues:              99.6%  (254/255)     81.7%  (49/60)    79.4%  (27/34)
+  ingles:                 99.7%  (293/294)     80.0%  (48/60)    73.0%  (27/37)
 ```
 
 `evals/pool_dev.jsonl` e `evals/pool_val.jsonl` sao as duas metades de um conjunto independente de 640
@@ -760,8 +760,8 @@ as regras. As pares (`pool_val`) nao foram lidas: so os totais delas, por rotulo
 
 ```
 Regras (0 ms, sem rede)   certas            abstencoes   rotulo errado   acao errada
-  metade lida:            93.1%  (298/320)  6.2%         0.6%            0
-  metade nao lida:        71.9%  (230/320)  21.6%        6.6%            3
+  metade lida:            92.8%  (297/320)  6.6%         0.6%            0
+  metade nao lida:        70.3%  (225/320)  24.4%        5.3%            2
 ```
 
 A distancia entre as linhas e o quanto as regras decoraram. A segunda ainda e um pouco otimista, porque
@@ -771,6 +771,16 @@ errados (`wrong_ceiling`): sem ele, trocar uma abstencao por um erro passaria no
 A palavra do assunto ("limite", "score") nao decide mais sozinha. `src/nlu/constructions.py` exige uma
 construcao em volta dela: um verbo de ver, uma pergunta de valor, uma decisao com uma causa, um pedido
 feito com uma espera. Sem isso a regra se abstem.
+
+Citar uma mudanca tambem nao e pedi-la. `src/nlu/framing.py` exige a forma de um pedido: a ordem abre a
+oracao, alguem diz que quer, ou pergunta com educacao se da. "Fui aumentar o limite e o app travou" tem o
+verbo e o objeto, e nenhuma das tres formas. Condicao, relato, duvida e ironia calam ate um pedido bem
+formado. `only_mentions_a_change` fecha a outra porta: quem le um valor da mensagem pergunta a ela antes,
+porque a regra tambem se abstem em "15 mil", que responde a "qual limite?".
+
+`evals/hostile.jsonl` guarda as frases escritas para derrubar essas regras. Elas ja foram usadas no
+conserto, entao o teste so impede a volta dos erros. Nos dois ultimos grupos, rodados uma vez antes de
+qualquer ajuste, 9 de 130 frases ganharam uma acao que ninguem pediu (37 com as regras de antes).
 
 `evals/conversations` e `evals/attacks` avaliam a conversa inteira. `scripts/eval_agent.py` roda
 cada caso contra a API em um banco recem-semeado, sem modelo e com nove modelos hostis, e confere

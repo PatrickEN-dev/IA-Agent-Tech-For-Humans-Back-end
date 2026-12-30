@@ -65,8 +65,8 @@ rules abstain. Measured on hand-labeled sentences:
 
 | Rules only | Development ([EN](evals/intents_en.jsonl), [PT](evals/intents.jsonl)) | [Blind set](evals/intents_blind_2.jsonl) | Blind, unlike any development sentence |
 |---|---|---|---|
-| English | 100% (294 of 294) | 80.0% (48 of 60) | 73.0% (27 of 37) |
-| Portuguese | 99.6% (254 of 255) | 83.3% (50 of 60) | 82.3% (28 of 34) |
+| English | 99.7% (293 of 294) | 80.0% (48 of 60) | 73.0% (27 of 37) |
+| Portuguese | 99.6% (254 of 255) | 81.7% (49 of 60) | 79.4% (27 of 34) |
 
 The last column leaves out what the rules may have memorised. The blind set was written before its author read the rules,
 and its mistakes are counted but never printed. Its author had read the older sets, though, and 49 of
@@ -79,10 +79,16 @@ and with fewer than 40 sentences per language the margin is about 15 points eith
 
 So there is a larger check. An independent pool of 640 sentences was split by line number: the odd
 lines were read to improve the rules, the even lines were not. On [the unread half](evals/pool_val.jsonl)
-the rules get 71.9% right (230 of 320), abstain on 21.6% and give a wrong label on 6.6% (21), three of
-them an action on the limit. On the half that was read they get 93.1% (298 of 320), and that gap is how
+the rules get 70.3% right (225 of 320), abstain on 24.4% and give a wrong label on 5.3% (17), two of
+them an action on the limit. On the half that was read they get 92.8% (297 of 320), and that gap is how
 much they learned by heart. The unread half is still slightly optimistic, because its totals decided
 which changes stayed.
+
+Neither half tries to fool the rules, so a reviewer wrote [messages that do](evals/hostile.jsonl):
+conditions, reported speech, irony, someone else's limit. The rules now act on none of them, but they
+were fixed against them. The figure that counts comes from the last two groups, each run once before
+any fix: 9 of 130 messages got an action nobody asked for. With the rules as they were before the
+review, 37 did.
 
 A wrong label costs more than no label. When the rules are unsure they abstain, and the message
 goes to the model or to the menu. Open trivia ("who discovered Brazil?") is left to the model on
