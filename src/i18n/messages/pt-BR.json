@@ -281,7 +281,8 @@
     "persona_not_found": "Persona não encontrada",
     "cep_not_found": "CEP não encontrado",
     "rate_limited": "Muitas requisições em pouco tempo. Aguarde alguns segundos e tente novamente.",
-    "internal_error": "Erro interno. Tente novamente em instantes."
+    "internal_error": "Erro interno. Tente novamente em instantes.",
+    "sign_in_required": "Entre na sua conta para continuar."
   },
   "error": {
     "rate_unavailable": "Não consegui a cotação de {from_currency} para {to_currency} agora. Prefiro não chutar um valor: tente de novo em alguns minutos.",

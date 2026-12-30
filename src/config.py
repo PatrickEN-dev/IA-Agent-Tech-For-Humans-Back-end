@@ -107,6 +107,13 @@ class Settings(BaseSettings):
     # Janela de bloqueio por CPF no endpoint /triage/authenticate apos esgotar as tentativas.
     auth_lockout_minutes: int = 15
     session_ttl_minutes: int = 30
+    # Prazo desde o login, que atividade nenhuma renova.
+    session_max_minutes: int = 120
+    max_live_sessions: int = 500
+    # Uma proposta não confirmada vence: o cliente decide sobre o que acabou de ler.
+    action_ttl_minutes: int = 10
+    # O trace de cada turno vai na resposta. Só vale no modo de demonstração.
+    trace_public: bool = True
     max_conversation_history: int = 20
     # Mensagens maiores que isso nao sao processadas (evita custo de LLM e historico inflado).
     max_message_length: int = 2000
