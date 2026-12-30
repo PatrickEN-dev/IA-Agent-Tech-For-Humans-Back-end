@@ -1,7 +1,7 @@
 {
   "menu": {
     "list": "- Check your credit limit\n- Request a limit increase\n- Exchange rates\n- Update your financial profile",
-    "inline": "I can help you check your credit limit, request a limit increase, look up exchange rates or update your financial profile. Which one would you like?",
+    "inline": "I'm not sure I understood. I can help with your credit limit, a limit increase, exchange rates or your financial profile. What would you like to do?",
     "how_can_i_help": "How can I help?\n{menu}",
     "anything_else": "Can I help with anything else?",
     "all_good": "No problem! Can I help with anything else?\n{menu}",
@@ -117,7 +117,10 @@
   "offer": {
     "yes_or_no": "I didn't quite get that. Would you like to {intent}? Please answer yes or no.",
     "off_topic": "I can't help with that, only with banking. Would you like to {intent}? Please answer yes or no.",
-    "again": "Would you like to {intent}? Please answer yes or no."
+    "again": "Would you like to {intent}? Please answer yes or no.",
+    "yes_or_no_same_question": "I didn't quite get that. A yes or no is enough.",
+    "off_topic_same_question": "I can't help with that, only with banking.",
+    "again_same_question": "A yes or no is enough."
   },
   "credit": {
     "limit": "Current limit: {limit}\nScore: {score}\nScore ceiling: {ceiling}",
@@ -157,7 +160,13 @@
     "lowered": "Done! Your limit went from {before} to {after}.",
     "nothing_to_undo": "I couldn't find an increase to undo. Your limit is {limit} today. What would you like to lower it to?",
     "offer_increase": "Would you like to request an increase?",
-    "offer_update": "Shall we start?"
+    "offer_update": "Shall we start?",
+    "meant_limit": "I read that as {amount}. The only amount I can change here is your credit limit.",
+    "what_if": {
+      "approved": "{requested} fits within your score ceiling of {ceiling}, so it would be approved right away.",
+      "pending_review": "{requested} is above the {ceiling} I can approve on my own, so a person would review it. Your limit would only change if they approved.",
+      "denied": "With your score today, {requested} would not be approved: the ceiling is {ceiling}."
+    }
   },
   "interview": {
     "intro": "Let's do it! It's five quick questions. I'll use your answers to recalculate your score, which can go up or down. Your limit only changes if you ask for it.",
@@ -330,7 +339,9 @@
       "other": "no clear intent: the model abstained",
       "request_review": "ask for a human review",
       "withdraw_request": "cancel a request under review",
-      "support_status": "check on a support case"
+      "support_status": "check on a support case",
+      "amount_only": "an amount, without saying what for",
+      "complaint": "complain about the service"
     },
     "guard": "Guard checks the opening line",
     "guard_passed": "Courtesy only: no number, decision, link or request for data",
@@ -610,7 +621,8 @@
     "offer_review": "Would you like a person on the credit team to review this decision?",
     "review_opened": "Done. A person on the credit team will review the request for {requested}, under protocol {protocol}. Your limit stays at {limit} until they answer.",
     "nothing_to_review": "You have no denied request that a person could review.",
-    "closed": "closed"
+    "closed": "closed",
+    "no_deadline": "I can't give you a time frame. Once there is an answer, it shows up here in the conversation."
   },
   "support": {
     "urgent": "I'm sorry this happened. Let's deal with it first. Do this now:\n- Block the card in your bank's app.\n- Call your bank's official number and dispute anything you don't recognise.\n- Don't give your password or any code to anyone, even if they say they are from the bank.",
@@ -645,9 +657,11 @@
       "branch": "branches",
       "transfer": "transfers, withdrawals or deposits",
       "account": "opening or closing accounts",
-      "other": "that service"
+      "other": "that service",
+      "fees": "interest or fees"
     },
-    "no_case": "You have no support case on record."
+    "no_case": "You have no support case on record.",
+    "complaint": "I'm sorry this hasn't been a good experience."
   },
   "agent_access": {
     "proposal": "The outside assistant you connected has prepared a request:\n\n{summary}\n\nNothing has changed yet. Only you can confirm it, and it is waiting for your answer here in the chat.",
@@ -663,5 +677,14 @@
       "nothing_to_raise": "The limit is already {current}, so there is no increase to ask for.",
       "would_be_denied": "A request for {requested} would be denied today: with the current score, the ceiling is {ceiling}. Nothing was sent to the customer."
     }
+  },
+  "about": {
+    "who": "I'm the virtual assistant of Banco Ágil, a fictional bank built as a demo. I'm not a person, but I can record a request for you to talk to one.",
+    "can": "Here is what I can help with:\n{menu}",
+    "safe": "This isn't a scam, and you don't need to share any real data.",
+    "cpf": "A CPF is the Brazilian tax ID, an 11-digit number. I only use it to find the right account.",
+    "cpf_demo": "This is a demo, so please don't use a real one: pick a demo customer, or say \"create account\" and I'll generate a test number for you.",
+    "birthdate": "Your date of birth confirms that the account is yours: you sign in with it and the CPF.",
+    "cep": "I only use the CEP to fill in your city and state, and it's optional."
   }
 }

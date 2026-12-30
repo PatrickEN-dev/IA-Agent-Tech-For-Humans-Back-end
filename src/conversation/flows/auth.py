@@ -198,6 +198,8 @@ class AuthFlow(Flow):
             return t("auth.birthdate_noted")
         if is_existing_customer(text) or wants_login(text):
             return t("auth.welcome_back")
+        if intent in ("confirm", "thanks"):
+            return t("auth.ask_cpf")
         if intent == "greeting":
             return t("auth.ask_cpf_greeting")
         missing = "auth.cpf_missing_demo" if _can_sign_up() else "auth.cpf_missing_friendly"
