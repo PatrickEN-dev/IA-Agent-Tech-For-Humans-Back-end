@@ -225,7 +225,8 @@ class LLMService:
         """Delega para `src.nlu.rules`, no vocabulario que o orquestrador atual conhece.
 
         As intencoes novas (fraude, atendente, reduzir limite...) viram `None` aqui: ele
-        ainda nao tem o que fazer com elas, e `None` leva ao menu em vez de a um fluxo.
+        ainda nao tem o que fazer com elas, e `None` leva ao menu em vez de a um fluxo. Score
+        tem equivalente: a tela de limite tambem o mostra.
         """
         match = classify(message)
         if match.negated and _PLAIN_REFUSAL.search(clean(message)):
@@ -233,7 +234,7 @@ class LLMService:
         if match.intent in VALID_INTENTS:
             logger.debug("Rule-based intent: %s %s", match.intent, match.terms)
             return match.intent  # type: ignore[return-value]
-        return None
+        return _CLOSEST_INTENT.get(match.intent or "")
 
     async def _classify_with_langchain(self, message: str) -> IntentType | None:
         found = await self.gateway.classify(message, locale=get_locale())
