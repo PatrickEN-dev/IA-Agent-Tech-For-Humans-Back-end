@@ -6,26 +6,36 @@ import pytest
 from httpx import AsyncClient
 
 from src.db.repositories import ClientRepository
-from src.i18n import use_locale
+from src.i18n import t, use_locale
+from src.nlu.fields import extract_employment
 from src.services.auth_service import AuthService
 from src.services.decision_service import DecisionService
 from src.services.review_service import ReviewService
 from src.utils.exceptions import ClientNotFoundError, ConcurrentUpdate
-from src.utils.value_extractor import extract_employment_type
 from tests.credit_helpers import make_client, reload
 
 LOCALES = ["pt-BR", "en"]
+
+# O assistente responde no idioma da frase, então o cliente em inglês precisa escrever em inglês.
+ENGLISH = {
+    "meu limite": "my limit",
+    "atualizar perfil": "update my profile",
+    "sim": "yes",
+    "não": "no",
+}
 
 
 class Chat:
     def __init__(self, client: AsyncClient, locale: str) -> None:
         self._client = client
-        self._headers = {"Accept-Language": locale}
+        self._locale = locale
         self._session: str | None = None
 
     async def say(self, message: str) -> dict:
-        payload = {"session_id": self._session, "message": message}
-        response = await self._client.post("/unified/chat", json=payload, headers=self._headers)
+        if self._locale == "en":
+            message = ENGLISH.get(message, message).replace("quero aumentar meu limite para", "raise my limit to")
+        payload = {"session_id": self._session, "message": message, "locale": self._locale}
+        response = await self._client.post("/unified/chat", json=payload)
         assert response.status_code == 200
         data = response.json()
         self._session = data["session_id"]
@@ -72,7 +82,10 @@ async def test_yes_opens_what_the_message_offered(client, locale) -> None:
 async def test_request_for_review_gives_a_protocol_and_does_not_pile_up(client, locale) -> None:
     customer = await make_client()
     chat = await signed_in(client, customer, locale)
-    first = await chat.say("quero aumentar meu limite para 20000")
+    asked = await chat.say("quero aumentar meu limite para 20000")
+    assert asked["proposed_action"]["expected_outcome"] == "pending_review"
+    assert await ReviewService().list_cases(customer.cpf) == []
+    first = await chat.say("sim")
     protocol = re.search(r"BA-\d{4}-\w{6}", first["message"])
     assert protocol, first["message"]
     # Nenhuma promessa de prazo que ninguém cumpre.
@@ -91,7 +104,10 @@ async def test_denial_says_what_would_be_approved(client, locale, offer) -> None
     chat = await signed_in(client, customer, locale)
     denied = await chat.say("quero aumentar meu limite para 20000")
     assert offer in denied["message"]
-    await chat.say("quero aumentar meu limite para 1000")
+    # O "sim" abre a proposta do valor que a frase ofereceu, e só o segundo grava.
+    assert (await chat.say("sim"))["proposed_action"]["proposed"] == 1000.0
+    assert (await reload(customer)).limite_atual == 500
+    await chat.say("sim")
     assert (await reload(customer)).limite_atual == 1000
 
 
@@ -141,6 +157,7 @@ async def test_increase_held_for_checking_says_the_real_reason(
     assert done["message"].count("660") == 1
     held = await chat.say("quero aumentar meu limite para 8000")
     assert answered in held["message"]
+    held = await chat.say("sim")
     assert re.search(r"BA-\d{4}-\w{6}", held["message"])
 
 
@@ -171,12 +188,15 @@ async def test_chat_explains_what_stopped_the_request(client, locale, monkeypatc
 
     with monkeypatch.context() as patch, use_locale(locale):
         patch.setattr(DecisionService, "apply_increase", busy)
-        answer = await chat.say("quero aumentar meu limite para 9000")
+        await chat.say("quero aumentar meu limite para 9000")
+        answer = await chat.say("sim")
         assert answer["message"] == ConcurrentUpdate().message
 
         await ClientRepository().delete_visitor(customer.cpf)
         answer = await chat.say("meu limite")
-        assert answer["message"] == ClientNotFoundError().message
+        # A conta sumiu, então a conversa volta a pedir a identificação.
+        assert answer["message"] == f"{ClientNotFoundError().message}\n\n{t('auth.ask_cpf')}"
+        assert answer["authenticated"] is False
 
 
 @pytest.mark.parametrize(
@@ -184,7 +204,7 @@ async def test_chat_explains_what_stopped_the_request(client, locale, monkeypatc
     ["sou aposentado", "aposentada", "recebo aposentadoria", "servidor aposentado", "I'm retired"],
 )
 def test_retirement_is_understood(text) -> None:
-    assert extract_employment_type(text) == "APOSENTADO"
+    assert extract_employment(text) == "APOSENTADO"
 
 
 @pytest.mark.parametrize("text", ["Infinity", "1e400", "nan", "-500", "0"])

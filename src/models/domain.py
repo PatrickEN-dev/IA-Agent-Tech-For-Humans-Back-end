@@ -4,7 +4,7 @@ São dataclasses simples, não entidades do SQLAlchemy: os agentes não importam
 então trocar SQLite por Postgres (ou por um mock em teste) não toca em regra de negócio.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
 from typing import Literal
@@ -19,6 +19,10 @@ from src.policy.credit_policy import (
 DecisionKind = Literal["limit_increase", "limit_decrease", "interview"]
 DecidedBy = Literal["policy", "analyst"]
 Origin = Literal["chat", "api", "external_agent"]
+# sandbox: cópia de um cliente de demonstração. signup: a conta que o visitante abriu.
+VisitorAccount = Literal["sandbox", "signup"]
+# refused: uma regra disse não. error: algo quebrou do nosso lado.
+AgentCallOutcome = Literal["ok", "refused", "error"]
 
 
 @dataclass
@@ -38,16 +42,49 @@ class Client:
     base_score: int | None = None
     # Sobe a cada decisão gravada; é o que a escrita condicional compara.
     version: int = 0
-    # Preenchido só na cópia privada de uma persona.
+    # Preenchido só na cópia privada de um cliente do seed.
     persona_cpf: str | None = None
+    # Quem preenche é o banco.
+    created_at: datetime | None = None
 
     def __post_init__(self) -> None:
         if self.base_score is None:
             self.base_score = self.score
 
     @property
+    def is_from_seed(self) -> bool:
+        """O CPF e a data dele estão no CSV do repositório: qualquer um entra, e ninguém é dono."""
+        return self.origem == "seed"
+
+    @property
+    def visitor_account(self) -> VisitorAccount | None:
+        """Que conta do visitante é esta, ou `None` se os dados não são dele."""
+        if self.origem == "sandbox":
+            return "sandbox"
+        return "signup" if self.origem == "signup" else None
+
+    @property
     def first_name(self) -> str:
         return self.nome.split()[0] if self.nome else ""
+
+
+@dataclass(frozen=True)
+class AgentAccess:
+    """O que o cliente autorizou um assistente de fora a fazer nesta conversa."""
+
+    id: int
+    token_hash: str = field(repr=False)
+    cpf: str = field(repr=False)
+    session_key: str = field(repr=False)
+    max_amount: Decimal
+    expires_at: datetime
+
+
+@dataclass(frozen=True)
+class AgentCall:
+    tool: str
+    at: datetime
+    outcome: AgentCallOutcome
 
 
 @dataclass(frozen=True)
@@ -107,6 +144,8 @@ class ReviewCase:
     decision: Decision
     customer_name: str
     dossier: tuple[DossierItem, ...]
+    # O maior valor que quem analisa pode aprovar, com o score de hoje.
+    authority: Decimal
 
 
 @dataclass
@@ -123,3 +162,12 @@ class ScoreEvent:
     scored: bool
     flags: tuple[str, ...] = ()
     id: int | None = None
+
+
+@dataclass(frozen=True)
+class AccountData:
+    """O cadastro, as entrevistas e as decisões de um cliente."""
+
+    client: Client
+    interviews: list[ScoreEvent]
+    decisions: list[Decision]

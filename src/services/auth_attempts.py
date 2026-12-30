@@ -3,7 +3,7 @@
 A contagem é por CPF, e não por sessão: abrir uma aba nova não dá tentativas novas a quem está
 chutando a data de nascimento de alguém.
 
-A exceção são as personas da demonstração, cujo CPF e data são públicos. Ali não há segredo a
+A exceção são os clientes do seed na demonstração, cujo CPF e data são públicos. Ali não há segredo a
 proteger, e uma contagem única deixaria um visitante trancar a Maria para todos os outros:
 quem chama informa o visitante e cada um tem a sua.
 

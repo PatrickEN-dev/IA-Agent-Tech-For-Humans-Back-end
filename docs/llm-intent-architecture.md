@@ -2,7 +2,7 @@
 
 ## Visao Geral
 
-A classificacao de intencao (`LLMService.classify_intent`) e hibrida: **regras por palavra
+A classificacao de intencao e hibrida: **regras por palavra
 inteira** respondem primeiro (0 ms, sem custo) e o **LLM** entra apenas quando as regras nao
 tem resposta. Isso substitui o esquema anterior, em que o LLM era consultado primeiro para
 tudo e as regras eram apenas fallback por substring.
@@ -12,14 +12,14 @@ tudo e as regras eram apenas fallback por substring.
 ### Problemas anteriores
 - Keywords por substring: "um" casava em "aumentar", "ha" em "tchau", "no" em "novo", "ia" em "dia"
 - Nao existiam os intents `greeting`, `goodbye`, `confirm`, `reject`, `off_topic`; "sim"/"nao" eram
-  tratados por listas separadas no orquestrador, tambem por substring
+  tratados por listas separadas, tambem por substring
 - Frases como "acho que nao precisa" nao eram reconhecidas como encerramento
 - Cliente `ChatOpenAI` recriado a cada chamada e timeout de 8 s
 
 ### Resultado
 - Regras resolvem a maioria das mensagens instantaneamente
 - LLM cobre as frases sem palavra-chave, com timeout de 2 s e fallback
-- Uma unica funcao (`classify_intent`) e usada pelo orquestrador e pelo agente de triagem
+- Uma unica funcao (`classify`, em `src/nlu/rules.py`) e usada pela conversa e pelo agente de triagem
 
 ## Intents Suportados
 
@@ -36,7 +36,7 @@ tudo e as regras eram apenas fallback por substring.
 | `off_topic` | Assunto nao bancario: temas fechados por regra, conhecimento geral via LLM | "me conta uma piada", "quem descobriu o brasil" |
 | `other` | Nao classificado (LLM) | - |
 
-`classify_intent` retorna `None` quando nem regras nem LLM classificam; o orquestrador mostra o menu.
+Quando nem as regras nem o LLM classificam, a conversa mostra o menu.
 
 ## Fluxo
 
@@ -44,7 +44,7 @@ tudo e as regras eram apenas fallback por substring.
 mensagem
    |
    v
-classify_with_rules()                          0 ms
+classify()                                     0 ms
    |  palavras-chave por intent bancario (palavra inteira, frases pesam 2)
    |  credit_limit + request_increase juntos -> request_increase
    |  um so intent com pontos -> retorna
@@ -138,12 +138,12 @@ configurado, o app usa o substituto indicado pelo provedor e avisa no log.
 
 | Funcao | Arquivo | Motivo |
 |--------|---------|--------|
-| `extract_monetary_value()` | value_extractor.py | Regex e mais preciso para numeros |
-| `extract_currency_codes()` | value_extractor.py | Codigos ISO finitos; preserva a ordem ("dolar para real") |
-| `extract_employment_type()` | value_extractor.py | Vocabulario fechado |
-| `parse_boolean_response()` | text_normalizer.py | Sim/nao com negacao prevalecendo |
-| `parse_date_from_text()` | text_normalizer.py | Formatos estruturados |
-| `extract_cpf_from_text()` | text_normalizer.py | 11 digitos |
+| `extract_amount()` | nlu/amounts.py | Regex e mais preciso para numeros |
+| `extract_currencies()` | nlu/fields.py | Codigos ISO finitos; preserva a ordem ("dolar para real") |
+| `extract_employment()` | nlu/fields.py | Vocabulario fechado |
+| `extract_boolean()` | nlu/fields.py | Sim/nao com negacao prevalecendo |
+| `find_dates()` | nlu/dates.py | Formatos estruturados |
+| `extract_cpf()` | nlu/fields.py | 11 digitos |
 
 Todas usam `contains_word()` (palavra inteira) em vez de substring.
 

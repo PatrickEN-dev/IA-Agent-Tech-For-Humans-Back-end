@@ -72,21 +72,30 @@ class CreditAgent:
 
     @staticmethod
     def _message(result: DecisionResult, standing: CreditStanding) -> str:
-        decision: Decision = result.decision
-        key = decision.outcome
-        params: dict[str, object] = {
-            "requested": format_brl(decision.requested),
-            "limit": format_brl(decision.limit_before),
-            "ceiling": format_brl(decision.ceiling),
-            "protocol": decision.protocol,
-        }
-        if result.status == "already_open":
-            key = "review_already_open"
-            params["date"] = format_date(clock.to_br_date(decision.created_at))
-        elif decision.outcome == "pending_review" and decision.rule_id == RULE_DECLARED_DATA:
-            # O valor cabe no teto que acabamos de anunciar. O que falta é conferir a entrevista.
-            key = "pending_review_declared"
-        elif decision.outcome == "denied" and standing.best_offer is not None:
-            key = "denied_with_offer"
-            params["offer"] = format_brl(standing.best_offer)
-        return t(f"credit.{key}", **params)
+        decision = result.decision
+        if decision.outcome != "denied" or standing.best_offer is None:
+            return describe_increase(result)
+        return t(
+            "credit.denied_with_offer", **_amounts(decision), offer=format_brl(standing.best_offer)
+        )
+
+
+def describe_increase(result: DecisionResult) -> str:
+    """O resultado de um pedido de aumento. O que oferecer em seguida é de quem chama."""
+    decision = result.decision
+    if result.status == "already_open":
+        since = format_date(clock.to_br_date(decision.created_at))
+        return t("credit.review_already_open", **_amounts(decision), date=since)
+    if decision.outcome == "pending_review" and decision.rule_id == RULE_DECLARED_DATA:
+        # O valor cabe no teto que acabamos de anunciar. O que falta é conferir a entrevista.
+        return t("credit.pending_review_declared", **_amounts(decision))
+    return t(f"credit.{decision.outcome}", **_amounts(decision))
+
+
+def _amounts(decision: Decision) -> dict[str, str]:
+    return {
+        "requested": format_brl(decision.requested),
+        "limit": format_brl(decision.limit_before),
+        "ceiling": format_brl(decision.ceiling),
+        "protocol": decision.protocol,
+    }

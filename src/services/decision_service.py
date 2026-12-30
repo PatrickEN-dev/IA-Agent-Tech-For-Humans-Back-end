@@ -9,6 +9,7 @@ A regra em si não está aqui: está em `src/policy`. Este módulo só junta os 
 """
 
 import logging
+import re
 import secrets
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -52,20 +53,30 @@ logger = logging.getLogger(__name__)
 # Sem 0/O, 1/I/L e U: o protocolo é lido em voz alta e digitado de volta.
 _PROTOCOL_ALPHABET = "23456789ABCDEFGHJKMNPQRSTVWXYZ"
 _PROTOCOL_LENGTH = 6
+_PROTOCOL_IN_TEXT = re.compile(
+    rf"(?<!\w)([A-Z]{{2}})-?(\d{{4}})-?([{_PROTOCOL_ALPHABET}]{{{_PROTOCOL_LENGTH}}})(?!\w)",
+    re.IGNORECASE,
+)
 
 # created: decidido agora. replayed: a chave já tinha uma decisão e é ela que volta.
 # already_open: já havia um pedido em análise, e um segundo não foi aberto.
 ResultStatus = Literal["created", "replayed", "already_open"]
 
 
-def new_protocol(moment: datetime | None = None) -> str:
+def new_protocol(moment: datetime | None = None, *, prefix: str = "BA") -> str:
     """Número da decisão, no formato BA-2026-7F3K9Q.
 
     Sorteado com `secrets`: em sequência, o protocolo de um cliente entregaria o dos outros.
     """
     year = clock.to_br_date(moment or clock.now_utc()).year
     code = "".join(secrets.choice(_PROTOCOL_ALPHABET) for _ in range(_PROTOCOL_LENGTH))
-    return f"BA-{year}-{code}"
+    return f"{prefix}-{year}-{code}"
+
+
+def find_protocol(text: str) -> str | None:
+    """O protocolo citado na mensagem, mesmo em minúsculas ou sem os traços."""
+    found = _PROTOCOL_IN_TEXT.search(text)
+    return "-".join(found.groups()).upper() if found else None
 
 
 def _checked_amount(value: Decimal) -> Decimal:
@@ -174,7 +185,12 @@ class DecisionService:
     # --------------------------------------------------------------- consulta
 
     async def list_decisions(self, cpf: str) -> list[Decision]:
-        return await self._decisions.list_by_cpf(cpf)
+        """As cinquenta mais recentes."""
+        decisions = await self._decisions.list_by_cpf(cpf)
+        if not decisions:
+            # Uma conta que já acabou não é uma conta sem histórico: aqui ela vira o erro de sempre.
+            await self.standing(cpf)
+        return decisions
 
     async def get_decision(self, cpf: str, protocol: str) -> Decision:
         """A decisão deste cliente. O protocolo de outra pessoa responde o mesmo que um falso."""
@@ -260,11 +276,14 @@ class DecisionService:
         idempotency_key: str | None = None,
         origin: Origin = "chat",
         expected_limit: Decimal | None = None,
+        confirmed: bool = True,
     ) -> DecisionResult:
         """Decide e aplica um aumento.
 
         `expected_limit` é o limite que o cliente viu ao confirmar. Se ele mudou no meio, a
-        confirmação valia para outra pergunta, e nada é gravado.
+        confirmação valia para outra pergunta, e nada é gravado. `confirmed=False` só registra o
+        que não muda nada (recusa ou valor já coberto): se entre a prévia e o registro o score
+        subiu, o cliente ainda precisa dizer sim.
         """
         requested = _checked_amount(requested)
 
@@ -277,6 +296,8 @@ class DecisionService:
             self._require_limit(client, expected_limit)
             current = _in_force(await unit.score_events(cpf))
             evaluation = self._evaluate(client, requested, current.declaration if current else None)
+            if not confirmed and evaluation.outcome in ("approved", "pending_review"):
+                raise LimitChanged()
 
             waiting = await unit.open_review(cpf)
             if evaluation.outcome == "pending_review" and waiting is not None:

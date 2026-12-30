@@ -5,7 +5,7 @@ from datetime import date
 import pytest
 from httpx import AsyncClient
 
-from src.api.routes import client_repository, signup_service
+from src.api.routes import address_service, client_repository, signup_service
 from src.config import get_settings
 from src.services.address_service import Address
 from src.services.cpf_provider import CpfVerification, MockCpfProvider
@@ -130,6 +130,29 @@ async def test_cpf_sugerido_e_valido_e_livre(client: AsyncClient) -> None:
     assert is_valid_cpf(data["cpf"])
     assert data["cpf_formatado"].count(".") == 2
     assert await client_repository.get_by_cpf(data["cpf"]) is None
+
+
+async def test_every_refusal_has_a_code_and_the_language_of_the_reader(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def nothing(*_args) -> None:
+        return None
+
+    async def no_free_cpf() -> str:
+        raise SignupError("cpf_generation_failed")
+
+    monkeypatch.setattr(address_service, "lookup", nothing)
+    monkeypatch.setattr(signup_service, "suggest_cpf", no_free_cpf)
+    for path, status, code in (
+        ("/address/00000000", 404, "cep_not_found"),
+        ("/signup/suggested-cpf", 409, "cpf_generation_failed"),
+    ):
+        texts = set()
+        for language in ("pt-BR", "en"):
+            response = await client.get(path, headers={"Accept-Language": language})
+            assert (response.status_code, response.json()["detail"]["code"]) == (status, code)
+            texts.add(response.json()["detail"]["message"])
+        assert len(texts) == 2
 
 
 # ------------------------------------------------------------------ serviço

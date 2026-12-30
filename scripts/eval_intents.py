@@ -138,7 +138,7 @@ class Result:
         if predicted is None:
             self.abstained += 1
             # Abster-se conta como acerto em "other": não classificar uma mensagem
-            # sem sentido é o comportamento correto, e o orquestrador trata os dois
+            # sem sentido é o comportamento correto, e a conversa trata os dois
             # casos do mesmo jeito.
             if expected == "other":
                 self.correct += 1
@@ -183,13 +183,14 @@ async def evaluate(
     if not use_llm:
         return [rules]
 
-    from src.services.llm_service import LLMService
+    from src.llm.gateway import LLMGateway
 
-    service = LLMService()
+    gateway = LLMGateway()
     llm_only = Result("LLM puro", legacy_labels=legacy_labels)
     hybrid = Result("Híbrido (regras, LLM no resto)", legacy_labels=legacy_labels)
     for case in cases:
-        llm_intent = await service._classify_with_langchain(case.text)
+        found = await gateway.classify(case.text, locale=detect_language(case.text) or "pt-BR")
+        llm_intent = found.intent if found else None
         llm_only.record(case.intent, llm_intent, case.text)
         hybrid.record(case.intent, classify(case.text).intent or llm_intent, case.text)
     return [rules, llm_only, hybrid]

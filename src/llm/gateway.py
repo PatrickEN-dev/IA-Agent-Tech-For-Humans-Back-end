@@ -43,8 +43,8 @@ from src.llm.providers import (
     cost_usd,
 )
 from src.llm.redaction import IDENTITY_KINDS, Redaction, redact
+from src.nlu.text import normalize_text
 from src.observability.trace import TurnTrace, add_step, current_trace, decided_by
-from src.utils.text_normalizer import normalize_text
 
 logger = logging.getLogger(__name__)
 

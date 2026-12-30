@@ -10,14 +10,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from slowapi.errors import RateLimitExceeded
 
+from src.api.health_routes import router as health_router
 from src.api.routes import (
     address_service,
     cpf_provider,
     exchange_agent,
     llm_service,
-    orchestrator,
     router,
 )
+from src.api.services import agent_access_service, decision_service
 from src.config import get_settings
 from src.db.seed import seed_database
 from src.db.session import dispose_engine
@@ -32,6 +33,20 @@ APP_VERSION = "0.3.0"
 REQUEST_ID_PATTERN = re.compile(r"[A-Za-z0-9-]{8,64}")
 
 logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def mcp_channel(app: FastAPI) -> AsyncGenerator[None, None]:
+    """A porta do assistente do cliente. O import fica aqui dentro: desligada, ela não custa nada."""
+    settings = get_settings()
+    if not settings.mcp_enabled:
+        yield
+        return
+    from src.mcp_server import serve
+
+    async with serve(app, agent_access_service, decision_service, settings):
+        logger.info("MCP server at %s", settings.mcp_url())
+        yield
 
 
 @asynccontextmanager
@@ -58,8 +73,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         settings.cpf_provider,
     )
 
-    orchestrator.warmup()
-    yield
+    llm_service.warmup()
+    async with mcp_channel(app):
+        yield
 
     await exchange_agent.aclose()
     await address_service.aclose()
@@ -76,6 +92,7 @@ app = FastAPI(
 
 app.state.limiter = limiter
 app.include_router(router, prefix="/api")
+app.include_router(health_router)
 
 app.add_middleware(
     CORSMiddleware,
@@ -122,8 +139,8 @@ async def rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONRe
 @app.exception_handler(DomainError)
 async def domain_error_handler(request: Request, exc: DomainError) -> JSONResponse:
     """Um tradutor só para as regras de negócio, no lugar de um `try` por rota."""
-    with use_locale(negotiate_locale(request.headers.get("Accept-Language"))):
-        content = {"detail": {"code": exc.code, "message": exc.message}}
+    # O idioma já é o da requisição, ou o que o corpo dela pediu: ver `src/api/dependencies.py`.
+    content = {"detail": {"code": exc.code, "message": exc.message}}
     return JSONResponse(status_code=exc.status_code, content=content)
 
 

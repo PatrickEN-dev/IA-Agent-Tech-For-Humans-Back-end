@@ -1,0 +1,349 @@
+"""Quem responde a uma mensagem: um comando, a pergunta em aberto, o fluxo do estado ou a intenção.
+
+A ordem importa e é a mesma em todo lugar. O que é próprio de um assunto mora em `flows/`; aqui só
+se decide a quem entregar o turno.
+"""
+
+import logging
+from collections.abc import Awaitable, Iterable
+from dataclasses import replace
+
+from src.conversation.actions import (
+    ACTION_INTENT,
+    ActionAlreadyDone,
+    ActionDesk,
+    ActionExpired,
+    ActionGone,
+    ProposedAction,
+    describe_action,
+)
+from src.conversation.flow import Flow, Reply, Turn
+from src.conversation.responses import Responder
+from src.conversation.session import Offer, Paused, Session, State
+from src.conversation.sign_in import SignIn
+from src.i18n import requested_language, t
+from src.nlu.control import goes_back
+from src.nlu.text import has_digits
+from src.observability.trace import add_step, decided_by
+from src.services.llm_service import LLMService
+from src.utils.exceptions import ClientNotFoundError, DomainError, LimitChanged
+
+logger = logging.getLogger(__name__)
+
+# Depois de tantas respostas não entendidas seguidas, lembramos que dá para sair com "cancelar".
+_MISSES_BEFORE_HINT = 2
+
+
+class Dispatcher:
+    def __init__(
+        self,
+        flows: Iterable[Flow],
+        *,
+        actions: ActionDesk,
+        sign_in: SignIn,
+        llm: LLMService,
+        responder: Responder,
+    ) -> None:
+        self._flows = flows = tuple(flows)
+        self._by_state = {state: flow for flow in flows for state in flow.states}
+        self._by_intent = {name: flow for flow in flows for name in flow.intents}
+        self._by_action = {kind: flow for flow in flows for kind in flow.action_types}
+        self._actions = actions
+        self._sign_in = sign_in
+        self._llm = llm
+        self._responder = responder
+
+    async def safely(self, session: Session, work: Awaitable[Reply]) -> Reply:
+        """Uma regra de negócio vira resposta; um erro inesperado não derruba a conversa."""
+        try:
+            return await work
+        except ClientNotFoundError as exc:
+            # A cópia da persona foi apagada por baixo da conversa: não há mais quem atender.
+            await self._sign_in.sign_out(session)
+            return Reply(f"{exc.message}\n\n{t('auth.ask_cpf')}")
+        except DomainError as exc:
+            return self._home(session, exc.message)
+        except Exception:
+            logger.exception("Erro inesperado no turno (estado=%s)", session.state.value)
+            return self._home(session, t("session.technical_error"))
+
+    @staticmethod
+    def _home(session: Session, text: str, **signals: object) -> Reply:
+        """Encerra o que estava em curso. Sem login não há menu para onde voltar."""
+        return Reply.done(text, **signals) if session.signed_in else Reply(text)
+
+    async def answer(self, turn: Turn) -> Reply:
+        session = turn.session
+        if session.locked and turn.rules.intent != "urgent_security":
+            return Reply(t("session.locked"))
+        if not turn.text:
+            return self._ask_again(session)
+        reply = self._language_request(turn) or await self._command(turn)
+        if reply is None:
+            flow = self._by_state.get(session.state)
+            reply = await (self._in_flow(flow, turn) if flow else self._at_menu(turn))
+        if session.signed_in and not turn.began_signed_in:
+            return await self.after_sign_in(turn, reply)
+        return reply
+
+    async def after_sign_in(self, turn: Turn, greeting: Reply) -> Reply:
+        """Completa a saudação com o que o cliente pediu antes de entrar, ou com o menu."""
+        session = turn.session
+        request, session.pending_request = session.pending_request, None
+        flow = self._by_intent.get(request.intent) if request else None
+        if request is None or flow is None:
+            menu = t("menu.how_can_i_help", menu=t("menu.list"))
+            return replace(greeting, text=f"{greeting.text}\n\n{menu}", state=State.AUTHENTICATED)
+        following = await self._start(flow, request.intent, Turn(request.text, session))
+        return replace(following, text=f"{greeting.text}\n\n{following.text}")
+
+    def _ask_again(self, session: Session) -> Reply:
+        """A última pergunta outra vez, seja ela de uma proposta, de uma oferta ou de um fluxo."""
+        action = self._actions.open_action(session)
+        if action and session.action_in_focus:
+            return Reply(t("action.confirm", summary=describe_action(action)), action=action)
+        if session.offer:
+            return self._repeat_offer(session.offer, "offer.again")
+        flow = self._by_state.get(session.state)
+        if flow:
+            return flow.prompt(session)
+        return Reply(t("menu.how_can_i_help", menu=t("menu.list")), warm=True)
+
+    def _language_request(self, turn: Turn) -> Reply | None:
+        """ "Fala inglês?" e mais nada: responde no idioma novo e repete a pergunta em curso."""
+        if requested_language(turn.text) is None or turn.rules.intent not in (None, "off_topic"):
+            return None
+        again = self._ask_again(turn.session)
+        return replace(again, text=f"{t('session.language_switched')}\n\n{again.text}", warm=False)
+
+    async def _command(self, turn: Turn) -> Reply | None:
+        session, flow = turn.session, self._by_state.get(turn.session.state)
+        if turn.rules.intent == "urgent_security" and (reply := await self._open(turn)):
+            return reply
+        if turn.control == "human" and (reply := await self._open(turn, "human_handoff")):
+            return reply
+        if turn.control == "goodbye":
+            decided_by("rule")
+            return await self._goodbye(session)
+        if turn.control == "cancel" and flow:
+            decided_by("rule")
+            earlier = flow.step_back(session) if goes_back(turn.text) else None
+            return earlier or flow.cancel(session)
+        if turn.control == "repeat":
+            decided_by("rule")
+            return self._ask_again(session)
+        return None
+
+    async def _open(self, turn: Turn, intent: str | None = None) -> Reply | None:
+        """Abre o dono da intenção, se há um e ele pode atender agora."""
+        intent = intent or turn.rules.intent
+        flow = self._by_intent.get(intent or "")
+        if flow is None or intent is None:
+            return None
+        if not turn.session.signed_in and intent not in flow.before_sign_in:
+            return None
+        if turn.control != "human":
+            self._responder.trace_rule(turn)
+        self._pause(turn.session, unless=flow)
+        return await self._start(flow, intent, turn)
+
+    async def _goodbye(self, session: Session) -> Reply:
+        name = session.first_name
+        await self._sign_in.sign_out(session)
+        text = t("session.goodbye_named", name=name) if name else t("session.goodbye")
+        return Reply(text, state=State.GOODBYE, warm=True)
+
+    # ---------------------------------------------------------------- dentro de um fluxo
+
+    async def _in_flow(self, flow: Flow, turn: Turn) -> Reply:
+        session = turn.session
+        reply = await flow.handle(turn)
+        if reply.understood:
+            session.flow_misses = 0
+            return reply
+        if self._gives_up(flow, turn):
+            return flow.cancel(session)
+        if turn.rules.intent != session.intent and (other := await self._open(turn)):
+            return other
+        session.flow_misses += 1
+        if session.signed_in and session.flow_misses >= _MISSES_BEFORE_HINT:
+            return replace(reply, text=f"{reply.text}\n\n{t('menu.cancel_hint')}")
+        return reply
+
+    @staticmethod
+    def _gives_up(flow: Flow, turn: Turn) -> bool:
+        """Desistiu sem dizer "cancelar"? "Não quero mais aumento", ou um "não" a "qual moeda?".
+
+        Com respostas já dadas o "não" sozinho é ambíguo, e apagar o que o cliente contou custa
+        mais do que perguntar de novo.
+        """
+        if turn.rules.intent != "reject":
+            return False
+        if turn.rules.negated in flow.intents:
+            return True
+        asked_yes_or_no = turn.session.expects == "yes_no"
+        return turn.control == "no" and not asked_yes_or_no and not turn.session.has_answers(flow.name)
+
+    def _pause(self, session: Session, *, unless: Flow) -> None:
+        """Guarda o fluxo em curso, se ele já tinha recebido alguma resposta."""
+        flow = self._by_state.get(session.state)
+        if flow is None or flow is unless or not session.signed_in or session.intent is None:
+            return
+        if session.has_answers(flow.name):
+            session.paused = Paused(flow.name, session.state, session.intent)
+
+    async def _start(self, flow: Flow, intent: str, turn: Turn) -> Reply:
+        session = turn.session
+        offer, session.offer = session.offer, None
+        turn.intent = session.intent = intent
+        turn.offer = offer if offer and offer.intent in flow.intents else None
+        if session.paused and session.paused.flow == flow.name:
+            session.paused = None
+        session.agent = flow.agent
+        session.flow_misses = 0
+        add_step("transition", t("trace.flow"), t(f"trace.intent.{intent}"))
+        return await flow.start(turn)
+
+    # ---------------------------------------------------------------- no menu
+
+    async def _at_menu(self, turn: Turn) -> Reply:
+        session = turn.session
+        action = self._actions.open_action(session)
+        if action and session.action_in_focus:
+            owner = self._by_action[action.type]
+            if turn.rules.intent in (None, "reject") and owner.accepts(turn):
+                # "Na verdade, 9 mil" e "não, 9 mil": outro valor para o mesmo pedido.
+                return await self._start(owner, ACTION_INTENT[action.type], turn)
+            if turn.explicit_yes or turn.rules.intent == "reject":
+                self._responder.trace_rule(turn)
+                settle = self.confirm if turn.explicit_yes else self.reject
+                return await settle(turn, action.id)
+
+        intent = await self._understand(turn)
+        if action and session.action_in_focus and intent in (None, "confirm", "off_topic"):
+            return Reply(t("action.confirm", summary=describe_action(action)), action=action)
+        if session.offer and (reply := await self._answer_offer(turn, session.offer, intent)):
+            return reply
+        if action and intent == "confirm":
+            # O pedido ficou aberto lá atrás. Este "sim" pode ser para ele, então pergunta de novo.
+            return Reply(t("action.confirm", summary=describe_action(action)), action=action)
+        return await self._dispatch(turn, intent)
+
+    async def _understand(self, turn: Turn) -> str | None:
+        """Regras primeiro. O modelo só lê o que elas não leram, e nunca uma frase com número."""
+        if meant := self._from_context(turn):
+            decided_by("rule")
+            add_step("intent", t("trace.intent_context"), t(f"trace.intent.{meant}"))
+            return meant
+        if turn.rules.intent is not None:
+            self._responder.trace_rule(turn)
+            return turn.rules.intent
+        if has_digits(turn.text):
+            return None
+        found = await self._llm.gateway.classify(turn.text, locale=turn.locale)
+        return found.intent if found else None
+
+    def _from_context(self, turn: Turn) -> str | None:
+        """O que a mensagem quer dizer por causa da última resposta, se algum fluxo souber.
+
+        Vem antes das regras: "não, quero 1000 então" é uma recusa para elas, e aqui é outro pedido.
+        """
+        return next((intent for flow in self._flows if (intent := flow.reads(turn))), None)
+
+    async def _answer_offer(self, turn: Turn, offer: Offer, intent: str | None) -> Reply | None:
+        """Resolve a oferta em aberto, ou devolve `None` se o cliente falou de outra coisa."""
+        session, flow = turn.session, self._by_intent[offer.intent]
+        if intent == "confirm":
+            paused = session.paused
+            if paused and paused.flow == flow.name:
+                session.paused = session.offer = None
+                session.state, session.agent = paused.state, flow.agent
+                session.intent = paused.intent
+                return flow.prompt(session)
+            return await self._start(flow, offer.intent, turn)
+        if intent == "reject":
+            if session.paused and session.paused.flow == flow.name:
+                session.data.pop(flow.name, None)
+                session.paused = None
+                return flow.cancel(session)
+            return Reply(t("menu.all_good", menu=t("menu.list")), warm=True)
+        if intent is None and flow.accepts(turn):
+            return await self._start(flow, offer.intent, turn)
+        if intent not in self._by_intent and intent not in ("thanks", "greeting", "goodbye"):
+            # Assunto de fora não é resposta: a oferta continua valendo, senão o "sim" que vem em
+            # seguida não teria a que responder.
+            return self._repeat_offer(
+                offer, "offer.off_topic" if intent == "off_topic" else "offer.yes_or_no"
+            )
+        return None
+
+    @staticmethod
+    def _repeat_offer(offer: Offer, key: str) -> Reply:
+        text = t(key, intent=t(f"intent_label.{offer.intent}"))
+        return Reply(text, offer=replace(offer, question=""))
+
+    async def _dispatch(self, turn: Turn, intent: str | None) -> Reply:
+        session = turn.session
+        name = session.first_name
+        flow = self._by_intent.get(intent or "")
+        if flow and intent:
+            return await self._start(flow, intent, turn)
+        if intent == "thanks":
+            return Reply(t("closing.thanks", name=name), warm=True)
+        if intent == "goodbye":
+            # Só o comando reconhecido por regra encerra. Sair apaga a demonstração do visitante, e
+            # um palpite do modelo é pouco para isso.
+            if turn.rules.intent == "goodbye":
+                return await self._goodbye(session)
+            return Reply(t("closing.nothing_else", name=name), warm=True)
+        if turn.control == "cancel":
+            return Reply(t("menu.how_can_i_help", menu=t("menu.list")), warm=True)
+        if intent == "reject":
+            # "Não quero aumento" recusa algo e ainda pode querer outra coisa. Um "não" sozinho, sem
+            # nada em aberto, responde a "posso ajudar com mais alguma coisa?" e encerra o assunto.
+            if turn.rules.negated:
+                return Reply(t("menu.all_good", menu=t("menu.list")), warm=True)
+            return Reply(t("closing.nothing_else", name=name), warm=True)
+        if intent == "greeting":
+            return Reply(t("session.hello_named", name=name, menu=t("menu.list")), warm=True)
+        if intent == "off_topic":
+            return Reply(t("menu.off_topic", menu=t("menu.list")))
+        return Reply(t("menu.inline"))
+
+    # ---------------------------------------------------------------- propostas
+
+    async def confirm(self, turn: Turn, action_id: str) -> Reply:
+        session = turn.session
+        action = session.action
+        try:
+            result = await self._actions.confirm(session, action_id)
+        except ActionGone as exc:
+            return Reply(exc.message)
+        except (ActionExpired, LimitChanged) as exc:
+            reason = "expired" if isinstance(exc, ActionExpired) else "limit_changed"
+            return await self._propose_again(session, action, reason)
+        flow = self._by_action.get(result.action.type)
+        if flow is None:
+            raise RuntimeError(f"Nenhum fluxo conta o resultado de {result.action.type}")
+        session.agent = flow.agent
+        return await flow.settled(turn, result)
+
+    async def _propose_again(
+        self, session: Session, action: ProposedAction | None, reason: str
+    ) -> Reply:
+        """Nada foi gravado. Refaz a proposta com os números de agora, se ela ainda couber."""
+        renewed = await self._actions.renew(session, action) if action else None
+        if renewed is None:
+            return Reply(t("action.no_longer_applies"))
+        summary = describe_action(renewed)
+        return Reply(t(f"action.renewed.{reason}", summary=summary), action=renewed)
+
+    async def reject(self, turn: Turn, action_id: str) -> Reply:
+        action = turn.session.action
+        try:
+            self._actions.reject(turn.session, action_id)
+        except (ActionAlreadyDone, ActionGone) as exc:
+            return Reply(exc.message)
+        owner = self._by_action.get(action.type) if action else None
+        return await owner.declined(turn) if owner else Reply(t("action.rejected"))
+

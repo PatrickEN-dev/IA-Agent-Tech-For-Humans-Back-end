@@ -115,7 +115,7 @@ def _tables(connection) -> set[str]:
 
 def test_upgrade_and_downgrade(connection) -> None:
     upgrade(connection)
-    assert {"clients", "score_events", "limit_requests", "score_limits"} <= _tables(connection)
+    assert {"clients", "score_events", "limit_requests", "score_limits", "support_cases"} <= _tables(connection)
     indexes = {index["name"]: index for index in inspect(connection).get_indexes("limit_requests")}
     assert indexes["uq_limit_requests_open_review"]["unique"]
     # Rodar de novo, como em todo boot, não faz nada.
@@ -126,7 +126,7 @@ def test_upgrade_and_downgrade(connection) -> None:
 
 def test_recreated_database_accepts_the_next_migration(connection) -> None:
     recreate(connection)
-    assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0001"
+    assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0003"
     upgrade(connection)
 
 

@@ -61,6 +61,8 @@ class Settings(BaseSettings):
 
     # CSVs continuam sendo a fonte do seed (o desafio os define); o banco é o que roda.
     data_dir: Path = Path("src/data")
+    # Os relatórios que o CI gera e versiona; a página pública lê estes arquivos.
+    evals_dir: Path = Path("evals")
 
     database_url: str = "sqlite+aiosqlite:///./data/banco_agil.db"
     # Apaga e recria o banco a partir do seed a cada boot. É destrutivo, então precisa ser
@@ -102,11 +104,36 @@ class Settings(BaseSettings):
     rate_limit_chat: str = "60/minute"
     rate_limit_auth: str = "10/minute"
     rate_limit_signup: str = "5/minute"
+    rate_limit_guard_lab: str = "20/minute"
+    # O simulador consulta a cada movimento do controle, então a folga é maior.
+    rate_limit_simulate: str = "240/minute"
 
     max_auth_attempts: int = 3
     # Janela de bloqueio por CPF no endpoint /triage/authenticate apos esgotar as tentativas.
     auth_lockout_minutes: int = 15
     session_ttl_minutes: int = 30
+    # Prazo desde o login, que atividade nenhuma renova.
+    session_max_minutes: int = 120
+    max_live_sessions: int = 500
+    # Uma proposta não confirmada vence: o cliente decide sobre o que acabou de ler.
+    action_ttl_minutes: int = 10
+    # O trace de cada turno vai na resposta. Só vale no modo de demonstração.
+    trace_public: bool = True
+
+    # Servidor MCP para o assistente do próprio cliente (src/mcp_server.py). Desligado, o pacote
+    # `mcp` nem é importado, porque ele pesa na memória do plano gratuito.
+    mcp_enabled: bool = False
+    # Endereço público desta API, que o cliente cola no assistente dele. No Render a segunda
+    # variável vem preenchida, e a primeira só é preciso com domínio próprio.
+    mcp_public_url: str = ""
+    render_external_url: str = ""
+    # Outros nomes aceitos no cabeçalho Host, separados por vírgula; `nome:*` aceita qualquer
+    # porta. O do endereço público entra sozinho.
+    mcp_allowed_hosts: str = "localhost:*,127.0.0.1:*"
+    # Por token, e pedidos de aumento por cliente.
+    rate_limit_agent: str = "30/minute"
+    rate_limit_agent_proposals: str = "5/day"
+
     max_conversation_history: int = 20
     # Mensagens maiores que isso nao sao processadas (evita custo de LLM e historico inflado).
     max_message_length: int = 2000
@@ -131,6 +158,10 @@ class Settings(BaseSettings):
     def cors_origin_list(self) -> list[str]:
         origins = [o.strip() for o in self.cors_origins.split(",") if o.strip()]
         return origins or ["*"]
+
+    def mcp_url(self) -> str:
+        base = self.mcp_public_url or self.render_external_url or "http://localhost:8000"
+        return f"{base.rstrip('/')}/mcp"
 
     def cpf_provider_enabled(self) -> bool:
         """O provedor real só entra em cena com token; sem ele, cai no mock."""

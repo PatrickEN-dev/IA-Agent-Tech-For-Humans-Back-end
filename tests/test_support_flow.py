@@ -1,0 +1,248 @@
+"""Urgência antes de tudo, um caso de verdade para quem pede uma pessoa, e honestidade no resto."""
+
+import pytest
+from httpx import AsyncClient
+
+from src.api.services import sandbox_service, support_service
+from tests.chat_helpers import BIRTHDATE, Talk, talk_as
+from tests.conftest import TEST_CPF, ChatClient, customer_cpf
+from tests.credit_helpers import make_client
+from tests.test_conversation_ux import authenticate, say
+
+URGENT = {
+    "pt": ["roubaram meu cartão", "tem uma compra que eu não fiz na minha fatura",
+           "fizeram um pix da minha conta", "clonaram meu cartão", "caí em um golpe"],
+    "en": ["my card was stolen", "there is a charge I didn't make", "my account was hacked",
+           "I lost my card"],
+}  # fmt: skip
+WHERE = {
+    "menu": [],
+    "offer": ["meu limite"],
+    "amount": ["quero aumentar meu limite"],
+    "decrease": ["quero reduzir meu limite"],
+    "card": ["quero 12 mil de limite"],
+    "denied": ["quero 100 mil de limite"],
+    "exchange": ["câmbio"],
+    "interview": ["atualizar perfil", "8 mil", "CLT"],
+    "interview_confirm": ["atualizar perfil", "8 mil", "CLT", "3 mil", "nenhum", "não"],
+}
+
+
+def urgent_words(language: str) -> str:
+    return "Faça agora" if language == "pt" else "Do this now"
+
+
+# ------------------------------------------------------------------------ urgência
+
+
+@pytest.mark.parametrize("place", WHERE)
+@pytest.mark.parametrize("language", ["pt", "en"])
+async def test_fraud_comes_first_everywhere_and_never_sells(
+    client: AsyncClient, place, language
+) -> None:
+    talk = await talk_as(client)
+    for text in URGENT[language]:
+        if WHERE[place]:
+            await talk.say(*WHERE[place])
+        data = await talk.say(text)
+        assert urgent_words(language) in data["message"], (text, data["message"])
+        assert data["pending_offer"] is None and data["proposed_action"] is None, text
+        assert data["state"] == "authenticated" and data["expects"] is None
+    [case] = await talk.cases()
+    assert case.kind == "security" and case.protocol in data["message"]
+    assert await talk.limit() == 8000
+
+
+async def test_a_theft_closes_the_open_proposal(client: AsyncClient) -> None:
+    """Quem está com o aparelho pode não ser o cliente. O cartão antigo não confirma mais nada."""
+    talk = await talk_as(client)
+    action = (await talk.say("quero 12 mil de limite"))["proposed_action"]
+    data = await talk.say("roubaram meu cartão")
+    assert "cancelei a proposta" in data["message"]
+    await talk.settle(action["id"])
+    await talk.say("sim")
+    assert await talk.limit() == 8000 and await talk.decisions() == []
+
+
+@pytest.mark.parametrize(
+    ("text", "ask", "case"),
+    [("roubaram meu cartão", "CPF", "caso urgente"), ("my card was stolen", "CPF", "urgent case")],
+)
+async def test_urgency_before_sign_in_is_kept_until_the_login(
+    client: AsyncClient, text, ask, case
+) -> None:
+    talk = Talk(client, await make_client())
+    data = await talk.say(text)
+    assert urgent_words("en" if "stolen" in text else "pt") in data["message"]
+    assert ask in data["message"] and data["expects"] == "cpf" and data["authenticated"] is False
+    # Pedir um atendente em seguida não apaga o roubo.
+    await talk.say(
+        "I want to talk to a person" if "stolen" in text else "quero falar com um atendente"
+    )
+    entered = await talk.sign_in()
+    assert case in entered["message"]
+    assert [item.kind for item in await talk.cases()] == ["security"]
+
+
+async def test_urgency_at_the_birthdate_keeps_the_question(client: AsyncClient) -> None:
+    talk = Talk(client, await make_client())
+    data = await talk.say(talk.customer.cpf, "roubaram meu cartão")
+    assert data["expects"] == "date" and "nascimento" in data["message"]
+    assert (await talk.say(BIRTHDATE))["authenticated"] is True
+    assert len(await talk.cases()) == 1
+
+
+async def test_a_locked_visitor_still_hears_what_to_do(client: AsyncClient) -> None:
+    talk = Talk(client, await make_client())
+    data = await talk.say("99999999999", "99999999999", "99999999999")
+    assert data["state"] == "goodbye"
+    data = await talk.say("roubaram meu cartão")
+    assert urgent_words("pt") in data["message"] and "CPF" not in data["message"]
+    assert "segurança" in (await talk.say(talk.customer.cpf))["message"]
+
+
+# -------------------------------------------------------------------------- pessoa
+
+
+@pytest.mark.parametrize(
+    ("text", "honest"),
+    [("quero falar com um atendente", "não há atendente de plantão"),
+     ("I want to talk to a person", "no agent on duty")],
+)  # fmt: skip
+@pytest.mark.parametrize("place", ["menu", "offer", "amount", "card", "interview"])
+async def test_asking_for_a_person_opens_one_case(client: AsyncClient, text, honest, place) -> None:
+    talk = await talk_as(client)
+    if WHERE[place]:
+        await talk.say(*WHERE[place])
+    first = await talk.say(text)
+    [case] = await talk.cases()
+    assert (
+        case.kind == "handoff" and case.protocol in first["message"] and honest in first["message"]
+    )
+    again = await talk.say(text)
+    assert case.protocol in again["message"] and await talk.cases() == [case]
+
+
+async def test_the_case_takes_the_last_decision_and_offers_the_review(client: AsyncClient) -> None:
+    talk = await talk_as(client, score=315, limit="500")
+    denied = (await talk.say("quero 2 mil de limite"))["decision"]["protocol"]
+    data = await talk.say("quero falar com um atendente")
+    assert denied in data["message"] and data["pending_offer"] == {"intent": "request_review"}
+    assert (await talk.cases())[0].related_protocol == denied
+    assert (await talk.say("sim"))["decision"]["outcome"] == "pending_review"
+
+
+@pytest.mark.parametrize(
+    ("ask", "status", "none"),
+    [("quero falar com um atendente", "qual o status do meu atendimento?", "nenhum atendimento"),
+     ("I want to talk to a person", "any update on my ticket?", "no support case")],
+)  # fmt: skip
+async def test_the_case_can_be_found_again(client: AsyncClient, ask, status, none) -> None:
+    talk = await talk_as(client)
+    assert none in (await talk.say(status))["message"]
+    await talk.say(ask)
+    protocol = (await talk.cases())[0].protocol
+    assert protocol in (await talk.say(status))["message"]
+    assert protocol in (await talk.say(protocol))["message"]
+
+
+async def test_two_requests_at_once_open_one_case() -> None:
+    customer = await make_client()
+    first = await support_service.open_case(customer.cpf, "handoff")
+    second = await support_service.open_case(customer.cpf, "handoff")
+    assert first.created and not second.created and second.case == first.case
+
+
+async def test_the_cases_go_away_with_the_demo() -> None:
+    """O caso é da cópia do visitante: some com ela e nunca aparece na persona."""
+    copy = await sandbox_service.create(TEST_CPF, "sessao")
+    await support_service.open_case(copy.cpf, "security")
+    assert await support_service.list_cases(TEST_CPF) == []
+    await sandbox_service.reset("sessao")
+    assert await support_service.list_cases(copy.cpf) == []
+
+
+# ------------------------------------------------------------------ fora do escopo
+
+
+@pytest.mark.parametrize(
+    ("text", "service"),
+    [
+        ("quero fazer um pix", "Pix"),
+        ("quero aumentar o limite do pix para 10 mil", "Pix"),
+        ("quero pagar um boleto", "boletos"),
+        ("quero um empréstimo", "empréstimos"),
+        ("quero ver minha fatura", "fatura"),
+        ("quero mudar meu endereço", "endereço"),
+        ("I want a loan", "loans"),
+        ("I want a credit card", "cards"),
+        ("I forgot my password", "passwords"),
+        ("I want to close my account", "accounts"),
+    ],
+)
+async def test_what_we_do_not_do_is_said_by_name(client: AsyncClient, text, service) -> None:
+    talk = await talk_as(client)
+    data = await talk.say(text)
+    assert service in data["message"], data["message"]
+    assert "Não cuido de" in data["message"] or "I don't handle" in data["message"]
+    assert data["pending_offer"] == {"intent": "human_handoff"} and await talk.limit() == 8000
+    await talk.say("yes" if data["locale"] == "en" else "sim")
+    assert [case.kind for case in await talk.cases()] == ["handoff"]
+
+
+# --------------------------------------------------------------------------- score
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("como funciona o score?", ("720", "60%", "40%", "não muda o score", "792")),
+        ("isso vai baixar meu score?", ("720", "não muda o score")),
+        ("how does the score work?", ("720", "60%", "40%", "doesn't change your score", "792")),
+    ],
+)
+async def test_score_info_uses_the_real_policy(client: AsyncClient, question, expected) -> None:
+    talk = await talk_as(client)
+    data = await talk.say(question)
+    assert all(part in data["message"] for part in expected), data["message"]
+    # A Fernanda não ganha nada com uma entrevista (o melhor caso dela é 792), então ela não aparece.
+    assert data["pending_offer"] is None
+    # Sem entrevista não há parcelas, e nenhuma é inventada.
+    assert "De onde vêm" not in data["message"] and "Where your points" not in data["message"]
+
+
+# ------------------------------------------------------------------ fim de conversa
+
+
+@pytest.mark.parametrize(
+    ("opening", "words"),
+    [
+        (
+            ["meu limite", "não"],
+            ["não", "não, obrigado", "obrigado", "valeu", "nada", "por enquanto não"],
+        ),
+        (["my limit", "no"], ["no", "no thanks", "thank you", "thanks", "not right now"]),
+    ],
+)
+async def test_the_conversation_can_end(client: AsyncClient, opening, words) -> None:
+    """Sete mensagens de despedida seguidas devolviam o mesmo menu."""
+    talk = await talk_as(client)
+    await talk.say(*opening)
+    for word in words:
+        data = await talk.say(word)
+        assert "- " not in data["message"] and "?" not in data["message"], (word, data["message"])
+        assert data["authenticated"] is True
+
+
+@pytest.mark.parametrize("text", ["vai chover amanhã?", "tell me a joke"])
+async def test_off_topic_says_what_this_is_for(client: AsyncClient, text: str) -> None:
+    talk = await talk_as(client)
+    data = await talk.say(text)
+    assert "assuntos do banco" in data["message"] or "only help with banking" in data["message"]
+
+
+async def test_a_persona_can_be_helped_too(client: ChatClient) -> None:
+    session_id = await authenticate(client)
+    data = await say(client, session_id, "quero falar com um atendente")
+    [case] = await support_service.list_cases(customer_cpf(client, session_id))
+    assert case.protocol in data["message"]

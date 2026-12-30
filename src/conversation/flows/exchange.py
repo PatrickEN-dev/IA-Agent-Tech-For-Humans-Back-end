@@ -1,0 +1,215 @@
+"""Cotação de moedas. É também o fluxo de referência: os outros seguem este formato.
+
+A frase pode trazer tudo ("100 dólares em reais"), uma lista ("dólar e euro"), só uma moeda ou só o
+assunto. O fluxo pergunta apenas o que falta. Depois de responder, a oferta "quer ver outra moeda?"
+leva a última conta junto, e por isso "e em euro?" e "e se fossem 300?" têm resposta.
+"""
+
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
+from datetime import datetime
+from decimal import Decimal
+
+from src.agents.cambio import ExchangeAgent
+from src.conversation.flow import Flow, Reply, Turn
+from src.conversation.session import AgentType, Offer, Session, State
+from src.i18n import t
+from src.nlu.amounts import extract_amount, find_amounts
+from src.nlu.fields import CurrencyRequest, extract_currencies
+from src.nlu.text import clean
+from src.observability.trace import add_step
+from src.utils import clock
+from src.utils.exceptions import RateUnavailable
+from src.utils.formatting import format_brl, format_datetime_brt
+
+HOME = "BRL"
+
+# A resposta a "peso de qual país?" costuma vir sem a palavra "peso".
+_PESOS = ((re.compile(r"(?<!\w)argentin"), "ARS"), (re.compile(r"(?<!\w)(?:mexic|mejic)"), "MXN"))
+
+# Só uma frase que continua a anterior herda a conta dela. "Cotação do dólar" é pergunta nova.
+_CONTINUES = re.compile(
+    r"(?:e|and|agora|now|mas|but|ou|or|em|in|para|pra|pro|to|into|so|then|que tal|what about|how about)(?!\w)"
+)
+# "E em euro?", "and in pounds?": muda só o destino da conta anterior. "E o euro?" muda a origem.
+_NEW_TARGET = re.compile(r"(?:^| )(?:em|para|pra|pro|in|into|to) (?:(?:o|a|the) )?\w+(?: \w+)?$")
+
+
+@dataclass(frozen=True)
+class Pair:
+    source: str
+    target: str
+    amount: Decimal | None = None
+
+
+def _follow_up(text: str, asked: CurrencyRequest, last: Pair) -> Pair | None:
+    """A conta anterior com a parte que o cliente trocou."""
+    said = clean(text)
+    if not asked.codes:
+        only_amount = _bare_amount(text)
+        return None if only_amount is None else replace(last, amount=only_amount)
+    if not _CONTINUES.match(said):
+        return None
+    code = asked.codes[0]
+    amount = asked.amount if asked.amount is not None else last.amount
+    if asked.amount is None and _NEW_TARGET.search(said) and code != last.source:
+        return replace(last, target=code)
+    if last.source == HOME:
+        return replace(last, amount=amount) if code == HOME else Pair(HOME, code, amount)
+    return None if code == HOME else Pair(code, HOME, amount)
+
+
+def _bare_amount(text: str) -> Decimal | None:
+    amount = extract_amount(text)
+    if amount is None or amount.kind != "absolute" or amount.currency or amount.period:
+        return None
+    return amount.value
+
+
+def _read_pairs(text: str, asked: CurrencyRequest, last: Pair | None = None) -> list[Pair]:
+    """O que cotar. Vazio quando falta uma moeda.
+
+    Duas moedas só são origem e destino quando a frase tem direção ("dólar para euro"). Juntas por
+    "e" são duas perguntas, cada uma em reais.
+    """
+    if asked.is_pair:
+        source, target = asked.codes
+        return [Pair(source, target, asked.amount)]
+    foreign = [code for code in asked.codes if code != HOME]
+    if len(foreign) > 1:
+        amounts = {item.currency: item.value for item in find_amounts(text) if item.currency}
+        return [Pair(code, HOME, amounts.get(code)) for code in foreign]
+    if last and (pair := _follow_up(text, asked, last)):
+        return [pair]
+    return [Pair(foreign[0], HOME, asked.amount)] if foreign else []
+
+
+class ExchangeFlow(Flow):
+    name = "exchange"
+    agent = AgentType.EXCHANGE
+    intents = frozenset({"exchange_rate"})
+    states = frozenset({State.EXCHANGE_FROM, State.EXCHANGE_TO})
+
+    def __init__(self, rates: ExchangeAgent) -> None:
+        self._rates = rates
+
+    async def start(self, turn: Turn) -> Reply:
+        asked = extract_currencies(turn.text)
+        if asked.unsupported:
+            return self._not_served(turn, asked.unsupported)
+        last = turn.offer.params.get("last") if turn.offer else None
+        if pairs := _read_pairs(turn.text, asked, last):
+            return await self._quote(pairs)
+
+        data = turn.session.flow_data(self.name)
+        data["amount"] = asked.amount or _bare_amount(turn.text)
+        state = State.EXCHANGE_TO if HOME in asked.codes else State.EXCHANGE_FROM
+        return Reply.ask(self._question(state, data["amount"]), state)
+
+    async def handle(self, turn: Turn) -> Reply:
+        session = turn.session
+        data = session.flow_data(self.name)
+        # "Qual meu limite em reais?" cita uma moeda e não responde à pergunta.
+        if turn.rules.intent not in (None, *self.intents):
+            return Reply.unclear(self.prompt(session).text)
+        asked = self._read(turn.text, which_peso="which_peso" in data)
+        if asked.unsupported:
+            return self._not_served(turn, asked.unsupported)
+
+        if session.state is State.EXCHANGE_TO and asked.amount is None and not asked.is_pair:
+            pairs = [Pair(HOME, code) for code in asked.codes if code != HOME]
+        else:
+            pairs = _read_pairs(turn.text, asked)
+        if pairs:
+            waiting = data.get("amount") if len(pairs) == 1 else None
+            return await self._quote(
+                [pair if pair.amount is not None else replace(pair, amount=waiting) for pair in pairs]
+            )
+
+        if HOME in asked.codes and session.state is not State.EXCHANGE_TO:
+            data["amount"] = asked.amount or data.get("amount")
+            return Reply.ask(self._question(State.EXCHANGE_TO, data["amount"]), State.EXCHANGE_TO)
+        if (amount := _bare_amount(turn.text)) is not None:
+            data["amount"] = amount
+            return self.prompt(session)
+        return Reply.unclear(t("exchange.unknown_currency"))
+
+    def prompt(self, session: Session) -> Reply:
+        amount = session.flow_data(self.name).get("amount")
+        return Reply(self._question(session.state, amount))
+
+    def accepts(self, turn: Turn) -> bool:
+        offer = turn.session.offer
+        asked = extract_currencies(turn.text)
+        has_last = offer is not None and "last" in offer.params
+        return bool(
+            asked.codes
+            or asked.unsupported
+            or (has_last and _bare_amount(turn.text) is not None)
+        )
+
+    @staticmethod
+    def _question(state: State, amount: Decimal | None) -> str:
+        if state is not State.EXCHANGE_TO:
+            return t("exchange.ask_currency")
+        if amount is None:
+            return t("exchange.ask_target")
+        return t("exchange.ask_target_amount", amount=format_brl(amount))
+
+    @staticmethod
+    def _read(text: str, *, which_peso: bool) -> CurrencyRequest:
+        asked = extract_currencies(text)
+        if which_peso and not asked.codes:
+            named = [code for pattern, code in _PESOS if pattern.search(clean(text))]
+            if len(named) == 1:
+                return replace(asked, codes=(named[0],), unsupported=None)
+        return asked
+
+    def _not_served(self, turn: Turn, name: str) -> Reply:
+        if name not in ("peso", "pesos"):
+            return Reply.ask(t("exchange.not_served"), State.EXCHANGE_FROM)
+        data = turn.session.flow_data(self.name)
+        data["which_peso"] = None
+        # "100 pesos" já vem com moeda, só que ainda não se sabe qual.
+        said = extract_amount(turn.text)
+        data["amount"] = said.value if said and said.kind == "absolute" else data.get("amount")
+        return Reply.ask(t("exchange.which_peso"), State.EXCHANGE_FROM)
+
+    async def _quote(self, pairs: Sequence[Pair]) -> Reply:
+        quotes: list[tuple[str, datetime]] = []
+        missing: list[str] = []
+        for pair in pairs:
+            try:
+                rate = await self._rates.get_rate(pair.source, pair.target, pair.amount)
+            except RateUnavailable as exc:
+                # Uma moeda sem cotação não esconde as outras da lista.
+                missing.append(exc.message)
+                add_step("tool", t("trace.exchange"), f"{pair.source}/{pair.target}", status="error")
+                continue
+            quotes.append((rate.message, rate.as_of))
+            # A idade, e não a data: o trace esconde toda data, porque ela pode ser a de nascimento.
+            age = int((clock.now_utc() - rate.as_of).total_seconds() // 3600)
+            origin = t(f"trace.rate_{rate.source}", hours=max(age, 0))
+            add_step("tool", t("trace.exchange"), f"{pair.source}/{pair.target}: {origin}")
+
+        text = "\n\n".join([part for part in (self._published(quotes), *missing) if part])
+        if not quotes:
+            return Reply.done(text)
+        params = {"last": pairs[0]} if len(pairs) == 1 else {}
+        return Reply.done(
+            text, offer=Offer("exchange_rate", question=t("exchange.another"), params=params)
+        )
+
+    @staticmethod
+    def _published(quotes: Sequence[tuple[str, datetime]]) -> str:
+        """As cotações com a data de quem as publicou, dita uma vez quando é a mesma."""
+
+        def stamp(moment: datetime) -> str:
+            return t("exchange.published", timestamp=format_datetime_brt(moment))
+
+        moments = {moment for _, moment in quotes}
+        if len(moments) == 1:
+            lines = "\n".join(message for message, _ in quotes)
+            return f"{lines}\n{stamp(moments.pop())}"
+        return "\n\n".join(f"{message}\n{stamp(moment)}" for message, moment in quotes)

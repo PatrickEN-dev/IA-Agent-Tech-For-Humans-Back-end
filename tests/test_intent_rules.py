@@ -4,17 +4,11 @@ from datetime import UTC, datetime
 
 import pytest
 
-from src.services.llm_service import LLMService
+from src.nlu.fields import extract_dependents, extract_employment
+from src.nlu.rules import classify
+from src.nlu.text import contains_word
 from src.utils.formatting import format_brl, format_datetime_brt, format_rate
-from src.utils.text_normalizer import contains_word, parse_boolean_response
-from src.utils.value_extractor import (
-    extract_currency_codes,
-    extract_employment_type,
-    extract_integer,
-    extract_monetary_value,
-)
-
-service = LLMService()
+from tests.nlu_helpers import currencies_in, money_in, yes_or_no
 
 
 @pytest.mark.parametrize(
@@ -49,24 +43,17 @@ service = LLMService()
     ],
 )
 def test_rule_based_intent(message: str, expected: str | None) -> None:
-    assert service.classify_with_rules(message) == expected
+    assert classify(message).intent == expected
 
 
 def test_banking_intent_beats_confirm_and_reject() -> None:
-    assert service.classify_with_rules("sim, quero a entrevista") == "interview"
-    assert service.classify_with_rules("não, quero ver o câmbio") == "exchange_rate"
+    assert classify("sim, quero a entrevista").intent == "interview"
+    assert classify("não, quero ver o câmbio").intent == "exchange_rate"
 
 
 def test_ambiguous_banking_intents_return_none() -> None:
     # "perfil" (interview) e "câmbio" (exchange) empatam: deixa o LLM decidir
-    assert service.classify_with_rules("perfil ou câmbio?") is None
-
-
-@pytest.mark.asyncio
-async def test_classify_intent_uses_rules_when_llm_disabled() -> None:
-    assert await service.classify_intent("meu limite") == "credit_limit"
-    assert await service.classify_intent("qualquer coisa aleatória") is None
-    assert await service.classify_intent("") is None
+    assert classify("perfil ou câmbio?").intent is None
 
 
 class TestWordBoundaryFixes:
@@ -76,33 +63,33 @@ class TestWordBoundaryFixes:
         assert contains_word("meus limites", "limite") is True
 
     def test_article_um_is_not_a_value(self) -> None:
-        assert extract_monetary_value("quero aumentar meu limite") is None
-        assert extract_monetary_value("quero um aumento") is None
-        assert extract_monetary_value("dez mil") == 10000.0
-        assert extract_monetary_value("um mil") == 1000.0
+        assert money_in("quero aumentar meu limite") is None
+        assert money_in("quero um aumento") is None
+        assert money_in("dez mil") == 10000.0
+        assert money_in("um mil") == 1000.0
 
     def test_tchau_is_not_affirmative(self) -> None:
-        assert parse_boolean_response("tchau") is None
-        assert parse_boolean_response("olá") is None
+        assert yes_or_no("tchau") is None
+        assert yes_or_no("olá") is None
 
     def test_negation_wins_over_affirmative(self) -> None:
-        assert parse_boolean_response("não tenho dívidas") is False
-        assert parse_boolean_response("sim, tenho algumas") is True
+        assert yes_or_no("não tenho dívidas") is False
+        assert yes_or_no("sim, tenho algumas") is True
 
     def test_sem_only_matches_whole_word(self) -> None:
-        assert extract_integer("toda semana são 2") == 2
-        assert extract_integer("sem dependentes") == 0
-        assert extract_integer("tenho um filho") == 1
+        assert extract_dependents("toda semana são 2") == 2
+        assert extract_dependents("sem dependentes") == 0
+        assert extract_dependents("tenho um filho") == 1
 
     def test_mei_is_not_matched_inside_meio(self) -> None:
-        assert extract_employment_type("trabalho meio período") is None
-        assert extract_employment_type("tenho um MEI") == "MEI"
+        assert extract_employment("trabalho meio período") is None
+        assert extract_employment("tenho um MEI") == "MEI"
 
     def test_currency_pairs_keep_order(self) -> None:
-        assert extract_currency_codes("dólar para real") == ["USD", "BRL"]
-        assert extract_currency_codes("quanto tá o euro em reais") == ["EUR", "BRL"]
-        assert extract_currency_codes("dólar canadense") == ["CAD"]
-        assert extract_currency_codes("cotação") == []
+        assert currencies_in("dólar para real") == ["USD", "BRL"]
+        assert currencies_in("quanto tá o euro em reais") == ["EUR", "BRL"]
+        assert currencies_in("dólar canadense") == ["CAD"]
+        assert currencies_in("cotação") == []
 
 
 def test_format_brl() -> None:

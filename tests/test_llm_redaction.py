@@ -10,7 +10,7 @@ from hypothesis import strategies as st
 from src.i18n.catalog import load_catalog
 from src.llm.redaction import mask_identity, redact
 from src.utils.cpf import generate_valid_cpf
-from src.utils.text_normalizer import parse_date_from_text
+from tests.nlu_helpers import date_in
 
 # O tempo por exemplo varia demais em máquina de CI compartilhada para servir de teste.
 settings.register_profile("shared-machine", deadline=None)
@@ -176,7 +176,7 @@ def test_toda_data_que_o_login_aceita_e_reconhecida(day: int, month: int, year: 
     months = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto",
               "setembro", "outubro", "novembro", "dezembro"]
     text = shape.format(d=day, m=month, y=year, name=months[month - 1])
-    assert parse_date_from_text(text) == (day, month, year)
+    assert date_in(text) == (day, month, year)
     assert "DATE" in redact(text).kinds
 
 
@@ -184,7 +184,7 @@ def test_toda_data_que_o_login_aceita_e_reconhecida(day: int, month: int, year: 
 def test_texto_do_catalogo_nao_parece_identidade(locale: str) -> None:
     """Falso positivo aqui desligaria a abertura de respostas que não têm dado nenhum."""
     catalog = load_catalog(locale)
-    for key in ("menu.all_good", "menu.list", "menu.not_understood", "credit.ask_value"):
+    for key in ("menu.all_good", "menu.list", "menu.inline", "credit.ask_value"):
         assert not redact(catalog[key]).has_identity, key
 
 

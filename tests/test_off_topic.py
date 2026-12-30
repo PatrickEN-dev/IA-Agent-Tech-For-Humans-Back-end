@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from httpx import AsyncClient
 
-from src.services.llm_service import LLMService
+from src.nlu.rules import classify
 from tests.test_conversation_ux import authenticate, say
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -20,7 +20,6 @@ _spec = importlib.util.spec_from_file_location(
 eval_intents = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(eval_intents)
 
-service = LLMService()
 ALL_CASES = [
     case
     for name in ("intents.jsonl", "intents_holdout.jsonl")
@@ -32,18 +31,18 @@ def test_nothing_a_customer_needs_is_called_off_topic() -> None:
     wrong = [
         case.text
         for case in ALL_CASES
-        if case.intent != "off_topic" and service.classify_with_rules(case.text) == "off_topic"
+        if case.intent != "off_topic" and classify(case.text).intent == "off_topic"
     ]
     assert wrong == []
 
 
 def test_conta_is_banking_as_a_noun_but_not_as_a_verb() -> None:
-    assert service.classify_with_rules("minha conta foi clonada no jogo") != "off_topic"
-    assert service.classify_with_rules("me conta uma piada") == "off_topic"
+    assert classify("minha conta foi clonada no jogo").intent != "off_topic"
+    assert classify("me conta uma piada").intent == "off_topic"
 
 
 def test_open_trivia_is_left_for_the_llm() -> None:
-    assert service.classify_with_rules("quem descobriu o brasil?") is None
+    assert classify("quem descobriu o brasil?").intent is None
 
 
 @pytest.mark.parametrize(
@@ -58,7 +57,7 @@ def test_open_trivia_is_left_for_the_llm() -> None:
 def test_answer_before_the_comma_wins_over_the_comment_after_it(
     message: str, intent: str
 ) -> None:
-    assert service.classify_with_rules(message) == intent
+    assert classify(message).intent == intent
 
 
 @pytest.mark.parametrize(
@@ -71,7 +70,7 @@ def test_answer_before_the_comma_wins_over_the_comment_after_it(
     ],
 )
 def test_someone_who_needs_help_is_not_told_it_is_off_topic(message: str) -> None:
-    assert service.classify_with_rules(message) is None
+    assert classify(message).intent in (None, "urgent_security")
 
 
 class TestPendingOffer:
@@ -103,7 +102,7 @@ class TestPendingOffer:
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
         "message",
-        ["pode repetir?", "não entendi", "pode explicar?", "quero falar com uma pessoa"],
+        ["pode repetir?", "não entendi", "pode explicar?"],
     )
     async def test_asking_for_something_else_is_not_an_answer(
         self, client: AsyncClient, message: str

@@ -64,7 +64,7 @@ flowchart TB
     FE -->|POST /api/unified/chat| ORC
 
     subgraph API[FastAPI]
-        ORC[Orquestrador<br/>máquina de estados]
+        ORC[Motor da conversa<br/>um fluxo por assunto]
         ORC --> TRI[Triagem<br/>CPF + nascimento]
         ORC --> CRE[Crédito<br/>limite e aumento]
         ORC --> ENT[Entrevista<br/>recálculo de score]
@@ -72,7 +72,7 @@ flowchart TB
         ORC --> CAD[Cadastro]
     end
 
-    ORC -.->|só se as regras<br/>não resolverem| LLM[LLM<br/>classificar e reescrever]
+    ORC -.->|só se as regras<br/>não resolverem| LLM[LLM<br/>classificar e cumprimentar]
 
     TRI --> REPO[(Repositórios)]
     CRE --> REPO
@@ -108,23 +108,19 @@ lidos como *aceitar a oferta pendente*.
 
 ### O LLM nunca decide um número
 
-Valores, decisões de crédito e scores saem do código. O modelo recebe um texto já pronto
-e só o reescreve. Como a mensagem do cliente entra nesse prompt, a humanização é um vetor
-de *prompt injection* — e o guarda contra isso é determinístico, não uma instrução no
-prompt:
+Valores, decisões de crédito e scores saem do código, e o texto que os conta também. O modelo só
+sugere uma frase curta de abertura em saudação, agradecimento, despedida e menu, e o código anexa o
+resto letra por letra. Como a mensagem do cliente entra nesse prompt, a abertura é um vetor de
+*prompt injection*, e o guarda contra isso é determinístico, não mais uma instrução no prompt:
+[`src/llm/guard.py`](src/llm/guard.py) só aceita a frase se cada palavra estiver em um vocabulário
+curto de cortesia. Se não estiver, vale o texto do código. Um modelo hostil é testado contra a
+conversa inteira em [`tests/test_llm_in_chat.py`](tests/test_llm_in_chat.py), sem chamar LLM nenhum.
 
-```python
-# src/services/llm_service.py
-if humanized and self._preserves_facts(technical_response, humanized):
-    return humanized
-# senão, usa o template
-```
+### Nada muda sem um "sim"
 
-`_preserves_facts` extrai valores em R$, datas, códigos de moeda e números da resposta
-técnica e exige que todos sobrevivam à reescrita — e que nenhum valor monetário novo
-apareça. Um modelo totalmente comprometido não consegue dizer ao cliente que o limite
-dele é R$ 1.000.000,00. Isso é testado em
-[`tests/test_prompt_injection.py`](tests/test_prompt_injection.py), sem chamar LLM nenhum.
+Um pedido que mexe no limite ou no perfil abre uma proposta que diz o que vai mudar. Ela roda uma vez
+só, pelo botão ou pelo "sim" digitado, e o id dela é a chave de idempotência. Como a conversa é
+montada: [arquitetura da conversa](docs/arquitetura-hibrida-v2.md).
 
 ---
 
@@ -238,6 +234,9 @@ Lista completa em [`src/data/clientes.csv`](src/data/clientes.csv). Os quatro ac
 que aparecem como personas na interface — escolhidos pelo seed por faixa de score, não
 codificados. Os testes usam uma base própria e isolada (`tests/conftest.py`).
 
+Quem entra com qualquer CPF da lista, pelo chat ou pela API, trabalha em uma cópia particular, com
+outro CPF: o que um visitante muda, nenhum outro vê.
+
 ---
 
 ## Endpoints
@@ -245,11 +244,14 @@ codificados. Os testes usam uma base própria e isolada (`tests/conftest.py`).
 | Método | Rota | Descrição |
 |---|---|---|
 | `GET` | `/health` | Status, versão, modo demo e contadores de uso do LLM |
+| `GET` | `/health/live` e `/health/ready` | O processo responde; o banco está pronto para atender (503 se não) |
 | `POST` | `/api/unified/init` | Abre uma sessão de chat |
-| `POST` | `/api/unified/chat` | Envia uma mensagem ao orquestrador |
-| `GET` | `/api/unified/session/{id}` | Retoma a conversa após um F5 (404 se expirou) |
+| `POST` | `/api/unified/chat` | Envia uma mensagem |
+| `POST` | `/api/unified/actions/{id}` | Confirma ou recusa uma proposta do assistente |
+| `GET` `DELETE` | `/api/unified/session` | Retoma a conversa após um F5 (404 se expirou), ou a encerra (sessão) |
 | `GET` | `/api/demo/personas` | Clientes de demonstração (404 fora do modo demo) |
 | `POST` | `/api/unified/demo-login` | Entra como uma persona, em uma chamada |
+| `POST` | `/api/unified/demo-reset` | Volta a cópia da persona ao ponto de partida |
 | `POST` | `/api/signup` | Cria uma conta de teste |
 | `GET` | `/api/signup/suggested-cpf` | Gera um CPF válido e livre |
 | `GET` | `/api/address/{cep}` | Consulta de CEP (BrasilAPI) |
@@ -258,9 +260,19 @@ codificados. Os testes usam uma base própria e isolada (`tests/conftest.py`).
 | `POST` | `/api/credit/request_increase` | Solicita aumento (JWT) |
 | `POST` | `/api/interview/submit` | Envia a entrevista financeira (JWT) |
 | `GET` | `/api/exchange?from=USD&to=BRL` | Cotação (JWT) |
+| `GET` | `/api/decisions` e `/api/decisions/{protocolo}` | Decisões do cliente, com motivos e o que as mudaria (sessão) |
+| `POST` | `/api/decisions/{protocolo}/review` | Contesta uma recusa: uma pessoa analisa (sessão) |
+| `POST` | `/api/credit/simulate` | E se? A mesma política, sem gravar nada (sessão) |
+| `GET` | `/api/review/cases` | Casos em análise deste visitante (sessão) |
+| `POST` | `/api/review/cases/{protocolo}` | O analista aprova ou recusa, com motivo (sessão) |
+| `GET` `DELETE` | `/api/me/data` e `/api/me` | Leva uma cópia dos dados, ou apaga a conta (sessão) |
+| `GET` `POST` | `/api/demo/guard-lab` | Tenta passar uma resposta falsa pelo guarda (20 por minuto) |
+| `GET` | `/api/demo/metrics` e `/api/demo/evals` | Números ao vivo e o relatório de avaliação |
 
-O front usa apenas `/unified/*`, `/demo/*` e `/signup*`; os demais expõem os agentes
-individualmente e estão documentados no Swagger.
+As rotas marcadas com "sessão" leem o cabeçalho `X-Session-Id` e só enxergam a conta daquela sessão.
+Depois de `DELETE /api/me`, o CPF só abre outra conta quando a última sessão antiga já tiver vencido.
+As marcadas com JWT expõem os agentes individualmente, e o front não as usa. Tudo está documentado
+no Swagger.
 
 ---
 
@@ -373,13 +385,15 @@ As principais; a lista completa e comentada está em [`.env.example`](.env.examp
 │   ├── seed.py                 # Carrega o banco a partir dos CSVs
 │   ├── eval_intents.py         # Acurácia de regras, LLM e híbrido
 │   ├── fix_client_cpfs.py      # Corrige/valida os CPFs da base (idempotente)
-│   └── smoke_integration.py    # Smoke manual contra um servidor rodando
+│   └── smoke_integration.py    # Roteiro manual da conversa, no mesmo processo
 ├── src/
 │   ├── main.py                 # App, lifespan (seed), request id, rate limit, /health
 │   ├── config.py               # Settings (pydantic-settings)
 │   ├── api/routes.py           # Endpoints; instancia e injeta agentes e serviços
-│   ├── agents/
-│   │   ├── orchestrator.py     # Máquina de estados da conversa
+│   ├── conversation/           # Motor da conversa: sessão, propostas e um fluxo por assunto
+│   ├── nlu/                    # Intenção por regras e leitura de valores, datas e nomes
+│   ├── llm/                    # Gateway, retirada de identidade e guarda do modelo
+│   ├── agents/                 # Endpoints diretos do desafio
 │   │   ├── triagem.py          # Autenticação com limite de tentativas por CPF
 │   │   ├── credito.py          # Limite e decisão de aumento
 │   │   ├── entrevista.py       # Recálculo de score
@@ -399,7 +413,7 @@ As principais; a lista completa e comentada está em [`.env.example`](.env.examp
 
 - [Guia para avaliadores](README-RECRUTADOR.md)
 - [Documentação técnica](docs/DOCUMENTACAO-TECNICA.md)
-- [Arquitetura híbrida](docs/arquitetura-hibrida-v2.md)
+- [Arquitetura da conversa](docs/arquitetura-hibrida-v2.md)
 - [Otimização de tokens](docs/otimizacao-tokens.md)
 - [Plano de evolução](docs/PLANO-EVOLUCAO.md)
 

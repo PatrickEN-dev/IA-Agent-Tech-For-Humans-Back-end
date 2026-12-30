@@ -1,4 +1,4 @@
-"""Cenários de conversa do orquestrador unificado que fazem diferença para o usuário."""
+"""Cenários de conversa que fazem diferença para o usuário."""
 
 import pytest
 from httpx import AsyncClient
@@ -121,7 +121,7 @@ class TestCreditIncrease:
         session_id = await authenticate(client)
         data = await say(client, session_id, "quero aumentar meu limite para 100 mil")
         assert data["state"] == "authenticated"
-        assert "entrevista" in data["message"].lower()
+        assert data["decision"]["requested"] == 100000.0
         assert data["redirect_suggestion"] is not None
 
     @pytest.mark.asyncio
@@ -147,6 +147,8 @@ class TestCreditIncrease:
         session_id = await authenticate(client)
         await say(client, session_id, "quero aumento")
         data = await say(client, session_id, "12 mil")
+        assert data["proposed_action"]["expected_outcome"] == "approved"
+        data = await say(client, session_id, "sim")
         assert "aprovado" in data["message"].lower()
 
         # O limite mudou de verdade: a consulta seguinte precisa refletir isso.
@@ -215,7 +217,7 @@ class TestFlowEscapes:
 
         data = await say(client, session_id, "sim")
         assert "score" in data["message"].lower()
-        assert data["redirect_suggestion"] is not None
+        assert data["proposed_action"]["type"] == "limit_increase"
 
 
 class TestPendingOffers:
@@ -245,9 +247,9 @@ class TestPendingOffers:
         data = await say(client, session_id, "cotação do dólar")
         assert "USD" in data["message"]
 
+        # O "sim" responde à última pergunta, "quer ver outra moeda?", e não ao aumento de antes.
         data = await say(client, session_id, "sim")
-        assert data["state"] == "authenticated"
-        assert "posso te ajudar" in data["message"].lower()
+        assert data["state"] == "exchange_from"
 
     @pytest.mark.asyncio
     async def test_unclear_reply_keeps_offer(self, client: AsyncClient) -> None:
@@ -260,7 +262,7 @@ class TestPendingOffers:
         assert data["state"] == "credit_increase_flow"
 
     @pytest.mark.asyncio
-    async def test_yes_after_interview_shows_limit_and_new_ceiling(
+    async def test_after_the_interview_the_new_ceiling_is_a_proposal(
         self, client: AsyncClient
     ) -> None:
         session_id = await authenticate(client)
@@ -272,11 +274,15 @@ class TestPendingOffers:
         await say(client, session_id, "não")
         data = await say(client, session_id, "sim")
         assert "entrevista concluída" in data["message"].lower()
-
-        data = await say(client, session_id, "sim")
         # A entrevista muda o teto (750 -> 666, faixa de 8.000), nunca o limite concedido.
+        assert "teto do seu score é r$ 8.000,00" in data["message"].lower()
+        action = data["proposed_action"]
+        assert (action["current"], action["proposed"]) == (5000, 8000)
+
+        data = await say(client, session_id, "não")
+        assert data["decision"] is None
+        data = await say(client, session_id, "meu limite")
         assert "limite atual: r$ 5.000,00" in data["message"].lower()
-        assert "teto do score: r$ 8.000,00" in data["message"].lower()
 
 
 class TestSessionLifecycle:

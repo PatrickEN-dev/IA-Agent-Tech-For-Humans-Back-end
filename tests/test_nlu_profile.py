@@ -288,6 +288,14 @@ def test_any_text_is_read_without_crashing(message: str) -> None:
         ("renda_mensal", "5000€", {"renda_mensal": "currency"}, {}),
         ("num_dependentes", "não tenho filhos, mas sustento meus pais", {}, {"num_dependentes": 2}),
         ("tem_dividas", "I don't", {}, {"tem_dividas": False}),
+        # A renda do marido não é a de quem responde, mas a esposa pode estar ditando
+        ("renda_mensal", "meu marido ganha 5 mil", {}, {}),
+        ("renda_mensal", "my husband makes 5k", {}, {}),
+        ("renda_mensal", "meu marido ganha 5 mil e eu 3 mil", {}, {"renda_mensal": 3000}),
+        ("renda_mensal", "minha esposa falou que é 8 mil", {}, {"renda_mensal": 8000}),
+        # A lista inteira responde à pergunta: três pessoas, e não os dois filhos
+        ("num_dependentes", "minha esposa e dois filhos", {}, {"num_dependentes": 3}),
+        ("num_dependentes", "my wife and two kids", {}, {"num_dependentes": 3}),
     ],
 )
 def test_answers_that_were_recorded_wrong(

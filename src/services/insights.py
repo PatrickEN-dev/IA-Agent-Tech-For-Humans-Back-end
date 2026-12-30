@@ -31,7 +31,8 @@ class Insight:
     action: str | None = None
 
 
-def _is_stretched(profile: FinancialProfile | None) -> bool:
+def is_stretched(profile: FinancialProfile | None) -> bool:
+    """Declarou dívida em aberto, ou gasta mais do que ganha."""
     return profile is not None and (
         profile.tem_dividas or profile.despesas > profile.renda_mensal
     )
@@ -85,7 +86,7 @@ def pick_insight(
         swing = policy.debt_free_points - policy.in_debt_points
         points = policy.interview_weight * swing // 10
         return Insight("CLEAR_DEBTS_FIRST", t("insight.clear_debts_first", points=points))
-    if _is_stretched(counted) or _is_stretched(latest):
+    if is_stretched(counted) or is_stretched(latest):
         # Uma entrevista dentro dos 30 dias não muda o score, mas o que ela contou é verdade:
         # quem acabou de declarar uma dívida não pode ouvir que dá para pedir mais.
         return None

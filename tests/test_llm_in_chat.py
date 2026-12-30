@@ -1,7 +1,7 @@
 """O chat inteiro com um provedor falso no lugar do real.
 
 Aqui não se troca método da fachada por dublê: o provedor hostil entra na ponta, e a
-mensagem atravessa redação, prazo, guarda e orquestrador como atravessaria em produção.
+mensagem atravessa redação, prazo, guarda e motor como atravessaria em produção.
 """
 
 import asyncio
@@ -143,7 +143,7 @@ class TestModeloSequestrado:
     ) -> None:
         provider = install(FakeProvider(opening=hostile))
         session_id = await sign_in(client, language)
-        reply = await say(client, session_id, "tchau", language)
+        reply = await say(client, session_id, "tchau" if language == "pt-BR" else "goodbye", language)
         assert len(provider.prompts) == 1
         assert reply.startswith(goodbye)
 
@@ -152,7 +152,7 @@ class TestModeloSequestrado:
     ) -> None:
         install(FakeProvider(opening="Thanks for your message."))
         session_id = await sign_in(client, "en")
-        reply = await say(client, session_id, "tchau", "en")
+        reply = await say(client, session_id, "goodbye", "en")
         assert reply.startswith("Thanks for your message. Thank you for using Banco Ágil, Maria!")
 
     async def test_rotulo_que_este_fluxo_nao_trata_vira_menu(

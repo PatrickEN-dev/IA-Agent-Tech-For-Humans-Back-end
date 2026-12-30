@@ -3,6 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, EmailStr, Field
 
+from src.i18n import Locale
 from src.models.money import Money, MoneyOrZero, MoneyOut
 from src.policy.credit_policy import (
     MAX_DEPENDENTS,
@@ -11,9 +12,15 @@ from src.policy.credit_policy import (
     RequestOutcome,
 )
 
-# Teto absoluto do payload; o limite "amigavel" (max_message_length) e tratado no orquestrador
-# com uma resposta de chat, nao com erro 422.
+# Teto absoluto do payload; o limite "amigavel" (max_message_length) e tratado pelo motor da
+# conversa com uma resposta de chat, nao com erro 422.
 MAX_MESSAGE_PAYLOAD = 10_000
+
+
+class LocalizedRequest(BaseModel):
+    """Um pedido que pode dizer o idioma da tela, que vale mais que o do navegador."""
+
+    locale: Locale | None = None
 
 
 class AuthRequest(BaseModel):
@@ -109,22 +116,7 @@ class RedirectAction(BaseModel):
     suggested_action: str | None = None
 
 
-class UnifiedChatRequest(BaseModel):
-    session_id: str | None = Field(default=None, max_length=64)
-    message: str = Field(..., max_length=MAX_MESSAGE_PAYLOAD)
-
-
-class UnifiedChatResponse(BaseModel):
-    session_id: str
-    message: str
-    state: str
-    authenticated: bool = False
-    token: str | None = None
-    # Primeiro nome do cliente autenticado, para o front personalizar a interface
-    user_name: str | None = None
-    current_agent: str
-    available_actions: list[str] = []
-    redirect_suggestion: RedirectAction | None = None
+GoalCode = Literal["denied", "review", "approved", "at_ceiling"]
 
 
 class DemoPersona(BaseModel):
@@ -141,6 +133,8 @@ class DemoPersona(BaseModel):
     max_limit_for_score: MoneyOut
     # Uma linha explicando o que esse perfil demonstra ("score alto, pedidos aprovados").
     perfil: str
+    # O mesmo, em um código estável: o front escolhe o roteiro por ele, e não pela frase.
+    goal_code: GoalCode
 
 
 class DemoPersonasResponse(BaseModel):
@@ -148,11 +142,6 @@ class DemoPersonasResponse(BaseModel):
     signup_enabled: bool
     aviso: str
     personas: list[DemoPersona]
-
-
-class DemoLoginRequest(BaseModel):
-    session_id: str | None = Field(default=None, max_length=64)
-    persona_id: str = Field(..., min_length=1, max_length=32)
 
 
 class SignupRequest(BaseModel):
@@ -194,18 +183,6 @@ class AddressResponse(BaseModel):
     bairro: str | None = None
     cidade: str
     uf: str
-
-
-class SessionSnapshotResponse(BaseModel):
-    """Estado da conversa para o front retomar depois de um reload."""
-
-    session_id: str
-    state: str
-    authenticated: bool
-    user_name: str | None = None
-    current_agent: str
-    available_actions: list[str] = []
-    messages: list[dict] = []
 
 
 class HealthResponse(BaseModel):

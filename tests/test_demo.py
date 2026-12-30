@@ -1,9 +1,14 @@
 """Personas de demonstração e login em um clique."""
 
+from pathlib import Path
+
 import pytest
 from httpx import AsyncClient
 
 from src.config import get_settings
+from src.db.seed import seed_database
+
+REAL_SEED = Path(__file__).parents[1] / "src" / "data"
 
 
 @pytest.mark.asyncio
@@ -60,7 +65,8 @@ async def test_demo_login_autentica_em_uma_chamada(client: AsyncClient) -> None:
 
 
 @pytest.mark.asyncio
-async def test_demo_login_reaproveita_sessao_existente(client: AsyncClient) -> None:
+async def test_demo_login_troca_o_id_da_sessao(client: AsyncClient) -> None:
+    """Quem conhecia o id de antes do login não pode ficar com a sessão identificada."""
     session_id = (await client.post("/unified/init")).json()["session_id"]
     persona = (await client.get("/demo/personas")).json()["personas"][0]
 
@@ -69,7 +75,11 @@ async def test_demo_login_reaproveita_sessao_existente(client: AsyncClient) -> N
         json={"session_id": session_id, "persona_id": persona["id"]},
     )
     assert response.status_code == 200
-    assert response.json()["session_id"] == session_id
+    signed_in = response.json()["session_id"]
+    assert signed_in != session_id
+    for used, status in ((session_id, 404), (signed_in, 200)):
+        snapshot = await client.get("/unified/session", headers={"X-Session-Id": used})
+        assert snapshot.status_code == status
 
 
 @pytest.mark.asyncio
@@ -99,3 +109,17 @@ async def test_conta_criada_por_visitante_nao_e_persona(client: AsyncClient) -> 
 
     response = await client.post("/unified/demo-login", json={"persona_id": cpf})
     assert response.status_code == 404
+
+
+async def test_each_real_persona_shows_a_different_outcome(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "data_dir", REAL_SEED)
+    await seed_database(reset=True)
+    personas = (await client.get("/demo/personas")).json()["personas"]
+    assert [(p["primeiro_nome"], p["goal_code"]) for p in personas] == [
+        ("Maria", "denied"),
+        ("Camila", "approved"),
+        ("Fernanda", "review"),
+        ("Patricia", "at_ceiling"),
+    ]

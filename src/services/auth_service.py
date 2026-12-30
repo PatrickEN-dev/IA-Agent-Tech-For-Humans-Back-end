@@ -67,8 +67,8 @@ class AuthService:
         CPF trancado entrava com a data certa, e a data podia ser chutada até acertar. A ordem
         aqui é o que segura isso: bloqueio, reserva da tentativa e só então a comparação.
 
-        `visitor` identifica quem está tentando (a sessão, o IP) e só pesa nas personas, que
-        são públicas: errar três vezes a data da Maria tranca a Maria para quem errou.
+        `visitor` identifica quem está tentando (a sessão, o IP) e só pesa nos clientes do seed,
+        que são públicos: errar três vezes a data da Maria tranca a Maria para quem errou.
         """
         if self._attempts.is_locked(cpf):
             logger.warning("CPF %s bloqueado: credencial nem foi conferida", mask_cpf(cpf))
@@ -78,8 +78,8 @@ class AuthService:
             return CredentialCheck("invalid_cpf", self._attempts.register_failure(cpf))
 
         client = await self._clients.get_by_cpf(cpf)
-        # Fora do modo de demonstração as personas são clientes como os outros.
-        public = client is not None and client.is_demo_persona and self._settings.demo_mode
+        # Fora do modo de demonstração eles são clientes como os outros.
+        public = client is not None and client.is_from_seed and self._settings.demo_mode
         owner = (visitor or "") if public else None
 
         # Daqui até o fim não há `await`: palpites simultâneos entram em fila neste ponto, e só

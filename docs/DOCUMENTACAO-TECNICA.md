@@ -17,15 +17,15 @@ O **Agente Bancario Inteligente** é um sistema de atendimento digital que utili
                             ▼
 ┌─────────────────────────────────────────────────────────────────┐
 │                         API Layer                                 │
-│                     FastAPI (routes.py)                           │
+│                   FastAPI (src/api/*_routes.py)                   │
 │         Endpoints REST com validacao via Pydantic                 │
 └───────────────────────────┬─────────────────────────────────────┘
                             │
                             ▼
 ┌─────────────────────────────────────────────────────────────────┐
-│                      Orchestrator Layer                           │
-│                     (orchestrator.py)                             │
-│         Gerencia estado da conversa e roteia mensagens           │
+│                      Motor da conversa                            │
+│              (src/conversation: engine, dispatcher, flows)        │
+│    Sessao, idioma, propostas e um fluxo por assunto               │
 └───────────────────────────┬─────────────────────────────────────┘
                             │
         ┌───────────────────┼───────────────────┐
@@ -122,55 +122,25 @@ docker-compose up -d
 
 ## Logica do Agente
 
-### Orquestrador (orchestrator.py)
+### Motor da conversa (`src/conversation`)
 
-O orquestrador é o cérebro do sistema. Ele gerencia o estado da conversa através de uma máquina de estados finita e roteia as mensagens para o agente apropriado.
+`ConversationEngine` atende uma mensagem por vez em cada sessao, `Dispatcher` decide de quem ela e, e
+um fluxo por assunto responde. Os porques estao em
+[arquitetura-hibrida-v2.md](arquitetura-hibrida-v2.md).
 
-#### Estados da Conversa
+| Fluxo | Arquivo | Estados |
+|---|---|---|
+| Login | `flows/auth.py` | `collecting_cpf`, `collecting_birthdate` |
+| Cadastro | `flows/signup.py` | `signup_name`, `signup_birthdate`, `signup_cpf`, `signup_cep` |
+| Limite, aumento e reducao | `flows/credit.py` | `credit_increase_flow`, `credit_flow` |
+| Por que, andamento, revisao e desistencia | `flows/decisions.py` | (um turno) |
+| Entrevista | `flows/interview.py` | `interview_income` ... `interview_debts`, `interview_confirm` |
+| Cambio | `flows/exchange.py` | `exchange_from`, `exchange_to` |
+| Atendente e casos urgentes | `flows/support.py` | (um turno) |
+| Dados do cliente | `flows/my_data.py` | (um turno) |
 
-```python
-class ConversationState(Enum):
-    WELCOME = "welcome"                    # Estado inicial
-    COLLECTING_CPF = "collecting_cpf"      # Aguardando CPF
-    COLLECTING_BIRTHDATE = "collecting_birthdate"  # Aguardando data nascimento
-    AUTHENTICATED = "authenticated"        # Usuario autenticado
-    CREDIT_LIMIT_FLOW = "credit_limit"     # Fluxo de limite
-    CREDIT_INCREASE_FLOW = "credit_increase"  # Fluxo de aumento
-    INTERVIEW_INCOME = "interview_income"  # Entrevista: renda
-    INTERVIEW_EMPLOYMENT = "interview_employment"  # Entrevista: emprego
-    INTERVIEW_EXPENSES = "interview_expenses"  # Entrevista: despesas
-    INTERVIEW_DEPENDENTS = "interview_dependents"  # Entrevista: dependentes
-    INTERVIEW_DEBTS = "interview_debts"    # Entrevista: dividas
-    EXCHANGE_FROM = "exchange_from"        # Cambio: moeda origem
-    EXCHANGE_TO = "exchange_to"            # Cambio: moeda destino
-    GOODBYE = "goodbye"                    # Despedida
-```
-
-#### Fluxo de Transicoes
-
-```
-WELCOME
-    │
-    ▼
-COLLECTING_CPF ──────────────────────────────────────────┐
-    │                                                    │
-    ▼                                                    │
-COLLECTING_BIRTHDATE                                     │
-    │                                                    │
-    ▼                                                    │
-AUTHENTICATED ◄──────────────────────────────────────────┘
-    │
-    ├──► CREDIT_LIMIT_FLOW ──► AUTHENTICATED
-    │
-    ├──► CREDIT_INCREASE_FLOW ──► AUTHENTICATED (ou INTERVIEW se negado)
-    │
-    ├──► INTERVIEW_INCOME ──► INTERVIEW_EMPLOYMENT ──► ...
-    │         └──► ... ──► INTERVIEW_DEBTS ──► AUTHENTICATED
-    │
-    ├──► EXCHANGE_FROM ──► EXCHANGE_TO ──► AUTHENTICATED
-    │
-    └──► GOODBYE
-```
+Fora de um fluxo a sessao esta em `authenticated`, ou em `goodbye` depois da despedida. Os nomes sao
+os de `State`, em `src/conversation/session.py`, e fazem parte do contrato com o front.
 
 ### Agentes Especializados
 
@@ -267,8 +237,10 @@ respostas ficam registradas (`recorded_only`) e o score nao muda.
 |--------|------|-----------|
 | `GET` | `/health` | Health check (versao e se o LLM esta ativo) |
 | `POST` | `/triage/authenticate` | Autentica usuario |
-| `POST` | `/unified/init` | Inicializa orquestrador unificado |
-| `POST` | `/unified/chat` | Envia mensagem para orquestrador |
+| `POST` | `/unified/init` | Abre uma conversa |
+| `POST` | `/unified/chat` | Envia uma mensagem |
+| `POST` | `/unified/actions/{id}` | Confirma ou recusa uma proposta. Repetir nao grava duas vezes |
+| `GET` | `/unified/session` | A conversa inteira, para redesenhar a tela |
 
 ### Endpoints Protegidos (requerem JWT)
 
@@ -365,24 +337,32 @@ respostas ficam registradas (`recorded_only`) e o score nao muda.
 **Request**:
 ```json
 {
-  "session_id": "uuid-da-sessao",
+  "session_id": "id-da-ultima-resposta",
   "message": "Meu CPF é 123.456.789-01"
 }
 ```
 
-**Response**:
+**Response** (os campos principais; todos estao em `src/models/chat_schemas.py`):
 ```json
 {
-  "session_id": "uuid-da-sessao",
+  "session_id": "id-sorteado-pelo-servidor",
+  "revision": 4,
   "message": "Obrigado! Agora preciso da sua data de nascimento.",
+  "message_id": "k3Jw0c1n",
   "state": "collecting_birthdate",
   "authenticated": false,
-  "token": null,
+  "account": null,
+  "locale": "pt-BR",
   "current_agent": "triage",
-  "available_actions": ["informar_data_nascimento"],
-  "redirect_suggestion": null
+  "expects": "date",
+  "pending_offer": null,
+  "proposed_action": null,
+  "decision": null,
+  "token": null
 }
 ```
+
+O `session_id` troca no login: use sempre o da ultima resposta.
 
 ---
 
@@ -435,6 +415,8 @@ SQLAlchemy 2 async: `aiosqlite` local, `asyncpg` em producao, selecionado por
 | `score_limits` | Faixas de score e o teto de limite de cada uma |
 | `limit_requests` | Cada pedido de aumento, com status, motivo e o score do momento |
 | `score_events` | Historico de mudanca de score, com a origem (entrevista, manual) |
+| `support_cases` | Pedidos de atendimento humano e casos urgentes |
+| `agent_tokens` / `agent_calls` | Acesso dado a um assistente externo e o que ele fez |
 
 ### Camada de repositorios
 
@@ -512,13 +494,8 @@ pytest
 # Com cobertura
 pytest --cov=src --cov-report=html
 
-# Testes especificos
-pytest tests/test_triagem.py -v
-pytest tests/test_orchestrator.py -v
-pytest tests/test_integration.py -v
-
-# Testes de restricao de contexto
-pytest tests/test_restrictions.py -v
+# A conversa de ponta a ponta
+pytest tests/test_conversation_across_flows.py tests/test_chat_contract.py -v
 ```
 
 ---
@@ -580,7 +557,7 @@ IA-Agent-Tech-For-Humans-Back-end/
 ├── docs/
 │   ├── DESENVOLVIMENTO.md   # Jornada do desenvolvedor
 │   ├── DOCUMENTACAO-TECNICA.md  # Esta documentacao
-│   ├── arquitetura-hibrida-v2.md   # Arquitetura hibrida do orquestrador
+│   ├── arquitetura-hibrida-v2.md   # Arquitetura da conversa
 │   ├── llm-intent-architecture.md  # Classificacao de intencao (regras + LLM)
 │   └── otimizacao-tokens.md # Otimizacoes de tokens
 │
@@ -589,10 +566,21 @@ IA-Agent-Tech-For-Humans-Back-end/
 │   ├── config.py            # Settings
 │   │
 │   ├── api/
-│   │   └── routes.py        # Endpoints
+│   │   ├── services.py      # Uma instancia de cada servico
+│   │   └── *_routes.py      # Endpoints, um arquivo por assunto
 │   │
-│   ├── agents/
-│   │   ├── orchestrator.py  # Orquestrador
+│   ├── conversation/
+│   │   ├── engine.py        # Um turno: sessao, idioma, trace, reenvio
+│   │   ├── dispatcher.py    # De quem e a mensagem
+│   │   ├── flows/           # Um arquivo por assunto
+│   │   ├── actions.py       # Propor, confirmar, executar uma vez
+│   │   ├── responses.py     # A resposta e o que a tela precisa saber
+│   │   └── session.py       # Sessao, estados e prazos
+│   │
+│   ├── nlu/                 # Intencao por regras e leitura de valores, datas e nomes
+│   ├── llm/                 # Gateway, redacao de identidade e guarda do modelo
+│   │
+│   ├── agents/              # Endpoints diretos do desafio
 │   │   ├── triagem.py       # Agente autenticacao
 │   │   ├── credito.py       # Agente credito
 │   │   ├── entrevista.py    # Agente entrevista
@@ -621,8 +609,7 @@ IA-Agent-Tech-For-Humans-Back-end/
 │   │   ├── exceptions.py    # Excecoes
 │   │   ├── logging_config.py # Logs
 │   │   ├── formatting.py    # Formatacao R$ padrao brasileiro
-│   │   ├── text_normalizer.py # Normalizacao (palavra inteira)
-│   │   └── value_extractor.py # Extratores
+│   │   └── clock.py         # Hora certa, trocavel nos testes
 │   │
 │   └── data/
 │       ├── clientes.csv     # seed
@@ -634,7 +621,8 @@ IA-Agent-Tech-For-Humans-Back-end/
     ├── test_credito.py
     ├── test_entrevista.py
     ├── test_cambio.py
-    ├── test_orchestrator.py
+    ├── test_conversation_across_flows.py # Trocar de assunto e de idioma, recarregar, sair e voltar
+    ├── test_chat_contract.py    # O que as telas esperam em cada resposta
     ├── test_conversation_ux.py  # Cenarios de conversa (intencao antes do login, cambio direto, escapes)
     ├── test_conversation_improvements.py  # Oferta respondida com valor, sessao expirada, resiliencia
     ├── test_intent_rules.py     # Classificacao por regras e fronteira de palavra
@@ -726,7 +714,7 @@ Nao ha CSP de proposito: o `next/font` injeta estilos inline, e uma CSP com
 - **Log estruturado**: `JSON_LOGS=true` troca o formato alinhado por JSON de uma linha
   por evento, filtravel por `request_id`. Sem dependencia nova: `json.dumps` no
   `format`.
-- **Telemetria de turno**: `Orchestrator.process_message` mede o tempo do turno e se ele
+- **Telemetria de turno**: `measure_turn` (`src/observability/trace.py`) mede o tempo do turno e se ele
   custou uma chamada ao modelo. `/health` expoe `turns_total`, `llm_turns_total` e
   `llm_turn_ratio`.
 

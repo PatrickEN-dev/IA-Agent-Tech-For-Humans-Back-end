@@ -22,8 +22,8 @@ decisions = DecisionService()
 
 DECISION_KEYS = {
     "protocol", "kind", "outcome", "requested", "limit_before", "limit_after", "score_before",
-    "score_after", "ceiling", "policy_version", "rule_id", "decided_by", "analyst_reason",
-    "origin", "created_at", "reasons", "factors", "counterfactuals", "can_request_review",
+    "score_after", "ceiling", "review_limit", "policy_version", "rule_id", "decided_by",
+    "analyst_reason", "origin", "created_at", "reasons", "factors", "counterfactuals", "can_request_review",
 }  # fmt: skip
 
 
@@ -75,7 +75,8 @@ async def test_review_case_json() -> None:
     await decisions.apply_increase(client.cpf, Decimal(20000))
     case = (await ReviewService().list_cases(client.cpf))[0]
     body = as_json(ReviewCaseView.of_case(case))
-    assert body.keys() == DECISION_KEYS | {"customer_name", "dossier"}
+    assert body.keys() == DECISION_KEYS | {"customer_name", "dossier", "authority"}
+    assert body["authority"] == 45000
     assert all(item.keys() == {"label", "value"} for item in body["dossier"])
     assert client.cpf not in json.dumps(body)
 
@@ -98,8 +99,8 @@ async def test_simulation_json() -> None:
     result = await decisions.simulate(client.cpf, request.requested_limit, profile)
     body = as_json(SimulationView.of(result))
     assert body.keys() == {
-        "score_now", "score_after", "ceiling_now", "ceiling_after", "outcome", "factors",
-        "next_band", "best_case", "counterfactuals",
+        "score_now", "score_after", "ceiling_now", "ceiling_after", "review_limit", "outcome",
+        "factors", "next_band", "best_case", "counterfactuals",
     }  # fmt: skip
     assert (body["score_now"], body["ceiling_now"]) == (315, 1000)
     assert body["next_band"].keys() == {"score", "limit", "points_missing"}
