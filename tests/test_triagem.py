@@ -131,14 +131,11 @@ async def test_token_of_a_persona_never_writes_on_the_shared_row(client: AsyncCl
 
 
 @pytest.mark.parametrize(
-    ("language", "refused", "locked"),
-    [
-        ("pt-BR", "O CPF e a data de nascimento", "Por segurança"),
-        ("en", "The CPF and date of birth", "For your security"),
-    ],
+    ("language", "refused"),
+    [("pt-BR", "O CPF e a data de nascimento"), ("en", "The CPF and date of birth")],
 )
 async def test_refusals_have_a_code_and_the_language_of_the_reader(
-    client: AsyncClient, language, refused, locked
+    client: AsyncClient, language, refused
 ) -> None:
     async def attempt(cpf: str):
         body = {"cpf": cpf, "birthdate": "1990-01-01"}
@@ -147,11 +144,9 @@ async def test_refusals_have_a_code_and_the_language_of_the_reader(
 
     malformed = (await attempt("00000000000")).json()["detail"]
     assert malformed["code"] == "invalid_cpf" and "CPF" in malformed["message"]
-    for _ in range(3):
-        detail = (await attempt("52998224725")).json()["detail"]
-        assert detail["code"] == "invalid_credentials"
-        assert detail["message"].startswith(refused)
-    response = await attempt("52998224725")
-    assert response.json()["detail"]["code"] == "cpf_locked"
-    assert response.json()["detail"]["message"].startswith(locked)
-    assert response.headers["Retry-After"] == "900"
+    # Um CPF desconhecido e uma data errada respondem igual, letra por letra.
+    unknown, wrong_date = [
+        (await attempt(cpf)).json()["detail"] for cpf in ("52998224725", TEST_CPF)
+    ]
+    assert unknown == wrong_date
+    assert unknown["code"] == "invalid_credentials" and unknown["message"].startswith(refused)

@@ -1,6 +1,5 @@
 from fastapi import HTTPException, status
 
-from src.config import get_settings
 from src.i18n import t
 
 
@@ -186,11 +185,8 @@ class MaxAttemptsExceededError(HTTPException):
         super().__init__(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail={
-                "code": "cpf_locked",
-                "message": t("auth.cpf_locked"),
+                "message": "Maximum authentication attempts exceeded",
                 "remaining_attempts": 0,
             },
-            # O prazo inteiro, contado do último erro: nunca menos do que falta de verdade.
-            headers={"Retry-After": str(get_settings().auth_lockout_minutes * 60)},
         )
 
