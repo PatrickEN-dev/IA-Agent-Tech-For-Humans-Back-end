@@ -389,7 +389,10 @@ class CreditFlow(Flow):
         if turn.rules.intent not in (None, intent, "reject", "exchange_rate"):
             return Reply.unclear(help_text)
         standing = await self._decisions.standing(session.cpf)
-        if not lowering and self._asks_how_much(turn):
+        # "O máximo que você puder", depois de ouvir até quanto dá, escolhe. Repetir o teto e a
+        # pergunta prendia a pessoa ali.
+        chooses_the_most = suggested and self._wants_the_most(turn)
+        if not lowering and self._asks_how_much(turn) and not chooses_the_most:
             return self._open_question(session, standing, lowering=False)
         if _asks_what_if(turn.text):
             return await self._foresee(turn, standing)

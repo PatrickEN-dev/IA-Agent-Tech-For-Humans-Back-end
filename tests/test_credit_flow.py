@@ -548,6 +548,18 @@ async def test_wanting_the_old_limit_back(client: AsyncClient, undo: str) -> Non
     assert card(data) == ("limit_increase", 5000, 8000, "approved")
 
 
+@pytest.mark.parametrize(
+    ("ask", "most"),
+    [("quero aumentar meu limite", "o máximo que der na hora"),
+     ("quero aumentar meu limite", "o máximo que você puder"),
+     ("raise my limit", "the maximum you can approve right away")],
+)  # fmt: skip
+async def test_choosing_the_maximum_does_not_ask_again(client: AsyncClient, ask, most) -> None:
+    """São as frases do atalho da tela. Em inglês ela repetia o teto e a pergunta, sem fim."""
+    data = await (await talk_as(client)).say(ask, most)
+    assert card(data) == ("limit_increase", 8000, 15000, "approved")
+
+
 async def test_quero_reduzir_does_not_take_the_offered_amount(client: AsyncClient) -> None:
     """A oferta aberta era um aumento para 15 mil, e "quero reduzir" tentava reduzir para 15 mil."""
     data = await (await talk_as(client)).say("quero 100 mil de limite", "quero reduzir")
