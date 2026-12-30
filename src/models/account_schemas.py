@@ -31,6 +31,7 @@ class ProfileView(BaseModel):
     score: int
     base_score: int
     current_limit: MoneyOut
+    opened_at: datetime | None
 
     @classmethod
     def of(cls, client: Client) -> "ProfileView":
@@ -46,6 +47,7 @@ class ProfileView(BaseModel):
             score=client.score,
             base_score=client.base_score,
             current_limit=client.limite_atual,
+            opened_at=client.created_at,
         )
 
 

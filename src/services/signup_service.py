@@ -21,6 +21,7 @@ from src.models.domain import Client
 from src.models.money import round_money
 from src.policy.credit_policy import CREDIT_POLICY
 from src.services.address_service import AddressService
+from src.services.closed_accounts import closed_accounts
 from src.services.cpf_provider import CpfVerificationProvider, MockCpfProvider
 from src.utils import clock
 from src.utils.cpf import is_valid_cpf, mask_cpf, random_valid_cpf, strip_cpf
@@ -67,7 +68,7 @@ class SignupService:
         """Sorteia um CPF válido e livre, para quem não quer digitar o próprio."""
         for _ in range(MAX_CPF_GENERATION_TRIES):
             candidate = random_valid_cpf()
-            if not await self._clients.exists(candidate):
+            if candidate not in closed_accounts and not await self._clients.exists(candidate):
                 return candidate
         raise SignupError("cpf_generation_failed")
 
@@ -111,6 +112,8 @@ class SignupService:
             raise SignupError("cpf_invalid")
         if await self._clients.exists(normalized):
             raise SignupError("cpf_taken")
+        if normalized in closed_accounts:
+            raise SignupError("cpf_rejected")
         return normalized
 
     async def register(
@@ -133,15 +136,10 @@ class SignupService:
         chosen_by_us = not cpf
         normalized_cpf = strip_cpf(cpf) if cpf else await self.suggest_cpf()
 
-        if not is_valid_cpf(normalized_cpf):
-            raise SignupError("cpf_invalid")
-
+        await self.ensure_cpf_available(normalized_cpf)
         verification = await self._cpf_provider.verify(normalized_cpf)
         if not verification.can_register:
             raise SignupError("cpf_rejected", verification.message)
-
-        if await self._clients.exists(normalized_cpf):
-            raise SignupError("cpf_taken")
 
         address = await self._addresses.lookup(cep) if cep else None
 

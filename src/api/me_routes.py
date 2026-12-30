@@ -18,5 +18,9 @@ async def export_my_data(cpf: CurrentCustomer) -> AccountDataView:
 @router.delete("", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_my_account(cpf: CurrentCustomer, session: CurrentSession) -> None:
     """Apaga a conta, as entrevistas e as decisões, e encerra a conversa."""
+    answers = session.answers
     await account_service.delete(cpf)
     await engine.end(session)
+    # As respostas ficam guardadas para um reenvio, e o id de antes do login ainda abre a do login,
+    # com o nome do cliente e o token.
+    answers.clear()

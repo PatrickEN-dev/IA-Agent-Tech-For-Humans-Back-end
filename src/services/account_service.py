@@ -1,7 +1,11 @@
-"""Os dados que o banco guarda de um cliente: a cópia que ele leva e o fim da conta."""
+"""O que o banco guarda de um cliente: a cópia que ele leva e o fim da conta.
+
+A conversa não está aqui: ela vive na sessão, e o cliente já a tem na tela.
+"""
 
 from src.db.repositories import ClientRepository, DecisionRepository
 from src.models.domain import AccountData
+from src.services.closed_accounts import closed_accounts
 from src.utils.exceptions import AccountNotDeletable, ClientNotFoundError
 
 
@@ -30,5 +34,7 @@ class AccountService:
 
         Uma conta que já não existe conta como apagada: era o que o cliente queria.
         """
+        # Antes de apagar: no instante seguinte o CPF já estaria livre para outra pessoa.
+        closed_accounts.add(cpf)
         if not await self._clients.delete_visitor(cpf) and await self._clients.exists(cpf):
             raise AccountNotDeletable()

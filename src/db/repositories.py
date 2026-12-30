@@ -56,6 +56,7 @@ def to_client(row: ClientModel) -> Client:
         base_score=row.base_score,
         version=row.version,
         persona_cpf=row.persona_cpf,
+        created_at=row.criado_em,
     )
 
 
