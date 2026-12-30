@@ -39,7 +39,7 @@ O **Agente Bancario Inteligente** é um sistema de atendimento digital que utili
         ▼                   ▼                   ▼
 ┌─────────────────────────────────────────────────────────────────┐
 │                       Service Layer                               │
-│  AuthService │ ScoreService │ LLMService │ SignupService │ ...   │
+│  AuthService │ DecisionService │ LLMService │ SignupService │ ...│
 └───────────────────────────┬─────────────────────────────────────┘
                             │
                             ▼
@@ -436,7 +436,7 @@ SQLAlchemy 2 async: `aiosqlite` local, `asyncpg` em producao, selecionado por
 ### Camada de repositorios
 
 Os agentes nunca importam SQLAlchemy: eles falam com `ClientRepository`,
-`ScoreLimitRepository` e `LimitRequestRepository`, que devolvem dataclasses de dominio.
+`DecisionRepository` e `SandboxRepository`, que devolvem dataclasses de dominio.
 Trocar SQLite por Postgres, ou por um duble em teste, nao toca em regra de negocio.
 
 Cada metodo abre e fecha sua propria unidade de trabalho (commit no sucesso, rollback em
@@ -599,7 +599,14 @@ IA-Agent-Tech-For-Humans-Back-end/
 │   │   ├── cpf_provider.py   # Verificacao de CPF (mock / Serpro)
 │   │   ├── address_service.py# Consulta de CEP (BrasilAPI)
 │   │   ├── llm_service.py   # Integracao LLM
-│   │   └── score_service.py # Calculo score
+│   │   ├── decision_service.py # Decisoes de credito, em uma transacao so
+│   │   ├── review_service.py   # Analise humana
+│   │   ├── sandbox_service.py  # Copia privada da persona por visitante
+│   │   └── insights.py         # Um aviso por vez, de dado real
+│   │
+│   ├── policy/
+│   │   ├── credit_policy.py # Regras de credito, puras e versionadas
+│   │   └── explanation.py   # Motivos, fatores e contrafactuais
 │   │
 │   ├── models/
 │   │   ├── domain.py        # Entidades
