@@ -398,7 +398,7 @@ class TestRealWorldScenarios:
             ("são três pessoas", 3),
             ("não tenho dependentes", 0),
             ("nenhum", 0),
-            ("minha esposa e dois filhos", 2),  # Pega o primeiro número
+            ("minha esposa e dois filhos", 3),  # A resposta inteira é a lista de pessoas
             ("zero", 0),
         ]
 

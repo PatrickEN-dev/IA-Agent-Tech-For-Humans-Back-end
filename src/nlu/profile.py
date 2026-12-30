@@ -109,6 +109,11 @@ _PARENTHETICAL = re.compile(
 _JOINED = re.compile(r"\s+(?:e|and)\s+(?:(?:o|a|os|as|meu|minha|meus|minhas|my)\s+)?$")
 # "não ganho 5 mil" e "I want to earn 10k" não dizem quanto a pessoa ganha.
 _NEGATED_LABEL = re.compile(r"(?<!\w)(?:nao|not|\w+n't|nunca|never|to)\s+$")
+# "Meu marido ganha 5 mil" não responde à renda de quem escreve. "Minha esposa falou que é 8 mil"
+# responde: ela só está ditando.
+_THEY_EARN = re.compile(
+    r"(?<!\w)(?:ganham?|recebem?|tiram?|faturam?|gastam?|makes|earns|gets|spends)(?!\w)"
+)
 _FROM = re.compile(r"(?<!\w)(?:de|from)\s+$")
 _ARROW = re.compile(r"\s*(?:para|pra|to|->|=>|→)\s*")
 # "5 mil + 2 mil de bônus": somar ou não é uma pergunta sobre o bônus, não sobre a frase.
@@ -127,7 +132,7 @@ class _Owned:
     owner: _Owner | None
     amount: Amount
     unsettled: bool = False
-    # Citado para ser negado: não responde nem à pergunta que está aberta.
+    # Citado para ser negado, ou de outra pessoa: não responde nem à pergunta que está aberta.
     refused: bool = False
 
 
@@ -194,6 +199,12 @@ def _denies_label(folded: str, labels: list[_Label], floor: int, start: int) -> 
     return bool(before) and _NEGATED_LABEL.search(folded[: before[-1].start]) is not None
 
 
+def _is_someone_elses(folded: str, floor: int, start: int) -> bool:
+    breaks = [match.end() for match in _CLAUSE_BREAK.finditer(folded, floor, start)]
+    before = clean(folded[max([floor, *breaks]) : start])
+    return _THEY_EARN.search(before) is not None and about_someone_else(before)
+
+
 def _assign(text: str) -> tuple[list[_Owned], bool]:
     """Cada valor com o seu dono, e se algum trecho tinha um número sem leitura."""
     folded = fold(text)
@@ -215,7 +226,11 @@ def _assign(text: str) -> tuple[list[_Owned], bool]:
             else _owner(folded, labels, start, item.end, min(floor, start), ceiling)
         )
         refused = is_refused(folded, item) or (
-            owner is None and _denies_label(folded, labels, floor, start)
+            owner is None
+            and (
+                _denies_label(folded, labels, floor, start)
+                or _is_someone_elses(folded, min(floor, start), start)
+            )
         )
         owned.append(
             _Owned(None if refused else owner, item.amount, unsettled, refused=refused)
@@ -342,7 +357,11 @@ def read_answer(asked: FieldName, text: str) -> ProfileDraft:
         # um item. Gravar só o item seria escolher o número errado calado.
         draft.despesas = None
         draft.problems[asked] = "ambiguous"
-    if getattr(draft, asked) is not None or asked in draft.problems:
+    # Os dependentes são relidos com a pergunta: "minha esposa e dois filhos" nomeia dois e
+    # responde três.
+    if asked != "num_dependentes" and (
+        getattr(draft, asked) is not None or asked in draft.problems
+    ):
         return draft
 
     if asked == "tipo_emprego":

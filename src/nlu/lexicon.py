@@ -488,7 +488,8 @@ HAS_DEBT = (
     r"|devo (?:sim|no|na|nos|ao|para|uns|umas|cerca|muito|dinheiro|r|\d+|um|uma|dois|tres|mil)"
     r"|(?:estou|to|ando) (?:devendo|endividad[oa]|negativad[oa]|inadimplente|no vermelho)"
     r"|devendo|negativad[oa]|inadimplente|endividad[oa]|nome sujo|nome no (?:spc|serasa)"
-    r"|no (?:spc|serasa)|cartao atrasado|(?:contas?|parcelas?|faturas?|emprestimo) atrasad[oa]s?"
+    r"|no (?:spc|serasa)|cartao (?:de credito )?(?:esta |ta )?atrasado"
+    r"|(?:contas?|parcelas?|faturas?|emprestimo) (?:do cartao (?:de credito )?)?(?:esta |ta )?atrasad[oa]s?"
     r"|(?:pago|pagando) (?:um |uma |o |a |meu )?(?:emprestimo|financiamento|divida|consignado)"
     r"|divida (?:no|na|com|de)|dividas (?:no|na|com|de|sim)"
     r"|i (?:still )?owe|in debt|still paying|paying off|behind on|past due|overdue"
@@ -506,13 +507,13 @@ NO_DEBT = (
     r"|(?:no|zero|without|without any|any) (?:\w+ )?(?:debts?|loans?)|debt free"
     r"|do not (?:have|owe)(?: any| anything| a)?(?: \w+)?(?: debts?| loans?| money)?"
     r"|(?:all|everything is|everything|fully) paid(?: off)?|paid (?:it |them )?(?:all )?off"
-    r"|nothing (?:outstanding|overdue|owed)|never had (?:any )?debts?"
+    r"|nothing (?:outstanding|overdue|owed)|owe (?:nothing|nobody|no one|no money)|never had (?:any )?debts?"
 )
 # Curtas demais para uma frase com outros assuntos; valem quando a pergunta é a dívida.
 NO_DEBT_ANSWER = (
     r"(?:estou )?limp[oa]|quitad[oa]|quitei|(?:ja )?quitei|zero|nenhuma|nenhum|nao tenho"
     r"|nao possuo|nao ha|nunca|falso|none|nothing|not any|none at all|paid"
-    r"|(?:tenho|devo|possuo|tem) nao|i have (?:not|none|nothing)"
+    r"|(?:tenho|devo|possuo|tem) (?:nao|nada)|i have (?:not|none|nothing)"
 )
 # "Student loans", "a mortgage", "algumas": respostas de quem tem, sem verbo nenhum.
 HAS_DEBT_ANSWER = (
