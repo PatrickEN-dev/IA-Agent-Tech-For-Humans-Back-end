@@ -142,7 +142,7 @@ python scripts/eval_intents.py --all  # frases, com um piso por conjunto
 ## Para ler mais
 
 - [Referência técnica](docs/DOCUMENTACAO-TECNICA.md): mapa do código, regras de crédito, rotas, dados e configuração
-- [Como a conversa é montada](docs/arquitetura-hibrida-v2.md), [o que o modelo pode fazer](docs/llm-intent-architecture.md) e [quanto ele custa](docs/otimizacao-tokens.md)
+- [Como a conversa é montada](docs/CONVERSA.md), [o que o modelo pode fazer](docs/MODELO.md) e [quanto ele custa](docs/CUSTO-DO-MODELO.md)
 - [Como o projeto chegou aqui](docs/DESENVOLVIMENTO.md) e [o que vem depois](docs/PLANO-EVOLUCAO.md)
 - Em inglês: [decisões, com a opção que cada uma recusou](docs/adr/README.md), [modelo de ameaças](docs/THREAT-MODEL.md) e [runbook](docs/RUNBOOK.md)
 

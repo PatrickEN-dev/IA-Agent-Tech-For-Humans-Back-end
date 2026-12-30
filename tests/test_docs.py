@@ -122,7 +122,7 @@ def test_every_named_setting_exists(path: Path) -> None:
     assert unknown == set()
 
 
-@pytest.mark.parametrize("path", [TECHNICAL, ROOT / "docs/llm-intent-architecture.md"], ids=_name)
+@pytest.mark.parametrize("path", [TECHNICAL, ROOT / "docs/MODELO.md"], ids=_name)
 def test_the_defaults_are_the_real_ones(path: Path) -> None:
     documented = {
         name.group(1): value.group(1)
@@ -301,7 +301,7 @@ def test_the_table_of_sentence_sets_matches_the_report(measured: Measured) -> No
 
 
 def test_the_cost_page_uses_the_real_prices() -> None:
-    page = "docs/otimizacao-tokens.md"
+    page = "docs/CUSTO-DO-MODELO.md"
     prices = {row[0].strip("`"): row[1:] for row in _rows(page) if row[0].strip("`") in MODELS}
     assert len(prices) == 2
     for model, shown in prices.items():
@@ -366,5 +366,5 @@ def test_the_documented_customers_are_the_ones_in_the_seed() -> None:
 
 
 def test_every_state_of_the_conversation_is_documented() -> None:
-    text = _read("docs/arquitetura-hibrida-v2.md")
+    text = _read("docs/CONVERSA.md")
     assert [state.value for state in State if f"`{state.value}`" not in text] == []

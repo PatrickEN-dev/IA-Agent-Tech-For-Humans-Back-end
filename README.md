@@ -141,8 +141,8 @@ In English: [decisions, with the option each one rejected](docs/adr/README.md) �
 [threat model, with the test behind each control](docs/THREAT-MODEL.md) · [runbook](docs/RUNBOOK.md)
 
 In Portuguese: [technical reference](docs/DOCUMENTACAO-TECNICA.md) ·
-[the conversation](docs/arquitetura-hibrida-v2.md) · [the model](docs/llm-intent-architecture.md) and
-[its cost](docs/otimizacao-tokens.md) · [how the project got here](docs/DESENVOLVIMENTO.md) ·
+[the conversation](docs/CONVERSA.md) · [the model](docs/MODELO.md) and
+[its cost](docs/CUSTO-DO-MODELO.md) · [how the project got here](docs/DESENVOLVIMENTO.md) ·
 [what comes next](docs/PLANO-EVOLUCAO.md) · [guide for recruiters](README-RECRUTADOR.md)
 
 It started in January 2026 as a take-home challenge. The code and the test sentences were written with AI

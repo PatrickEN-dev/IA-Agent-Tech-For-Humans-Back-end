@@ -48,7 +48,7 @@ Fora de um fluxo a sessão está em `authenticated`, ou em `goodbye` depois da d
 | Frase de abertura em agradecimento, despedida e menu | modelo, conferido pelo guarda | O resto do texto é do código, letra por letra. Uma mensagem que já usou o modelo para a intenção não usa de novo |
 
 O que sai para o provedor e o que o guarda confere está em
-[llm-intent-architecture.md](llm-intent-architecture.md).
+[MODELO.md](MODELO.md).
 
 ## Propor e confirmar
 

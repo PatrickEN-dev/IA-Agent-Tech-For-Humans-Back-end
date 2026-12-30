@@ -10,9 +10,9 @@ clientes e de avaliação desta página são conferidas com o código por
 | Pasta | O que faz |
 |---|---|
 | `src/api` | As rotas HTTP, um arquivo por assunto. `services.py` cria uma instância de cada peça |
-| `src/conversation` | O motor da conversa: sessão, comandos, propostas e um fluxo por assunto. Ver [a conversa](arquitetura-hibrida-v2.md) |
+| `src/conversation` | O motor da conversa: sessão, comandos, propostas e um fluxo por assunto. Ver [a conversa](CONVERSA.md) |
 | `src/nlu` | A leitura por regras: intenção, valores, datas, CPF, moedas, renda, sim e não |
-| `src/llm` | A única porta para um modelo, com guarda, retirada de identidade, disjuntor e orçamento. Ver [o modelo](llm-intent-architecture.md) |
+| `src/llm` | A única porta para um modelo, com guarda, retirada de identidade, disjuntor e orçamento. Ver [o modelo](MODELO.md) |
 | `src/policy` | A política de crédito e a explicação das decisões. Funções puras, sem banco nem relógio |
 | `src/services` | O que junta política, banco e mundo externo: decisões, análise humana, cópias da demonstração, cadastro |
 | `src/db` | Modelos, repositórios, transação de crédito, seed e migrações |
@@ -178,7 +178,7 @@ hora sem uso.
 | Dois provedores gratuitos de câmbio | Cotação de referência, publicada uma vez por dia | Vale a última taxa conhecida, depois uma tabela datada. A resposta diz a data. Par fora da tabela não recebe palpite |
 | BrasilAPI | Cidade e estado pelo CEP, no cadastro | O endereço fica vazio e o cadastro continua |
 | Serpro | Situação do CPF. Escrito a partir do contrato publicado e nunca chamado de verdade, porque exige contrato com CNPJ | Volta para a conferência local |
-| OpenAI ou Anthropic | Ver [o modelo](llm-intent-architecture.md) | Regras e textos prontos |
+| OpenAI ou Anthropic | Ver [o modelo](MODELO.md) | Regras e textos prontos |
 
 Não há serviço público e gratuito que devolva nome e nascimento a partir de um CPF. O padrão,
 `CPF_PROVIDER=mock`, confere só os dígitos e responde "situação desconhecida", que é o que o sistema sabe.

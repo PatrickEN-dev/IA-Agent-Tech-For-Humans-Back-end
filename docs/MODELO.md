@@ -91,7 +91,7 @@ modelo está ligado e, se não, por quê.
 | `LLM_MIN_CONFIDENCE` | `0.5` | Abaixo disto conta como "não entendi". É a confiança que o modelo declara, e não uma medida |
 | `LLM_MAX_INPUT_CHARS` | `2000` | Corte da mensagem, dentro do gateway |
 | `LLM_CALLS_PER_MINUTE` | `60` | Chamadas por minuto, somando todos os visitantes |
-| `LLM_DAILY_TOKEN_BUDGET` | `300000` | Tokens por dia. Ver [o custo](otimizacao-tokens.md) |
+| `LLM_DAILY_TOKEN_BUDGET` | `300000` | Tokens por dia. Ver [o custo](CUSTO-DO-MODELO.md) |
 | `LLM_BREAKER_FAILURES` | `3` | Falhas seguidas que abrem o disjuntor |
 | `LLM_BREAKER_COOLDOWN_SECONDS` | `30` | Pausa antes da chamada de teste |
 

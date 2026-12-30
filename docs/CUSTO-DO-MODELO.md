@@ -2,7 +2,7 @@
 
 A economia que importa é não chamar. As regras leem a maior parte das mensagens sem rede, e uma mensagem
 chama o modelo para uma coisa só, no máximo: ler a intenção ou escrever a abertura
-([o que o modelo pode fazer](llm-intent-architecture.md)).
+([o que o modelo pode fazer](MODELO.md)).
 
 A conta de uma chamada é aberta: os tokens que o provedor informa vezes a tabela de preços de
 [`providers.py`](../src/llm/providers.py). Ela aparece embaixo de cada resposta, em "Como foi decidido", e a soma
