@@ -416,6 +416,15 @@ class Orchestrator:
 
         try:
             return await self._route(session_id, session, message)
+        except DomainError as exc:
+            # Uma regra de negócio já sabe se explicar ao cliente: outra operação em andamento,
+            # uma demonstração que terminou. "Problema técnico" esconderia o motivo.
+            logger.info("Regra de negocio interrompeu o turno: %s", exc.code)
+            if session.token:
+                session.reset_flow()
+            return self._build_response(
+                session_id, session, exc.message, authenticated=bool(session.token)
+            )
         except Exception:
             # Falha em CSV, API externa ou bug interno: nao derruba a conversa com um 500.
             logger.exception("Unhandled error while processing message (state=%s)", session.state)
