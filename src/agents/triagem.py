@@ -71,7 +71,9 @@ class TriageAgent:
 
         token = self._auth_service.create_token(cpf)
 
-        intent = await self._llm_service.classify_intent(request.user_message)
+        # Só regras: este pedido traz CPF e data de nascimento, e turno de identidade não vai
+        # ao modelo, nem com a mensagem mascarada.
+        intent = await self._llm_service.classify_intent(request.user_message, allow_llm=False)
 
         logger.info("Authentication successful for CPF: %s, intent: %s", mask_cpf(cpf), intent)
 

@@ -11,7 +11,7 @@ MAX_MESSAGE_PAYLOAD = 10_000
 class AuthRequest(BaseModel):
     cpf: str = Field(..., min_length=11, max_length=14)
     birthdate: date
-    user_message: str | None = None
+    user_message: str | None = Field(default=None, max_length=MAX_MESSAGE_PAYLOAD)
 
 
 class AuthResponse(BaseModel):

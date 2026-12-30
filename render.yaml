@@ -40,6 +40,13 @@ services:
         value: "true"
       - key: LLM_PROVIDER
         value: openai
+      # Explícito porque gpt-4o-mini, o padrão antigo, sai do ar em 14/01/2027.
+      - key: LLM_MODEL
+        value: gpt-6-luna
+      - key: ANTHROPIC_MODEL
+        value: claude-haiku-5-5
+      - key: LLM_DAILY_TOKEN_BUDGET
+        value: "300000"
       - key: OPENAI_API_KEY
         sync: false
       - key: ANTHROPIC_API_KEY

@@ -385,10 +385,10 @@ O sistema suporta dois modos de classificacao de intencao:
 
 #### 1. Modo LangChain (USE_LANGCHAIN=true)
 
-- Usa OpenAI (gpt-4o-mini) ou Anthropic (claude)
-- Temperatura baixa (0.3) para respostas deterministicas
-- Prompts otimizados para economia de tokens
-- Fallback automatico para regras se API falhar
+- Usa OpenAI (gpt-6-luna) ou Anthropic (claude-haiku-5-5); com as duas chaves, uma e reserva da outra
+- Saida estruturada e validada; resposta fora do formato conta como abstencao
+- Toda chamada passa por `src/llm/gateway.py` (ver `docs/llm-intent-architecture.md`)
+- Fallback automatico para regras se a API falhar
 
 #### 2. Modo Regras (USE_LANGCHAIN=false)
 
@@ -397,23 +397,17 @@ O sistema suporta dois modos de classificacao de intencao:
 - Ideal para ambientes sem acesso a API
 
 Mesmo com o LLM ligado, as regras rodam primeiro e o LLM so e consultado quando elas nao
-classificam a mensagem. Chamadas ao LLM tem timeout curto (2,5 s intencao, 4 s humanizacao)
+classificam a mensagem. Chamadas ao LLM tem timeout curto (2 s cada, 3 s somados por turno)
 e caem no modo regras/templates automaticamente.
 
 ### Humanizacao de Respostas
 
-O `LLMService` oferece funcionalidade de humanizacao que transforma respostas tecnicas em linguagem natural:
+O modelo escreve so uma frase curta de abertura. Os fatos sao anexados pelo codigo, sem alteracao:
 
-**Entrada tecnica**:
 ```
-Limite atual: R$ 15.000,00. Disponivel: R$ 12.000,00.
-```
+Obrigado pela mensagem.                              <- modelo, conferido pelo guarda
 
-**Saida humanizada**:
-```
-Ola Maria! Seu limite de credito atual é de R$ 15.000,00,
-e voce ainda tem R$ 12.000,00 disponiveis para uso.
-Posso ajudar com mais alguma coisa?
+Seu limite atual e de R$ 15.000,00.                  <- codigo
 ```
 
 ---
@@ -477,11 +471,13 @@ limpa. Em producao, `false` e Postgres externo.
 | `JWT_SECRET_KEY` | Chave secreta JWT | (obrigatoria) |
 | `JWT_EXPIRATION_MINUTES` | Tempo expiracao token | 15 |
 | `USE_LANGCHAIN` | Ativar classificacao LLM | false |
-| `LLM_PROVIDER` | Provedor (openai/anthropic) | openai |
-| `LLM_MODEL` | Modelo OpenAI | gpt-4o-mini |
-| `ANTHROPIC_MODEL` | Modelo Anthropic | claude-haiku-4-5-20251001 |
-| `LLM_INTENT_TIMEOUT_SECONDS` | Timeout da classificacao de intencao | 2.5 |
-| `LLM_HUMANIZE_TIMEOUT_SECONDS` | Timeout da humanizacao | 4.0 |
+| `LLM_PROVIDER` | Provedor preferido (openai/anthropic) | openai |
+| `LLM_MODEL` | Modelo OpenAI | gpt-6-luna |
+| `ANTHROPIC_MODEL` | Modelo Anthropic | claude-haiku-5-5 |
+| `LLM_INTENT_TIMEOUT_SECONDS` | Timeout por chamada de classificacao | 2.0 |
+| `LLM_HUMANIZE_TIMEOUT_SECONDS` | Timeout por chamada de abertura | 2.0 |
+| `LLM_TURN_DEADLINE_SECONDS` | Tempo somado de modelo em um turno | 3.0 |
+| `LLM_DAILY_TOKEN_BUDGET` | Teto de tokens por dia (UTC) | 300000 |
 | `SESSION_TTL_MINUTES` | Sessoes de chat ociosas sao descartadas apos | 30 |
 | `MAX_AUTH_ATTEMPTS` | Tentativas de autenticacao antes de travar a sessao | 3 |
 | `OPENAI_API_KEY` | Chave API OpenAI | - |
@@ -682,14 +678,16 @@ A humanizacao recebe a mensagem do cliente, entao e o ponto do sistema exposto a
 injecao. O guarda e deterministico, nao uma instrucao no prompt — pedir ao modelo para
 nao se deixar enganar e um pedido, nao um controle.
 
-`LLMService._preserves_facts(tecnica, humanizada)` extrai valores em R$, datas, codigos
-de moeda e numeros da resposta tecnica e exige que todos sobrevivam a reescrita; alem
-disso, rejeita qualquer valor monetario que apareca so na versao humanizada. Se a
-verificacao falhar, vale o template.
+O modelo so sugere a frase de abertura; o texto com valores, decisao e pergunta sai do codigo sem
+passar por ele. `src/llm/guard.py` aceita a frase apenas se cada palavra estiver em um vocabulario
+curto de cortesia, no idioma do cliente. Se falhar, vale o texto do codigo.
 
-Consequencia: um modelo totalmente comprometido nao consegue dizer ao cliente que o
-limite dele e R$ 1.000.000,00. `tests/test_prompt_injection.py` injeta um `LLMService`
-sequestrado e verifica isso sem chamar LLM nenhum.
+Consequencia: um modelo totalmente comprometido nao consegue anunciar um limite, uma aprovacao, um
+link ou um pedido de senha. `tests/test_llm_in_chat.py` coloca um provedor hostil no lugar do real
+e verifica isso na conversa inteira; `tests/test_llm_guard.py` guarda todos os furos ja encontrados.
+
+A identidade do cliente tambem nao vai para o provedor: turnos de login e cadastro nao chamam o
+modelo, e o resto passa por `src/llm/redaction.py`.
 
 ### Cabecalhos
 

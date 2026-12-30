@@ -70,13 +70,13 @@ process_message()
 | Momento | LLM? | Motivo |
 |---------|------|--------|
 | Mensagem com palavra-chave clara ("meu limite", "sim", "tchau") | Nao | Regras respondem em 0 ms |
-| Mensagem autenticada sem palavra-chave ("acho que nao precisa") | Sim (timeout 2,5 s) | Semantica |
+| Mensagem autenticada sem palavra-chave ("acho que nao precisa") | Sim (timeout 2 s) | Semantica |
 | CPF, data, valores, moedas dentro de um fluxo | Nao | Parse deterministico |
-| Mensagem sem digitos antes da autenticacao | Sim, se as regras falharem | Detectar despedida/intencao |
-| Humanizacao de mensagens da autenticacao, saudacoes, despedidas | Sim (timeout 4 s) | Tom natural |
+| Qualquer mensagem antes da autenticacao | Nao | E onde se digita CPF, data e nome |
+| Frase de abertura em recusas e despedidas | Sim (timeout 2 s) | Tom natural; os fatos vem do codigo |
 | Resultados com numeros (limite, cotacao, score) | Nao | Dados exatos, sem alucinacao |
 
-Latencia por turno: 0 ms (regras) ou ate 2,5 s (LLM ambiguo) para intencao, mais ate 4 s de
+Latencia por turno: 0 ms (regras) ou ate 3 s somados de LLM, entre intencao e
 humanizacao quando aplicavel. Em caso de timeout ou erro, o fallback e imediato.
 
 ## Melhorias de conversa que vieram com a V2
@@ -115,7 +115,7 @@ humanizacao quando aplicavel. Em caso de timeout ou erro, o fallback e imediato.
 
 - Cliente LLM reaproveitado (pool de conexoes HTTP) em vez de instanciar `ChatOpenAI` a cada chamada
 - Regras primeiro: a maior parte das mensagens nao chama o LLM
-- Timeouts explicitos (2,5 s intencao, 4 s humanizacao) com `asyncio.wait_for` e `max_retries=1`
+- Timeouts explicitos (2 s por chamada, 3 s somados por turno), disjuntor e provedor reserva no lugar de repeticao no SDK
 - Cache LRU de intencoes por mensagem normalizada
 - Cliente HTTP compartilhado e timeout de 4 s na API de cambio (antes 10 s por API, em sequencia)
 

@@ -1,4 +1,5 @@
 import logging
+import re
 import uuid
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -12,6 +13,7 @@ from src.api.routes import (
     address_service,
     cpf_provider,
     exchange_agent,
+    llm_service,
     orchestrator,
     router,
 )
@@ -25,6 +27,7 @@ from src.services.telemetry import telemetry
 from src.utils.logging_config import request_id_var, setup_logging
 
 APP_VERSION = "0.3.0"
+REQUEST_ID_PATTERN = re.compile(r"[A-Za-z0-9-]{8,64}")
 
 logger = logging.getLogger(__name__)
 
@@ -44,11 +47,11 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     await seed_database(reset=settings.demo_reset_on_start)
 
     logger.info(
-        "Starting %s v%s (llm=%s, provider=%s, demo=%s, cpf_provider=%s)",
+        "Starting %s v%s (llm=%s, model=%s, demo=%s, cpf_provider=%s)",
         app.title,
         APP_VERSION,
         settings.llm_enabled(),
-        settings.llm_provider,
+        llm_service.gateway.status()["model"],
         settings.demo_mode,
         settings.cpf_provider,
     )
@@ -89,7 +92,10 @@ async def request_id_middleware(request: Request, call_next):  # type: ignore[no
     Sem ele, investigar "a conversa do fulano travou" em um log concorrente é
     impossível: as linhas de várias sessões se intercalam.
     """
-    request_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:12]
+    # O id do cliente só vale se tiver cara de id: ele vai para toda linha de log e para o
+    # trace, e um cabeçalho livre permitia forjar uma linha inteira.
+    received = request.headers.get("X-Request-ID", "")
+    request_id = received if REQUEST_ID_PATTERN.fullmatch(received) else uuid.uuid4().hex[:12]
     token = request_id_var.set(request_id)
     try:
         with use_locale(negotiate_locale(request.headers.get("Accept-Language"))):
@@ -132,7 +138,9 @@ async def health_check() -> HealthResponse:
     return HealthResponse(
         status="healthy",
         version=APP_VERSION,
-        llm_enabled=settings.llm_enabled(),
+        # Falso também com o orçamento do dia gasto ou o provedor fora: é o estado de agora,
+        # não o que a configuração promete.
+        llm_enabled=llm_service.gateway.enabled,
         demo_mode=settings.demo_mode,
         signup_enabled=settings.signup_enabled,
         cpf_provider=settings.cpf_provider,
