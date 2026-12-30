@@ -153,7 +153,7 @@ class Responder:
         return Offer(intent=paused.intent, question=question)
 
     async def _warm(self, session: Session, text: str, turn: Turn | None) -> str:
-        if turn is None or not turn.text:
+        if turn is None or not turn.text or turn.read_by_model:
             return text
         return await self._llm.humanize_response(
             user_message=turn.text,

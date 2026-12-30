@@ -39,6 +39,8 @@ class Turn:
     sent_unaware: bool = False
     # O turno começou identificado? Se não, nada dele vai para o modelo.
     began_signed_in: bool = field(init=False)
+    # O modelo já leu esta mensagem? Ele é chamado uma vez por turno, então não escreve a abertura.
+    read_by_model: bool = False
 
     def __post_init__(self) -> None:
         self.began_signed_in = self.session.signed_in

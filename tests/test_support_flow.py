@@ -234,6 +234,16 @@ async def test_the_conversation_can_end(client: AsyncClient, opening, words) -> 
         assert data["authenticated"] is True
 
 
+@pytest.mark.parametrize(
+    ("question", "goodbye"),
+    [("meu limite", "não, obrigado"), ("my limit", "no, thanks"), ("my limit", "no thank you")],
+)
+async def test_a_polite_no_to_the_offer_ends_it_there(client, question: str, goodbye: str) -> None:
+    talk = await talk_as(client)
+    data = await talk.say(question, goodbye)
+    assert "- " not in data["message"] and "?" not in data["message"], data["message"]
+
+
 @pytest.mark.parametrize("text", ["vai chover amanhã?", "tell me a joke"])
 async def test_off_topic_says_what_this_is_for(client: AsyncClient, text: str) -> None:
     talk = await talk_as(client)

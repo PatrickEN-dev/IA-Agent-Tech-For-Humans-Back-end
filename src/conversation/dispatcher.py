@@ -25,7 +25,7 @@ from src.conversation.session import Offer, Paused, Session, State
 from src.conversation.sign_in import SignIn
 from src.i18n import get_locale, requested_language, t
 from src.nlu.amounts import scan
-from src.nlu.control import goes_back, is_soft_yes
+from src.nlu.control import goes_back, is_polite_no, is_soft_yes
 from src.nlu.text import has_digits
 from src.observability.trace import add_step, decided_by
 from src.services.llm_service import LLMService
@@ -318,6 +318,7 @@ class Dispatcher:
             return turn.rules.intent
         if has_digits(turn.text):
             return None
+        turn.read_by_model = True
         found = await self._llm.gateway.classify(turn.text, locale=turn.locale)
         return found.intent if found else None
 
@@ -349,6 +350,8 @@ class Dispatcher:
                 session.data.pop(flow.name, None)
                 session.paused = None
                 return flow.cancel(session)
+            if is_polite_no(turn.text):
+                return Reply(t("closing.nothing_else", name=session.first_name), warm=True)
             return Reply(t("menu.all_good", menu=t("menu.list")), warm=True)
         if intent is None and flow.accepts(turn):
             return await self._start(flow, offer.intent, turn)

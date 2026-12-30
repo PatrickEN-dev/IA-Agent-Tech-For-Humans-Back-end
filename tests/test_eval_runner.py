@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -48,7 +49,10 @@ def test_the_report_does_not_print_holdout_sentences() -> None:
     """Ver a frase que errou é o primeiro passo para escrever a regra dela."""
     report = runner.run_all()
     holdouts = [suite for suite in report["suites"] if suite["role"] == "holdout"]
-    assert len(holdouts) == 3
+    assert [(suite["file"], suite["lang"], suite["total"]) for suite in holdouts] == [
+        ("intents_blind_2.jsonl", "pt-BR", 60),
+        ("intents_blind_2.jsonl", "en", 60),
+    ]
     assert all(suite["misses"] is None for suite in holdouts)
 
 
@@ -72,5 +76,35 @@ def test_holdout_sentences_are_not_in_the_development_sets() -> None:
 
     development = [suite.file for suite in runner.SUITES if suite.role == "development"]
     holdout = [suite.file for suite in runner.SUITES if suite.role == "holdout"]
-    # A frase do crítico está no conjunto reservado antigo e na lista de homógrafos.
-    assert texts(development) & texts(holdout) == {"perdi meu cartão no show ontem"}
+    assert texts(development) & texts(holdout) == set()
+
+
+def test_a_paraphrase_of_a_development_sentence_is_not_unseen() -> None:
+    """O conjunto cego acertava "bolo de banana" porque a regra nasceu de "bolo de cenoura"."""
+    texts = ["me passa uma receita de bolo de banana", "vocês financiam carro?", "manda um pix pra ela"]
+    cases = [runner.Case(text, "other") for text in texts]
+    result = runner.Result("regras")
+    for text in texts:
+        result.record("other", "other" if "pix" in text or "bolo" in text else "thanks", text)
+    seen = [runner._content("me passa uma receita de bolo de cenoura")]
+    assert runner.unseen_score(cases, result, seen) == {"total": 2, "correct": 1, "accuracy": 0.5}
+
+
+@pytest.mark.parametrize(
+    "document",
+    ["README.md", "README.pt-BR.md", "README-RECRUTADOR.md", "docs/DOCUMENTACAO-TECNICA.md"],
+)
+def test_the_documents_quote_the_numbers_of_the_report(document: str) -> None:
+    """Um deles anunciava 83,3% em "frases reservadas" que já tinham sido lidas."""
+    text = (ROOT / document).read_text(encoding="utf-8").replace(",", ".")
+    report = json.loads((ROOT / "evals" / "report.json").read_text(encoding="utf-8"))
+    blind = [suite for suite in report["suites"] if suite["role"] == "holdout"]
+    assert blind
+    scores = [*blind, *(suite["unseen"] for suite in blind)]
+    if document != "README-RECRUTADOR.md":  # este só cita o conjunto cego
+        main = ("intents.jsonl", "intents_en.jsonl")
+        scores += [suite for suite in report["suites"] if suite["file"] in main]
+    for score in scores:
+        quoted = rf"(?<!\d){score['correct']}(?:/| of ){score['total']}(?!\d)"
+        assert re.search(quoted, text), quoted
+        assert f"{score['accuracy']:.1%}".replace("100.0%", "100%") in text

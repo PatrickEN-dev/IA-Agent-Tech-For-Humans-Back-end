@@ -213,6 +213,27 @@ def test_control(message: str, expected: str | None) -> None:
     assert control(message) == expected
 
 
+@pytest.mark.parametrize(
+    "message",
+    [
+        "perfeito, mais um robô inútil",
+        "ótimo, agora bloquearam meu cartão",
+        "great, now my card is blocked",
+        "perfect, another useless robot",
+    ],
+)
+def test_a_sarcastic_yes_accepts_nothing(message: str) -> None:
+    """Com um cartão de aumento pendente, esta mensagem gravava o aumento."""
+    assert control(message) is None
+
+
+@pytest.mark.parametrize(
+    "message", ["ok, pode aumentar", "great, do it", "perfeito, confirma", "ok, raise it", "beleza, manda"]
+)
+def test_a_loose_yes_that_says_go_ahead_still_accepts(message: str) -> None:
+    assert control(message) == "yes"
+
+
 @pytest.mark.parametrize("message", ["that's wrong", "that's not right", "there's a mistake"])
 def test_an_apostrophe_is_never_a_yes(message: str) -> None:
     assert control(message) == "no"

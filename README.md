@@ -61,20 +61,28 @@ flowchart TB
 ### Rules first, LLM second
 
 Keyword rules classify the intent first, with no network call. The model runs only when the
-rules abstain. Measured on two hand-labeled sets:
+rules abstain. Measured on hand-labeled sentences:
 
-| Rules only | [Development set](evals/intents.jsonl) | [Held-out set](evals/intents_holdout.jsonl) |
-|---|---|---|
-| Accuracy | 99.0% (101 of 102) | 83.3% (45 of 54) |
-| Coverage | 93.1% (7 abstentions) | 57.4% (23 abstentions) |
+| Rules only | Development ([EN](evals/intents_en.jsonl), [PT](evals/intents.jsonl)) | [Blind set](evals/intents_blind_2.jsonl) | Blind, unlike any development sentence |
+|---|---|---|---|
+| English | 100% (294 of 294) | 70.0% (42 of 60) | 66.7% (26 of 39) |
+| Portuguese | 99.6% (254 of 255) | 68.3% (41 of 60) | 61.1% (22 of 36) |
 
-The rules were written against the first set. The second was labeled before the off-topic rules
-existed and is made of hard cases: off-topic questions, and banking questions that look off-topic.
-None of those banking questions is turned away as off-topic. Open trivia ("who discovered Brazil?")
-is left to the model on purpose, because no keyword list covers general knowledge.
+The last column is the number to trust. The blind set was written before its author read the rules,
+and its mistakes are counted but never printed. Its author had read the older sets, though, and 45 of
+the 120 sentences share 40% or more of their words with a development sentence, so the last column
+leaves those out. The rules were
+written against the development sets, so those only show that nothing regressed.
 
-CI fails if accuracy drops on either set, or if any single label falls below its floor, so one
-broken label can't hide in the average.
+Even the last column is optimistic: the same person wrote the blind set and then improved the rules,
+and with fewer than 40 sentences per language the margin is about 15 points either way.
+
+A wrong label costs more than no label. When the rules are unsure they abstain, and the message
+goes to the model or to the menu. Open trivia ("who discovered Brazil?") is left to the model on
+purpose, because no keyword list covers general knowledge.
+
+CI fails if accuracy drops on any set. On the main development sets it also fails if a single label
+falls below its floor, so one broken label can't hide in the average.
 
 ### The LLM never decides a number
 
