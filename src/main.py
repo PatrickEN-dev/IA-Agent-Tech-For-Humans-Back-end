@@ -17,6 +17,7 @@ from src.api.routes import (
     llm_service,
     router,
 )
+from src.api.services import agent_access_service, decision_service
 from src.config import get_settings
 from src.db.seed import seed_database
 from src.db.session import dispose_engine
@@ -31,6 +32,20 @@ APP_VERSION = "0.3.0"
 REQUEST_ID_PATTERN = re.compile(r"[A-Za-z0-9-]{8,64}")
 
 logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def mcp_channel(app: FastAPI) -> AsyncGenerator[None, None]:
+    """A porta do assistente do cliente. O import fica aqui dentro: desligada, ela não custa nada."""
+    settings = get_settings()
+    if not settings.mcp_enabled:
+        yield
+        return
+    from src.mcp_server import serve
+
+    async with serve(app, agent_access_service, decision_service, settings):
+        logger.info("MCP server at %s", settings.mcp_url())
+        yield
 
 
 @asynccontextmanager
@@ -58,7 +73,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     )
 
     llm_service.warmup()
-    yield
+    async with mcp_channel(app):
+        yield
 
     await exchange_agent.aclose()
     await address_service.aclose()

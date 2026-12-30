@@ -216,3 +216,50 @@ class SupportCaseModel(Base):
         # Quem repete o pedido recebe o mesmo protocolo, e não uma fila de casos iguais.
         UniqueConstraint("cpf_cliente", "kind", name="uq_support_cases_kind"),
     )
+
+
+class AgentTokenModel(Base):
+    """O acesso que o cliente deu a um assistente de fora (MCP).
+
+    O token só aparece uma vez, na resposta que o cria. Aqui fica o hash: quem ler o banco não
+    consegue agir por ninguém. A conversa em que ele nasceu também entra como hash, porque o
+    acesso não pode durar mais do que ela.
+    """
+
+    __tablename__ = "agent_tokens"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    cpf_cliente: Mapped[str] = mapped_column(
+        String(11), ForeignKey("clients.cpf", ondelete="CASCADE"), nullable=False
+    )
+    session_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    # O maior limite que uma proposta deste acesso pode pedir.
+    max_amount: Mapped[Decimal] = mapped_column(Money, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False, default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint("token_hash", name="uq_agent_tokens_token_hash"),
+        Index("ix_agent_tokens_cpf", "cpf_cliente"),
+    )
+
+
+class AgentCallModel(Base):
+    """Cada ferramenta que o assistente chamou e o que aconteceu, para o cliente conferir.
+
+    Sem os argumentos: a lista é para saber o que foi feito, e o texto deles vem de fora.
+    """
+
+    __tablename__ = "agent_calls"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    token_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("agent_tokens.id", ondelete="CASCADE"), nullable=False
+    )
+    tool: Mapped[str] = mapped_column(String(64), nullable=False)
+    outcome: Mapped[str] = mapped_column(String(10), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False, default=utcnow)
+
+    __table_args__ = (Index("ix_agent_calls_token_id", "token_id"),)

@@ -12,6 +12,9 @@ python-jose[cryptography]==3.5.0
 httpx==0.28.1
 python-dotenv==1.2.1
 
+# Servidor MCP para o assistente do cliente. So e importado com MCP_ENABLED (src/mcp_server.py).
+mcp==2.4.1
+
 # Persistencia: SQLite local (aiosqlite) e Postgres em producao (asyncpg).
 sqlalchemy[asyncio]==2.0.54
 aiosqlite==0.22.1

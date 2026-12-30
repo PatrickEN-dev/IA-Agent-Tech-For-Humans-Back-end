@@ -4,7 +4,7 @@ São dataclasses simples, não entidades do SQLAlchemy: os agentes não importam
 então trocar SQLite por Postgres (ou por um mock em teste) não toca em regra de negócio.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
 from typing import Literal
@@ -19,6 +19,8 @@ from src.policy.credit_policy import (
 DecisionKind = Literal["limit_increase", "limit_decrease", "interview"]
 DecidedBy = Literal["policy", "analyst"]
 Origin = Literal["chat", "api", "external_agent"]
+# refused: uma regra disse não. error: algo quebrou do nosso lado.
+AgentCallOutcome = Literal["ok", "refused", "error"]
 
 
 @dataclass
@@ -48,6 +50,25 @@ class Client:
     @property
     def first_name(self) -> str:
         return self.nome.split()[0] if self.nome else ""
+
+
+@dataclass(frozen=True)
+class AgentAccess:
+    """O que o cliente autorizou um assistente de fora a fazer nesta conversa."""
+
+    id: int
+    token_hash: str = field(repr=False)
+    cpf: str = field(repr=False)
+    session_key: str = field(repr=False)
+    max_amount: Decimal
+    expires_at: datetime
+
+
+@dataclass(frozen=True)
+class AgentCall:
+    tool: str
+    at: datetime
+    outcome: AgentCallOutcome
 
 
 @dataclass(frozen=True)

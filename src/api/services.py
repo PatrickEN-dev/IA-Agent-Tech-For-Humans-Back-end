@@ -25,6 +25,7 @@ from src.conversation.session import session_store
 from src.conversation.sign_in import SignIn
 from src.db.repositories import ClientRepository, DecisionRepository
 from src.services.address_service import AddressService
+from src.services.agent_access_service import AgentAccessService
 from src.services.auth_service import AuthService
 from src.services.cpf_provider import build_cpf_provider
 from src.services.decision_service import DecisionService
@@ -81,3 +82,4 @@ engine = ConversationEngine(
     sign_in=sign_in,
     sandboxes=sandbox_service,
 )
+agent_access_service = AgentAccessService(session_store, decision_service, action_desk, responder)

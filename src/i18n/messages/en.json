@@ -639,5 +639,20 @@
       "other": "that service"
     },
     "no_case": "You have no support case on record."
+  },
+  "agent_access": {
+    "proposal": "The outside assistant you connected has prepared a request:\n\n{summary}\n\nNothing has changed yet. Only you can confirm it, and it is waiting for your answer here in the chat.",
+    "waiting": "The request is in the customer's chat with the bank. Only the customer can confirm it, and they haven't yet.",
+    "trace": "Request from the outside assistant",
+    "refused": {
+      "invalid_access": "This access is not valid. The customer can create another one on the bank's page.",
+      "too_many_calls": "Too many calls in a short time. Try again in {seconds} s.",
+      "too_many_proposals": "This customer has already received the maximum number of requests for today. They can still ask for the increase themselves in the chat with the bank.",
+      "above_maximum": "The customer allowed requests of up to {maximum} for this access. For a higher amount, they need to create another access or ask in the chat with the bank.",
+      "customer_is_deciding": "The customer hasn't answered a request they made themselves in the chat with the bank. Try again after they answer it.",
+      "review_in_progress": "There is already a request under review, with protocol {protocol}. Wait for that answer before proposing another one.",
+      "nothing_to_raise": "The limit is already {current}, so there is no increase to ask for.",
+      "would_be_denied": "A request for {requested} would be denied today: with the current score, the ceiling is {ceiling}. Nothing was sent to the customer."
+    }
   }
 }
