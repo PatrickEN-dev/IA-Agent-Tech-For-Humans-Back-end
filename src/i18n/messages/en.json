@@ -122,7 +122,17 @@
     "again": "Would you like to {intent}? Please answer yes or no.",
     "yes_or_no_same_question": "I didn't quite get that. A yes or no is enough.",
     "off_topic_same_question": "I can't help with that, only with banking.",
-    "again_same_question": "A yes or no is enough."
+    "again_same_question": "A yes or no is enough.",
+    "explain": {
+      "request_increase": "Here's how it works: you pick an amount, I tell you right away if it fits, and your limit only changes after you confirm.",
+      "interview": "Here's how it works: I ask five questions about income, work and expenses, and recalculate your score. Nothing is saved before you check it.",
+      "human_handoff": "Here's how it works: I record your request with a protocol, so a person can help you later.",
+      "request_review": "Here's how it works: a person on the credit team looks at the request I denied and decides again.",
+      "exchange_rate": "Here's how it works: you name a currency and I show what it is worth in Brazilian reais.",
+      "decrease_limit": "Here's how it works: I prepare the reduction, and your limit only changes after you confirm.",
+      "withdraw_request": "Here's how it works: if you say yes, the request leaves the queue and nobody will review it.",
+      "close_case": "Here's how it works: if you say yes, the case is closed. If you need one again, just open another."
+    }
   },
   "credit": {
     "limit": "Current limit: {limit}\nScore: {score}\nScore ceiling: {ceiling}",
@@ -632,7 +642,8 @@
     "nothing_to_review": "You have no denied request that a person could review.",
     "closed": "closed",
     "no_deadline": "I can't give you a time frame. Once there is an answer, it shows up here in the conversation.",
-    "already_reviewed": "A person on the credit team already looked at your request for {requested} (protocol {protocol}) and didn't approve it. It won't be reviewed again, but you can make another one whenever you like."
+    "already_reviewed": "A person on the credit team already looked at your request for {requested} (protocol {protocol}) and didn't approve it. It won't be reviewed again, but you can make another one whenever you like.",
+    "offer_go_back": "Would you like your limit to go back to {before}?"
   },
   "support": {
     "urgent": "I'm sorry this happened. Let's deal with it first. Do this now:\n- Block the card in your bank's app.\n- Call your bank's official number and dispute anything you don't recognise.\n- Don't give your password or any code to anyone, even if they say they are from the bank.",

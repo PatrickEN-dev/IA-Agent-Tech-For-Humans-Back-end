@@ -138,6 +138,11 @@ class Dispatcher:
 
     def _say_again(self, session: Session) -> Reply:
         """ "Não entendi": sem pergunta em aberto, o que repetir é a última resposta."""
+        card = session.action_in_focus and self._actions.open_action(session) is not None
+        if session.offer and not card and session.offer.intent != "my_data":
+            # Repetir a mesma pergunta a quem não a entendeu não ajuda: diz o que o "sim" faz.
+            again = self._repeat_offer(session.offer, "offer.again")
+            return replace(again, text=f"{t(f'offer.explain.{session.offer.intent}')} {again.text}")
         if self._something_open(session):
             return self._ask_again(session)
         last = next((each for each in reversed(session.messages) if each.role == "assistant"), None)

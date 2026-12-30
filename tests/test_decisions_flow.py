@@ -349,3 +349,21 @@ async def test_who_lowered_my_limit(client: AsyncClient) -> None:
     await talk.say("reduz meu limite para 5 mil", "sim", "quero 6 mil de limite", "não")
     text = (await talk.say("abaixaram meu limite, por quê?"))["message"]
     assert "passou de R$ 8.000,00 para R$ 5.000,00" in text
+
+
+@pytest.mark.parametrize("words", ["cancela", "desisti", "cancela essa porcaria", "cancela isso"])
+async def test_cancel_right_after_the_request_is_about_it(client: AsyncClient, words) -> None:
+    """ "Tudo bem!" fazia a pessoa achar que tinha cancelado, e o pedido seguia na fila."""
+    talk = await talk_as(client)
+    data = await talk.say("quero 20 mil de limite", "sim", words)
+    assert data["pending_offer"] == {"intent": "withdraw_request"}
+    assert len(await reviews.list_cases(talk.customer.cpf)) == 1
+
+
+async def test_cancel_right_after_an_approval_offers_the_old_limit(client: AsyncClient) -> None:
+    talk = await talk_as(client)
+    data = await talk.say("quero 12 mil de limite", "sim", "cancela isso")
+    assert data["pending_offer"] == {"intent": "decrease_limit"} and "8.000,00" in data["message"]
+    assert await talk.limit() == 12000
+    await talk.say("sim", "sim")
+    assert await talk.limit() == 8000

@@ -398,3 +398,19 @@ async def test_two_subjects_before_sign_in(client: AsyncClient) -> None:
 async def test_small_talk_is_not_met_with_the_menu(client: AsyncClient, text) -> None:
     data = await (await talk_as(client)).say("qual meu limite?", text)
     assert "Não sei se entendi" not in data["message"]
+
+
+@pytest.mark.parametrize(
+    ("before", "confused", "says"),
+    [("qual meu limite?", "não entendi nada", "só muda depois que você confirmar"),
+     ("quero fazer um pix", "não entendi", "registro seu pedido com um protocolo"),
+     ("what is my limit?", "I don't understand", "only changes after you confirm")],
+)  # fmt: skip
+async def test_not_understanding_an_offer_gets_an_explanation(
+    client: AsyncClient, before, confused, says
+) -> None:
+    """Ouvia "é só responder sim ou não", que é a única parte que ela já tinha entendido."""
+    talk = await talk_as(client)
+    offered = (await talk.say(before))["pending_offer"]
+    data = await talk.say(confused)
+    assert says in data["message"] and data["pending_offer"] == offered

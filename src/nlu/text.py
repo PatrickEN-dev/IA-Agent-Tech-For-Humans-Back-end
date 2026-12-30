@@ -85,6 +85,8 @@ _CHAT_SPELLING = {
     "brigado": "obrigado", "brigada": "obrigada", "vlw": "valeu", "blz": "beleza",
     "pfv": "por favor", "tb": "tambem", "tbm": "tambem", "hj": "hoje",
     "qto": "quanto", "qnto": "quanto", "qnt": "quanto", "limiti": "limite",
+    "kero": "quero", "qro": "quero", "almentar": "aumentar", "almenta": "aumenta",
+    "almento": "aumento",
     "q": "que", "oq": "o que", "msm": "mesmo", "vdd": "verdade", "agr": "agora", "dps": "depois",
     "mt": "muito", "mto": "muito", "mta": "muita", "td": "tudo", "ngm": "ninguem", "gnt": "gente",
     "qd": "quando", "qdo": "quando", "cmg": "comigo", "obgd": "obrigado", "obgda": "obrigada",

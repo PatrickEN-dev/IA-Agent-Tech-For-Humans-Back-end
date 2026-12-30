@@ -92,6 +92,7 @@ HOW_LONG = re.compile(
     r"|who (?:will|is going to|would) (?:look|review|check|see))(?!\w)"
 )
 _WITHDRAW = re.compile(r"(?<!\w)(?:cancel\w*|desist\w*|retir\w+|withdraw\w*|drop|take back)(?!\w)")
+_CANCEL_THIS = re.compile(r"^(?:cancela|cancele|cancelar|cancel) (?:isso|iss[oa]|tudo|essa? \w+|it|this|that)(?: \w+)?$")
 _SCORE = re.compile(r"(?<!\w)(?:scores?|pontuacao|entrevista|interview)(?!\w)")
 _DENIAL = re.compile(
     r"(?<!\w)(?:neg(?:ad|ar|ou|at)\w*|recus\w*|reprov\w*|den(?:y|ied|ial)|reject\w*|refus\w*"
@@ -161,9 +162,10 @@ class DecisionFlow(OneTurnFlow):
         after_decision = session.intent in _AFTER_A_DECISION and not session.action_in_focus
         if after_decision and _disagrees(turn.text):
             return "request_review"
-        gives_up = turn.control == "cancel" and session.offer is None
-        if gives_up and session.intent in ("request_status", "withdraw_request"):
-            # "Desisti, cancela", depois de ver o pedido na fila, é sobre ele.
+        gives_up = turn.control == "cancel" or _CANCEL_THIS.search(said) is not None
+        if gives_up and session.offer is None and session.intent in _ABOUT_A_REQUEST:
+            # "Cancela", com um pedido na fila, é sobre ele. Um "tudo bem" deixava a pessoa achar que
+            # tinha cancelado.
             return "request_status"
         if _HOW_IS_IT.search(said):
             return "request_status"
@@ -243,9 +245,21 @@ class DecisionFlow(OneTurnFlow):
                 text = f"{text} {t('decision.no_deadline')}"
             return _closing(text, offer)
         if wants_out:
-            return _closing(t("decision.nothing_to_withdraw"), None)
+            return await self._nothing_waiting(session.cpf)
 
         return _closing(await self._last_request(turn), None)
+
+    async def _nothing_waiting(self, cpf: str) -> Reply:
+        """Quem manda cancelar logo depois de um aumento aprovado quer o limite de antes."""
+        last = next(iter(await self._decisions.list_decisions(cpf)), None)
+        raised = last is not None and last.kind == "limit_increase" and last.outcome == "approved"
+        text = t("decision.nothing_to_withdraw")
+        if last is None or not raised or last.limit_before <= 0:
+            return _closing(text, None)
+        before = format_brl(last.limit_before)
+        question = t("decision.offer_go_back", before=before)
+        offer = Offer("decrease_limit", question, {"amount": last.limit_before})
+        return _closing(f"{text} {_headline(last)}", offer)
 
     async def _last_request(self, turn: Turn) -> str:
         decisions = await self._decisions.list_decisions(turn.session.cpf)

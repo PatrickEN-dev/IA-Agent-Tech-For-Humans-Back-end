@@ -122,7 +122,17 @@
     "again": "Você quer {intent}? Responda sim ou não.",
     "yes_or_no_same_question": "Não entendi bem. É só responder sim ou não.",
     "off_topic_same_question": "Com isso eu não consigo ajudar, só com assuntos do banco.",
-    "again_same_question": "É só responder sim ou não."
+    "again_same_question": "É só responder sim ou não.",
+    "explain": {
+      "request_increase": "Funciona assim: você escolhe um valor, eu digo na hora se dá, e o limite só muda depois que você confirmar.",
+      "interview": "Funciona assim: eu faço cinco perguntas sobre renda, trabalho e despesas, e recalculo o seu score. Nada é gravado antes de você conferir.",
+      "human_handoff": "Funciona assim: eu registro seu pedido com um protocolo, para uma pessoa atender você depois.",
+      "request_review": "Funciona assim: uma pessoa do time de crédito olha o pedido que eu recusei e decide de novo.",
+      "exchange_rate": "Funciona assim: você diz o nome de uma moeda e eu mostro quanto ela vale em reais.",
+      "decrease_limit": "Funciona assim: eu preparo a redução, e o limite só muda depois que você confirmar.",
+      "withdraw_request": "Funciona assim: se você disser sim, o pedido sai da fila e ninguém mais vai analisá-lo.",
+      "close_case": "Funciona assim: se você disser sim, o caso é encerrado. Se precisar de novo, é só abrir outro."
+    }
   },
   "credit": {
     "limit": "Seu limite atual: {limit}\nScore: {score}\nTeto do score: {ceiling}",
@@ -632,7 +642,8 @@
     "nothing_to_review": "Você não tem nenhum pedido recusado que uma pessoa possa rever.",
     "closed": "encerrado",
     "no_deadline": "Não tenho um prazo para te passar. Quando houver resposta, ela aparece aqui na conversa.",
-    "already_reviewed": "Uma pessoa do time de crédito já analisou o pedido de {requested} (protocolo {protocol}) e não aprovou. Ele não volta para análise, mas você pode fazer outro quando quiser."
+    "already_reviewed": "Uma pessoa do time de crédito já analisou o pedido de {requested} (protocolo {protocol}) e não aprovou. Ele não volta para análise, mas você pode fazer outro quando quiser.",
+    "offer_go_back": "Quer voltar o seu limite para {before}?"
   },
   "support": {
     "urgent": "Sinto muito. Vamos cuidar disso primeiro. Faça agora:\n- Bloqueie o cartão no aplicativo do seu banco.\n- Ligue para o número oficial do banco e conteste o que você não reconhece.\n- Não passe senha nem código a ninguém, nem a quem disser que é do banco.",
