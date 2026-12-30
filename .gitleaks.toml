@@ -1,0 +1,11 @@
+# As regras padrão, menos o que é público de propósito.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Exemplos que ja estiveram no repositorio. O app recusa os dois: tests/test_startup_secrets.py"
+regexes = ['''(dev|your-super)-secret-key-change-in-production''']
+
+[[allowlists]]
+description = "Valores de mentira usados nos testes"
+regexes = ['''um-segredo-de-teste-com-mais-de-32-bytes''', '''sk-(abc|xxx|nao-vaze)''']

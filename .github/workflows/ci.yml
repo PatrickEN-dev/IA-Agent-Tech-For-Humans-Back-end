@@ -6,90 +6,176 @@ on:
   pull_request:
     branches: [main]
 
+# O token do GitHub que cada job recebe só lê o código. Nenhum job publica, comenta ou implanta.
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# As ações são fixadas pelo commit, e não pela tag: quem controla a ação pode mover a tag, e já
+# aconteceu. O comentário ao lado é a versão, que o Dependabot atualiza junto.
+#
+# Os jobs não esperam uns pelos outros: o tempo total é o do mais lento, e cada falha aparece
+# com o nome do que quebrou.
 jobs:
+  lint:
+    name: Lint e tipos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check .
+      # Os pacotes conferidos estão em [tool.mypy], no pyproject.toml.
+      - run: mypy
+      - name: CPFs da base são válidos
+        run: python scripts/fix_client_cpfs.py --check
+
   test:
-    name: Lint e testes (Python ${{ matrix.python-version }})
-    runs-on: ubuntu-latest
+    name: Testes (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         python-version: ["3.11", "3.12"]
-
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
-          cache-dependency-path: requirements-dev.txt
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -q -n auto -o addopts=--tb=short --cov=src --cov-report=term-missing:skip-covered --cov-fail-under=80
 
-      - name: Instalar dependências
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements-dev.txt
-
-      - name: Lint (ruff)
-        run: ruff check .
-
-      - name: Verificar CPFs da base
-        # A base da demonstração não pode conter CPF que o próprio app rejeitaria.
-        run: python scripts/fix_client_cpfs.py --check
-
-      - name: Testes com cobertura
-        run: pytest --cov=src --cov-report=term-missing --cov-fail-under=80
-
-      - name: Avaliacao do entendimento (intencoes e campos)
-        # Roda so no modo regras: sem chave de LLM e sem rede. A trava existe para que
-        # uma palavra-chave nova nao derrube a acuracia sem ninguem perceber. O piso por
-        # rotulo impede que um rotulo zerado se esconda na media.
-        # `--all` roda portugues, ingles, homografos, campos e os conjuntos reservados, cada
-        # um com o piso declarado em SUITES.
-        run: python scripts/eval_intents.py --all
-
-      - name: Smoke do seed em banco limpo
-        # Garante que um deploy novo sobe com o banco populado, e que rodar duas vezes
-        # não duplica nada.
-        env:
-          DATABASE_URL: sqlite+aiosqlite:///./data/ci_smoke.db
-        run: |
-          python scripts/seed.py --reset
-          python scripts/seed.py
+  evals:
+    name: Avaliação do entendimento
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      # Só regras: sem chave de modelo e sem rede. Cada conjunto (português, inglês, homógrafos,
+      # campos e os reservados) tem um piso, e cada rótulo também, para um que zerou não se
+      # esconder na média.
+      - run: python scripts/eval_intents.py --all
 
   postgres:
     name: Banco em Postgres
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     services:
       postgres:
-        image: postgres:16
+        # Descartável e sem dado: o digest é só para o teste de hoje ser o de amanhã.
+        image: postgres:16@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084
         env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: banco_agil_test
         ports: ["5432:5432"]
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
-
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: requirements-dev.txt
-
-      - name: Instalar dependências
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements-dev.txt
-
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements-dev.txt
       - name: Repositórios, transações e migrações em Postgres
         # O SQLite serializa as escritas, então ele sozinho não prova que as corridas entre
         # decisões se resolvem em um banco que grava em paralelo.
         env:
           TEST_POSTGRES_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/banco_agil_test
         run: pytest tests/test_database.py
+
+  audit:
+    name: Avisos de segurança nas dependências
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install pip-audit==2.10.1
+      # Resolve também o que os nossos pacotes puxam. Reprova qualquer aviso: se um dia houver um
+      # sem correção que não nos afete, a exceção entra aqui com `--ignore-vuln` e o motivo.
+      - run: pip-audit --requirement requirements.txt
+
+  secrets:
+    name: Segredos no histórico
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # O histórico inteiro: apagar uma chave no commit seguinte não a tira do repositório.
+          fetch-depth: 0
+      - name: Baixar o gitleaks e conferir o hash
+        env:
+          VERSION: "8.30.1"
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          file="gitleaks_${VERSION}_linux_x64.tar.gz"
+          curl --fail --silent --show-error --location --output "$file" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/${file}"
+          echo "${SHA256}  ${file}" | sha256sum --check
+          tar --extract --gzip --file "$file" --directory "$RUNNER_TEMP" gitleaks
+      # `--redact`: o log do CI é público, e não pode ser quem mostra a chave achada.
+      - run: '"$RUNNER_TEMP/gitleaks" git --redact --verbose .'
+
+  image:
+    name: Imagem Docker
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --tag banco-agil:ci .
+      - name: Subir sem privilégio nenhum
+        run: >-
+          docker run --detach --name api --cap-drop ALL --security-opt no-new-privileges
+          --publish 8000:8000 banco-agil:ci
+      - name: Atender um visitante
+        run: python3 scripts/smoke_http.py http://localhost:8000
+      - name: Não roda como root nem leva o que não usa
+        run: |
+          test "$(docker exec api id -u)" = "10001"
+          docker exec api sh -c '! touch /app/src/x 2>/dev/null'
+          docker exec api sh -c '! command -v gcc && ! ls -A /app | grep -E "^(\.env|tests|\.git)"'
+      - name: A sonda da imagem responde
+        run: |
+          for _ in $(seq 40); do
+            state="$(docker inspect --format '{{.State.Health.Status}}' api)"
+            [ "$state" = healthy ] && exit 0
+            sleep 2
+          done
+          echo "state: $state" && exit 1
+      - if: always()
+        run: docker logs api
