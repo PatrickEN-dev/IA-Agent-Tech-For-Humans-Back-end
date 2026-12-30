@@ -35,17 +35,21 @@ def _ensure_sqlite_dir(database_url: str) -> None:
     Path(path_part).expanduser().parent.mkdir(parents=True, exist_ok=True)
 
 
-def _enforce_foreign_keys(engine: AsyncEngine) -> None:
+def _configure_sqlite(engine: AsyncEngine) -> None:
     """O SQLite ignora chave estrangeira por padrão, conexão por conexão.
 
     Sem isto, `ON DELETE CASCADE` só funcionaria no Postgres, e apagar a cópia de um visitante
     deixaria as decisões dela órfãs no banco da demonstração.
+
+    O WAL deixa quem lê e quem grava trabalharem juntos. No modo padrão, consultar o limite
+    espera a decisão de outro visitante terminar de gravar. Em `:memory:` ele não tem efeito.
     """
 
     @event.listens_for(engine.sync_engine, "connect")
     def _on_connect(dbapi_connection, _record) -> None:  # type: ignore[no-untyped-def]
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.execute("PRAGMA journal_mode=WAL")
         cursor.close()
 
 
@@ -61,7 +65,7 @@ def get_engine() -> AsyncEngine:
         # escrevia CPF, nome, nascimento e e-mail em claro no log.
         _engine = create_async_engine(url, pool_pre_ping=True, hide_parameters=True)
         if _engine.dialect.name == "sqlite":
-            _enforce_foreign_keys(_engine)
+            _configure_sqlite(_engine)
         _session_factory = async_sessionmaker(
             _engine, class_=AsyncSession, expire_on_commit=False
         )

@@ -155,6 +155,19 @@ async def test_stale_read_cannot_be_written() -> None:
     assert (await reload(client)).limite_atual == 9000
 
 
+async def test_readers_do_not_wait_for_a_writer(database) -> None:
+    """Uma decisão gravando não pode parar quem só consulta o limite."""
+    client = await make_client()
+    async with session_scope() as writing:
+        await CreditUnit(writing).save_client(client, limit=Decimal(9000))
+        async with asyncio.timeout(2):
+            assert (await reload(client)).limite_atual == 8000
+    assert (await reload(client)).limite_atual == 9000
+    if database == "sqlite":
+        async with session_scope() as session:
+            assert await session.scalar(text("PRAGMA journal_mode")) == "wal"
+
+
 async def test_duplicate_customer_is_a_named_error() -> None:
     client = await make_client()
     with pytest.raises(ClientAlreadyExists):
