@@ -134,8 +134,8 @@
     "denied": "I can't approve {requested} right now. With your current score, the ceiling is {ceiling} and your limit is {limit}.",
     "offer_interview": "Would you like to take a quick financial interview? With up-to-date income, expenses and work details, I can reassess your score right away. It may go up or down.",
     "hint_top": "Your limit is already the highest I can approve on the spot for your score.",
-    "hint_above": "Your limit was granted when your score was higher, and it still stands. I can't approve an increase on the spot for now.",
-    "hint_above_interview": "Your limit was granted when your score was higher, and it still stands. If you like, I can update your financial profile and reassess your score, which may go up or down.",
+    "hint_above": "Your limit is above the ceiling for your score today, and it still stands. I can't approve an increase on the spot for now.",
+    "hint_above_interview": "Your limit is above the ceiling for your score today, and it still stands. If you like, I can update your financial profile and reassess your score, which may go up or down.",
     "pending_review": "Your request for {requested} needs a person to look at it, because it is above what I can approve on my own. It is now in the credit team's queue under protocol {protocol}. Your limit stays at {limit} until they answer.",
     "pending_review_declared": "{requested} fits within your ceiling, but it depends on what you declared in the interview, so a person will check it. The request is now in the credit team's queue under protocol {protocol}. Your limit stays at {limit} until they answer.",
     "review_already_open": "You already have a request for {requested} under review since {date}, protocol {protocol}. Once a person answers it, we can open another one if you like.",
@@ -218,7 +218,7 @@
     "guess_thousands": "{said} looks low for a month. Did you mean {value}? (yes/no)",
     "too_high": "I can record up to {maximum} a month. What is the amount for one month?",
     "too_many_dependents": "I can record up to {maximum} dependents. How many people rely on your income?",
-    "above_ceiling": "Your limit stays at {limit}: it was granted when your score was higher, and it still stands. Your score ceiling is {ceiling} today.",
+    "above_ceiling": "Your limit stays at {limit} and still stands, even though it is above your score's ceiling, which is {ceiling} today.",
     "offer_increase": "If you like, I can raise your limit from {limit} to {proposed} now. Shall I? (yes/no)",
     "offer_review": "If you like, I can request a limit of {proposed} instead of today's {limit}. A person on the credit team checks this amount before it takes effect. Shall I send the request? (yes/no)",
     "about": {
@@ -262,7 +262,9 @@
     "which_peso": "Which peso? I can quote the Argentine (ARS) and the Mexican (MXN).",
     "not_served": "I don't work with that currency yet. I can quote USD, EUR, GBP, JPY, CNY, CHF, CAD, AUD, ARS and MXN. Which one would you like to see?",
     "published": "Published at: {timestamp} (Brasília time)",
-    "another": "Would you like to see another currency?"
+    "another": "Would you like to see another currency?",
+    "not_sold": "I don't buy or sell currency here, I only show the rate.",
+    "no_forecast": "I don't forecast exchange rates. What I have is the rate right now."
   },
   "parser": {
     "income_negative": "Income can't be negative. What is your monthly income?",
@@ -345,7 +347,8 @@
       "support_status": "check on a support case",
       "amount_only": "an amount, without saying what for",
       "complaint": "complain about the service",
-      "close_case": "close a support case"
+      "close_case": "close a support case",
+      "hardship": "money trouble"
     },
     "guard": "Guard checks the opening line",
     "guard_passed": "Courtesy only: no number, decision, link or request for data",
@@ -555,7 +558,7 @@
     "review_approved": "A person on the credit team approved your request for {requested} (protocol {protocol}).",
     "review_rejected": "A person on the credit team reviewed your request for {requested} and did not approve it (protocol {protocol}). I can show you why.",
     "review_open": "Your request for {requested} is still under review (protocol {protocol}).",
-    "limit_above_ceiling": "Your limit of {limit} was granted when your score was higher. Your score ceiling is {ceiling} today, so I can't approve new increases on the spot.",
+    "limit_above_ceiling": "Your limit of {limit} is above your score's ceiling, which is {ceiling} today. It still stands, but I can't approve new increases on the spot.",
     "clear_debts_first": "You declared outstanding debt. Paying off what you owe could add up to {points} points to your score in a future interview.",
     "room_to_grow": "Your score already supports a limit of up to {offer}. Today it is {limit}.",
     "interview_may_help": "Your limit is at your score ceiling, {ceiling}. A financial interview could raise that ceiling to as much as {best_ceiling}, but your score can also go down.",
@@ -628,7 +631,8 @@
     "review_opened": "Done. A person on the credit team will review the request for {requested}, under protocol {protocol}. Your limit stays at {limit} until they answer.",
     "nothing_to_review": "You have no denied request that a person could review.",
     "closed": "closed",
-    "no_deadline": "I can't give you a time frame. Once there is an answer, it shows up here in the conversation."
+    "no_deadline": "I can't give you a time frame. Once there is an answer, it shows up here in the conversation.",
+    "already_reviewed": "A person on the credit team already looked at your request for {requested} (protocol {protocol}) and didn't approve it. It won't be reviewed again, but you can make another one whenever you like."
   },
   "support": {
     "urgent": "I'm sorry this happened. Let's deal with it first. Do this now:\n- Block the card in your bank's app.\n- Call your bank's official number and dispute anything you don't recognise.\n- Don't give your password or any code to anyone, even if they say they are from the bank.",
@@ -674,7 +678,9 @@
     "closed": {
       "handoff": "Done, I closed your request to talk to a person (protocol {protocol}). If you need one again, just ask.",
       "security": "Done, I closed urgent case {protocol}. If you see anything you don't recognise, tell me right away and I'll open another one."
-    }
+    },
+    "hardship": "I'm sorry, that is hard. I can't renegotiate debts or give financial advice here. What I can do is lower your limit, if that helps you keep spending under control.",
+    "score_needed": "With your score today, {requested} already fits within your ceiling, which is {ceiling}."
   },
   "agent_access": {
     "proposal": "The outside assistant you connected has prepared a request:\n\n{summary}\n\nNothing has changed yet. Only you can confirm it, and it is waiting for your answer here in the chat.",

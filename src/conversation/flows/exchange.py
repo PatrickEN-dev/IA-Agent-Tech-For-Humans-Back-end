@@ -35,6 +35,18 @@ _CONTINUES = re.compile(
 # "E em euro?", "and in pounds?": muda só o destino da conta anterior. "E o euro?" muda a origem.
 _NEW_TARGET = re.compile(r"(?:^| )(?:em|para|pra|pro|in|into|to) (?:(?:o|a|the) )?\w+(?: \w+)?$")
 
+# "Quero comprar dólar" recebia só a cotação, como se a compra viesse em seguida.
+_BUYS_OR_SELLS = re.compile(
+    r"(?<!\w)(?:(?:voces?|o banco) (?:\w+ )?(?:vende\w*|compra\w*|troca\w*)"
+    r"|(?:quero|queria|posso|consigo|da para|tem como|gostaria de|preciso|onde|como)(?: eu)? (?:compr\w+|vend\w+)"
+    r"|(?:do|can|could) you (?:sell|buy)|(?:want|like|need|can i|how (?:do|can) i|where can i)(?: to)? (?:buy|sell))(?!\w)"
+)
+_FORECAST = re.compile(
+    r"(?<!\w)(?:(?:vai|vao|deve|pode|sera que) (?:\w+ )?(?:subir|sobe|cair|cai|baixar|baixa|aumentar)"
+    r"|(?:melhor|vale a pena|compensa) (?:esperar|comprar)|previsao|tendencia"
+    r"|(?:will|going to|gonna|should)(?: \w+){0,3} (?:rise|fall|drop|go up|go down|wait)|forecast|trend)(?!\w)"
+)
+
 
 @dataclass(frozen=True)
 class Pair:
@@ -100,12 +112,20 @@ class ExchangeFlow(Flow):
             return self._not_served(turn, asked.unsupported)
         last = turn.offer.params.get("last") if turn.offer else None
         if pairs := _read_pairs(turn.text, asked, last):
-            return await self._quote(pairs)
+            quote, note = await self._quote(pairs), self._what_we_do_not_do(turn.text)
+            return replace(quote, text=f"{note}\n\n{quote.text}") if note else quote
 
         data = turn.session.flow_data(self.name)
         data["amount"] = asked.amount or _bare_amount(turn.text)
         state = State.EXCHANGE_TO if HOME in asked.codes else State.EXCHANGE_FROM
         return Reply.ask(self._question(state, data["amount"]), state)
+
+    @staticmethod
+    def _what_we_do_not_do(text: str) -> str | None:
+        said = clean(text)
+        if _FORECAST.search(said):
+            return t("exchange.no_forecast")
+        return t("exchange.not_sold") if _BUYS_OR_SELLS.search(said) else None
 
     async def glance(self, turn: Turn) -> str | None:
         asked = extract_currencies(turn.text)

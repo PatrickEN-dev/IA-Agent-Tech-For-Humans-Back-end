@@ -233,7 +233,7 @@ class CreditPolicy:
     def standing(self, score: int, current_limit: Decimal) -> LimitStanding:
         """Onde o limite está em relação ao teto de hoje.
 
-        "Acima" acontece: o limite foi concedido com um score maior e não é reduzido sozinho.
+        "Acima" acontece: o score caiu depois, ou uma pessoa aprovou além do teto. Não é reduzido sozinho.
         """
         ceiling = self.ceiling_for(score)
         if current_limit < ceiling:
