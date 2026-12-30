@@ -4,11 +4,11 @@
       "file": "intents.jsonl",
       "lang": "pt-BR",
       "role": "development",
-      "total": 189,
-      "correct": 189,
+      "total": 195,
+      "correct": 195,
       "accuracy": 1.0,
       "strict_accuracy": 1.0,
-      "coverage": 0.9577,
+      "coverage": 0.9487,
       "abstained_when_unsure": 0,
       "wrong_label": 0,
       "floor": 97,
@@ -31,8 +31,8 @@
           12
         ],
         "explain_decision": [
-          9,
-          9
+          10,
+          10
         ],
         "goodbye": [
           10,
@@ -59,16 +59,16 @@
           8
         ],
         "other": [
-          8,
-          8
+          10,
+          10
         ],
         "reject": [
-          14,
-          14
+          16,
+          16
         ],
         "request_increase": [
-          15,
-          15
+          16,
+          16
         ],
         "request_status": [
           7,
@@ -97,11 +97,11 @@
       "file": "intents_en.jsonl",
       "lang": "en",
       "role": "development",
-      "total": 228,
-      "correct": 228,
+      "total": 235,
+      "correct": 235,
       "accuracy": 1.0,
       "strict_accuracy": 1.0,
-      "coverage": 0.9474,
+      "coverage": 0.9404,
       "abstained_when_unsure": 0,
       "wrong_label": 0,
       "floor": 97,
@@ -124,8 +124,8 @@
           16
         ],
         "explain_decision": [
-          12,
-          12
+          13,
+          13
         ],
         "goodbye": [
           9,
@@ -152,16 +152,16 @@
           11
         ],
         "other": [
-          12,
-          12
+          14,
+          14
         ],
         "reject": [
-          18,
-          18
+          20,
+          20
         ],
         "request_increase": [
-          21,
-          21
+          22,
+          22
         ],
         "request_status": [
           9,
@@ -180,8 +180,8 @@
           13
         ],
         "urgent_security": [
-          13,
-          13
+          14,
+          14
         ]
       },
       "misses": []
@@ -297,12 +297,12 @@
       "lang": "pt-BR",
       "role": "holdout",
       "total": 22,
-      "correct": 8,
-      "accuracy": 0.3636,
-      "strict_accuracy": 0.3636,
+      "correct": 9,
+      "accuracy": 0.4091,
+      "strict_accuracy": 0.4091,
       "coverage": 0.6364,
       "abstained_when_unsure": 8,
-      "wrong_label": 6,
+      "wrong_label": 5,
       "floor": 30,
       "passed": true,
       "per_label": {
@@ -311,7 +311,7 @@
           1
         ],
         "decrease_limit": [
-          1,
+          2,
           3
         ],
         "explain_decision": [
@@ -358,12 +358,12 @@
       "lang": "en",
       "role": "holdout",
       "total": 71,
-      "correct": 32,
-      "accuracy": 0.4507,
-      "strict_accuracy": 0.4507,
+      "correct": 34,
+      "accuracy": 0.4789,
+      "strict_accuracy": 0.4789,
       "coverage": 0.5211,
       "abstained_when_unsure": 29,
-      "wrong_label": 10,
+      "wrong_label": 8,
       "floor": 42,
       "passed": true,
       "per_label": {
@@ -396,7 +396,7 @@
           2
         ],
         "human_handoff": [
-          0,
+          1,
           3
         ],
         "interview": [
@@ -408,7 +408,7 @@
           2
         ],
         "off_topic": [
-          1,
+          2,
           5
         ],
         "other": [
@@ -448,17 +448,17 @@
     }
   ],
   "slots": {
-    "total": 239,
-    "correct": 239,
+    "total": 278,
+    "correct": 278,
     "per_slot": {
       "amount": {
         "pt-BR": [
-          30,
-          30
+          38,
+          38
         ],
         "en": [
-          26,
-          26
+          32,
+          32
         ]
       },
       "boolean": {
@@ -473,12 +473,12 @@
       },
       "control": {
         "pt-BR": [
-          10,
-          10
+          14,
+          14
         ],
         "en": [
-          11,
-          11
+          13,
+          13
         ]
       },
       "cpf": {
@@ -493,8 +493,8 @@
       },
       "currencies": {
         "pt-BR": [
-          7,
-          7
+          8,
+          8
         ],
         "en": [
           7,
@@ -513,22 +513,22 @@
       },
       "debts": {
         "pt-BR": [
-          8,
-          8
-        ],
-        "en": [
-          7,
-          7
-        ]
-      },
-      "dependents": {
-        "pt-BR": [
           11,
           11
         ],
         "en": [
-          8,
-          8
+          11,
+          11
+        ]
+      },
+      "dependents": {
+        "pt-BR": [
+          13,
+          13
+        ],
+        "en": [
+          9,
+          9
         ]
       },
       "detected": {
@@ -543,22 +543,22 @@
       },
       "employment": {
         "pt-BR": [
-          12,
-          12
+          13,
+          13
         ],
         "en": [
-          11,
-          11
+          12,
+          12
         ]
       },
       "language": {
         "pt-BR": [
-          5,
-          5
+          7,
+          7
         ],
         "en": [
-          4,
-          4
+          5,
+          5
         ]
       },
       "name": {
@@ -573,12 +573,12 @@
       },
       "profile": {
         "pt-BR": [
-          5,
-          5
+          7,
+          7
         ],
         "en": [
-          5,
-          5
+          6,
+          6
         ]
       }
     },

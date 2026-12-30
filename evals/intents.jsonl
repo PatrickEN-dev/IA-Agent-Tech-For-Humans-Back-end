@@ -187,3 +187,9 @@
 {"text": "ganho mais agora, fui promovida", "intent": "interview"}
 {"text": "comecei num emprego novo", "intent": "interview"}
 {"text": "quero ficar no azul, meu limite dá pra isso?", "intent": "credit_limit"}
+{"text": "parem de aumentar meu limite", "intent": "reject"}
+{"text": "nem pense em aumentar meu limite", "intent": "reject"}
+{"text": "vocês aumentaram meu limite sem eu pedir", "intent": "explain_decision"}
+{"text": "minha mãe quer aumentar o limite dela", "intent": "other"}
+{"text": "meu cartão não foi roubado", "intent": "other"}
+{"text": "é possível aumentar meu limite?", "intent": "request_increase"}
