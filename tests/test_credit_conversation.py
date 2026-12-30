@@ -6,7 +6,7 @@ import pytest
 from httpx import AsyncClient
 
 from src.db.repositories import ClientRepository
-from src.i18n import use_locale
+from src.i18n import t, use_locale
 from src.services.auth_service import AuthService
 from src.services.decision_service import DecisionService
 from src.services.review_service import ReviewService
@@ -185,7 +185,9 @@ async def test_chat_explains_what_stopped_the_request(client, locale, monkeypatc
 
         await ClientRepository().delete_visitor(customer.cpf)
         answer = await chat.say("meu limite")
-        assert answer["message"] == ClientNotFoundError().message
+        # A conta sumiu, então a conversa volta a pedir a identificação.
+        assert answer["message"] == f"{ClientNotFoundError().message}\n\n{t('auth.ask_cpf')}"
+        assert answer["authenticated"] is False
 
 
 @pytest.mark.parametrize(
