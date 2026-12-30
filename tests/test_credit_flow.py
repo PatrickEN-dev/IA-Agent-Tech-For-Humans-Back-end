@@ -404,8 +404,8 @@ async def test_yes_opens_what_the_limit_answer_offered(
 
 @pytest.mark.parametrize(
     ("ask", "expected", "wrong"),
-    [("meu limite", "score maior que o de hoje", "já está no teto"),
-     ("my limit", "when your score was higher", "already at the ceiling")],
+    [("meu limite", "acima do teto do seu score de hoje", "já está no teto"),
+     ("my limit", "above the ceiling for your score today", "already at the ceiling")],
 )  # fmt: skip
 async def test_a_limit_above_the_ceiling_is_explained(
     client: AsyncClient, ask, expected, wrong
@@ -526,3 +526,66 @@ async def test_a_limit_that_changes_during_the_request_is_said_and_not_recorded(
     data = await talk.say("quero 60 mil de limite")
     assert "Seu limite mudou" in data["message"] and data["state"] == "authenticated"
     assert data["decision"] is None and await talk.decisions() == []
+
+
+# ----------------------------------------------------------- o que clientes de verdade dizem
+
+
+async def test_a_limit_a_person_granted_is_not_blamed_on_the_score(client: AsyncClient) -> None:
+    """O score era 720 antes e depois. Dizer que ele "já foi maior" era mentira."""
+    talk = await talk_as(client)
+    protocol = (await talk.say("quero 20 mil de limite", "sim"))["decision"]["protocol"]
+    await ReviewService().approve(talk.customer.cpf, protocol, "Renda compatível")
+    text = (await talk.say("qual meu limite?"))["message"]
+    assert "Score: 720" in text and "acima do teto do seu score de hoje" in text
+    assert "score maior" not in text
+
+
+@pytest.mark.parametrize("undo", ["quero voltar pro que era", "eu quero voltar ao que era antes"])
+async def test_wanting_the_old_limit_back(client: AsyncClient, undo: str) -> None:
+    talk = await talk_as(client)
+    data = await talk.say("reduz meu limite para 5 mil", "sim", undo)
+    assert card(data) == ("limit_increase", 5000, 8000, "approved")
+
+
+async def test_quero_reduzir_does_not_take_the_offered_amount(client: AsyncClient) -> None:
+    """A oferta aberta era um aumento para 15 mil, e "quero reduzir" tentava reduzir para 15 mil."""
+    data = await (await talk_as(client)).say("quero 100 mil de limite", "quero reduzir")
+    assert data["state"] == "credit_flow" and "15.000" not in data["message"]
+
+
+async def test_someone_afraid_of_spending_can_lower_the_limit(client: AsyncClient) -> None:
+    talk = await talk_as(client)
+    data = await talk.say("acho meu limite muito alto, tenho medo de gastar demais")
+    assert data["state"] == "credit_flow"
+    assert card(await talk.say("2 mil")) == ("limit_decrease", 8000, 2000, "approved")
+
+
+async def test_an_amount_answers_past_an_offer_that_has_none(client: AsyncClient) -> None:
+    talk = await talk_as(client)
+    data = await talk.say("quero fazer um pix")
+    assert data["pending_offer"] == {"intent": "human_handoff"}
+    data = await talk.say("quero 12 mil agora")
+    assert "R$ 12.000,00" in data["message"] and data["pending_offer"] == {"intent": "request_increase"}
+
+
+async def test_a_small_number_after_an_offer_is_checked(client: AsyncClient) -> None:
+    data = await (await talk_as(client)).say("quero 100 mil de limite", "bota ai uns 12 conto")
+    assert data["state"] == "credit_increase_flow" and "R$ 12,00" in data["message"]
+
+
+async def test_why_with_the_card_open_repeats_the_reason(client: AsyncClient) -> None:
+    data = await (await talk_as(client)).say("quero 20 mil de limite", "por que?")
+    assert card(data) == ("limit_increase", 8000, 20000, "pending_review")
+    assert "passa dos R$ 15.000,00 que aprovo sozinho" in data["message"]
+
+
+@pytest.mark.parametrize(
+    ("ask", "expected"),
+    [("quanto de score eu preciso pra ter 20 mil?", "score de 800 (hoje é 720)"),
+     ("quanto de score eu preciso pra ter 900 reais?", "R$ 900,00 já cabem no teto"),
+     ("what score do I need to get a 20000 limit?", "score of 800 (it is 720 today)")],
+)  # fmt: skip
+async def test_the_score_for_an_amount(client: AsyncClient, ask: str, expected: str) -> None:
+    """A resposta era sempre a do próximo teto, qualquer que fosse o valor perguntado."""
+    assert expected in (await (await talk_as(client)).say(ask))["message"]

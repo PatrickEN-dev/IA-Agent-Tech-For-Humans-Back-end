@@ -127,7 +127,8 @@ class Dispatcher:
         if request is None or flow is None:
             menu = t("menu.how_can_i_help", menu=t("menu.list"))
             return replace(greeting, text=f"{greeting.text}\n\n{menu}", state=State.AUTHENTICATED)
-        following = await self._start(flow, request.intent, Turn(request.text, session))
+        asked = Turn(request.text, session)
+        following = await self._two_subjects(asked) or await self._start(flow, request.intent, asked)
         return replace(following, text=f"{greeting.text}\n\n{following.text}")
 
     def _something_open(self, session: Session) -> bool:
@@ -147,7 +148,9 @@ class Dispatcher:
     def _about_me(self, turn: Turn) -> Reply | None:
         """ "Quem é você?", "pra que o CPF?": responde e volta à pergunta que estava em aberto."""
         session = turn.session
-        if turn.rules.intent not in (None, "off_topic") and not self._doubts_us(turn):
+        ours = turn.rules.intent in (None, "off_topic") or self._doubts_us(turn)
+        keeps_the_cpf = not session.signed_in and about.refuses_the_cpf(turn.text)
+        if not ours and not keeps_the_cpf:
             return None
         topic = about.topic_of(turn.text, session.state)
         in_flow = session.signed_in and session.state in self._by_state
@@ -371,6 +374,8 @@ class Dispatcher:
                 settle = self.confirm if turn.explicit_yes else self.reject
                 return await settle(turn, action.id)
 
+        if session.offer and (about_offer := self._about_offer(turn, session.offer)):
+            return about_offer
         if self._from_context(turn) is None and (about_me := self._about_me(turn)):
             return about_me
         intent = await self._understand(turn)
@@ -379,7 +384,9 @@ class Dispatcher:
             return await self.reject(turn, action.id)
         if action and session.action_in_focus and intent in _NOT_AN_ANSWER_TO_A_CARD:
             session.flow_misses += 1
-            text = t("action.confirm", summary=describe_action(action))
+            note = await self._by_action[action.type].note_on(action, session)
+            summary = "\n".join(part for part in (describe_action(action), note) if part)
+            text = t("action.confirm", summary=summary)
             if session.flow_misses >= _MISSES_BEFORE_HINT:
                 text = f"{text}\n\n{t('menu.cancel_hint')}"
             return Reply(text, action=action)
@@ -446,6 +453,16 @@ class Dispatcher:
                 offer, "offer.off_topic" if intent == "off_topic" else "offer.yes_or_no"
             )
         return None
+
+    def _about_offer(self, turn: Turn, offer: Offer) -> Reply | None:
+        """ "Demora?" pergunta antes de aceitar. Cobrar um "sim ou não" ali era não ter ouvido."""
+        told = self._by_intent[offer.intent].answer_about_offer(turn)
+        if told is None:
+            return None
+        decided_by("rule")
+        again = self._repeat_offer(offer, "offer.again")
+        asks_at_the_end = again.offer is not None and again.offer.question
+        return replace(again, text=told if asks_at_the_end else f"{told}\n\n{again.text}")
 
     @staticmethod
     def _repeat_offer(offer: Offer, key: str) -> Reply:

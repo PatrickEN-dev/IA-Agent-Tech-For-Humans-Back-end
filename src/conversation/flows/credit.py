@@ -97,7 +97,7 @@ _PUT_BACK = re.compile(
 )
 # Sozinhos, "quero desfazer" e "me arrependi" só têm assunto logo depois de uma mudança de limite.
 _JUST_UNDO = re.compile(
-    r"(?:(?:wait|espera|actually|na verdade|nao|no|ah) )*(?:me arrependi(?: disso)?|i regret (?:it|that)"
+    r"(?:(?:wait|espera|actually|na verdade|nao|no|ah|eu|quero|queria|pode|da para|i want to|please) )*(?:me arrependi(?: disso)?|i regret (?:it|that)"
     r"|(?:put|change|set|bring|move) it back|(?:volta|voltar|deixa) (?:como|ao que|para o que) (?:era|estava)(?: antes)?)"
     r"|"
     r"(?:(?:quero|queria|posso|pode|da pra|i want to|i d like to|can i|can you|please|por favor) )*"
@@ -110,6 +110,7 @@ _JUST_UNDO = re.compile(
 _HOW_MUCH = re.compile(
     r"(?<!\w)(?:quanto (?:(?:que )?(?:voce|voces|o banco|eu|da pra) )?"
     r"(?:libera\w*|aprova\w*|posso pedir|consigo pedir|pedir)"
+    r"|(?:posso pedir|consigo|voces liberam|libera\w*) quanto"
     r"|how much (?:can|could|would|will|do) (?:i|you) (?:ask|request|approve|give|offer|lend|get)"
     r"|(?:maximo|maior limite) (?:que )?(?:voce|voces|eu|posso|consigo|da pra)"
     r"|(?:most|maximum|highest limit) (?:that )?(?:you|i) (?:can|could))(?!\w)"
@@ -124,6 +125,12 @@ _A_BIT_MORE = re.compile(
     r"|(?:can|could) you|please|make it|go|da para|pode|consegue|ser|colocar|deixar) )*(?:um |a )?"
     r"(?:mais(?: (?:um )?(?:pouco|pouquinho|bocado|bocadinho|tanto))?|(?:pouco|pouquinho|bocado) mais|maior"
     r"|(?:little |bit |little bit |lot )?(?:more|higher))(?: (?:por favor|please))?"
+)
+# "Quero reduzir", sem dizer o quê. Aqui só o limite se reduz.
+_JUST_LOWER = re.compile(
+    r"(?:(?:eu|i|nao|no|quero|queria|prefiro|posso|pode|da para|want to|can i|can you|please) )*"
+    r"(?:reduzir|reduz|diminuir|diminui|abaixar|baixar|lower|reduce)"
+    r"(?: (?:isso|ele|um pouco|o valor|it|a bit|por favor|please))*"
 )
 _WHAT_IS_IT_NOW = re.compile(
     r"(?:(?:e|and|so|entao|agora|mas) )*(?:quanto (?:que )?(?:ficou|esta|e)|(?:what|how much) is it)"
@@ -154,6 +161,10 @@ _DOUBLE = re.compile(r"(?<!\w)(?:dobro|dobrar|dobra|double|twice)(?!\w)")
 # Com até tantas palavras, um valor sem verbo ("20 mil", "20000 reais") é um pedido.
 _BARE_AMOUNT_WORDS = 4
 _LIMIT_CHANGES = frozenset({"request_increase", "decrease_limit"})
+# Ofertas que um valor não responde. "Quero 20 mil", com uma delas em aberto, é outro assunto.
+_OFFERS_WITHOUT_AN_AMOUNT = frozenset(
+    {"human_handoff", "close_case", "request_review", "withdraw_request", "my_data"}
+)
 _WHEN_WE_TALKED_CREDIT = frozenset(
     {"credit_limit", "request_increase", "decrease_limit", "explain_decision", "request_status",
      "score_info", "interview", "amount_only"}
@@ -331,7 +342,10 @@ class CreditFlow(Flow):
         lowering = turn.intent == "decrease_limit"
         change = self._lower if lowering else self._raise
 
-        offered = turn.offer.params.get("amount") if turn.offer else None
+        # O valor oferecido só vale para o que foi oferecido: "quero reduzir", com um aumento em
+        # aberto, não reduz para o valor do aumento.
+        same = turn.offer is not None and turn.offer.intent == turn.intent
+        offered = turn.offer.params.get("amount") if turn.offer and same else None
         if (
             offered is not None
             and turn.rules.intent in (None, "confirm")
@@ -407,7 +421,10 @@ class CreditFlow(Flow):
         if not asks_for_something(turn.text) or _answers_what_was_paused(turn):
             return False
         said = [item.amount for item in scan(turn.text).found]
-        least = 1 if self._card_in_thousands(turn.session) else _LEAST_PLAUSIBLE
+        offer = turn.session.offer
+        # "Uns 12", com um aumento oferecido, são quase sempre 12 mil. O fluxo confere antes.
+        offered = offer is not None and offer.intent in _LIMIT_CHANGES
+        least = 1 if offered or self._card_in_thousands(turn.session) else _LEAST_PLAUSIBLE
         return self._wants_the_most(turn) or any(
             item.period is None and (item.kind != "absolute" or item.value >= least)
             for item in said
@@ -437,10 +454,13 @@ class CreditFlow(Flow):
             session.offer is not None and session.offer.intent in self.intents
         )
         if not about_credit:
-            alone = turn.rules.intent is None and session.offer is None
+            free = session.offer is None or session.offer.intent in _OFFERS_WITHOUT_AN_AMOUNT
+            alone = turn.rules.intent is None and free
             return "amount_only" if alone and _is_only_an_amount(turn.text) else None
         if _WHAT_IS_IT_NOW.fullmatch(said):
             return "credit_limit"
+        if _JUST_LOWER.fullmatch(said):
+            return "decrease_limit"
         if not self.accepts(turn):
             return "request_increase" if _A_BIT_MORE.fullmatch(said) else None
         lowering = session.offer is not None and session.offer.intent == "decrease_limit"
@@ -516,7 +536,8 @@ class CreditFlow(Flow):
         lead = [t("credit.meant_limit", amount=requested)] if turn.intent == "amount_only" else []
         if amount <= client.limite_atual:
             covered = t("credit.already_covered", requested=requested, limit=format_brl(client.limite_atual))
-            return self._done(" ".join([*lead, covered]))
+            # "Pra 2 mil", com um limite de 8 mil, pode ser um pedido para reduzir.
+            return Reply.done(" ".join([*lead, covered, t("credit.covered_next")]))
         evaluation = (await self._decisions.preview_increase(client.cpf, amount)).evaluation
         if evaluation.outcome == "pending_review" and standing.open_review is not None:
             return self._done(describe_waiting(standing.open_review))
@@ -608,6 +629,15 @@ class CreditFlow(Flow):
             session.cpf, amount, expected_limit=preview.limit_before, confirmed=False
         )
         return await self._tell(turn, result)
+
+    async def note_on(self, action: ProposedAction, session: Session) -> str:
+        if action.type != "limit_increase" or action.proposed is None:
+            return t("credit.lower_note")
+        preview = await self._decisions.preview_increase(session.cpf, action.proposed)
+        # Se a resposta mudou desde a proposta, quem diz é a confirmação, que refaz a conta.
+        if preview.evaluation.outcome != action.expected_outcome:
+            return ""
+        return self._what_happens(preview.evaluation)
 
     @staticmethod
     def _what_happens(evaluation: Evaluation) -> str:

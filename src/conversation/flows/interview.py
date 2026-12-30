@@ -23,6 +23,7 @@ from src.conversation.flows.interview_reading import (
     may_be_a_fix,
     missing,
     question_about,
+    question_about_offer,
     read_fix,
     refuses_to_save,
     statements,
@@ -119,6 +120,10 @@ class InterviewFlow(Flow):
     def accepts(self, turn: Turn) -> bool:
         """ "Ganho 8 mil" responde à oferta de entrevista tão bem quanto um "sim"."""
         return bool(extract_profile(statements(turn.text)).filled())
+
+    def answer_about_offer(self, turn: Turn) -> str | None:
+        topic = question_about_offer(turn.text, turn.rules.intent)
+        return answer_doubt(topic, {}) if topic else None
 
     def step_back(self, session: Session) -> Reply | None:
         """Esquece a resposta anterior e pergunta de novo. Na primeira pergunta, não há para onde."""

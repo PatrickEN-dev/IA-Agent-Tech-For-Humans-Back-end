@@ -195,6 +195,14 @@ class Flow(ABC):
             t("menu.cancelled", flow=t(f"flow_label.{self.name}"), menu=t("menu.list"))
         )
 
+    async def note_on(self, action: ProposedAction, session: Session) -> str:
+        """O que a proposta em aberto faz, para repetir junto dela. "Por quê?" pergunta isto."""
+        return ""
+
+    def answer_about_offer(self, turn: Turn) -> str | None:
+        """Uma dúvida sobre o que a oferta deste fluxo abre: "demora?", "isso me prejudica?"."""
+        return None
+
     async def declined(self, turn: Turn) -> Reply:
         """O cliente recusou uma proposta deste fluxo, que já saiu da sessão."""
         return Reply(t("action.rejected"))
