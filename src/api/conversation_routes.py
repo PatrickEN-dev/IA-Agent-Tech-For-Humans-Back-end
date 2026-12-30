@@ -47,6 +47,9 @@ async def current_session(
     session = session_store.get(x_session_id or await _session_id_in_body(request))
     if session is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=t("api.session_not_found"))
+    if request.method != "GET":
+        # Pedir uma revisão é atividade; a consulta automática da tela a cada 5 s não é.
+        session_store.touch(session)
     return session
 
 
