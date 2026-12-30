@@ -10,8 +10,10 @@ from dataclasses import replace
 from src.conversation.actions import ActionDesk
 from src.conversation.flow import OneTurnFlow, Reply, Turn
 from src.conversation.flows.credit_offers import interview_offer, review_offer
+from src.conversation.flows.decisions import HOW_LONG, asks_for_news
 from src.conversation.session import Offer, PendingRequest, State
 from src.i18n import t
+from src.nlu.rules import is_question
 from src.nlu.text import clean
 from src.policy.credit_policy import CREDIT_POLICY
 from src.services.decision_service import DecisionService, find_protocol
@@ -26,7 +28,7 @@ _SERVICES: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
     for name, words in (
         ("pix", r"pix"),
         ("credentials", r"senha|password|pin|endereco|address|telefone|celular|phone|e ?mail|cep"),
-        ("invoice", r"faturas?|anuidade|invoices?|card bill"),
+        ("invoice", r"faturas?|invoices?|card bill"),
         ("bill", r"boletos?|segunda via|bills?"),
         ("statement", r"extratos?|statements?"),
         (
@@ -36,6 +38,7 @@ _SERVICES: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
         ("insurance", r"seguro|insurance"),
         ("investment", r"investimentos?|poupanca|investments?|savings"),
         ("card", r"cartao|cartoes|cards?"),
+        ("fees", r"juros|tarifas?|taxas?|anuidade|custos?|interest(?: rates?)?|fees?|costs?"),
         ("branch", r"agencias?|branch|branches"),
         ("transfer", r"transfer\w*|ted|saque|sacar|deposit\w*|withdraw\w*|wire|send"),
         ("account", r"contas?|accounts?"),
@@ -46,6 +49,37 @@ _CASE_STATUS = re.compile(
     r"(?<!\w)(?:(?:status|andamento|situacao|resposta|novidade)(?: \w+){0,3} (?:atendimento|caso|chamado)"
     r"|(?:status|update|news|progress)(?: \w+){0,3} (?:case|ticket))(?!\w)"
 )
+# "E agora?" e "bloqueia pra mim", logo depois do aviso de roubo.
+_STILL_URGENT = re.compile(
+    r"(?<!\w)(?:bloque\w+|block(?:ed|ing)?|e agora|(?:o )?que (?:eu )?(?:faco|devo fazer)"
+    r"|what (?:do|should) i do|now what)(?!\w)"
+)
+_PHONE = re.compile(r"(?<!\w)(?:telefone|numero|whatsapp|phone|number)(?!\w)")
+# Sem um pedido na frase. Responder com o menu a quem está reclamando só piora.
+_COMPLAINT = re.compile(
+    r"(?<!\w)(?:procon|reclame aqui|reclam(?:ar|acao)|absurdo|palhacada|vergonha|pessim[oa]|horrivel"
+    r"|ridicul[oa]|inutil|inuteis|incompetentes?|ladr(?:ao|oes)|(?:nao|nunca) (?:me )?(?:ajuda|resolve)\w*"
+    r"|ridiculous|useless|terrible|awful|horrible|(?:the )?worst|unacceptable|pathetic"
+    r"|(?:file|make|have) a complaint|complain)(?!\w)"
+)
+# "Isso muda meu score?" e "só se não mexer no score": a dúvida é o efeito, não o número.
+_SCORE_MOVES = re.compile(
+    r"(?=.*(?<!\w)(?:scores?|pontuacao)(?!\w))"
+    r"(?=.*(?<!\w)(?:mud(?:a|ar|aria)|mex(?:e|er|eria)|afet(?:a|ar|aria)|alter(?:a|ar|aria)|baix(?:a|ar|aria)"
+    r"|cai(?:r|ria)?|prejudic(?:a|ar|aria)|affects?|changes?|hurts?|lowers?|drop|damage|impacts?)(?!\w))"
+)
+# "Como melhora?", depois de ver o score. Só o caminho, sem repetir o score inteiro.
+_HOW_TO_IMPROVE = re.compile(
+    r"(?:(?:e|and|so|entao|but|mas) )*(?:como(?: e que)?(?: eu)?(?: (?:faco|posso|consigo)(?: para)?)?"
+    r"|how (?:do|can|could|would) i) (?:melhor\w+|aument\w+|sub\w+|improve|raise|increase|fix)"
+    r"(?: (?:isso|ele|esse score|o score|meu score|it|that|my score))?"
+)
+_FEES = re.compile(r"(?<!\w)(?:juros|tarifas?|taxas?|anuidade|interest(?: rates?)?|fees?)(?!\w)")
+_ONLY_IF = re.compile(r"(?<!\w)(?:so se|desde que|contanto que|only if|as long as|unless|sem (?:mexer|mudar))(?!\w)")
+_REQUESTS_A_LIMIT = re.compile(
+    r"(?<!\w)(?:aument\w*|sub(?:ir|o)|ped(?:ir|ido)|consult\w*|limites?|quero|rais\w+|increas\w+|ask\w*"
+    r"|request\w*|check\w*|limits?|want)(?!\w)"
+)
 # A pergunta em que o visitante estava, para a urgência não o deixar sem saber o que fazer.
 _SIGN_IN_QUESTION = {
     State.COLLECTING_CPF: "auth.ask_cpf",
@@ -53,10 +87,24 @@ _SIGN_IN_QUESTION = {
 }
 
 
+def _asks_if_the_score_moves(text: str) -> bool:
+    """Pedir ou consultar mexe no score? A entrevista tem a resposta dela, dentro do fluxo."""
+    said = clean(text)
+    asks = is_question(text) or _ONLY_IF.search(said) is not None
+    return bool(asks and _SCORE_MOVES.search(said) and _REQUESTS_A_LIMIT.search(said))
+
+
 class SupportFlow(OneTurnFlow):
     name = "support"
     intents = frozenset(
-        {"urgent_security", "human_handoff", "support_status", "unsupported_service", "score_info"}
+        {
+            "urgent_security",
+            "human_handoff",
+            "support_status",
+            "unsupported_service",
+            "score_info",
+            "complaint",
+        }
     )
     before_sign_in = frozenset({"urgent_security", "human_handoff"})
 
@@ -76,12 +124,32 @@ class SupportFlow(OneTurnFlow):
             return await self._status(turn)
         if turn.intent == "score_info":
             return await self._score(turn)
+        if turn.intent == "complaint":
+            return self._complaint()
         return self._not_served(turn)
 
     def reads(self, turn: Turn) -> str | None:
         if (find_protocol(turn.text) or "").startswith(PROTOCOL_PREFIX):
             return "support_status"
-        return "support_status" if _CASE_STATUS.search(clean(turn.text)) else None
+        said, before = clean(turn.text), turn.session.intent
+        if _CASE_STATUS.search(said):
+            return "support_status"
+        waiting = before in ("human_handoff", "support_status")
+        if waiting and (
+            asks_for_news(turn.text) or HOW_LONG.search(said) or _PHONE.search(said)
+        ):
+            return "support_status"
+        if _asks_if_the_score_moves(turn.text):
+            return "score_info"
+        if before in ("score_info", "credit_limit") and _HOW_TO_IMPROVE.fullmatch(said):
+            return "score_info"
+        if turn.rules.intent is not None:
+            return None
+        if before != "exchange_rate" and _FEES.search(said):
+            return "unsupported_service"
+        if before == "urgent_security" and _STILL_URGENT.search(said):
+            return "urgent_security"
+        return "complaint" if _COMPLAINT.search(said) else None
 
     # ----------------------------------------------------------------- urgência
 
@@ -176,9 +244,15 @@ class SupportFlow(OneTurnFlow):
     # -------------------------------------------------------------------- score
 
     async def _score(self, turn: Turn) -> Reply:
+        if _asks_if_the_score_moves(turn.text):
+            # A dúvida é uma só. O score inteiro, com os pontos, esconderia a resposta no meio.
+            return self._closing(t("support.score_moves"), None)
         cpf = turn.session.cpf
         standing = await self._decisions.standing(cpf)
         simulation = await self._decisions.simulate(cpf)
+        moves = [item.text for item in simulation.counterfactuals]
+        if moves and _HOW_TO_IMPROVE.fullmatch(clean(turn.text)):
+            return self._closing("\n\n".join(moves), interview_offer(standing))
         parts = [
             t("support.score", score=standing.client.score, ceiling=format_brl(standing.ceiling)),
             t(
@@ -199,10 +273,15 @@ class SupportFlow(OneTurnFlow):
             ]
             parts.append("\n".join([t("support.score_factors"), *lines]))
         parts.append(t("support.score_moves"))
-        parts.extend(item.text for item in simulation.counterfactuals)
+        parts.extend(moves)
         return self._closing("\n\n".join(parts), interview_offer(standing))
 
     # ------------------------------------------------------------ fora do escopo
+
+    @staticmethod
+    def _complaint() -> Reply:
+        offer = Offer("human_handoff", question=t("support.offer_human"))
+        return Reply.done(t("support.complaint"), offer=offer)
 
     @staticmethod
     def _not_served(turn: Turn) -> Reply:
