@@ -207,10 +207,12 @@ AUTHENTICATED ◄─────────────────────
 **Funcionamento - Aumento**:
 1. Recebe o valor solicitado
 2. Compara com o limite atual e com o teto da faixa de score
-3. Ate o teto: aprovado, e o limite persistido passa a ser o valor pedido
-4. Entre o teto e 1,5x o teto, com score >= 600: `pending_analysis` (registrado,
-   limite inalterado)
-5. Acima disso: negado, com oferta de entrevista
+3. Ate o teto: aprovado, e o limite persistido passa a ser o valor pedido. Se a faixa
+   depende de uma entrevista com algo a conferir (renda que saltou, despesa quase zero,
+   respostas mais recentes piores), vai para uma pessoa
+4. Entre o teto e 1,5x o teto, com score >= 600: `pending_review` (registrado,
+   limite inalterado). Quem analisa pode aprovar ate 3x o teto do score de hoje
+5. Acima disso: negado. A entrevista so e oferecida a quem ela pode ajudar
 6. Registra o pedido na tabela `limit_requests` com o motivo da decisao e o score
    do momento
 
@@ -220,7 +222,7 @@ AUTHENTICATED ◄─────────────────────
 
 **Dados Coletados**:
 - Renda mensal
-- Tipo de emprego (CLT, Autonomo, MEI, Publico, Desempregado)
+- Tipo de emprego (CLT, Autonomo, MEI, Publico, Aposentado, Desempregado)
 - Despesas mensais
 - Numero de dependentes
 - Existencia de dividas
@@ -232,8 +234,14 @@ componente_emprego = PESO_EMPREGO[tipo]  # 0 a 300 pontos
 componente_dependentes = PESO_DEPENDENTES[quantidade]  # 30 a 100 pontos
 componente_dividas = PESO_DIVIDAS[tem_dividas]  # -100 ou +100
 
-score_final = clamp(soma_componentes, 0, 1000)
+pontos = clamp(soma_componentes, 0, 1000)  # componente_renda vale no maximo 400
+
+# 60% do historico e 40% da entrevista, sempre a partir do score de base
+score_final = 0.6 * score_base + 0.4 * pontos
 ```
+
+A entrevista muda o score e nunca o limite. Ela conta uma vez a cada 30 dias: antes disso as
+respostas ficam registradas (`recorded_only`) e o score nao muda.
 
 #### 4. Agente de Cambio (cambio.py)
 
@@ -244,9 +252,10 @@ score_final = clamp(soma_componentes, 0, 1000)
 2. Consulta API externa (exchangerate-api.com)
 3. Retorna taxa de conversao atualizada
 4. Implementa cache de 5 minutos
-5. Fallback para taxas pre-definidas se API falhar
+5. Se os provedores falharem, usa uma tabela datada, avisa que o valor e aproximado e so
+   volta a consultar a API depois de 30 segundos. Moeda fora da tabela nao recebe palpite
 
-**Moedas Suportadas**: USD, EUR, GBP, JPY, ARS, BRL
+**Moedas Suportadas**: BRL, USD, EUR, GBP, JPY, ARS, CNY, CHF, CAD, AUD, MXN
 
 ---
 
@@ -671,7 +680,8 @@ documentada como tal. As mitigacoes:
 
 - **Tentativas contadas por CPF, nao por sessao** (`AuthAttemptTracker`, compartilhado
   entre o chat e o endpoint). Abrir uma aba nova nao zera o contador de quem esta
-  chutando CPF alheio.
+  chutando CPF alheio. As personas sao publicas: na demonstracao, as tentativas delas sao
+  contadas por visitante, senao um so trancaria a persona para todos.
 - **Bloqueio com janela de expiracao** (`AUTH_LOCKOUT_MINUTES`): sem isso, tres erros de
   terceiros trancariam um CPF ate o processo reiniciar.
 - **Rate limit por IP** em `/unified/chat` (60/min), `/triage/authenticate` (10/min) e

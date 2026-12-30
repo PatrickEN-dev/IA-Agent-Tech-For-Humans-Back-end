@@ -27,7 +27,7 @@ The assistant speaks Portuguese. Messages to try:
 |---|---|---|
 | `meu limite` | my limit | Shows the current limit, the score, and the highest limit that score allows |
 | `quero aumentar para 15 mil` | raise it to 15,000 | Approved, sent to manual review, or denied, depending on the score |
-| `ganho 8 mil e sou CLT` | I earn 8,000 as an employee | Starts the interview and recalculates score and limit |
+| `ganho 8 mil e sou CLT` | I earn 8,000 as an employee | Starts the interview and recalculates the score. The limit only changes when you ask |
 | `quanto está o dólar?` | what's the dollar rate? | Live rate, with a fallback rate if the API is down |
 | `cancelar` | cancel | Leaves any flow and returns to the menu |
 
@@ -109,7 +109,7 @@ Every score change writes an event in the same transaction, so each credit decis
 
 ## Security
 
-- Three sign-in attempts per customer ID (not per session), then a timed lockout
+- Three sign-in attempts per customer ID (not per session), then a timed lockout. The public demo personas are counted per visitor, so one visitor cannot lock them for everybody
 - Rate limits on chat, sign-in and sign-up
 - 15-minute JWTs on the direct endpoints
 - Customer IDs masked in every log line

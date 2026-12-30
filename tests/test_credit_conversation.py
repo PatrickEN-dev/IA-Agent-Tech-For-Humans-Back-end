@@ -6,8 +6,11 @@ import pytest
 from httpx import AsyncClient
 
 from src.db.repositories import ClientRepository
+from src.i18n import use_locale
 from src.services.auth_service import AuthService
+from src.services.decision_service import DecisionService
 from src.services.review_service import ReviewService
+from src.utils.exceptions import ClientNotFoundError, ConcurrentUpdate
 from src.utils.value_extractor import extract_employment_type
 from tests.credit_helpers import make_client, reload
 
@@ -155,6 +158,25 @@ async def test_api_explains_an_account_that_is_gone(client, locale, text) -> Non
     detail = response.json()["detail"]
     assert detail["code"] == "client_not_found" and text in detail["message"]
     assert customer.cpf[:3] not in response.text
+
+
+@pytest.mark.parametrize("locale", LOCALES)
+async def test_chat_explains_what_stopped_the_request(client, locale, monkeypatch) -> None:
+    """Tudo virava "tive um problema técnico", mesmo quando a regra sabia o motivo."""
+    customer = await make_client()
+    chat = await signed_in(client, customer, locale)
+
+    async def busy(*_args, **_kwargs):
+        raise ConcurrentUpdate()
+
+    with monkeypatch.context() as patch, use_locale(locale):
+        patch.setattr(DecisionService, "apply_increase", busy)
+        answer = await chat.say("quero aumentar meu limite para 9000")
+        assert answer["message"] == ConcurrentUpdate().message
+
+        await ClientRepository().delete_visitor(customer.cpf)
+        answer = await chat.say("meu limite")
+        assert answer["message"] == ClientNotFoundError().message
 
 
 @pytest.mark.parametrize(

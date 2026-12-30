@@ -40,7 +40,7 @@ Depois de entrar, experimente:
 | `meu limite` | Limite concedido, score e o teto que o score sustenta |
 | `quero aumentar para 15 mil` | Aprovado, análise manual ou negado — conforme o score |
 | `quero 1 milhão` | Negado, com oferta de entrevista para reavaliar o score |
-| `ganho 8 mil e sou CLT` | Entra na entrevista e recalcula score e limite |
+| `ganho 8 mil e sou CLT` | Entra na entrevista e recalcula o score. O limite só muda com um pedido seu |
 | `quanto está o dólar?` | Cotação real, com taxa de contingência se a API cair |
 | `cancelar` | Sai de qualquer fluxo e volta ao menu |
 
@@ -291,7 +291,8 @@ com a API mockada no browser — não dependem deste repositório).
 
 - **CPF + data de nascimento não é autenticação forte.** É a restrição do desafio.
   Mitigado por: três tentativas por CPF (não por sessão — abrir aba nova não zera o
-  contador), bloqueio com janela de expiração, rate limit por IP e dados fictícios.
+  contador), bloqueio com janela de expiração, rate limit por IP e dados fictícios. Nas
+  personas da demonstração, que são públicas, a conta é por visitante.
 - **Rate limit** em `/unified/chat` (60/min), `/triage/authenticate` (10/min) e `/signup`
   (5/min), desligável por configuração.
 - **JWT** de 15 minutos para os endpoints diretos; a sessão de chat vive no servidor.
