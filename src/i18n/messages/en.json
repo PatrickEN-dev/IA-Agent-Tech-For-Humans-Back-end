@@ -195,7 +195,12 @@
     "limit_not_positive": "The limit must be greater than zero.",
     "limit_out_of_range": "That amount is outside the allowed range.",
     "limit_missing": "What limit would you like? E.g. 10000, 10k or ten thousand.",
-    "currency_missing": "Tell me the currency: USD (dollar), EUR (euro), GBP (pound), JPY (yen) or ARS (Argentine peso)."
+    "currency_missing": "Tell me the currency: USD (dollar), EUR (euro), GBP (pound), JPY (yen) or ARS (Argentine peso).",
+    "value_too_low": "That looks too low for a month. Did you mean thousands, like 3 thousand?",
+    "value_in_reais": "I work with amounts in Brazilian reais. How much is that in R$?",
+    "value_monthly": "I need the monthly amount. Roughly how much is that per month?",
+    "value_total": "I need the total, not the difference. How much would it be in total?",
+    "value_single": "I couldn't read a single amount in your message. Which amount should I use?"
   },
   "demo": {
     "notice": "Demo environment with made-up data. Don't use your real CPF: pick a demo customer or create a test account.",

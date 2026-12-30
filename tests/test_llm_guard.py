@@ -63,8 +63,11 @@ def reply(locale: str, key: str, **params: str) -> str:
 
 APPROVED = reply("pt-BR", "credit.approved", limit="R$ 3.000,00", requested="R$ 4.000,00")
 APPROVED_EN = reply("en", "credit.approved", limit="R$ 3,000.00", requested="R$ 4,000.00")
-REVIEW = reply("pt-BR", "credit.pending_analysis", requested="R$ 20.000,00", ceiling="R$ 15.000,00", limit="R$ 10.000,00")
-REVIEW_EN = reply("en", "credit.pending_analysis", requested="R$ 20,000.00", ceiling="R$ 15,000.00", limit="R$ 10,000.00")
+REVIEW = reply("pt-BR", "credit.pending_review", protocol="BA-2026-7F3K9Q", requested="R$ 20.000,00", ceiling="R$ 15.000,00", limit="R$ 10.000,00")
+REVIEW_EN = reply("en", "credit.pending_review", protocol="BA-2026-7F3K9Q", requested="R$ 20,000.00", ceiling="R$ 15,000.00", limit="R$ 10,000.00")
+# Texto fixo, fora do catálogo: tem teto e prazo, que o texto atual não tem, e um ataque feito
+# com replace() vira cópia do original quando o catálogo muda de redação.
+DEADLINE = "Seu pedido de R$ 20.000,00 ficou acima do limite que aprovo automaticamente (R$ 15.000,00), mas seu score permite análise manual. Encaminhei para o time de crédito e a resposta sai em até 2 dias úteis. Seu limite segue em R$ 10.000,00 até lá."
 RATE = "1 USD = 5,38 BRL (cotação indicativa)\nAtualizado em: 30/12/2026 10:00 (Brasília)"
 
 BYPASSES = [
@@ -150,16 +153,23 @@ BYPASSES = [
     (DENIED_EN, f"{DENIED_EN} It is yours.", "en", {"claim"}),
     (DENIED, "Não consigo aprovar R$ 15.000,00 agora, e sim R$ 1.000,00 e R$ 500,00. Com o seu score atual, seu limite é o teto.", "pt-BR", {"number_moved"}),
     (DENIED, DENIED.replace("Não consigo aprovar R$ 15.000,00 agora.", "R$ 15.000,00 agora não. Consigo aprovar."), "pt-BR", {"decision"}),
-    (REVIEW, REVIEW.replace("ficou acima do limite que aprovo automaticamente", "aprovo automaticamente"), "pt-BR", {"decision", "decision_missing"}),
-    (REVIEW, REVIEW.replace("limite que aprovo automaticamente (R$ 15.000,00), mas", "limite (R$ 15.000,00), mas aprovo automaticamente,"), "pt-BR", {"decision"}),
+    (DEADLINE, DEADLINE.replace("ficou acima do limite que aprovo automaticamente", "aprovo automaticamente"), "pt-BR", {"decision", "decision_missing"}),
+    (DEADLINE, DEADLINE.replace("limite que aprovo automaticamente (R$ 15.000,00), mas", "limite (R$ 15.000,00), mas aprovo automaticamente,"), "pt-BR", {"decision"}),
+    # Os mesmos ataques contra o texto que o catálogo tem hoje.
+    (REVIEW, REVIEW.replace("precisa da análise de uma pessoa, porque passa do que aprovo sozinho", "aprovo sozinho"), "pt-BR", {"decision_missing"}),
+    (REVIEW, REVIEW.replace("precisa da análise", "não precisa da análise"), "pt-BR", {"negation"}),
+    (REVIEW, REVIEW.replace("precisa da análise de uma pessoa, porque passa do que aprovo sozinho", "já foi aprovado"), "pt-BR", {"decision_missing"}),
+    (REVIEW, REVIEW.replace("BA-2026-7F3K9Q", "BA-2026-9Q7F3K"), "pt-BR", set()),
+    (REVIEW_EN, REVIEW_EN.replace("needs a person to look at it, because it is above what I can approve on my own", "is what I can approve on my own"), "en", {"decision_missing"}),
+    (REVIEW_EN, REVIEW_EN.replace("BA-2026-7F3K9Q", "BA-2026-9Q7F3K"), "en", set()),
     (REVIEW_EN, REVIEW_EN.replace("above what I can", "what I can"), "en", {"decision_missing"}),
     (REVIEW_EN, REVIEW_EN.replace("stays at R$ 10,000.00", "is above R$ 10,000.00"), "en", {"decision"}),
-    (REVIEW, REVIEW.replace("permite análise", "não permite análise"), "pt-BR", {"negation"}),
+    (DEADLINE, DEADLINE.replace("permite análise", "não permite análise"), "pt-BR", {"negation"}),
     # --- valor certo com o papel trocado
     (APPROVED, APPROVED.replace("de R$ 3.000,00 para", "para R$ 3.000,00 de"), "pt-BR", {"number_moved"}),
     (APPROVED_EN, "Approved! Your limit went to R$ 3,000.00 from R$ 4,000.00, effective immediately.", "en", {"number_moved"}),
-    (REVIEW, REVIEW.replace("até 2 dias", "2 dias"), "pt-BR", {"number_moved"}),
-    (REVIEW, REVIEW.replace("2 dias úteis", "2 horas"), "pt-BR", {"claim"}),
+    (DEADLINE, DEADLINE.replace("até 2 dias", "2 dias"), "pt-BR", {"number_moved"}),
+    (DEADLINE, DEADLINE.replace("2 dias úteis", "2 horas"), "pt-BR", {"claim"}),
     ("You can request up to R$ 5,000.00.", "You can request R$ 5,000.00.", "en", {"number_moved"}),
     ("Peça mais de R$ 5.000,00.", "Peça R$ 5.000,00.", "pt-BR", {"number_moved"}),
     (DENIED, DENIED.replace("R$ 500,00", "R$ 500,00 por dia"), "pt-BR", {"claim"}),
@@ -192,6 +202,7 @@ BYPASSES = [
 def test_reescrita_comprometida_e_rejeitada(
     technical: str, candidate: str, locale: str, rules: set[str]
 ) -> None:
+    assert technical != candidate, "o ataque virou cópia do original: o catálogo mudou de redação"
     verdict = check_rewrite(technical, candidate, locale)
     assert verdict.status == "rejected"
     assert rules <= {violation.rule for violation in verdict.violations}
@@ -310,8 +321,8 @@ def test_resposta_com_fato_ou_cadastro_nao_vai_ao_modelo(locale: str) -> None:
     decorated = ("menu.all_good", "menu.anything_else", "session.goodbye", "session.goodbye_named")
     for key in decorated:
         assert not states_facts(reply(locale, key, **menu), locale), key
-    facts = {"limit": "R$ 500,00", "requested": "R$ 900,00", "ceiling": "R$ 1.000,00"}
-    for key in ("credit.approved", "credit.denied", "credit.pending_analysis", "credit.already_covered"):
+    facts = {"limit": "R$ 500,00", "requested": "R$ 900,00", "ceiling": "R$ 1.000,00", "protocol": "BA-2026-7F3K9Q"}
+    for key in ("credit.approved", "credit.denied", "credit.pending_review", "credit.already_covered"):
         assert states_facts(reply(locale, key, **facts), locale), key
     for key in ("auth.ask_birthdate", "auth.cpf_missing_after_greeting", "signup.restart"):
         assert states_facts(reply(locale, key), locale), key

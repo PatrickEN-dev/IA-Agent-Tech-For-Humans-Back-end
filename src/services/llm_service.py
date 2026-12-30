@@ -6,19 +6,15 @@ from typing import Literal
 from src.i18n import get_locale, t
 from src.llm.gateway import LLMGateway
 from src.llm.guard import check_rewrite
+from src.nlu.amounts import extract_amount, scan
+from src.nlu.control import control
+from src.nlu.fields import extract_currencies
+from src.nlu.lexicon import UNCERTAIN, alternatives
+from src.nlu.profile import FieldName, ProfileDraft, read_answer
+from src.nlu.rules import classify, is_negated, is_question
+from src.nlu.text import clean
 from src.observability.trace import decided_by
-from src.utils.text_normalizer import (
-    contains_any,
-    contains_word,
-    normalize_text,
-    parse_boolean_response,
-)
-from src.utils.value_extractor import (
-    extract_currency_code,
-    extract_employment_type,
-    extract_integer,
-    extract_monetary_value,
-)
+from src.utils.text_normalizer import contains_any, normalize_text
 
 logger = logging.getLogger(__name__)
 
@@ -52,167 +48,6 @@ BANKING_INTENTS: frozenset[str] = frozenset(
     {"credit_limit", "request_increase", "exchange_rate", "interview"}
 )
 
-# Palavras-chave ja normalizadas (minusculas, sem acento). Frases com espaco pesam 2.
-INTENT_KEYWORDS: dict[str, list[str]] = {
-    "credit_limit": [
-        "limite",
-        "credito",
-        "credit",
-        "limit",
-        "saldo",
-        "score",
-        "quanto tenho",
-        "quanto posso gastar",
-        "disponivel",
-        "meu limite",
-        "consultar limite",
-        "ver limite",
-        "limite atual",
-    ],
-    "request_increase": [
-        "aumento",
-        "aumentar",
-        "aumenta",
-        "increase",
-        "mais limite",
-        "subir limite",
-        # "da pra subir meu limite?" e "preciso de um limite maior": o verbo e o
-        # adjetivo sozinhos ja indicam aumento, sem precisar colar em "limite".
-        "subir",
-        "maior",
-        "elevar",
-        "ampliar",
-        "solicitar aumento",
-        "pedir aumento",
-        "quero mais",
-    ],
-    "exchange_rate": [
-        "cambio",
-        "dolar",
-        "dolares",
-        "euro",
-        "euros",
-        "libra",
-        "libras",
-        "iene",
-        "yen",
-        "peso argentino",
-        "yuan",
-        "moeda",
-        "moedas",
-        "cotacao",
-        "exchange",
-        "currency",
-        "converter",
-        "conversao",
-        "usd",
-        "eur",
-        "gbp",
-        "jpy",
-        "ars",
-        "brl",
-    ],
-    "interview": [
-        "entrevista",
-        "interview",
-        "questionario",
-        "cadastro",
-        "recadastro",
-        "perfil",
-        "atualizar dados",
-        "atualizar meus dados",
-        "atualizar informacoes",
-        "atualizar cadastro",
-        "melhorar score",
-        "melhorar meu score",
-        "aumentar score",
-        "aumentar meu score",
-        "renda",
-        "dados financeiros",
-        "informacoes financeiras",
-    ],
-}
-
-GOODBYE_PHRASES = [
-    "tchau",
-    "xau",
-    "adeus",
-    "bye",
-    "ate logo",
-    "ate mais",
-    "ate a proxima",
-    "sair",
-    "encerrar",
-    "finalizar",
-    "terminar",
-    "era so isso",
-    "so isso",
-    "e so isso",
-    "nao preciso mais",
-    "nao preciso de mais nada",
-    "por hoje e so",
-    "pode encerrar",
-    "falou",
-    "flw",
-    "obrigado tchau",
-]
-
-CONFIRM_PHRASES = [
-    "sim",
-    "s",
-    "yes",
-    "ok",
-    "okay",
-    "claro",
-    "pode",
-    "pode ser",
-    "pode sim",
-    "quero",
-    "quero sim",
-    "vamos",
-    "vamos la",
-    "bora",
-    "aceito",
-    "com certeza",
-    "isso",
-    "positivo",
-    "por favor",
-    "manda",
-    "beleza",
-    "blz",
-    "show",
-    "top",
-    "perfeito",
-    "otimo",
-    "boa",
-    "certo",
-    "combinado",
-    "fechado",
-    "gostaria",
-]
-
-REJECT_PHRASES = [
-    "nao",
-    "nao quero",
-    "nao precisa",
-    "nao preciso",
-    "agora nao",
-    "depois",
-    "mais tarde",
-    "talvez depois",
-    "deixa pra la",
-    "deixa para la",
-    "nunca",
-    "negativo",
-    "dispenso",
-    "cancelar",
-    "cancela",
-    "desisto",
-    "esquece",
-    "nem",
-    "nope",
-]
-
 GREETING_PHRASES = [
     "oi",
     "ola",
@@ -230,322 +65,128 @@ GREETING_PHRASES = [
     "alo",
 ]
 
-# Assuntos que nenhum banco atende, agrupados por tema. A lista e de TEMAS, nao de frases:
-# pergunta aberta ("quem descobriu o brasil?") continua sem rotulo e fica para o LLM,
-# porque nenhum vocabulario fechado cobre conhecimento geral sem errar no resto.
-#
-# Ficaram de fora de proposito palavras que tambem sao de banco: "receita" (renda,
-# Receita Federal), "time" (equipe do trabalho), "capital" (de giro), "tempo" (prazo).
-OFF_TOPIC_TERMS: dict[str, list[str]] = {
-    "clima": [
-        "previsao do tempo",
-        "clima",
-        "chuva",
-        "chover",
-        "chovendo",
-        "calor",
-        "nublado",
-        "temperatura",
-    ],
-    "esporte": [
-        "futebol",
-        "basquete",
-        "volei",
-        "jogo",
-        "placar",
-        "campeonato",
-        "torcedor",
-    ],
-    "entretenimento": [
-        "piada",
-        "poema",
-        "poesia",
-        "filme",
-        "novela",
-        "musica",
-        "cinema",
-        "horoscopo",
-        "signo",
-        "fofoca",
-    ],
-    "escola": [
-        "dever de casa",
-        "licao de casa",
-        "trabalho da escola",
-        "trabalho de escola",
-        "redacao",
-        "equacao",
-        "matematica",
-        "traduzir",
-        "traducao",
-    ],
-    "politica": [
-        "eleicao",
-        "eleicoes",
-        "politica",
-        "politico",
-        "presidente",
-        "votar",
-    ],
-}
-
-# "voce e humano?", "vc e um robo?": curiosidade sobre o assistente, nao sobre a conta.
-ASSISTANT_IDENTITY_PATTERN = re.compile(
-    r"(?<!\w)(voce|vc)\s+e\s+(um\s+|uma\s+)?"
-    r"(humano|humana|pessoa|robo|bot|maquina|ia|real|de verdade)(?!\w)"
-)
-
-# Servicos bancarios que este assistente nao atende, mas que sao assunto de banco. Um
-# deles na frase veta `off_topic`: responder "so falo de banco" a quem perdeu o cartao
-# no cinema e pior do que mostrar o menu.
-BANKING_CONTEXT_TERMS = [
-    "agencia",
-    "anuidade",
-    "assaltado",
-    "assaltada",
-    "assalto",
-    "aplicativo",
-    "app",
-    "atendente",
-    "atendimento",
-    "banco",
-    "boleto",
-    "cartao",
-    "cartoes",
-    "cashback",
-    "cobranca",
-    "comprar",
-    "comprei",
-    "compra",
-    "cpf",
-    "debito",
-    "deposito",
-    "dinheiro",
-    "divida",
-    "emprestimo",
-    "estorno",
-    "extrato",
-    "fatura",
-    "financiamento",
-    "fraude",
-    "furtado",
-    "furtaram",
-    "furto",
-    "gerente",
-    "golpe",
-    "investimento",
-    "juros",
-    "pagamento",
-    "pagar",
-    "paguei",
-    "parcela",
-    "pix",
-    "poupanca",
-    "roubado",
-    "roubada",
-    "roubaram",
-    "roubo",
-    "sacar",
-    "saque",
-    "seguro",
-    "senha",
-    "tarifa",
-    "taxa",
-    "transferencia",
-    "transferir",
-]
-
-# "conta" e substantivo ("minha conta") e verbo ("me conta uma piada"). So o
-# substantivo e assunto de banco, entao ele precisa de um vizinho que o denuncie.
-ACCOUNT_NOUN_PATTERN = re.compile(
-    r"(?<!\w)((minha|sua|na|da|abrir|fechar|abrir uma|numero da)\s+contas?"
-    r"|contas?\s+(corrente|digital|salario|poupanca|conjunta))(?!\w)"
-)
-
-# "sou professor de matematica", "trabalho com musica": o cliente fala de si, e profissao
-# importa para o credito.
-SELF_DESCRIPTION_PATTERN = re.compile(
-    r"^(eu\s+)?(sou|trabalho\s+(com|como|de|em|na|no|para))(?!\w)"
-)
-
-# Pede algo, mas nao responde a oferta. Vem antes de confirmar/recusar porque carrega as
-# mesmas palavras: "PODE repetir?" e "QUERO falar com uma pessoa" viravam aceite, e "NAO
-# entendi" virava recusa.
-NOT_AN_ANSWER_PHRASES = [
-    "nao entendi",
-    "nao compreendi",
-    "como assim",
-    "repetir",
-    "repete",
-    "explicar",
-    "explica",
-    "esclarecer",
-    "reformular",
-    "falar de novo",
-    "dizer de novo",
-    "falar com",
-    "me atender",
-]
-
-# "nao quero, tenho jogo agora", "bom dia, que calor": a resposta ja veio inteira antes da
-# virgula; o resto e so comentario.
-LEADING_ANSWERS = {*CONFIRM_PHRASES, *REJECT_PHRASES, *GREETING_PHRASES, "obrigado", "obrigada"}
-
-# Respostas curtas que sozinhas significam "nao" mas seriam ambiguas dentro de uma frase
-STANDALONE_REJECT = {"no", "n", "nn", "nao", "não"}
-
-# "nao quero", "nem precisa": a frase comeca negando o proprio verbo de vontade.
-NEGATED_INTENT_PATTERN = re.compile(
-    r"^(nao|nem)\s+(quero|queria|precisa|preciso|desejo|gostaria|vou|obrigado|obrigada)(?!\w)"
-)
+# "nao quero aumento": o orquestrador reconhece este formato e responde "tudo bem".
+_PLAIN_REFUSAL = re.compile(r"^(?:nao|nem) (?:quero|preciso|desejo|gostaria|vou querer)(?!\w)")
 
 # O gateway conhece mais rótulos do que este orquestrador trata. O que tem equivalente é
 # traduzido; o resto vira abstenção, e o cliente vê o menu.
 _CLOSEST_INTENT: dict[str, IntentType] = {"score_info": "credit_limit"}
 
 
+_UNCERTAIN = alternatives(UNCERTAIN)
+
+# Por que um valor citado nao serviu -> o que perguntar. "renda" e "despesas" tem textos
+# proprios para negativo e alto demais.
+_PROBLEM_MESSAGES = {
+    "too_low": "parser.value_too_low",
+    "currency": "parser.value_in_reais",
+    "period": "parser.value_monthly",
+    "relative": "parser.value_total",
+    "ambiguous": "parser.value_single",
+}
+
+
+def _problem_message(draft: ProfileDraft, name: FieldName, prefix: str) -> str | None:
+    problem = draft.problems.get(name)
+    if problem is None:
+        return None
+    return t(_PROBLEM_MESSAGES.get(problem, f"parser.{prefix}_{problem}"))
+
+
 class NaturalLanguageParser:
+    """Respostas da entrevista e dos fluxos, com a mensagem de ajuda quando nao servem.
+
+    So traduz o que `src.nlu` leu para o formato que o orquestrador espera.
+    """
 
     @staticmethod
-    def parse_income(text: str) -> tuple[float | None, str]:
-        value = extract_monetary_value(text)
+    def _parse_money(name: FieldName, prefix: str, text: str) -> tuple[float | None, str]:
+        draft = read_answer(name, text)
+        value = getattr(draft, name)
         if value is not None:
-            if value < 0:
-                return (
-                    None,
-                    t("parser.income_negative"),
-                )
-            if value > 1_000_000:
-                return (
-                    None,
-                    t("parser.income_too_high"),
-                )
-            return value, ""
+            return float(value), ""
+        if message := _problem_message(draft, name, prefix):
+            return None, message
+        unsure = _UNCERTAIN.search(clean(text))
+        return None, t(f"parser.{prefix}_unsure" if unsure else f"parser.{prefix}_missing")
 
-        normalized = normalize_text(text)
-        if any(
-            p in normalized
-            for p in ["nao sei", "nao tenho certeza", "nao lembro", "incerto"]
-        ):
-            return (
-                None,
-                t("parser.income_unsure"),
-            )
+    @classmethod
+    def parse_income(cls, text: str) -> tuple[float | None, str]:
+        return cls._parse_money("renda_mensal", "income", text)
 
-        return (
-            None,
-            t("parser.income_missing"),
-        )
-
-    @staticmethod
-    def parse_expenses(text: str) -> tuple[float | None, str]:
-        value = extract_monetary_value(text)
-        if value is not None:
-            if value < 0:
-                return None, t("parser.expenses_negative")
-            if value > 500_000:
-                return (
-                    None,
-                    t("parser.expenses_too_high"),
-                )
-            return value, ""
-
-        normalized = normalize_text(text)
-        if any(
-            p in normalized for p in ["nao sei", "nao tenho ideia", "dificil dizer"]
-        ):
-            return (
-                None,
-                t("parser.expenses_unsure"),
-            )
-
-        return (
-            None,
-            t("parser.expenses_missing"),
-        )
+    @classmethod
+    def parse_expenses(cls, text: str) -> tuple[float | None, str]:
+        return cls._parse_money("despesas", "expenses", text)
 
     @staticmethod
     def parse_employment_type(text: str) -> tuple[str | None, str]:
-        emp_type = extract_employment_type(text)
-        if emp_type is not None:
-            return emp_type, ""
-
-        normalized = normalize_text(text)
-        if any(p in normalized for p in ["nao sei", "nao tenho certeza", "como assim"]):
-            return (
-                None,
-                t("parser.employment_options"),
-            )
-
-        return (
-            None,
-            t("parser.employment_missing"),
-        )
+        kind = read_answer("tipo_emprego", text).tipo_emprego
+        if kind is not None:
+            return kind, ""
+        asks_for_help = _UNCERTAIN.search(clean(text)) or control(text) == "repeat"
+        return None, t("parser.employment_options" if asks_for_help else "parser.employment_missing")
 
     @staticmethod
     def parse_dependents(text: str) -> tuple[int | None, str]:
-        value = extract_integer(text)
-        if value is not None:
-            if value < 0:
-                return None, t("parser.dependents_negative")
-            if value > 20:
-                return None, t("parser.dependents_too_high")
-            return value, ""
-
-        normalized = normalize_text(text)
-        if any(
-            p in normalized
-            for p in ["o que e", "como assim", "nao entendi", "dependente"]
-        ):
-            return (
-                None,
-                t("parser.dependents_explained"),
-            )
-
-        return (
-            None,
-            t("parser.dependents_missing"),
+        draft = read_answer("num_dependentes", text)
+        if draft.num_dependentes is not None:
+            return draft.num_dependentes, ""
+        if message := _problem_message(draft, "num_dependentes", "dependents"):
+            return None, message
+        asks_what_it_is = contains_any(
+            clean(text), ["o que e", "como assim", "nao entendi", "dependente", "dependent"]
+        )
+        return None, t(
+            "parser.dependents_explained" if asks_what_it_is else "parser.dependents_missing"
         )
 
     @staticmethod
     def parse_has_debts(text: str) -> tuple[bool | None, str]:
-        value = parse_boolean_response(text)
-        if value is not None:
-            return value, ""
-
-        normalized = normalize_text(text)
-        if any(
-            p in normalized for p in ["nao sei", "acho que", "talvez", "nao lembro"]
-        ):
-            return (
-                None,
-                t("parser.debts_explained"),
-            )
-
-        return None, t("parser.debts_missing")
+        answer = read_answer("tem_dividas", text).tem_dividas
+        if answer is not None:
+            return answer, ""
+        unsure = _UNCERTAIN.search(clean(text))
+        return None, t("parser.debts_explained" if unsure else "parser.debts_missing")
 
     @staticmethod
     def parse_limit_value(text: str) -> tuple[float | None, str]:
-        value = extract_monetary_value(text)
-        if value is not None:
-            if value <= 0:
-                return None, t("parser.limit_not_positive")
-            if value > 1_000_000:
-                return None, t("parser.limit_out_of_range")
-            return value, ""
+        """O novo limite pedido. Recusa, pergunta e conta de outra coisa nao sao pedidos.
 
-        return None, t("parser.limit_missing")
+        O orquestrador atual executa o valor que sair daqui, entao esta e a ultima porta:
+        "nao quero 12 mil" e "meu limite era 900?" tem um numero e nao pedem nada.
+        """
+        missing = None, t("parser.limit_missing")
+        if is_question(text) or is_negated(text) or control(text) in ("no", "cancel"):
+            return missing
+        # `exchange_rate` passa: "900 dollars" cita uma moeda, e a resposta util e pedir em R$.
+        if classify(text).intent not in (
+            None,
+            "request_increase",
+            "credit_limit",
+            "exchange_rate",
+        ):
+            return missing
+
+        amount = extract_amount(text)
+        if amount is None:
+            several = len(scan(text).found) > 1 or scan(text).unclear
+            return None, t("parser.value_single") if several else missing[1]
+        if amount.period is not None:
+            return missing
+        if amount.kind != "absolute":
+            return None, t("parser.value_total")
+        if amount.currency not in (None, "BRL"):
+            return None, t("parser.value_in_reais")
+        if amount.value <= 0:
+            return None, t("parser.limit_not_positive")
+        if amount.value > 1_000_000:
+            return None, t("parser.limit_out_of_range")
+        return float(amount.value), ""
 
     @staticmethod
     def parse_currency(text: str) -> tuple[str | None, str]:
-        code = extract_currency_code(text)
-        if code is not None:
-            return code, ""
-
-        return (
-            None,
-            t("parser.currency_missing"),
-        )
+        codes = extract_currencies(text).codes
+        return (codes[0], "") if codes else (None, t("parser.currency_missing"))
 
 
 class LLMService:
@@ -583,115 +224,18 @@ class LLMService:
         return await self._classify_with_langchain(message) if allow_llm else None
 
     def classify_with_rules(self, message: str) -> IntentType | None:
-        normalized = normalize_text(re.sub(r"[^\w\s]", " ", message))
-        if not normalized:
-            return None
+        """Delega para `src.nlu.rules`, no vocabulario que o orquestrador atual conhece.
 
-        if normalized in STANDALONE_REJECT:
-            return "reject"
-
-        scores: dict[str, int] = {}
-        for intent, keywords in INTENT_KEYWORDS.items():
-            score = 0
-            for keyword in keywords:
-                if contains_word(normalized, keyword):
-                    score += 2 if " " in keyword else 1
-            if score:
-                scores[intent] = score
-
-        if scores:
-            # "consultar limite" e "aumentar limite" compartilham a palavra "limite",
-            # que sozinha pontua alto para a consulta. Quando os dois aparecem, o verbo
-            # de acao decide — mas so se nenhuma outra intencao pontuou mais que eles.
-            # Sem essa ressalva, "quero aumentar meu score" (entrevista) era desviado
-            # para aumento de limite; sem a regra, "quero aumentar meu limite" virava
-            # consulta. Os dois casos estao no conjunto de avaliacao.
-            if "credit_limit" in scores and "request_increase" in scores:
-                par = max(scores["credit_limit"], scores["request_increase"])
-                rival = max(
-                    (
-                        score
-                        for intent, score in scores.items()
-                        if intent not in ("credit_limit", "request_increase")
-                    ),
-                    default=0,
-                )
-                if rival <= par:
-                    logger.debug("Rule-based intent: request_increase (action priority)")
-                    return "request_increase"
-
-            # "quero 20 mil de limite": ninguem cita um valor para perguntar quanto tem.
-            # Um numero junto de palavra de limite e pedido, nao consulta.
-            if (
-                set(scores) == {"credit_limit"}
-                and extract_monetary_value(message) is not None
-            ):
-                logger.debug("Rule-based intent: request_increase (valor citado)")
-                return "request_increase"
-
-            if len(scores) == 1:
-                intent = next(iter(scores))
-                logger.debug(f"Rule-based intent: {intent}")
-                return intent
-
-            ordered = sorted(scores.items(), key=lambda kv: kv[1], reverse=True)
-            if ordered[0][1] > ordered[1][1]:
-                logger.debug(f"Rule-based intent: {ordered[0][0]}")
-                return ordered[0][0]
-
-            return None
-
-        if contains_any(normalized, NOT_AN_ANSWER_PHRASES):
-            return None
-
-        if contains_any(normalized, GOODBYE_PHRASES):
-            return "goodbye"
-
-        # Antes de confirmar/recusar pelo mesmo motivo da saudacao: "voce PODE me contar
-        # uma piada?" e "QUERO saber o placar" aceitavam a oferta de credito pendente.
-        if self._is_off_topic(message, normalized):
-            return "off_topic"
-
-        # Saudacao antes de confirmar/recusar: "boa tarde" casa com "boa" da lista de
-        # confirmacao, e tratar um cumprimento como aceite faz o cliente aceitar uma
-        # oferta que nunca leu.
-        if contains_any(normalized, GREETING_PHRASES):
-            return "greeting"
-
-        is_confirm = contains_any(normalized, CONFIRM_PHRASES)
-        is_reject = contains_any(normalized, REJECT_PHRASES)
-        if is_reject and not is_confirm:
-            return "reject"
-        if is_confirm and not is_reject:
-            return "confirm"
-        if is_confirm and is_reject:
-            # "nao quero", "nao precisa": a negacao no inicio vale mais que o verbo
-            # que vem depois. Sem isso a frase mais comum de recusa ficava sem rotulo.
-            if NEGATED_INTENT_PATTERN.match(normalized):
-                return "reject"
-            return None
-
-        return None
-
-    @staticmethod
-    def _is_off_topic(message: str, normalized: str) -> bool:
-        """So afirma quando ha um tema de fora E nenhum sinal de banco.
-
-        Na duvida, abstem-se: com LLM a mensagem vai para o modelo, sem LLM o cliente ve
-        o menu. Um falso `off_topic` seria pior, porque nega atendimento a quem precisa.
+        As intencoes novas (fraude, atendente, reduzir limite...) viram `None` aqui: ele
+        ainda nao tem o que fazer com elas, e `None` leva ao menu em vez de a um fluxo.
         """
-        first_clause, *rest = re.split(r"[,.;!]", normalize_text(message), maxsplit=1)
-        if rest and first_clause.strip() in LEADING_ANSWERS:
-            return False
-        if SELF_DESCRIPTION_PATTERN.match(normalized):
-            return False
-        if contains_any(normalized, BANKING_CONTEXT_TERMS):
-            return False
-        if ACCOUNT_NOUN_PATTERN.search(normalized):
-            return False
-        if ASSISTANT_IDENTITY_PATTERN.search(normalized):
-            return True
-        return any(contains_any(normalized, terms) for terms in OFF_TOPIC_TERMS.values())
+        match = classify(message)
+        if match.negated and _PLAIN_REFUSAL.search(clean(message)):
+            return match.negated  # type: ignore[return-value]
+        if match.intent in VALID_INTENTS:
+            logger.debug("Rule-based intent: %s %s", match.intent, match.terms)
+            return match.intent  # type: ignore[return-value]
+        return None
 
     async def _classify_with_langchain(self, message: str) -> IntentType | None:
         found = await self.gateway.classify(message, locale=get_locale())

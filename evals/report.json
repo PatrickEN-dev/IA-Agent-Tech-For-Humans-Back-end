@@ -1,0 +1,593 @@
+{
+  "suites": [
+    {
+      "file": "intents.jsonl",
+      "lang": "pt-BR",
+      "role": "development",
+      "total": 189,
+      "correct": 189,
+      "accuracy": 1.0,
+      "strict_accuracy": 1.0,
+      "coverage": 0.9577,
+      "abstained_when_unsure": 0,
+      "wrong_label": 0,
+      "floor": 97,
+      "passed": true,
+      "per_label": {
+        "confirm": [
+          12,
+          12
+        ],
+        "credit_limit": [
+          16,
+          16
+        ],
+        "decrease_limit": [
+          9,
+          9
+        ],
+        "exchange_rate": [
+          12,
+          12
+        ],
+        "explain_decision": [
+          9,
+          9
+        ],
+        "goodbye": [
+          10,
+          10
+        ],
+        "greeting": [
+          10,
+          10
+        ],
+        "human_handoff": [
+          6,
+          6
+        ],
+        "interview": [
+          13,
+          13
+        ],
+        "my_data": [
+          6,
+          6
+        ],
+        "off_topic": [
+          8,
+          8
+        ],
+        "other": [
+          8,
+          8
+        ],
+        "reject": [
+          14,
+          14
+        ],
+        "request_increase": [
+          15,
+          15
+        ],
+        "request_status": [
+          7,
+          7
+        ],
+        "score_info": [
+          8,
+          8
+        ],
+        "thanks": [
+          5,
+          5
+        ],
+        "unsupported_service": [
+          10,
+          10
+        ],
+        "urgent_security": [
+          11,
+          11
+        ]
+      },
+      "misses": []
+    },
+    {
+      "file": "intents_en.jsonl",
+      "lang": "en",
+      "role": "development",
+      "total": 228,
+      "correct": 228,
+      "accuracy": 1.0,
+      "strict_accuracy": 1.0,
+      "coverage": 0.9474,
+      "abstained_when_unsure": 0,
+      "wrong_label": 0,
+      "floor": 97,
+      "passed": true,
+      "per_label": {
+        "confirm": [
+          11,
+          11
+        ],
+        "credit_limit": [
+          18,
+          18
+        ],
+        "decrease_limit": [
+          10,
+          10
+        ],
+        "exchange_rate": [
+          16,
+          16
+        ],
+        "explain_decision": [
+          12,
+          12
+        ],
+        "goodbye": [
+          9,
+          9
+        ],
+        "greeting": [
+          7,
+          7
+        ],
+        "human_handoff": [
+          8,
+          8
+        ],
+        "interview": [
+          16,
+          16
+        ],
+        "my_data": [
+          7,
+          7
+        ],
+        "off_topic": [
+          11,
+          11
+        ],
+        "other": [
+          12,
+          12
+        ],
+        "reject": [
+          18,
+          18
+        ],
+        "request_increase": [
+          21,
+          21
+        ],
+        "request_status": [
+          9,
+          9
+        ],
+        "score_info": [
+          9,
+          9
+        ],
+        "thanks": [
+          8,
+          8
+        ],
+        "unsupported_service": [
+          13,
+          13
+        ],
+        "urgent_security": [
+          13,
+          13
+        ]
+      },
+      "misses": []
+    },
+    {
+      "file": "homographs.jsonl",
+      "lang": "mixed",
+      "role": "development",
+      "total": 50,
+      "correct": 50,
+      "accuracy": 1.0,
+      "strict_accuracy": 1.0,
+      "coverage": 0.36,
+      "abstained_when_unsure": 0,
+      "wrong_label": 0,
+      "floor": 95,
+      "passed": true,
+      "per_label": {
+        "confirm": [
+          5,
+          5
+        ],
+        "credit_limit": [
+          1,
+          1
+        ],
+        "exchange_rate": [
+          2,
+          2
+        ],
+        "interview": [
+          1,
+          1
+        ],
+        "off_topic": [
+          1,
+          1
+        ],
+        "other": [
+          32,
+          32
+        ],
+        "reject": [
+          3,
+          3
+        ],
+        "request_increase": [
+          1,
+          1
+        ],
+        "unsupported_service": [
+          2,
+          2
+        ],
+        "urgent_security": [
+          2,
+          2
+        ]
+      },
+      "misses": []
+    },
+    {
+      "file": "intents_holdout.jsonl",
+      "lang": "pt-BR",
+      "role": "holdout",
+      "total": 54,
+      "correct": 47,
+      "accuracy": 0.8704,
+      "strict_accuracy": 0.7037,
+      "coverage": 0.7037,
+      "abstained_when_unsure": 7,
+      "wrong_label": 0,
+      "floor": 83,
+      "passed": true,
+      "per_label": {
+        "confirm": [
+          4,
+          4
+        ],
+        "credit_limit": [
+          2,
+          2
+        ],
+        "exchange_rate": [
+          3,
+          3
+        ],
+        "interview": [
+          2,
+          2
+        ],
+        "off_topic": [
+          13,
+          20
+        ],
+        "other": [
+          18,
+          18
+        ],
+        "reject": [
+          2,
+          2
+        ],
+        "request_increase": [
+          3,
+          3
+        ]
+      },
+      "misses": null
+    },
+    {
+      "file": "intents_holdout_new.jsonl",
+      "lang": "pt-BR",
+      "role": "holdout",
+      "total": 22,
+      "correct": 8,
+      "accuracy": 0.3636,
+      "strict_accuracy": 0.3636,
+      "coverage": 0.6364,
+      "abstained_when_unsure": 8,
+      "wrong_label": 6,
+      "floor": 30,
+      "passed": true,
+      "per_label": {
+        "credit_limit": [
+          1,
+          1
+        ],
+        "decrease_limit": [
+          1,
+          3
+        ],
+        "explain_decision": [
+          2,
+          2
+        ],
+        "human_handoff": [
+          0,
+          2
+        ],
+        "interview": [
+          0,
+          1
+        ],
+        "my_data": [
+          1,
+          2
+        ],
+        "request_status": [
+          0,
+          2
+        ],
+        "score_info": [
+          0,
+          2
+        ],
+        "thanks": [
+          1,
+          2
+        ],
+        "unsupported_service": [
+          1,
+          2
+        ],
+        "urgent_security": [
+          1,
+          3
+        ]
+      },
+      "misses": null
+    },
+    {
+      "file": "intents_en_holdout.jsonl",
+      "lang": "en",
+      "role": "holdout",
+      "total": 71,
+      "correct": 32,
+      "accuracy": 0.4507,
+      "strict_accuracy": 0.4507,
+      "coverage": 0.5211,
+      "abstained_when_unsure": 29,
+      "wrong_label": 10,
+      "floor": 42,
+      "passed": true,
+      "per_label": {
+        "confirm": [
+          1,
+          3
+        ],
+        "credit_limit": [
+          4,
+          5
+        ],
+        "decrease_limit": [
+          4,
+          4
+        ],
+        "exchange_rate": [
+          4,
+          4
+        ],
+        "explain_decision": [
+          1,
+          4
+        ],
+        "goodbye": [
+          0,
+          2
+        ],
+        "greeting": [
+          2,
+          2
+        ],
+        "human_handoff": [
+          0,
+          3
+        ],
+        "interview": [
+          2,
+          4
+        ],
+        "my_data": [
+          1,
+          2
+        ],
+        "off_topic": [
+          1,
+          5
+        ],
+        "other": [
+          5,
+          5
+        ],
+        "reject": [
+          2,
+          5
+        ],
+        "request_increase": [
+          1,
+          6
+        ],
+        "request_status": [
+          0,
+          3
+        ],
+        "score_info": [
+          1,
+          3
+        ],
+        "thanks": [
+          0,
+          2
+        ],
+        "unsupported_service": [
+          3,
+          4
+        ],
+        "urgent_security": [
+          0,
+          5
+        ]
+      },
+      "misses": null
+    }
+  ],
+  "slots": {
+    "total": 239,
+    "correct": 239,
+    "per_slot": {
+      "amount": {
+        "pt-BR": [
+          30,
+          30
+        ],
+        "en": [
+          26,
+          26
+        ]
+      },
+      "boolean": {
+        "pt-BR": [
+          10,
+          10
+        ],
+        "en": [
+          11,
+          11
+        ]
+      },
+      "control": {
+        "pt-BR": [
+          10,
+          10
+        ],
+        "en": [
+          11,
+          11
+        ]
+      },
+      "cpf": {
+        "pt-BR": [
+          6,
+          6
+        ],
+        "en": [
+          3,
+          3
+        ]
+      },
+      "currencies": {
+        "pt-BR": [
+          7,
+          7
+        ],
+        "en": [
+          7,
+          7
+        ]
+      },
+      "date": {
+        "pt-BR": [
+          11,
+          11
+        ],
+        "en": [
+          10,
+          10
+        ]
+      },
+      "debts": {
+        "pt-BR": [
+          8,
+          8
+        ],
+        "en": [
+          7,
+          7
+        ]
+      },
+      "dependents": {
+        "pt-BR": [
+          11,
+          11
+        ],
+        "en": [
+          8,
+          8
+        ]
+      },
+      "detected": {
+        "pt-BR": [
+          6,
+          6
+        ],
+        "en": [
+          6,
+          6
+        ]
+      },
+      "employment": {
+        "pt-BR": [
+          12,
+          12
+        ],
+        "en": [
+          11,
+          11
+        ]
+      },
+      "language": {
+        "pt-BR": [
+          5,
+          5
+        ],
+        "en": [
+          4,
+          4
+        ]
+      },
+      "name": {
+        "pt-BR": [
+          5,
+          5
+        ],
+        "en": [
+          4,
+          4
+        ]
+      },
+      "profile": {
+        "pt-BR": [
+          5,
+          5
+        ],
+        "en": [
+          5,
+          5
+        ]
+      }
+    },
+    "wrong_values": 0,
+    "misses": [],
+    "file": "slots.jsonl",
+    "accuracy": 1.0,
+    "floor": 97.0,
+    "passed": true
+  },
+  "passed": true
+}

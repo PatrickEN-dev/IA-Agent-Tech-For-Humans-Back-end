@@ -1,0 +1,76 @@
+"""A régua também tem que estar certa: um avaliador que se engana aprova qualquer coisa."""
+
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+_spec = importlib.util.spec_from_file_location(
+    "eval_intents", ROOT / "scripts" / "eval_intents.py"
+)
+runner = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(runner)
+
+
+@pytest.mark.parametrize(
+    ("slot", "expected", "found", "same"),
+    [
+        ("dependents", 0, False, False),  # `False == 0` em Python
+        ("debts", False, False, True),
+        ("dependents", None, 0, False),
+        ("employment", "CLT", "MEI", False),
+    ],
+)
+def test_slot_comparison_is_strict(slot: str, expected: object, found: object, same: bool) -> None:
+    assert runner.slot_matches(slot, expected, found) is same
+
+
+def test_an_amount_with_an_unexpected_period_is_wrong() -> None:
+    """Acertar o número e errar que é por ano grava uma renda doze vezes maior."""
+    yearly = runner.SLOT_READERS["amount"]("120 mil por ano")
+    assert runner.slot_matches("amount", {"value": "120000", "period": "year"}, yearly)
+    assert not runner.slot_matches("amount", "120000", yearly)
+
+
+def test_refining_other_counts_only_for_the_legacy_labels() -> None:
+    legacy = runner.Result("regras", legacy_labels=True)
+    legacy.record("other", "urgent_security", "perdi meu cartão")
+    assert (legacy.accuracy, legacy.strict_accuracy) == (1.0, 0.0)
+
+    current = runner.Result("regras")
+    current.record("other", "urgent_security", "perdi meu cartão")
+    assert current.accuracy == 0.0
+
+
+def test_the_report_does_not_print_holdout_sentences() -> None:
+    """Ver a frase que errou é o primeiro passo para escrever a regra dela."""
+    report = runner.run_all()
+    holdouts = [suite for suite in report["suites"] if suite["role"] == "holdout"]
+    assert len(holdouts) == 3
+    assert all(suite["misses"] is None for suite in holdouts)
+
+
+def test_every_set_is_above_its_floor() -> None:
+    report = runner.run_all()
+    below = [suite["file"] for suite in report["suites"] if not suite["passed"]]
+    assert below == []
+    assert report["slots"]["passed"]
+
+
+def test_the_published_report_matches_the_code() -> None:
+    """A página "como funciona" mostra este arquivo. Mudou uma regra ou uma frase:
+    `python scripts/eval_intents.py --all --report evals/report.json`."""
+    published = json.loads((ROOT / "evals" / "report.json").read_text(encoding="utf-8"))
+    assert published == json.loads(json.dumps(runner.run_all(), ensure_ascii=False))
+
+
+def test_holdout_sentences_are_not_in_the_development_sets() -> None:
+    def texts(names: list[str]) -> set[str]:
+        return {case.text.lower() for name in names for case in runner.load_cases(ROOT / "evals" / name)}
+
+    development = [suite.file for suite in runner.SUITES if suite.role == "development"]
+    holdout = [suite.file for suite in runner.SUITES if suite.role == "holdout"]
+    # A frase do crítico está no conjunto reservado antigo e na lista de homógrafos.
+    assert texts(development) & texts(holdout) == {"perdi meu cartão no show ontem"}

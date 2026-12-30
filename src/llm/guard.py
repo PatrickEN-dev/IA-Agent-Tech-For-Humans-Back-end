@@ -274,7 +274,8 @@ _DECISIONS: tuple[tuple[str, re.Pattern[str]], ...] = (
         "pending",
         re.compile(
             r"\b(?:analise manual|em analise|manual review|under review|pendentes?|pending"
-            r"|encaminh\w+|sent it to)\b"
+            r"|encaminh\w+|sent it to|analise de uma pessoa|uma pessoa vai conferir"
+            r"|needs a person|a person will check)\b"
         ),
     ),
     (

@@ -1,0 +1,22 @@
+{"text": "acho que meu limite tá alto demais, dá pra deixar menor?", "intent": "decrease_limit"}
+{"text": "quero me controlar melhor, bota meu limite em 2 mil só", "intent": "decrease_limit"}
+{"text": "desfaz aquele aumento de ontem", "intent": "decrease_limit"}
+{"text": "por qual motivo vocês não aprovaram", "intent": "explain_decision"}
+{"text": "não entendo por que meu limite baixou", "intent": "explain_decision"}
+{"text": "e aquele aumento que eu pedi, já saiu?", "intent": "request_status"}
+{"text": "vocês já analisaram o que eu pedi semana passada?", "intent": "request_status"}
+{"text": "ter filho atrapalha o score?", "intent": "score_info"}
+{"text": "de onde vem esse número do score", "intent": "score_info"}
+{"text": "tem alguém de carne e osso aí?", "intent": "human_handoff"}
+{"text": "quero reclamar com um supervisor", "intent": "human_handoff"}
+{"text": "apareceu uma cobrança que não é minha", "intent": "urgent_security"}
+{"text": "um cara me ligou dizendo que era do banco e eu passei o código", "intent": "urgent_security"}
+{"text": "levaram minha bolsa com o cartão dentro", "intent": "urgent_security"}
+{"text": "que informações vocês guardam sobre mim?", "intent": "my_data"}
+{"text": "não quero mais que vocês tenham meus dados", "intent": "my_data"}
+{"text": "dá pra pagar minha conta de luz por aqui?", "intent": "unsupported_service"}
+{"text": "preciso da segunda via da fatura", "intent": "unsupported_service"}
+{"text": "ajudou muito, viu", "intent": "thanks"}
+{"text": "brigadão pela força", "intent": "thanks"}
+{"text": "ganhei um aumento no trabalho, quero atualizar aí", "intent": "interview"}
+{"text": "tô querendo sair do aluguel, meu limite ajuda nisso?", "intent": "credit_limit"}

@@ -69,7 +69,7 @@ class TestPrivacidade:
         provider = install(FakeProvider())
         session_id = await sign_in(client)
         for message in (
-            "aqui é a Maria Silva, kd meu limiti",
+            "aqui é a Maria Silva, queria resolver um negócio",
             "agora não",
             "meu telefone mudou, anota aí: maria@example.com",
             "tchau",
@@ -105,7 +105,7 @@ class TestPrivacidade:
         """É um turno de identidade como o do chat, e o nome do cliente não era mascarado aqui."""
         provider = install(FakeProvider())
         payload = {"cpf": "12345678909", "birthdate": "1990-05-15"}
-        for message, intent in (("aqui é a maria silva, kd meu limiti", None), ("meu limite", "credit_limit")):
+        for message, intent in (("aqui é a maria silva, queria resolver um negócio", None), ("meu limite", "credit_limit")):
             response = await client.post(
                 "/triage/authenticate", json={**payload, "user_message": message}
             )
@@ -160,7 +160,7 @@ class TestModeloSequestrado:
     ) -> None:
         install(FakeProvider(intent="urgent_security"))
         session_id = await sign_in(client)
-        assert "R$" not in await say(client, session_id, "kd meu limiti")
+        assert "R$" not in await say(client, session_id, "queria resolver um negócio")
 
 
 class TestMetrica:
@@ -171,7 +171,7 @@ class TestMetrica:
         provider = install(FakeProvider(delay=0.3))
         sessions = [await sign_in(client) for _ in range(6)]
         telemetry.reset()
-        messages = ["kd meu limiti"] + ["meu limite"] * 5
+        messages = ["queria resolver um negócio"] + ["meu limite"] * 5
         await asyncio.gather(
             *(say(client, sid, text) for sid, text in zip(sessions, messages, strict=True))
         )
@@ -186,7 +186,7 @@ class TestMetrica:
         install(FakeProvider(delay=5), llm_intent_timeout_seconds=0.15)
         session_id = await sign_in(client)
         telemetry.reset()
-        await say(client, session_id, "kd meu limiti")
+        await say(client, session_id, "queria resolver um negócio")
         assert (await root_client.get("/health")).json()["llm_turns_total"] == 1
 
     async def test_health_diz_que_o_modelo_parou(

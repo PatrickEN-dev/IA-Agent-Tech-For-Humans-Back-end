@@ -100,3 +100,90 @@
 {"text": "sei lá", "intent": "other"}
 {"text": "????", "intent": "other"}
 {"text": "pode repetir?", "intent": "other"}
+{"text": "quero diminuir meu limite para 3 mil", "intent": "decrease_limit"}
+{"text": "reduzir limite", "intent": "decrease_limit"}
+{"text": "baixa meu limite pra 5 mil", "intent": "decrease_limit"}
+{"text": "volta meu limite pra 8000", "intent": "decrease_limit"}
+{"text": "cancela esse aumento", "intent": "decrease_limit"}
+{"text": "quero um limite menor", "intent": "decrease_limit"}
+{"text": "por que foi negado?", "intent": "explain_decision"}
+{"text": "pode me dizer por que não aprovou?", "intent": "explain_decision"}
+{"text": "por que meu limite não é 12 mil?", "intent": "explain_decision"}
+{"text": "meu limite era 900, por que baixou?", "intent": "explain_decision"}
+{"text": "qual o motivo da recusa", "intent": "explain_decision"}
+{"text": "eu não pedi esse aumento de limite", "intent": "explain_decision"}
+{"text": "qual o status do meu pedido de aumento?", "intent": "request_status"}
+{"text": "e aí, meu pedido foi aprovado?", "intent": "request_status"}
+{"text": "cancela meu pedido", "intent": "request_status"}
+{"text": "já tem resposta do meu pedido?", "intent": "request_status"}
+{"text": "como funciona o score?", "intent": "score_info"}
+{"text": "o que é score", "intent": "score_info"}
+{"text": "como meu score é calculado", "intent": "score_info"}
+{"text": "isso vai baixar meu score?", "intent": "score_info"}
+{"text": "o que influencia no meu score", "intent": "score_info"}
+{"text": "quero falar com um atendente", "intent": "human_handoff"}
+{"text": "quero falar com uma pessoa", "intent": "human_handoff"}
+{"text": "me passa pra um humano", "intent": "human_handoff"}
+{"text": "atendente", "intent": "human_handoff"}
+{"text": "roubaram meu cartão", "intent": "urgent_security"}
+{"text": "tem uma compra que eu não fiz na minha fatura", "intent": "urgent_security"}
+{"text": "fizeram um pix da minha conta", "intent": "urgent_security"}
+{"text": "caí num golpe", "intent": "urgent_security"}
+{"text": "quero bloquear meu cartão", "intent": "urgent_security"}
+{"text": "minha conta foi invadida", "intent": "urgent_security"}
+{"text": "fui assaltado no jogo e levaram tudo", "intent": "urgent_security"}
+{"text": "quero apagar meus dados", "intent": "my_data"}
+{"text": "quais dados vocês têm sobre mim", "intent": "my_data"}
+{"text": "exportar meus dados", "intent": "my_data"}
+{"text": "vocês seguem a LGPD?", "intent": "my_data"}
+{"text": "quero fazer um pix", "intent": "unsupported_service"}
+{"text": "quero um empréstimo", "intent": "unsupported_service"}
+{"text": "me manda o extrato", "intent": "unsupported_service"}
+{"text": "quero encerrar minha conta", "intent": "unsupported_service"}
+{"text": "quero aumentar o limite do pix para 10 mil", "intent": "unsupported_service"}
+{"text": "quero um cartão de crédito", "intent": "unsupported_service"}
+{"text": "quero atualizar meu endereço", "intent": "unsupported_service"}
+{"text": "obrigado", "intent": "thanks"}
+{"text": "valeu", "intent": "thanks"}
+{"text": "muito obrigada pela ajuda", "intent": "thanks"}
+{"text": "gastei 9 mil do meu limite, quanto sobra?", "intent": "credit_limit"}
+{"text": "tenho 12 mil de limite?", "intent": "credit_limit"}
+{"text": "meu limite não era 4500?", "intent": "credit_limit"}
+{"text": "quero passar meu limite de 8 mil para 12 mil", "intent": "request_increase"}
+{"text": "quero 10 mil ou 12 mil de limite", "intent": "request_increase"}
+{"text": "aumenta meu limite em mais 2 mil", "intent": "request_increase"}
+{"text": "eu não quero aumentar meu limite para 900", "intent": "reject"}
+{"text": "por favor não aumentar meu limite para 900", "intent": "reject"}
+{"text": "não quero 12 mil não, é muito", "intent": "reject"}
+{"text": "deixa pra lá, 12 mil é muito", "intent": "reject"}
+{"text": "tô devendo 12 mil no banco, o que eu faço?", "intent": "other"}
+{"text": "mudei de endereço, meu cep agora é 13000-000", "intent": "other"}
+{"text": "ganho 8 mil e sou CLT", "intent": "interview"}
+{"text": "não preciso de tanto limite", "intent": "decrease_limit"}
+{"text": "quero voltar pro limite antigo", "intent": "decrease_limit"}
+{"text": "corta meu limite pela metade", "intent": "decrease_limit"}
+{"text": "o que aconteceu pra vocês recusarem?", "intent": "explain_decision"}
+{"text": "não entendi a decisão de vocês", "intent": "explain_decision"}
+{"text": "quem mexeu no meu limite?", "intent": "explain_decision"}
+{"text": "quando sai a resposta do aumento?", "intent": "request_status"}
+{"text": "tem novidade do meu pedido?", "intent": "request_status"}
+{"text": "em que pé tá minha solicitação", "intent": "request_status"}
+{"text": "que score eu preciso pra ter 15 mil?", "intent": "score_info"}
+{"text": "minha renda conta pro score?", "intent": "score_info"}
+{"text": "como vocês chegam nesse score", "intent": "score_info"}
+{"text": "tem alguma pessoa pra falar comigo?", "intent": "human_handoff"}
+{"text": "me liga alguém do banco, por favor", "intent": "human_handoff"}
+{"text": "não acho meu cartão em lugar nenhum", "intent": "urgent_security"}
+{"text": "tiraram dinheiro da minha conta sem eu saber", "intent": "urgent_security"}
+{"text": "passei minha senha pra um golpista", "intent": "urgent_security"}
+{"text": "vi uma compra estranha no cartão", "intent": "urgent_security"}
+{"text": "o que vocês fazem com as minhas informações?", "intent": "my_data"}
+{"text": "esquece tudo que você sabe de mim", "intent": "my_data"}
+{"text": "vocês fazem financiamento de carro?", "intent": "unsupported_service"}
+{"text": "como faço um depósito", "intent": "unsupported_service"}
+{"text": "qual o horário da agência?", "intent": "unsupported_service"}
+{"text": "você me ajudou bastante", "intent": "thanks"}
+{"text": "show, muito obrigado", "intent": "thanks"}
+{"text": "ganho mais agora, fui promovida", "intent": "interview"}
+{"text": "comecei num emprego novo", "intent": "interview"}
+{"text": "quero ficar no azul, meu limite dá pra isso?", "intent": "credit_limit"}
