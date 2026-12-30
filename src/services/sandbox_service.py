@@ -1,8 +1,11 @@
-"""Uma cópia privada da persona para cada visitante.
+"""Uma cópia privada do cliente de demonstração para cada visitante.
 
 As quatro personas eram linhas compartilhadas: o primeiro visitante aprovava o aumento da
 Maria e o segundo já não via a recusa que o cartão dela promete. Agora a persona é um molde e
 cada sessão trabalha em um clone com CPF próprio, apagado no fim.
+
+Vale para todo cliente do seed, e não só para as quatro: a lista inteira é pública, e dois
+visitantes que digitassem o mesmo CPF dela leriam as decisões um do outro.
 
 A sessão entra no banco só como hash: o id dela é a credencial do visitante, e um vazamento do
 banco não pode entregar conversas abertas.
@@ -46,9 +49,9 @@ class SandboxService:
         self._sandboxes = sandbox_repository or SandboxRepository()
 
     async def create(self, persona_cpf: str, session_id: str) -> Client:
-        """Clona a persona para esta sessão, no lugar da cópia que ela já tivesse."""
+        """Clona um cliente do seed para esta sessão, no lugar da cópia que ela já tivesse."""
         persona = await self._clients.get_by_cpf(persona_cpf)
-        if persona is None or not persona.is_demo_persona:
+        if persona is None or not persona.is_from_seed:
             raise PersonaNotFound()
 
         key = sandbox_key(session_id)
@@ -74,10 +77,11 @@ class SandboxService:
     async def private_copy(self, client: Client, session_id: str) -> Client:
         """O cliente em que esta sessão pode escrever.
 
-        Quem digita o CPF e a data de uma persona no chat também cai em uma cópia; uma conta
-        criada pelo visitante já é só dele.
+        Quem digita o CPF e a data de um cliente do seed também cai em uma cópia; uma conta criada
+        pelo visitante já é só dele. Fora da demonstração não há molde: o cliente é ele mesmo, e o
+        que ele muda precisa ficar.
         """
-        if not client.is_demo_persona:
+        if not (self._settings.demo_mode and client.is_from_seed):
             return client
         return await self.create(client.cpf, session_id)
 

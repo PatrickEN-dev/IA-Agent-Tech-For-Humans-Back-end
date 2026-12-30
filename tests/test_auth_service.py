@@ -7,7 +7,9 @@ from datetime import date
 import pytest
 from httpx import AsyncClient
 
+from src.config import get_settings
 from src.db.repositories import ClientRepository
+from src.db.seed import seed_database
 from src.services.auth_attempts import AuthAttemptTracker, auth_attempt_tracker
 from src.services.auth_service import AuthService
 from tests.conftest import SECOND_TEST_CPF, TEST_CPF
@@ -104,6 +106,20 @@ async def test_one_visitor_never_locks_a_public_persona_for_the_others(auth) -> 
         await auth.verify_credentials(SECOND_TEST_CPF, WRONG)
     assert (await auth.verify_credentials(SECOND_TEST_CPF, date(1985, 3, 22))).locked
     assert (await auth.verify_credentials(SECOND_TEST_CPF, date(1985, 3, 22), visitor="bia")).ok
+
+
+async def test_customers_of_the_public_list_are_not_locked_for_everybody(
+    auth, monkeypatch
+) -> None:
+    """O README manda ler a lista inteira do seed, e não só as quatro personas."""
+    monkeypatch.setattr(get_settings(), "demo_persona_count", 1)
+    await seed_database(reset=True)
+    for _ in range(3):
+        await auth.verify_credentials(TEST_CPF, WRONG, visitor="ana")
+    maria = date(1990, 5, 15)
+    assert (await auth.verify_credentials(TEST_CPF, maria, visitor="ana")).locked
+    check = await auth.verify_credentials(TEST_CPF, maria, visitor="bia")
+    assert check.ok and not check.client.is_demo_persona
 
 
 async def test_changing_visitor_gives_nothing_on_a_real_account(auth, cpf) -> None:
