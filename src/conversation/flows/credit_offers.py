@@ -11,13 +11,18 @@ from src.i18n import t
 from src.models.domain import Decision
 from src.policy.credit_policy import CREDIT_POLICY
 from src.services.decision_service import CreditStanding
+from src.services.insights import is_stretched
 from src.utils import clock
 from src.utils.formatting import format_brl, format_date
 
 
 def counter_offer(standing: CreditStanding) -> Offer | None:
-    """O maior valor que passaria agora. O "sim" abre a proposta exatamente dele."""
-    if standing.best_offer is None:
+    """O maior valor que passaria agora. O "sim" abre a proposta exatamente dele.
+
+    Não a quem declarou dívida ou gasta mais do que ganha: a explicação ainda diz até quanto passaria,
+    mas sugerir é outra coisa. Ver `insights.is_stretched`.
+    """
+    if standing.best_offer is None or is_stretched(standing.latest_profile):
         return None
     question = t("credit.offer_amount", amount=format_brl(standing.best_offer))
     return Offer("request_increase", question=question, params={"amount": standing.best_offer})

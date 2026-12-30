@@ -45,6 +45,7 @@ from src.services.decision_service import (
     DecisionService,
     find_protocol,
 )
+from src.services.insights import is_stretched
 from src.utils.formatting import format_brl
 
 # "Quero 5" costuma ser "5 mil". Abaixo disto, sem dizer "reais", perguntamos em vez de supor.
@@ -531,6 +532,9 @@ class CreditFlow(Flow):
         if (waiting := standing.open_review) is not None:
             requested = format_brl(waiting.requested)
             return t("credit.hint_review", requested=requested, protocol=waiting.protocol), None
+        if standing.standing == "below_ceiling" and is_stretched(standing.latest_profile):
+            # Tem espaço e está apertado: mostra os números e não convida a pedir mais.
+            return t("menu.anything_else"), None
         if standing.best_offer is not None:
             hint = t("credit.hint_room", offer=format_brl(standing.best_offer))
             return hint, Offer("request_increase", question=t("credit.offer_increase"))

@@ -619,6 +619,15 @@ async def test_who_declares_debts_is_not_invited_to_borrow_more(client) -> None:
     data = await talk.say("atualizar perfil: ganho 8 mil, CLT, gasto 1 mil, sem filhos, com dívidas", "sim")
     assert data["decision"]["ceiling"] > 1000 and data["proposed_action"] is None
 
+    # O convite voltava logo depois, na consulta do limite e no fim de uma recusa.
+    for later in ("qual é o meu limite?", "quero 500 mil de limite", "por que foi negado?"):
+        data = await talk.say(later)
+        offer = data["pending_offer"] or {}
+        assert offer.get("intent") != "request_increase", data["message"]
+        assert "Quer solicitar um aumento" not in data["message"]
+    # Quem pede assim mesmo é atendido como qualquer um.
+    assert (await talk.say("aumenta para 1500"))["proposed_action"]["proposed"] == 1500
+
 
 @pytest.mark.parametrize(
     ("locale", "said", "warning"),
