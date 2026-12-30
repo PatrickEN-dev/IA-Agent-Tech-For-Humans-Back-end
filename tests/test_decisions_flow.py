@@ -310,3 +310,42 @@ async def test_nothing_to_review_offers_a_person(client: AsyncClient, text, expe
     data = await talk.say(text)
     assert expected in data["message"] and data["pending_offer"] == {"intent": "human_handoff"}
     assert await talk.decisions() == []
+
+
+@pytest.mark.parametrize(
+    ("ask", "disagree"),
+    [("quero 20 mil de limite", "não concordo"), ("quero 20 mil de limite", "discordo, é injusto"),
+     ("I want a 20000 limit", "I disagree")],
+)  # fmt: skip
+async def test_disagreeing_offers_the_review_and_does_not_open_it(
+    client: AsyncClient, ask, disagree
+) -> None:
+    """A recusa diz "se você discorda", e a palavra não era entendida."""
+    talk = await talk_as(client, score=650, limit="1000")
+    data = await talk.say(ask, disagree)
+    assert data["pending_offer"] == {"intent": "request_review"}
+    assert await reviews.list_cases(talk.customer.cpf) == []
+
+
+@pytest.mark.parametrize("ask", ["quero que outra pessoa veja", "não concordo"])
+async def test_after_a_person_said_no_there_is_no_second_review(client: AsyncClient, ask) -> None:
+    talk = await talk_as(client)
+    protocol = (await talk.say("quero 20 mil de limite", "sim"))["decision"]["protocol"]
+    await reviews.reject(talk.customer.cpf, protocol, "Valor alto para o histórico")
+    data = await talk.say(ask)
+    assert "já analisou" in data["message"] and protocol in data["message"]
+    assert data["pending_offer"] == {"intent": "request_increase"}
+
+
+async def test_giving_up_after_all_is_about_the_request(client: AsyncClient) -> None:
+    talk = await talk_as(client)
+    data = await talk.say("quero 20 mil de limite", "sim", "cancela meu pedido", "não")
+    data = await talk.say("desisti, cancela")
+    assert data["pending_offer"] == {"intent": "withdraw_request"}
+
+
+async def test_who_lowered_my_limit(client: AsyncClient) -> None:
+    talk = await talk_as(client)
+    await talk.say("reduz meu limite para 5 mil", "sim", "quero 6 mil de limite", "não")
+    text = (await talk.say("abaixaram meu limite, por quê?"))["message"]
+    assert "passou de R$ 8.000,00 para R$ 5.000,00" in text

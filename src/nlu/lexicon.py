@@ -230,7 +230,7 @@ EMPLOYMENT_PATTERNS: list[tuple[EmploymentType, str]] = [
      r"|entrepreneur"),
     ("FORMAL", r"empresa privada|setor privado|iniciativa privada|private (?:company|sector)"),
     ("CLT",
-     r"clt|carteira assinada|registrad[oa]|empregad[oa]|contratad[oa]|assalariad[oa]"
+     r"clt|(?:trabalho|emprego) de carteira|carteira assinada|registrad[oa]|empregad[oa]|contratad[oa]|assalariad[oa]"
      r"|trabalhador(?:a)? formal|emprego fixo|emprego formal|funcionari[oa]"
      r"|employed|employee|full time|salaried|permanent (?:job|contract|position|employee)"
      r"|on (?:a )?payroll|part time (?:job|employee)|steady job"),
@@ -383,7 +383,7 @@ NO_EN = (
 
 CANCEL_PT = (
     r"cancelar|cancela|cancele|cancela (?:tudo|isso|ai)|quero cancelar|pode cancelar"
-    r"|desistir|desisto|quero desistir|deixa para la|deixa quieto|deixa isso para la"
+    r"|desistir|desisto|desisti|quero desistir|deixa para la|deixa quieto|deixa isso para la"
     r"|esquece|esqueca|esquece isso|quero voltar|voltar?(?: (?:ao|para o) (?:menu|inicio|comeco))?"
     r"|menu|parar|para|pare|quero parar|chega"
     r"|nao quero mais|nao quero continuar|mudei de ideia|me arrependi"
@@ -523,10 +523,11 @@ HUMAN_WHOLE = (
 )
 
 REPEAT_PT = (
-    r"nao entendi|nao entendi (?:nada|direito|a pergunta|isso)|nao compreendi|como assim"
+    r"(?:eu )?(?:nao entendi|nao entendi (?:nada|direito|a pergunta|isso)|nao compreendi)|como assim"
     r"|(?:voce )?(?:pode|poderia|consegue|da para)? ?(?:repetir|repete|repita|explicar|explica"
     r"|explique|esclarecer|reformular|falar de novo|dizer de novo)"
-    r"(?: (?:melhor|de novo|isso|a pergunta))*|de novo|hein|o que|que"
+    r"(?: (?:melhor|mais devagar|com calma|mais simples|de outro jeito|de novo|isso|a pergunta))*"
+    r"|(?:fala|fale|pode falar) mais devagar|de novo|hein|o que|que"
 )
 REPEAT_EN = (
     r"what|pardon|pardon me|excuse me|sorry|come again|i do not understand"

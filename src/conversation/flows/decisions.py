@@ -55,11 +55,18 @@ _REVIEW = re.compile(
     r"|(?:uma pessoa|alguem|um humano|um analista|humano)(?: \w+){0,2} (?:revis\w+|reanalis\w+|analis\w+|olh\w+|reve(?:r|ja)?)"
     r"|(?:revis\w+|reve(?:r|ja)|reanalis\w+|contest\w+|recorrer)(?: \w+){0,3} (?:decisao|recusa|negativa|pedido|resultado)"
     r"|quero (?:contestar|recorrer)"
+    r"|(?:outra pessoa|outro (?:analista|humano))(?: \w+){0,2} (?:ve(?:r|ja)|olh\w+|analis\w+|avali\w+|decid\w+)"
     r"|human (?:review|check)|(?:manual|second) review|second (?:look|opinion)"
     r"|(?:a |an )?(?:person|human|someone|somebody|analyst)(?: \w+){0,2} (?:review|check|look)\w*"
     r"|(?:review|appeal|dispute|contest|reconsider)(?: \w+){0,3} (?:decision|denial|refusal|request)"
     r"|(?:want|like) to (?:appeal|dispute|contest)"
     r")(?!\w)"
+)
+# O texto da recusa diz "se você discorda". Quem responde com essa palavra ainda não pediu a revisão.
+_DISAGREES = re.compile(
+    r"(?:(?:eu|mas|e|i|but|pois|entao|well|isso|that|it) )*(?:nao concordo|discordo|nao acho justo"
+    r"|(?:(?:e|foi|is|was) )?(?:muito |very |so )?(?:injust[oa]|unfair)|(?:is|was) not fair|disagree|do not agree)"
+    r"(?: (?:com (?:isso|essa decisao|a decisao|voces?)|nao|with (?:this|that|the decision|you)|at all|de jeito nenhum))*"
 )
 _WHY = re.compile(r"(?<!\w)(?:por ?que|pq|motivo|why|reason)(?!\w)")
 _PROGRESS = re.compile(r"(?<!\w)(?:status|andamento|situacao|resposta|novidade|news|update)(?!\w)")
@@ -91,7 +98,7 @@ _DENIAL = re.compile(
     r"|declin\w*|turned down|nao aprov\w*|not approve\w*)(?!\w)"
 )
 _CHANGE = re.compile(
-    r"(?<!\w)(?:baix\w+|caiu|diminu\w+|reduz\w*|cort\w+|mud(?:ou|aram)|alter\w+|mexeu|aument(?:ou|aram|ado)"
+    r"(?<!\w)(?:a?baix\w+|caiu|diminu\w+|reduz\w*|cort\w+|mud(?:ou|aram)|alter\w+|mexeu|aument(?:ou|aram|ado)"
     r"|subi\w+|era|quem|drop\w*|lower\w*|cut|chang\w+|raised|increased|decreased|was|who|anymore)(?!\w)"
 )
 _ABOUT_A_REQUEST = frozenset(
@@ -101,6 +108,10 @@ _AFTER_A_DECISION = frozenset(
     {"request_increase", "decrease_limit", "interview", "explain_decision", "request_status",
      "request_review", "withdraw_request", "amount_only"}
 )  # fmt: skip
+
+
+def _disagrees(text: str) -> bool:
+    return any(_DISAGREES.fullmatch(clause) for clause in clauses(text))
 
 
 def asks_for_news(text: str) -> bool:
@@ -147,6 +158,13 @@ class DecisionFlow(OneTurnFlow):
             return "request_status"
         if turn.rules.intent not in (None, "reject"):
             return None
+        after_decision = session.intent in _AFTER_A_DECISION and not session.action_in_focus
+        if after_decision and _disagrees(turn.text):
+            return "request_review"
+        gives_up = turn.control == "cancel" and session.offer is None
+        if gives_up and session.intent in ("request_status", "withdraw_request"):
+            # "Desisti, cancela", depois de ver o pedido na fila, é sobre ele.
+            return "request_status"
         if _HOW_IS_IT.search(said):
             return "request_status"
         if (find_protocol(turn.text) or "").startswith("BA"):
@@ -277,11 +295,15 @@ class DecisionFlow(OneTurnFlow):
         else:
             # Quem pede com as próprias palavras já disse por quê. O analista lê a frase.
             reason = turn.text[:MAX_REASON_LENGTH]
-            protocol = find_protocol(turn.text) or self._last_denied(
-                await self._decisions.list_decisions(cpf), standing
-            )
-            if protocol is not None and is_question(turn.text):
-                # "Uma pessoa pode rever?" pergunta se dá. Dá, e quem decide pedir é o cliente.
+            decisions = await self._decisions.list_decisions(cpf)
+            protocol = find_protocol(turn.text) or self._last_denied(decisions, standing)
+            if protocol is None and (reviewed := _last_kept_by_a_person(decisions)):
+                requested = format_brl(reviewed.requested)
+                text = t("decision.already_reviewed", requested=requested, protocol=reviewed.protocol)
+                return _closing(text, counter_offer(standing))
+            if protocol is not None and (is_question(turn.text) or _disagrees(turn.text)):
+                # "Uma pessoa pode rever?" pergunta se dá, e "discordo" ainda não pede. Dá, e quem
+                # decide pedir é o cliente.
                 denied = await self._decisions.get_decision(cpf, protocol)
                 question = t("decision.offer_review")
                 offer = Offer("request_review", question, {"protocol": protocol})
@@ -312,6 +334,13 @@ class DecisionFlow(OneTurnFlow):
 
 
 # ----------------------------------------------------------------------- escolher
+
+
+def _last_kept_by_a_person(decisions: Sequence[Decision]) -> Decision | None:
+    """O último pedido de aumento, se foi uma pessoa quem o recusou."""
+    last = next((item for item in decisions if item.kind == "limit_increase"), None)
+    by_a_person = last is not None and last.outcome == "denied" and last.analyst_reason is not None
+    return last if by_a_person else None
 
 
 def _asked_about(said: str, decisions: Sequence[Decision]) -> Decision | None:

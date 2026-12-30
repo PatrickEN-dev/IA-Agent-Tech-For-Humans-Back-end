@@ -211,6 +211,7 @@ _CUES_PT = [
     _cue("decrease_limit", 3, _LIMIT_OR_CREDIT, r"menor|mais baixo|alto demais", gap=1),
     _cue("decrease_limit", 3, r"menor|menos", _LIMIT, gap=0),
     _cue("decrease_limit", 3, r"devolve|devolva|devolvam|quero|queria|restaura|restaurar|volta|traz", _LIMIT, r"antigo|anterior|original|de antes|que eu tinha", gap=2, strict=True),
+    _cue("decrease_limit", 3, r"meu|esse|este", _LIMIT, r"(?:muito |bem )?(?:alto|grande) demais|muito alto", gap=1, strict=True),
     _cue("decrease_limit", 3, r"tira|tirar|tire|remove|remover|desconta", rf"(?:{_VALUE})(?: reais)?", r"d[oe]", _LIMIT, gap=1, strict=True),
     _cue("decrease_limit", 4, r"cancela|cancelar|cancele|desfaz|desfazer|desfaca|reverter|reverte|tira|tirar|tirem|retira|retirar|remove|remover", r"aumento", gap=2),
     _cue("decrease_limit", 5, r"nao (?:preciso|quero|uso|gasto) (?:de |d?esse |d?este |um |mais |ter ){0,3}(?:limite|credito) (?:todo|tao (?:alto|grande)|(?:alto|grande) assim|desse tamanho|alto|exagerado)"),
@@ -237,11 +238,11 @@ _CUES_PT = [
     # Explicação
     _cue("explain_decision", 4, _WHY, r"negad[oa]s?|negaram|negou|recusad[oa]s?|recusaram|recusou|recusa|reprovad[oa]s?|aprovou|aprovad[oa]|aprovaram|reprovou|decisao", gap=5),
     _cue("explain_decision", 4, _WHY, _LIMIT, gap=4),
-    _cue("explain_decision", 4, _WHY, r"baixou|caiu|diminuiu|mudou|diminuiram|baixaram|cortaram|reduziram", gap=4),
+    _cue("explain_decision", 4, _WHY, r"baixou|abaixou|caiu|diminuiu|mudou|diminuiram|baixaram|abaixaram|cortaram|reduziram", gap=4),
     _cue("explain_decision", 4, r"quem (?:mudou|aumentou|alterou|baixou|mexeu|tocou|autorizou)", rf"{_LIMIT}|isso", gap=3),
     _cue("explain_decision", 4, r"(?:nao|nunca) (?:pedi|solicitei|autorizei)", rf"aumento|{_LIMIT}", gap=4),
     # O passado conta o que o banco fez; "aumentaram meu limite para 9 mil" não pede nada.
-    _cue("explain_decision", 4, r"aumentou|aumentaram|subiu|subiram|(?:deu|deram) (?:mais|menos|outro)|baixou|baixaram|diminuiu|diminuiram|reduziu|reduziram|cortou|cortaram|mudaram|alteraram", _LIMIT, gap=2),
+    _cue("explain_decision", 4, r"aumentou|aumentaram|subiu|subiram|(?:deu|deram) (?:mais|menos|outro)|baixou|baixaram|abaixou|abaixaram|diminuiu|diminuiram|reduziu|reduziram|cortou|cortaram|mudaram|alteraram", _LIMIT, gap=2),
     _cue("explain_decision", 4, _LIMIT, r"foi (?:aumentado|reduzido|diminuido|baixado|cortado|alterado|mudado)", gap=1),
     _cue("explain_decision", 4, r"explica|explicar|explique|entender|entendi|discordo", r"decisao|recusa|negativa|resultado", gap=3),
     _cue("explain_decision", 4, r"o que", r"recusarem|recusaram|negarem|negaram|reprovarem|reprovaram", gap=5),
@@ -322,6 +323,7 @@ _CUES_PT = [
     _cue("unsupported_service", 2, r"quero|queria|preciso|gostaria|posso|consigo|como|onde|tem|voces|me (?:manda|mandem|envia|passa|da)|cancela|cancelar|qual|quanto", _SERVICE_PT, gap=5),
     _cue("unsupported_service", 1, _SERVICE_PT),
     _cue("unsupported_service", 3, _CARD, r"(?:novo |fisico )?(?:nao|num|nunca|ainda) (?:\w+ )?(?:chegou|chego|chega|veio|foi entregue)", gap=2),
+    _cue("unsupported_service", 3, r"abrir|abro|abre|abra", r"(?:uma |outra |a )?conta(?! de demonstracao| de teste)", gap=1),
     # Só o infinitivo: "pago 200 de luz" é uma despesa contada na entrevista.
     _cue("unsupported_service", 2, r"pagar|como pago", rf"(?:a |o |um |uma |minha |meu |as |minhas )?(?:{_BILL})", gap=0),
     _cue("unsupported_service", 2, r"mandar|enviar", r"dinheiro", gap=1),
@@ -772,6 +774,8 @@ _NOT_AN_ANSWER = lexicon.alternatives(
     r"nao entendi|nao compreendi|como assim|repetir|repete|explicar|explica|esclarecer|reformular"
     r"|falar de novo|dizer de novo|falar com|me atender|repeat|rephrase|explain|not understand"
 )
+# "Obrigadaa": ênfase com uma letra a mais. Com três ou mais, quem resolve é `clean`.
+_DOUBLED_END = re.compile(r"([^\W\d_])\1$")
 _THANKS = re.compile(f"{lexicon.THANKS_PT}|{lexicon.THANKS_EN}")
 _GREETING = re.compile(f"{lexicon.GREETING_PT}|{lexicon.GREETING_EN}")
 _GREETING_FIRST = re.compile(rf"(?:{lexicon.GREETING_PT}|{lexicon.GREETING_EN})(?!\w)")
@@ -795,7 +799,7 @@ _NOT_JUST_THANKS = lexicon.alternatives(
 
 
 def _is_thanks(clause: str) -> bool:
-    if _THANKS.fullmatch(clause):
+    if _THANKS.fullmatch(clause) or _THANKS.fullmatch(_DOUBLED_END.sub(r"\1", clause)):
         return True
     return _THANKS_AT_LENGTH.fullmatch(clause) is not None and not _NOT_JUST_THANKS.search(clause)
 
