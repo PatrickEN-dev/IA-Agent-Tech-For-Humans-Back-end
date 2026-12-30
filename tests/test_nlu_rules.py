@@ -14,7 +14,6 @@ from hypothesis import strategies as st
 
 from src.config import get_settings
 from src.nlu.rules import INTENTS, PRECEDENCE, classify, is_negated, is_question
-from src.services.llm_service import LLMService, NaturalLanguageParser
 
 EVALS = Path(__file__).resolve().parent.parent / "evals"
 
@@ -74,59 +73,6 @@ NO_ACTION: list[tuple[str, str | None]] = [
 @pytest.mark.parametrize(("message", "intent"), NO_ACTION)
 def test_a_number_near_the_word_limit_is_not_a_request(message: str, intent: str | None) -> None:
     assert classify(message).intent == intent
-    value, _ = NaturalLanguageParser.parse_limit_value(message)
-    assert value is None
-
-
-@pytest.mark.parametrize(
-    ("message", "value"),
-    [
-        ("quero aumentar meu limite para 12 mil", 12000),
-        ("quero passar meu limite de 8 mil para 12 mil", 12000),
-        ("can you raise my limit to 10k?", 10000),
-        ("pode aumentar meu limite para 10 mil?", 10000),
-        ("quero limite de 10 mil, não de 12", 10000),
-        ("é possível aumentar meu limite para 9 mil?", 9000),
-        ("would it be possible to have a limit of 9k?", 9000),
-        ("can't you raise my limit to 9k?", 9000),
-        ("9 mil de limite por favor", 9000),
-        ("limit 9000", 9000),
-        ("I have 5k and want 8k", 8000),
-        ("12 mil não, 10 mil", 10000),
-        ("então pode ser 1000", 1000),
-        ("e 1000?", 1000),
-        ("$10,000", 10000),
-        ("vinte e cinco mil", 25000),
-    ],
-)
-def test_a_real_request_still_carries_its_value(message: str, value: float) -> None:
-    assert NaturalLanguageParser.parse_limit_value(message)[0] == value
-
-
-@pytest.mark.parametrize(
-    ("message", "expected_fragment"),
-    [
-        ("900 dollars", "reais"),
-        ("5000€", "reais"),
-        ("5 mil pesos", "reais"),
-        ("800 euros", "reais"),
-        ("10 mil ou 12 mil", "um valor só"),
-        ("mais 2 mil", "valor total"),
-    ],
-)
-def test_an_unusable_value_says_why(message: str, expected_fragment: str) -> None:
-    value, reply = NaturalLanguageParser.parse_limit_value(message)
-    assert value is None
-    assert expected_fragment in reply
-
-
-@given(st.integers(min_value=100, max_value=900_000), st.sampled_from(["pt", "en"]))
-def test_a_refusal_never_yields_a_value(amount: int, language: str) -> None:
-    message = {
-        "pt": f"não quero aumentar meu limite para {amount}",
-        "en": f"don't raise my limit to {amount:,}",
-    }[language]
-    assert NaturalLanguageParser.parse_limit_value(message)[0] is None
 
 
 def test_a_refusal_remembers_what_was_refused() -> None:
@@ -214,23 +160,6 @@ def test_negation_refuses_only_what_it_denies(message: str, expected: bool) -> N
 def test_every_banking_intent_has_a_place_in_the_precedence() -> None:
     conversational = {"thanks", "greeting", "goodbye", "confirm", "reject", "off_topic"}
     assert set(PRECEDENCE) == set(INTENTS) - conversational
-
-
-@pytest.mark.parametrize(
-    ("message", "intent"),
-    [
-        ("fui assaltado no jogo e levaram tudo", None),
-        ("quero falar com uma pessoa", None),
-        ("quero diminuir meu limite", None),
-        ("qual meu limite?", "credit_limit"),
-        ("não quero aumento", "request_increase"),
-    ],
-)
-def test_the_old_orchestrator_only_hears_intents_it_knows(
-    message: str, intent: str | None
-) -> None:
-    """`None` leva ao menu; um rótulo que ele não conhece levaria a lugar nenhum."""
-    assert LLMService().classify_with_rules(message) == intent
 
 
 def test_homographs_never_decide_alone() -> None:

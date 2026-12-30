@@ -5,7 +5,10 @@ Testa a extração de valores, normalização de texto e parsing
 de respostas em linguagem natural.
 """
 
-from src.services.llm_service import NaturalLanguageParser
+import pytest
+
+from src.conversation.flows.interview_texts import explain_question
+from src.nlu.profile import read_answer
 from src.utils.text_normalizer import (
     extract_cpf_from_text,
     normalize_text,
@@ -229,201 +232,66 @@ class TestValueExtractor:
         assert extract_currency_code("moeda") is None
 
 
-class TestNaturalLanguageParser:
-    """Testes para a classe NaturalLanguageParser."""
-
-    def setup_method(self):
-        self.parser = NaturalLanguageParser()
-
-    def test_parse_income_valid(self):
-        value, msg = self.parser.parse_income("6000")
-        assert value == 6000.0
-        assert msg == ""
-
-        value, msg = self.parser.parse_income("6k")
-        assert value == 6000.0
-        assert msg == ""
-
-        value, msg = self.parser.parse_income("minha renda é perto de 6k")
-        assert value == 6000.0
-        assert msg == ""
-
-    def test_parse_income_invalid(self):
-        value, msg = self.parser.parse_income("não sei")
-        assert value is None
-        assert "aproximado" in msg.lower()
-
-        value, msg = self.parser.parse_income("muita coisa")
-        assert value is None
-        assert len(msg) > 0
-
-    def test_parse_income_negative(self):
-        value, msg = self.parser.parse_income("menos mil")
-        assert value is None or value == 1000.0
-
-    def test_parse_expenses_valid(self):
-        value, msg = self.parser.parse_expenses("3000")
-        assert value == 3000.0
-        assert msg == ""
-
-        value, msg = self.parser.parse_expenses("2k")
-        assert value == 2000.0
-        assert msg == ""
-
-    def test_parse_employment_type_valid(self):
-        emp, msg = self.parser.parse_employment_type("carteira assinada")
-        assert emp == "CLT"
-        assert msg == ""
-
-        emp, msg = self.parser.parse_employment_type("sou autônomo")
-        assert emp == "AUTONOMO"
-        assert msg == ""
-
-    def test_parse_employment_type_help(self):
-        emp, msg = self.parser.parse_employment_type("não sei")
-        assert emp is None
-        assert "CLT" in msg
-        assert "Autônomo" in msg
-
-    def test_parse_dependents_valid(self):
-        value, msg = self.parser.parse_dependents("2")
-        assert value == 2
-        assert msg == ""
-
-        value, msg = self.parser.parse_dependents("nenhum")
-        assert value == 0
-        assert msg == ""
-
-        value, msg = self.parser.parse_dependents("tenho dois filhos")
-        assert value == 2
-        assert msg == ""
-
-    def test_parse_has_debts_valid(self):
-        value, msg = self.parser.parse_has_debts("sim")
-        assert value is True
-        assert msg == ""
-
-        value, msg = self.parser.parse_has_debts("não")
-        assert value is False
-        assert msg == ""
-
-        value, msg = self.parser.parse_has_debts("nao tenho")
-        assert value is False
-        assert msg == ""
-
-    def test_parse_has_debts_help(self):
-        value, msg = self.parser.parse_has_debts("nao sei")
-        assert value is None
-        assert (
-            "cartão" in msg.lower()
-            or "divida" in msg.lower()
-            or "empréstimo" in msg.lower()
-        )
-
-    def test_parse_limit_value_valid(self):
-        value, msg = self.parser.parse_limit_value("25000")
-        assert value == 25000.0
-        assert msg == ""
-
-        value, msg = self.parser.parse_limit_value("25k")
-        assert value == 25000.0
-        assert msg == ""
-
-    def test_parse_currency_valid(self):
-        code, msg = self.parser.parse_currency("USD")
-        assert code == "USD"
-        assert msg == ""
-
-        code, msg = self.parser.parse_currency("dólar")
-        assert code == "USD"
-        assert msg == ""
+# ------------------------------------------------------------------ respostas da entrevista
 
 
-class TestRealWorldScenarios:
-    """Testes de cenários reais de uso."""
+@pytest.mark.parametrize(
+    ("asked", "text", "expected"),
+    [
+        ("renda_mensal", "6000", 6000),
+        ("renda_mensal", "6k", 6000),
+        ("renda_mensal", "minha renda é perto de 6k", 6000),
+        ("renda_mensal", "minha renda chega perto dos 6k", 6000),
+        ("renda_mensal", "ganho uns 8 mil por mês", 8000),
+        ("renda_mensal", "mais ou menos 5000", 5000),
+        ("renda_mensal", "cerca de R$ 10.000,00", 10000),
+        ("renda_mensal", "aproximadamente 7k", 7000),
+        ("renda_mensal", "muita coisa", None),
+        ("renda_mensal", "não sei", None),
+        ("despesas", "3000", 3000),
+        ("despesas", "2k", 2000),
+        ("tipo_emprego", "carteira assinada", "CLT"),
+        ("tipo_emprego", "trabalho de carteira assinada", "CLT"),
+        ("tipo_emprego", "sou funcionario", "CLT"),
+        ("tipo_emprego", "sou servidor publico federal", "PUBLICO"),
+        ("tipo_emprego", "sou autônomo", "AUTONOMO"),
+        ("tipo_emprego", "trabalho como freelancer", "AUTONOMO"),
+        ("tipo_emprego", "tenho um MEI", "MEI"),
+        ("tipo_emprego", "estou desempregado no momento", "DESEMPREGADO"),
+        ("tipo_emprego", "trabalho em empresa privada", "FORMAL"),
+        ("tipo_emprego", "não sei", None),
+        ("num_dependentes", "2", 2),
+        ("num_dependentes", "zero", 0),
+        ("num_dependentes", "nenhum", 0),
+        ("num_dependentes", "não tenho dependentes", 0),
+        ("num_dependentes", "tenho dois filhos", 2),
+        ("num_dependentes", "tenho 2 filhos", 2),
+        ("num_dependentes", "são três pessoas", 3),
+        # A resposta inteira é a lista de pessoas.
+        ("num_dependentes", "minha esposa e dois filhos", 3),
+        ("tem_dividas", "sim", True),
+        ("tem_dividas", "sim, tenho algumas", True),
+        ("tem_dividas", "infelizmente sim", True),
+        ("tem_dividas", "tenho cartao atrasado", True),
+        ("tem_dividas", "não", False),
+        ("tem_dividas", "nao tenho", False),
+        ("tem_dividas", "estou limpo", False),
+        ("tem_dividas", "tudo pago", False),
+        ("tem_dividas", "nao sei", None),
+    ],
+)
+def test_an_answer_goes_to_the_field_that_was_asked(asked, text, expected) -> None:
+    assert getattr(read_answer(asked, text), asked) == expected
 
-    def setup_method(self):
-        self.parser = NaturalLanguageParser()
 
-    def test_scenario_income_approximation(self):
-        """Usuário responde com valor aproximado."""
-        test_cases = [
-            ("minha renda chega perto dos 6k", 6000.0),
-            ("ganho uns 8 mil por mês", 8000.0),
-            ("mais ou menos 5000", 5000.0),
-            ("cerca de R$ 10.000,00", 10000.0),
-            ("aproximadamente 7k", 7000.0),
-        ]
-
-        for text, expected in test_cases:
-            value, msg = self.parser.parse_income(text)
-            assert value == expected, f"Failed for: {text}"
-
-    def test_scenario_employment_natural(self):
-        """Usuário responde sobre emprego naturalmente."""
-        test_cases = [
-            ("trabalho de carteira assinada", "CLT"),
-            ("sou servidor publico federal", "PUBLICO"),
-            ("trabalho como freelancer", "AUTONOMO"),
-            ("tenho um MEI", "MEI"),
-            ("estou desempregado no momento", "DESEMPREGADO"),
-            # "empresa privada" mapeia para FORMAL (o que é correto)
-            ("trabalho em empresa privada", "FORMAL"),
-            ("sou funcionario", "CLT"),
-        ]
-
-        for text, expected in test_cases:
-            emp, msg = self.parser.parse_employment_type(text)
-            assert emp == expected, f"Failed for: {text}"
-
-    def test_scenario_debts_natural(self):
-        """Usuário responde sobre dívidas naturalmente."""
-        test_cases = [
-            ("sim, tenho algumas", True),
-            ("infelizmente sim", True),
-            ("estou limpo", False),
-            ("nao tenho", False),
-            ("tudo pago", False),
-            ("tenho cartao atrasado", True),
-        ]
-
-        for text, expected in test_cases:
-            value, msg = self.parser.parse_has_debts(text)
-            assert value == expected, f"Failed for: {text}"
-
-    def test_scenario_dependents_natural(self):
-        """Usuário responde sobre dependentes naturalmente."""
-        test_cases = [
-            ("tenho 2 filhos", 2),
-            ("são três pessoas", 3),
-            ("não tenho dependentes", 0),
-            ("nenhum", 0),
-            ("minha esposa e dois filhos", 3),  # A resposta inteira é a lista de pessoas
-            ("zero", 0),
-        ]
-
-        for text, expected in test_cases:
-            value, msg = self.parser.parse_dependents(text)
-            assert value == expected, f"Failed for: {text}"
-
-    def test_scenario_help_requests(self):
-        """Usuário pede ajuda ou não sabe responder."""
-        # Renda
-        value, msg = self.parser.parse_income("nao sei exatamente")
-        assert value is None
-        assert "aproximado" in msg.lower()
-
-        # Tipo de emprego
-        emp, msg = self.parser.parse_employment_type("como assim?")
-        assert emp is None
-        assert "CLT" in msg
-
-        # Dependentes
-        value, msg = self.parser.parse_dependents("o que e dependente?")
-        assert value is None
-        assert "financeiramente" in msg.lower()
-
-        # Dívidas
-        value, msg = self.parser.parse_has_debts("nao lembro")
-        assert value is None
-        assert "cartão" in msg.lower() or "empréstimo" in msg.lower()
+@pytest.mark.parametrize(
+    ("asked", "text", "says"),
+    [
+        ("renda_mensal", "nao sei exatamente", "aproximado"),
+        ("tipo_emprego", "como assim?", "CLT"),
+        ("num_dependentes", "nao sei", "financeiramente"),
+        ("tem_dividas", "nao lembro", "cartão"),
+    ],
+)
+def test_who_does_not_know_the_answer_gets_help_and_not_the_question_again(asked, text, says) -> None:
+    assert says in explain_question(asked, text)

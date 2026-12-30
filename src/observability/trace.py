@@ -1,9 +1,8 @@
 """O registro de como um turno foi decidido.
 
 O trace do turno vive em um `ContextVar`: qualquer camada acrescenta um passo com
-`add_step` sem receber o trace por parâmetro, e cada task do asyncio enxerga só o seu. Antes
-o orquestrador subtraía contadores globais antes e depois do turno, e dois clientes ao mesmo
-tempo pagavam a chamada um do outro.
+`add_step` sem receber o trace por parâmetro, e cada task do asyncio enxerga só o seu. Com
+contadores globais, dois clientes ao mesmo tempo pagavam a chamada um do outro.
 
 Fora de um turno (scripts, testes de unidade) não há trace e as funções não fazem nada.
 

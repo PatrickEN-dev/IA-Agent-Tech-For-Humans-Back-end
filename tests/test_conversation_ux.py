@@ -1,4 +1,4 @@
-"""Cenários de conversa do orquestrador unificado que fazem diferença para o usuário."""
+"""Cenários de conversa que fazem diferença para o usuário."""
 
 import pytest
 from httpx import AsyncClient

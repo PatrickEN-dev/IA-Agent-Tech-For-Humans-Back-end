@@ -28,7 +28,6 @@ from src.nlu.signup import field_to_correct, is_existing_customer, wants_login, 
 from src.nlu.text import clean, count_digits
 from src.observability.trace import add_step
 from src.services.auth_service import AuthService
-from src.services.llm_service import BANKING_INTENTS
 from src.utils import clock
 from src.utils.cpf import CPF_LENGTH
 from src.utils.formatting import format_date
@@ -59,7 +58,8 @@ def remember_request(turn: Turn) -> str | None:
 
 
 def _label(intent: str) -> str:
-    return t(f"intent_label.{intent if intent in BANKING_INTENTS else 'fallback'}")
+    # O rótulo de `my_data` é o da oferta de apagar, e o pedido pode ser só para ver.
+    return t(f"intent_label.{'fallback' if intent == 'my_data' else intent}")
 
 
 def _can_sign_up() -> bool:

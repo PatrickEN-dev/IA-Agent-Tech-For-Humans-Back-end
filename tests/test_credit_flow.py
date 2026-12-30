@@ -4,8 +4,11 @@ from decimal import Decimal
 
 import pytest
 from httpx import AsyncClient
+from hypothesis import given
+from hypothesis import strategies as st
 
 from src.api.services import decision_service
+from src.conversation.flows.credit import asks_for_something
 from src.services.review_service import ReviewService
 from src.utils.exceptions import LimitChanged
 from tests.chat_helpers import talk_as
@@ -428,3 +431,63 @@ async def test_a_request_made_before_login_gets_only_its_answer(client: AsyncCli
     entered = await talk.sign_in()
     assert card(entered)[2] == 12000.0 and entered["insight"] is None
     assert await talk.limit() == 8000
+
+
+# ------------------------------------------------------------------ o que conta como pedido
+
+REQUESTS = [
+    ("quero aumentar meu limite para 12 mil", 12000),
+    ("quero passar meu limite de 8 mil para 12 mil", 12000),
+    ("can you raise my limit to 10k?", 10000),
+    ("pode aumentar meu limite para 10 mil?", 10000),
+    ("quero limite de 10 mil, não de 12", 10000),
+    ("é possível aumentar meu limite para 9 mil?", 9000),
+    ("would it be possible to have a limit of 9k?", 9000),
+    ("can't you raise my limit to 9k?", 9000),
+    ("9 mil de limite por favor", 9000),
+    ("limit 9000", 9000),
+    ("I have 5k and want 8k", 8000),
+    ("tenho 5 mil e quero 8 mil", 8000),
+    ("12 mil não, 10 mil", 10000),
+    ("então pode ser 1000", 1000),
+    ("e 1000?", 1000),
+    ("$10,000", 10000),
+    ("vinte e cinco mil", 25000),
+]
+
+
+async def test_a_real_request_reaches_the_card_with_its_value(client: AsyncClient) -> None:
+    talk = await talk_as(client, score=950, limit="500")
+    for message, value in REQUESTS:
+        # As duas perguntas deixam a conversa no mesmo lugar, cada uma no idioma da frase.
+        await talk.say("quero aumentar meu limite")
+        proposed = (await talk.say(message))["proposed_action"]
+        assert proposed and proposed["proposed"] == value, message
+        await talk.settle(proposed["id"], "reject")
+    assert await talk.limit() == 500 and await talk.decisions() == []
+
+
+@pytest.mark.parametrize(
+    ("message", "says"),
+    [
+        ("900 dollars", "reais"),
+        ("5000€", "reais"),
+        ("5 mil pesos", "reais"),
+        ("800 euros", "reais"),
+        ("10 mil ou 12 mil", "Qual valor devo usar?"),
+    ],
+)
+async def test_an_unusable_value_says_why(client: AsyncClient, message: str, says: str) -> None:
+    talk = await talk_as(client)
+    data = await talk.say("quero aumentar meu limite", message)
+    assert says in data["message"] and data["proposed_action"] is None
+    assert data["state"] == "credit_increase_flow"
+
+
+@given(st.integers(min_value=100, max_value=900_000), st.sampled_from(["pt", "en"]))
+def test_a_refusal_never_asks_for_anything(amount: int, language: str) -> None:
+    refusal = {
+        "pt": f"não quero aumentar meu limite para {amount}",
+        "en": f"don't raise my limit to {amount:,}",
+    }[language]
+    assert not asks_for_something(refusal)

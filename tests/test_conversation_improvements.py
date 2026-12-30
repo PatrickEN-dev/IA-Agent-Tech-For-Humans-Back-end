@@ -1,4 +1,4 @@
-"""Comportamentos de conversa e resiliência adicionados ao orquestrador unificado."""
+"""Comportamentos de conversa e resiliência pelo HTTP."""
 
 import re
 import time

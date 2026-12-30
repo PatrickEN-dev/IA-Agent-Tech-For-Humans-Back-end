@@ -21,8 +21,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 
+from src.nlu.text import remove_accents
 from src.utils.cpf import is_valid_cpf
-from src.utils.text_normalizer import remove_accents
 
 # Tipos que apontam para uma pessoa. NUMBER fica de fora: "2 filhos" não identifica ninguém.
 IDENTITY_KINDS = frozenset(

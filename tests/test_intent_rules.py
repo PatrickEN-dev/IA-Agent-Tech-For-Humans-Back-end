@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from src.services.llm_service import LLMService
+from src.nlu.rules import classify
 from src.utils.formatting import format_brl, format_datetime_brt, format_rate
 from src.utils.text_normalizer import contains_word, parse_boolean_response
 from src.utils.value_extractor import (
@@ -13,8 +13,6 @@ from src.utils.value_extractor import (
     extract_integer,
     extract_monetary_value,
 )
-
-service = LLMService()
 
 
 @pytest.mark.parametrize(
@@ -49,24 +47,17 @@ service = LLMService()
     ],
 )
 def test_rule_based_intent(message: str, expected: str | None) -> None:
-    assert service.classify_with_rules(message) == expected
+    assert classify(message).intent == expected
 
 
 def test_banking_intent_beats_confirm_and_reject() -> None:
-    assert service.classify_with_rules("sim, quero a entrevista") == "interview"
-    assert service.classify_with_rules("não, quero ver o câmbio") == "exchange_rate"
+    assert classify("sim, quero a entrevista").intent == "interview"
+    assert classify("não, quero ver o câmbio").intent == "exchange_rate"
 
 
 def test_ambiguous_banking_intents_return_none() -> None:
     # "perfil" (interview) e "câmbio" (exchange) empatam: deixa o LLM decidir
-    assert service.classify_with_rules("perfil ou câmbio?") is None
-
-
-@pytest.mark.asyncio
-async def test_classify_intent_uses_rules_when_llm_disabled() -> None:
-    assert await service.classify_intent("meu limite") == "credit_limit"
-    assert await service.classify_intent("qualquer coisa aleatória") is None
-    assert await service.classify_intent("") is None
+    assert classify("perfil ou câmbio?").intent is None
 
 
 class TestWordBoundaryFixes:

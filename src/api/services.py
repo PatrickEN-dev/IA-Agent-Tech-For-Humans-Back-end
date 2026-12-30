@@ -53,7 +53,7 @@ signup_service = SignupService(
 )
 demo_service = DemoService(client_repository)
 
-triage_agent = TriageAgent(client_repository, auth_service, llm_service)
+triage_agent = TriageAgent(client_repository, auth_service)
 credit_agent = CreditAgent(decision_service=decision_service)
 interview_agent = InterviewAgent(decision_service=decision_service)
 exchange_agent = ExchangeAgent()

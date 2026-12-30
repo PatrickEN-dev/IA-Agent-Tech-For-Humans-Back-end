@@ -4,36 +4,22 @@ Código novo importa de `src.nlu`. O que está aqui mantém as assinaturas antig
 texto cru) para quem ainda depende delas.
 """
 
-import re
-
 from src.nlu.dates import find_dates
 from src.nlu.fields import extract_boolean, extract_cpf, extract_debts
 from src.nlu.text import (
-    contains_any,
     contains_word,
-    count_digits,
-    has_digits,
     normalize_text,
     remove_accents,
 )
 
 __all__ = [
-    "contains_any",
     "contains_word",
-    "count_digits",
     "extract_cpf_from_text",
-    "has_digits",
-    "normalize_cpf",
     "normalize_text",
     "parse_boolean_response",
     "parse_date_from_text",
     "remove_accents",
 ]
-
-
-def normalize_cpf(cpf: str) -> str:
-    """Remove pontuacao de um CPF ja informado como tal ("123.456.789-01")."""
-    return re.sub(r"\D", "", cpf)
 
 
 def extract_cpf_from_text(text: str) -> str | None:
@@ -42,11 +28,7 @@ def extract_cpf_from_text(text: str) -> str | None:
 
 
 def parse_boolean_response(text: str) -> bool | None:
-    """Sim ou não. Uma frase sobre dívidas pode negar ("sem dívidas"), nunca confirmar.
-
-    O orquestrador usa esta função para gravar o perfil: "tenho um empréstimo, faltou
-    isso" é uma correção, e contar como "sim" gravava o resumo errado.
-    """
+    """Sim ou não. Uma frase sobre dívidas pode negar ("sem dívidas"), nunca confirmar."""
     answer = extract_boolean(text)
     if answer is None and extract_debts(text) is False:
         return False

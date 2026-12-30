@@ -1,7 +1,7 @@
 """O chat inteiro com um provedor falso no lugar do real.
 
 Aqui não se troca método da fachada por dublê: o provedor hostil entra na ponta, e a
-mensagem atravessa redação, prazo, guarda e orquestrador como atravessaria em produção.
+mensagem atravessa redação, prazo, guarda e motor como atravessaria em produção.
 """
 
 import asyncio

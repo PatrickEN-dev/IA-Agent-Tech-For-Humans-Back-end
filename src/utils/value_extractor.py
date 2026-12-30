@@ -7,10 +7,8 @@ período e o motivo de não haver resposta.
 
 from src.nlu.amounts import extract_amount
 from src.nlu.fields import extract_currencies, extract_dependents, extract_employment
-from src.nlu.lexicon import EmploymentType
 
 __all__ = [
-    "EmploymentType",
     "extract_currency_code",
     "extract_currency_codes",
     "extract_employment_type",

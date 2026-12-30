@@ -11,6 +11,7 @@ nunca abrem proposta.
 import re
 from dataclasses import dataclass
 from decimal import Decimal
+from itertools import pairwise
 
 from src.agents.credito import describe_increase
 from src.conversation.actions import (
@@ -109,12 +110,15 @@ def _only_states_facts(text: str) -> bool:
 
 
 def _states_a_fact(clause: str) -> bool:
-    amount = scan(clause).found[0]
-    before = clause[: amount.start]
+    amounts = scan(clause).found
+    # "Tenho 5 mil e quero 8 mil": o primeiro conta, o segundo pede.
+    if any(_ASKS.search(clause[one.end : other.start]) for one, other in pairwise(amounts)):
+        return False
+    before = clause[: amounts[0].start]
     fact = _FACT_BEFORE.search(before)
     if fact is not None and _ASKS.search(before[fact.end() :]) is None:
         return True
-    return _FACT_AFTER.match(clause[amount.end :]) is not None
+    return _FACT_AFTER.match(clause[amounts[0].end :]) is not None
 
 
 def read_wanted(text: str, current: Decimal) -> Wanted:

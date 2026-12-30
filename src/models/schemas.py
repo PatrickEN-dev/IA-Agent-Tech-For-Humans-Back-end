@@ -12,8 +12,8 @@ from src.policy.credit_policy import (
     RequestOutcome,
 )
 
-# Teto absoluto do payload; o limite "amigavel" (max_message_length) e tratado no orquestrador
-# com uma resposta de chat, nao com erro 422.
+# Teto absoluto do payload; o limite "amigavel" (max_message_length) e tratado pelo motor da
+# conversa com uma resposta de chat, nao com erro 422.
 MAX_MESSAGE_PAYLOAD = 10_000
 
 

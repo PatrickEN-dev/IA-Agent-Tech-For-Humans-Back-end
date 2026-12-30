@@ -184,7 +184,7 @@ def test_toda_data_que_o_login_aceita_e_reconhecida(day: int, month: int, year: 
 def test_texto_do_catalogo_nao_parece_identidade(locale: str) -> None:
     """Falso positivo aqui desligaria a abertura de respostas que não têm dado nenhum."""
     catalog = load_catalog(locale)
-    for key in ("menu.all_good", "menu.list", "menu.not_understood", "credit.ask_value"):
+    for key in ("menu.all_good", "menu.list", "menu.inline", "credit.ask_value"):
         assert not redact(catalog[key]).has_identity, key
 
 
