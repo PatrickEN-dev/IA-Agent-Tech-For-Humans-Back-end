@@ -167,7 +167,7 @@ _SUPPORTS = re.compile(
 )
 _ZERO_ANSWER = re.compile(
     r"(?:nenhum|nenhuma|zero|nada|ninguem|nao tenho|nao possuo|nao|none|nobody|no one|nil"
-    r"|i do not|i do not have any|not any|no|nope|n)"
+    r"|i do not|i do not have any|not any|no|nope|nah|n)"
 )
 _BARE_COUNT = re.compile(
     rf"(?:(?:sao|tenho|temos|so|apenas|somente|uns|umas|acho que|toda|semana|just|only|i have|have"

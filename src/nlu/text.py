@@ -167,13 +167,16 @@ _BRITISH_THANKS = re.compile(
 )
 _BRITISH_GOODBYE = re.compile(r"(?:(?:ok|okay|right),? )?ta[\s-]?ta(?: for now)?[\s.!]*", re.IGNORECASE)
 _TA = re.compile(r"\bta\b", re.IGNORECASE)
+# "What's me limit?", "raise me limit": o "me" possessivo de Newcastle, Dublin e Kingston.
+_ME_LIMIT = re.compile(r"(?<!give )(?<!to )\bme (?=(?:credit |card )?(?:limit|score)\b)", re.IGNORECASE)
 
 
 def british(text: str) -> str:
     """ "Ta, mate" vira "thanks, mate", e "ta ta" vira "bye"."""
     if _BRITISH_GOODBYE.fullmatch(text):
         return "bye"
-    return _TA.sub("thanks", text) if _BRITISH_THANKS.fullmatch(text) else text
+    text = _TA.sub("thanks", text) if _BRITISH_THANKS.fullmatch(text) else text
+    return _ME_LIMIT.sub("my ", text)
 
 
 def as_oneself(text: str, full_name: str) -> str:

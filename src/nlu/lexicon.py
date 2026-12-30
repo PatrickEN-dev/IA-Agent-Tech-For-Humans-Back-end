@@ -63,6 +63,8 @@ MULTIPLIERS = {
     "million": 1_000_000, "millions": 1_000_000,
     "bilhao": 1_000_000_000, "bilhoes": 1_000_000_000, "bi": 1_000_000_000,
     "billion": 1_000_000_000, "bn": 1_000_000_000,
+    # O inglês da Índia conta em cem mil e em dez milhões: "2 lakhs" virava dois reais.
+    "lakh": 100_000, "lakhs": 100_000, "crore": 10_000_000, "crores": 10_000_000,
 }  # fmt: skip
 
 # Só valem depois de algarismos: "um bi" e "dois mm" por extenso são outra coisa. "dez k" e
@@ -218,7 +220,8 @@ EMPLOYMENT_PATTERNS: list[tuple[EmploymentType, str]] = [
      r"|(?:na|da|pela) prefeitura"
      r"|civil servant|public servant|public sector|public employee"
      r"|(?:government|state|federal|municipal|city) (?:employee|worker)"
-     r"|for the (?:government|state|city|city hall)|government job"),
+     r"|for the (?:government|state|city|city hall|council|nhs)|government job|local council|nhs"
+     r"|(?:state|public|government) (?:school|hospital|university)"),
     ("AUTONOMO",
      r"autonom[oa]|(?:por|trabalho por|minha) conta propria|conta propria|trabalho por conta"
      r"|freelancer|freela|freelance|freelancing|profissional liberal|prestador(?:a)? de servicos?"
@@ -229,7 +232,7 @@ EMPLOYMENT_PATTERNS: list[tuple[EmploymentType, str]] = [
     ("MEI",
      r"mei|micro ?empreendedor(?:a)?|empreendedor(?:a)? individual|empreendedor(?:a)?"
      r"|empresari[oa]|pequeno negocio|meu proprio negocio|(?:tenho|dono de|dona de) um negocio"
-     r"|(?:business|shop|store) owner|small business|own (?:a|my own|my) (?:business|shop|store|company)"
+     r"|(?:business|shop|store) owner|small business|(?:own|run|have) (?:a|my own|my)(?: (?:small|little|family|online|corner))? (?:business|shop|store|company|cafe|salon|bakery)"
      r"|entrepreneur"),
     ("FORMAL", r"empresa privada|setor privado|iniciativa privada|private (?:company|sector)"),
     ("CLT",
@@ -301,6 +304,7 @@ LOWER_VERBS = (
     r"|abaixar|abaixa|abaixe|cortar|corta|corte|encolher|abaixem|diminuam|reduzam|rebaixar|enxugar|derrubar"
     r"|lower|lowering|reduce|reducing|decrease|decreasing|cut|cutting|drop|dropping|shrink|bring down"
     r"|slash|trim|halve|downgrade|scale down|dial down|knock down|cut back|scale back|minimi[sz]e"
+    r"|(?:bring|knock|take|turn|dial|scale) (?:it|this|that|my limit|the limit) down"
 )
 CHANGE_VERBS = (
     r"mudar|muda|mude|passar|passa|passe|alterar|altera|altere|ajustar|ajusta|ajuste|colocar"
