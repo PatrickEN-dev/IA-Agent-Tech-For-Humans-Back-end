@@ -323,7 +323,7 @@ async def test_a_swapped_date_is_read_back_and_costs_one_attempt(raw_client) -> 
     chat = Chat(raw_client, "en")
     data = await chat.say(customer.cpf, "05/06/1990")
     assert not data["authenticated"]
-    assert "5 June 1990" in data["message"] and "day/month/year" in data["message"]
+    assert "5 Jun 1990" in data["message"] and "day/month/year" in data["message"]
     assert auth_attempt_tracker.remaining(customer.cpf) == 2
     assert (await chat.say("6 May 1990"))["authenticated"]
 

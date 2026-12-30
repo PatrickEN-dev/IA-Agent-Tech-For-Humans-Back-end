@@ -2,7 +2,7 @@
 
 import json
 import re
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
@@ -12,7 +12,7 @@ from src.policy import credit_policy
 from src.policy.explanation import Reason
 from src.utils import exceptions
 from src.utils.exceptions import DomainError
-from src.utils.formatting import format_date
+from src.utils.formatting import format_date, format_datetime_brt
 
 MESSAGES = Path(__file__).parents[1] / "src" / "i18n" / "messages"
 DOMAIN_SECTIONS = ("policy", "review", "insight", "error")
@@ -83,14 +83,26 @@ def test_every_domain_error_has_a_text(error) -> None:
 @pytest.mark.parametrize(
     ("day", "pt", "en"),
     [
-        # Em inglês, "05/02/2027" é 2 de maio.
-        (date(2027, 2, 5), "05/02/2027", "5 February 2027"),
-        (date(2027, 12, 12), "12/12/2027", "12 December 2027"),
-        (date(2027, 1, 29), "29/01/2027", "29/01/2027"),
+        # Em inglês, "05/02/2027" é 2 de maio em Nova York, e "30/12/2026" parece um erro.
+        (date(2027, 2, 5), "05/02/2027", "5 Feb 2027"),
+        (date(2027, 9, 12), "12/09/2027", "12 Sep 2027"),
+        (date(2026, 12, 30), "30/12/2026", "30 Dec 2026"),
     ],
 )
 def test_date_cannot_be_read_as_another_one(day, pt, en) -> None:
     assert (format_date(day, "pt-BR"), format_date(day, "en")) == (pt, en)
+
+
+def test_the_time_of_a_rate_follows_the_language() -> None:
+    moment = datetime(2026, 12, 30, 0, 5, tzinfo=UTC)
+    assert format_datetime_brt(moment, "pt-BR") == "29/12/2026 21:05"
+    assert format_datetime_brt(moment, "en") == "29 Dec 2026, 21:05"
+
+
+def test_english_calls_the_number_of_a_request_a_reference() -> None:
+    """ "Protocol" em inglês é uma regra ou um documento, e não o número de um pedido."""
+    texts = {key: re.sub(r"{\w+}", "", text) for key, text in catalogue("en").items()}
+    assert [key for key, text in texts.items() if "protocol" in text.lower()] == []
 
 
 def test_reason_is_written_in_the_language_of_who_asks() -> None:

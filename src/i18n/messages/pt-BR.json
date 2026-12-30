@@ -567,6 +567,7 @@
   "action": {
     "confirm": "{summary}\n\nPosso confirmar? Responda sim ou não.",
     "rejected": "Tudo bem, não mudei nada. Posso ajudar com mais alguma coisa?",
+    "not_sent_yet": "Esse pedido ainda não foi enviado: ele está esperando você confirmar.",
     "no_longer_applies": "Esta proposta já não vale com os seus números de agora, e nada foi alterado. Se quiser, me diga de novo o que você precisa.",
     "renewed": {
       "expired": "A proposta anterior venceu e nada foi alterado. Refiz a conta com os números de agora:\n\n{summary}\n\nPosso confirmar? Responda sim ou não.",

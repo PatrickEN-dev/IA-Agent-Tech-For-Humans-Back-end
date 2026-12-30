@@ -43,27 +43,28 @@ def format_rate(rate: float, locale: Locale | None = None) -> str:
     return _localize_separators(text, locale)
 
 
-# Escritos aqui, e nao tirados de `strftime("%B")`, que segue o idioma do servidor.
+# Escritos aqui, e nao tirados de `strftime("%b")`, que segue o idioma do servidor.
 _ENGLISH_MONTHS = (
-    "January", "February", "March", "April", "May", "June", "July", "August",
-    "September", "October", "November", "December",
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 )  # fmt: skip
 
 
 def format_date(value: date, locale: Locale | None = None) -> str:
-    """DD/MM/AAAA nos dois idiomas, com o mes por extenso quando o ingles leria outra data.
+    """30/12/2026 em portugues e 30 Dec 2026 em ingles.
 
-    O ingles nao vira MM/DD de proposito: o cliente digita a data nesse mesmo formato no
-    campo ao lado. Mas "05/02/2027" em uma frase em ingles e lido como 2 de maio, entao ate
-    o dia 12 o mes sai escrito: "5 February 2027".
+    So com numeros, 10/01/2026 e janeiro em Londres e outubro em Nova York, e 30/12/2026 parece
+    um erro para um americano. Com o mes escrito ninguem precisa saber de onde e o banco. A
+    interface escreve a data dos cartoes do mesmo jeito.
     """
-    if (locale or get_locale()) == "en" and value.day <= 12:
+    if (locale or get_locale()) == "en":
         return f"{value.day} {_ENGLISH_MONTHS[value.month - 1]} {value.year}"
     return value.strftime("%d/%m/%Y")
 
 
-def format_datetime_brt(moment: datetime) -> str:
-    """Data e hora no horario de Brasilia: 17/09/2026 12:12."""
+def format_datetime_brt(moment: datetime, locale: Locale | None = None) -> str:
+    """Data e hora no horario de Brasilia: 17/09/2026 12:12, ou 17 Sep 2026, 12:12."""
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=UTC)
-    return moment.astimezone(BRAZIL_TZ).strftime("%d/%m/%Y %H:%M")
+    local = moment.astimezone(BRAZIL_TZ)
+    separator = ", " if (locale or get_locale()) == "en" else " "
+    return f"{format_date(local, locale)}{separator}{local:%H:%M}"
