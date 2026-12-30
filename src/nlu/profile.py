@@ -17,7 +17,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 
 from src.nlu import lexicon
-from src.nlu.amounts import CORRECTION, Amount, LocatedAmount, scan
+from src.nlu.amounts import CORRECTION, Amount, LocatedAmount, is_refused, scan
 from src.nlu.fields import (
     about_someone_else,
     count_dependents,
@@ -107,10 +107,12 @@ _PARENTHETICAL = re.compile(
     r"|por mes|mensal|hoje|agora|now|currently)[\s,:]*)*$"
 )
 _JOINED = re.compile(r"\s+(?:e|and)\s+(?:(?:o|a|os|as|meu|minha|meus|minhas|my)\s+)?$")
-_NEGATED_LABEL = re.compile(r"(?<!\w)(?:nao|not|nunca|never)\s+$")
+# "não ganho 5 mil" e "I want to earn 10k" não dizem quanto a pessoa ganha.
+_NEGATED_LABEL = re.compile(r"(?<!\w)(?:nao|not|\w+n't|nunca|never|to)\s+$")
 _FROM = re.compile(r"(?<!\w)(?:de|from)\s+$")
 _ARROW = re.compile(r"\s*(?:para|pra|to|->|=>|→)\s*")
-_EITHER = re.compile(r"\s*(?:ou|or|e|and|a|to|ate|-)\s*")
+# "5 mil + 2 mil de bônus": somar ou não é uma pergunta sobre o bônus, não sobre a frase.
+_EITHER = re.compile(r"\s*(?:ou|or|e|and|a|to|ate|-|\+|mais|plus)\s*")
 
 
 @dataclass(frozen=True)
@@ -125,13 +127,15 @@ class _Owned:
     owner: _Owner | None
     amount: Amount
     unsettled: bool = False
+    # Citado para ser negado: não responde nem à pergunta que está aberta.
+    refused: bool = False
 
 
 def _settle(folded: str, found: list[LocatedAmount]) -> list[tuple[LocatedAmount, int, bool]]:
     """Resolve pares antes de procurar o dono: (valor, onde procurar o rótulo, em dúvida).
 
-    "de 4 mil para 6 mil" e "5 mil, na verdade 7 mil" valem o segundo, com o rótulo do
-    primeiro. "5 ou 6 mil" fica em dúvida.
+    "de 4 mil para 6 mil", "5 mil, na verdade 7 mil" e "não é 5 mil, é 7 mil" valem o
+    segundo, com o rótulo do primeiro. "5 ou 6 mil" fica em dúvida.
     """
     settled: list[tuple[LocatedAmount, int, bool]] = []
     for item in found:
@@ -139,7 +143,9 @@ def _settle(folded: str, found: list[LocatedAmount]) -> list[tuple[LocatedAmount
             previous, anchor, _ = settled[-1]
             between = folded[previous.end : item.start]
             replaces = _ARROW.fullmatch(between) and _FROM.search(folded[: previous.start])
-            corrects = CORRECTION.search(between) and not _LABEL.search(between)
+            corrects = (
+                CORRECTION.search(between) or is_refused(folded, previous)
+            ) and not _LABEL.search(between)
             if replaces or corrects:
                 settled[-1] = (item, anchor, False)
                 continue
@@ -183,6 +189,11 @@ def _owner(
     return near.owner, end
 
 
+def _denies_label(folded: str, labels: list[_Label], floor: int, start: int) -> bool:
+    before = [label for label in labels if floor <= label.start and label.end <= start]
+    return bool(before) and _NEGATED_LABEL.search(folded[: before[-1].start]) is not None
+
+
 def _assign(text: str) -> tuple[list[_Owned], bool]:
     """Cada valor com o seu dono, e se algum trecho tinha um número sem leitura."""
     folded = fold(text)
@@ -203,7 +214,12 @@ def _assign(text: str) -> tuple[list[_Owned], bool]:
             if shared_label and owned[-1].owner
             else _owner(folded, labels, start, item.end, min(floor, start), ceiling)
         )
-        owned.append(_Owned(owner, item.amount, unsettled))
+        refused = is_refused(folded, item) or (
+            owner is None and _denies_label(folded, labels, floor, start)
+        )
+        owned.append(
+            _Owned(None if refused else owner, item.amount, unsettled, refused=refused)
+        )
         # "minha renda e meu gasto é 5 mil": um número só não pode ser as duas coisas.
         before = [label for label in labels if floor <= label.start and label.end <= item.start]
         if len(before) >= 2 and before[-2].owner == "income" and before[-1].owner == "expense":
@@ -283,7 +299,7 @@ def _keep(draft: ProfileDraft, name: str, value: Decimal | Problem | None) -> No
 
 
 def _read(text: str) -> tuple[ProfileDraft, list[_Owned], bool]:
-    """O rascunho, os valores que ficaram sem dono e se sobrou um número ilegível."""
+    """O rascunho, os valores com os seus donos e se sobrou um número ilegível."""
     draft = ProfileDraft()
     owned, unclear = _assign(text)
     parts = clauses(text)
@@ -303,7 +319,7 @@ def _read(text: str) -> tuple[ProfileDraft, list[_Owned], bool]:
     elif dependents is not None:
         draft.problems["num_dependentes"] = "too_high"
 
-    return draft, [o for o in owned if o.owner is None], unclear
+    return draft, owned, unclear
 
 
 def extract_profile(text: str) -> ProfileDraft:
@@ -318,7 +334,14 @@ def read_answer(asked: FieldName, text: str) -> ProfileDraft:
     pergunta. É o que separa "7 mil" (resposta) de "na verdade ganho 7 mil" (correção) na
     pergunta sobre despesas ou dependentes.
     """
-    draft, loose, unclear = _read(text)
+    draft, owned, unclear = _read(text)
+    loose = [item for item in owned if item.owner is None and not item.refused]
+    total_was_named = any(item.owner == "expense" for item in owned)
+    if asked == "despesas" and draft.despesas is not None and loose and not total_was_named:
+        # "3 mil por mês e 1 mil de cartão": o total está na frase, sem rótulo, ao lado de
+        # um item. Gravar só o item seria escolher o número errado calado.
+        draft.despesas = None
+        draft.problems[asked] = "ambiguous"
     if getattr(draft, asked) is not None or asked in draft.problems:
         return draft
 

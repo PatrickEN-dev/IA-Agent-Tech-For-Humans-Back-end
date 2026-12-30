@@ -262,3 +262,46 @@ def test_income_and_expenses_never_swap(
 def test_any_text_is_read_without_crashing(message: str) -> None:
     draft = extract_profile(message)
     assert set(draft.filled()).isdisjoint(draft.problems)
+
+
+# ------------------------------------------------------------------ entradas da revisão
+
+
+@pytest.mark.parametrize(
+    ("asked", "answer", "problems", "expected"),
+    [
+        # A correção citava o valor errado primeiro, e era ele que ficava
+        ("renda_mensal", "minha renda não é 5 mil, é 7 mil", {}, {"renda_mensal": 7000}),
+        ("renda_mensal", "my income isn't 5k, it's 7k", {}, {"renda_mensal": 7000}),
+        ("renda_mensal", "5 mil não, 7 mil", {}, {"renda_mensal": 7000}),
+        ("renda_mensal", "não ganho 5 mil", {}, {}),
+        ("renda_mensal", "minha renda não é 5 mil", {}, {}),
+        # Quem paga pensão gasta
+        ("despesas", "pago pensão de 800", {}, {"despesas": 800}),
+        ("renda_mensal", "recebo pensão de 2 mil", {}, {"renda_mensal": 2000}),
+        # Somar ou não o bônus é uma pergunta
+        ("renda_mensal", "5 mil + 2 mil de bônus", {"renda_mensal": "ambiguous"}, {}),
+        # O total sem rótulo ao lado de um item: gravava só o item
+        ("despesas", "3 mil por mês e 1 mil de cartão", {"despesas": "ambiguous"}, {}),
+        ("renda_mensal", "I want to earn 10k", {}, {}),
+        ("renda_mensal", "2000 every two weeks", {"renda_mensal": "ambiguous"}, {}),
+        ("renda_mensal", "5000€", {"renda_mensal": "currency"}, {}),
+        ("num_dependentes", "não tenho filhos, mas sustento meus pais", {}, {"num_dependentes": 2}),
+        ("tem_dividas", "I don't", {}, {"tem_dividas": False}),
+    ],
+)
+def test_answers_that_were_recorded_wrong(
+    asked: str, answer: str, problems: dict[str, str], expected: dict[str, Any]
+) -> None:
+    draft = read_answer(asked, answer)  # type: ignore[arg-type]
+    assert filled(draft) == expected
+    assert draft.problems == problems
+
+
+@given(MONEY, MONEY, st.sampled_from(["pt", "en"]))
+def test_the_denied_income_never_stays(wrong: int, right: int, language: str) -> None:
+    message = {
+        "pt": f"minha renda não é {wrong}, é {right}",
+        "en": f"my income isn't {wrong:,}, it's {right:,}",
+    }[language]
+    assert extract_profile(message).renda_mensal == right

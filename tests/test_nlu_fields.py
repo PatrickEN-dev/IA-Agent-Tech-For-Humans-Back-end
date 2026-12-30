@@ -387,3 +387,98 @@ def test_children_and_debts_do_not_change_each_other(children: int) -> None:
     message = f"tenho {children} filhos e não tenho dívidas"
     assert extract_dependents(message) == children
     assert extract_debts(message) is False
+
+
+# ------------------------------------------------------------------ entradas da revisão
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        # "I don't" começa com "I do", e valia 200 pontos de score para o lado errado
+        ("I don't", False),
+        ("I haven't", False),
+        ("I have none", False),
+        ("I do", True),
+        ("I have some", True),
+        # A negação vem antes da dívida
+        ("não estou no serasa", False),
+        ("não tenho nome sujo", False),
+        ("I'm not in debt", False),
+        ("estou no serasa", True),
+        # "no" português
+        ("no momento sim", True),
+        ("no momento não", False),
+        ("no cartão de crédito", None),
+        # Nega e admite na mesma resposta
+        ("não, só o financiamento do carro", None),
+        ("nenhuma dívida, só o cartão", None),
+        ("no, just my mortgage", None),
+        ("não tenho dívidas, só quero aumentar o limite", False),
+        # Respostas sem verbo
+        ("student loans", True),
+        ("a mortgage", True),
+        ("algumas", True),
+        ("tenho não", False),
+        ("not at the moment", False),
+        ("sim, mas já quitei", False),
+    ],
+)
+def test_debt_answers_that_came_out_inverted(message: str, expected: bool | None) -> None:
+    assert extract_debts(message) is expected
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        ("meu filho e minha filha", 2),
+        ("my son and my daughter", 2),
+        ("não tenho filhos, mas sustento meus pais", 2),
+        ("nenhum filho, mas sustento minha mãe", 1),
+        ("no kids, but I support my mother", 1),
+        ("três: esposa e dois filhos", 3),
+        ("three, my wife and two kids", 3),
+        ("2 crianças e 1 idoso", 3),
+    ],
+)
+def test_dependents_that_were_miscounted(message: str, expected: int) -> None:
+    assert extract_dependents(message) == expected
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        ("I was unemployed but now I work full time", "CLT"),
+        ("sou MEI mas estava desempregado", "MEI"),
+        ("era CLT, agora sou autônomo", "AUTONOMO"),
+        ("I was laid off", "DESEMPREGADO"),
+        ("fui contratado como CLT", "CLT"),
+        ("I was hired full time", "CLT"),
+        ("estava desempregado", None),
+    ],
+)
+def test_a_past_job_is_not_the_current_one(message: str, expected: str | None) -> None:
+    assert extract_employment(message) == expected
+
+
+@pytest.mark.parametrize(
+    ("message", "codes", "is_pair"),
+    [
+        ("cotação do peso argentino", ("ARS",), False),
+        ("peso mexicano para real", ("MXN", "BRL"), True),
+        ("do real pro dólar", ("BRL", "USD"), True),
+    ],
+)
+def test_served_currencies_win_over_the_bare_peso(
+    message: str, codes: tuple[str, ...], is_pair: bool
+) -> None:
+    request = extract_currencies(message)
+    assert (request.codes, request.is_pair, request.unsupported) == (codes, is_pair, None)
+
+
+def test_a_chilean_peso_is_still_not_an_argentine_one() -> None:
+    assert extract_currencies("cotação do peso chileno").unsupported == "peso chileno"
+
+
+def test_a_long_list_of_numbers_does_not_recurse() -> None:
+    assert extract_dependents("1\n" * 1_000) == 1
