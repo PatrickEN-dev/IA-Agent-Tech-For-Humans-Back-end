@@ -8,7 +8,7 @@ from httpx import AsyncClient
 
 from src.api.routes import client_repository, credit_agent, triage_agent
 from src.config import get_settings
-from tests.conftest import TEST_CPF
+from tests.conftest import customer_cpf
 
 
 def _novo_score_na_mensagem(message: str) -> int:
@@ -179,7 +179,8 @@ class TestInterviewFeedback:
         assert "pontos" in message or "manteve" in message
 
         # A entrevista grava no banco: o estado persistido tem que bater com a resposta.
-        stored = await client_repository.get_by_cpf(TEST_CPF)
+        cpf = customer_cpf(client, session_id)
+        stored = await client_repository.get_by_cpf(cpf)
         assert stored is not None
         assert stored.score != 750
         assert stored.score == _novo_score_na_mensagem(data["message"])
@@ -187,7 +188,7 @@ class TestInterviewFeedback:
         # A entrevista so mexe no score: o limite espera um pedido confirmado.
         assert stored.limite_atual == 5000
 
-        eventos = await client_repository.list_score_events(TEST_CPF)
+        eventos = await client_repository.list_score_events(cpf)
         assert eventos, "a mudanca de score precisa deixar rastro"
         assert eventos[0].origem == "entrevista"
         assert eventos[0].score_anterior == 750

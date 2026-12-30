@@ -13,16 +13,25 @@ from tests.credit_helpers import make_client, reload
 
 LOCALES = ["pt-BR", "en"]
 
+# O assistente responde no idioma da frase, então o cliente em inglês precisa escrever em inglês.
+ENGLISH = {
+    "meu limite": "my limit",
+    "atualizar perfil": "update my profile",
+    "sim": "yes",
+}
+
 
 class Chat:
     def __init__(self, client: AsyncClient, locale: str) -> None:
         self._client = client
-        self._headers = {"Accept-Language": locale}
+        self._locale = locale
         self._session: str | None = None
 
     async def say(self, message: str) -> dict:
-        payload = {"session_id": self._session, "message": message}
-        response = await self._client.post("/unified/chat", json=payload, headers=self._headers)
+        if self._locale == "en":
+            message = ENGLISH.get(message, message).replace("quero aumentar meu limite para", "raise my limit to")
+        payload = {"session_id": self._session, "message": message, "locale": self._locale}
+        response = await self._client.post("/unified/chat", json=payload)
         assert response.status_code == 200
         data = response.json()
         self._session = data["session_id"]

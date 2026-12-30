@@ -7,12 +7,26 @@ sys.path.insert(0, os.path.abspath("."))
 from src.agents.cambio import ExchangeAgent
 from src.agents.credito import CreditAgent
 from src.agents.entrevista import InterviewAgent
-from src.agents.orchestrator import Orchestrator
-from src.models.schemas import (
-    InterviewRequest,
-    LimitIncreaseRequest,
-    UnifiedChatRequest,
-)
+from src.api.services import engine
+from src.models.chat_schemas import ChatRequest as UnifiedChatRequest
+from src.models.chat_schemas import ChatResponse
+from src.models.schemas import InterviewRequest, LimitIncreaseRequest
+
+
+class Chat:
+    """Guarda o id de cada resposta, como o front: ele troca quando o cliente entra."""
+
+    def __init__(self) -> None:
+        self._current: dict[str, str] = {}
+
+    async def init_session(self) -> ChatResponse:
+        return await engine.start()
+
+    async def process_message(self, request: UnifiedChatRequest) -> ChatResponse:
+        first = request.session_id or ""
+        response = await engine.chat(self._current.get(first, first), request.message)
+        self._current[first] = response.session_id
+        return response
 
 
 async def run_integration_tests():
@@ -20,7 +34,7 @@ async def run_integration_tests():
     print("TESTES DE INTEGRACAO - AGENTE BANCARIO")
     print("=" * 70)
 
-    orchestrator = Orchestrator()
+    orchestrator = Chat()
     credit_agent = CreditAgent()
     interview_agent = InterviewAgent()
     exchange_agent = ExchangeAgent()

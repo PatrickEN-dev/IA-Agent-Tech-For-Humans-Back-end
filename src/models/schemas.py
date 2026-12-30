@@ -109,24 +109,6 @@ class RedirectAction(BaseModel):
     suggested_action: str | None = None
 
 
-class UnifiedChatRequest(BaseModel):
-    session_id: str | None = Field(default=None, max_length=64)
-    message: str = Field(..., max_length=MAX_MESSAGE_PAYLOAD)
-
-
-class UnifiedChatResponse(BaseModel):
-    session_id: str
-    message: str
-    state: str
-    authenticated: bool = False
-    token: str | None = None
-    # Primeiro nome do cliente autenticado, para o front personalizar a interface
-    user_name: str | None = None
-    current_agent: str
-    available_actions: list[str] = []
-    redirect_suggestion: RedirectAction | None = None
-
-
 class DemoPersona(BaseModel):
     """Cliente de demonstração pronto, para entrar em um clique."""
 
@@ -148,11 +130,6 @@ class DemoPersonasResponse(BaseModel):
     signup_enabled: bool
     aviso: str
     personas: list[DemoPersona]
-
-
-class DemoLoginRequest(BaseModel):
-    session_id: str | None = Field(default=None, max_length=64)
-    persona_id: str = Field(..., min_length=1, max_length=32)
 
 
 class SignupRequest(BaseModel):
@@ -194,18 +171,6 @@ class AddressResponse(BaseModel):
     bairro: str | None = None
     cidade: str
     uf: str
-
-
-class SessionSnapshotResponse(BaseModel):
-    """Estado da conversa para o front retomar depois de um reload."""
-
-    session_id: str
-    state: str
-    authenticated: bool
-    user_name: str | None = None
-    current_agent: str
-    available_actions: list[str] = []
-    messages: list[dict] = []
 
 
 class HealthResponse(BaseModel):

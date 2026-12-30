@@ -67,6 +67,7 @@ from src.config import Settings, get_settings  # noqa: E402
 get_settings.cache_clear()
 
 from src.agents.cambio import ExchangeAgent  # noqa: E402
+from src.conversation.session import session_store  # noqa: E402
 from src.db.seed import seed_database  # noqa: E402
 from src.db.session import dispose_engine  # noqa: E402
 from src.main import app  # noqa: E402
@@ -149,8 +150,52 @@ def valid_token(auth_service: AuthService) -> str:
     return auth_service.create_token(TEST_CPF)
 
 
+class ChatClient(AsyncClient):
+    """Guarda o id de sessão de cada resposta, como o contrato manda e o front faz.
+
+    O id troca no login. Os testes seguem usando o que receberam em `/unified/init`, e aqui ele é
+    trocado pelo atual. Para conferir o id antigo de propósito, use `raw_client`.
+    """
+
+    def __init__(self, **options: object) -> None:
+        super().__init__(**options)  # type: ignore[arg-type]
+        self._current: dict[str, str] = {}
+
+    def current_session(self, session_id: str) -> str:
+        while session_id in self._current:
+            session_id = self._current[session_id]
+        return session_id
+
+    async def post(self, url: str, **options: object) -> httpx.Response:  # type: ignore[override]
+        body = options.get("json")
+        sent = body.get("session_id") if isinstance(body, dict) else None
+        if isinstance(body, dict) and isinstance(sent, str):
+            options["json"] = {**body, "session_id": self.current_session(sent)}
+        response = await super().post(url, **options)  # type: ignore[arg-type]
+        if isinstance(sent, str) and url.startswith("/unified/") and response.status_code == 200:
+            received = response.json()["session_id"]
+            if received != self.current_session(sent):
+                self._current[self.current_session(sent)] = received
+        return response
+
+
 @pytest.fixture
-async def client() -> AsyncGenerator[AsyncClient, None]:
+async def client() -> AsyncGenerator[ChatClient, None]:
+    transport = ASGITransport(app=app)
+    async with ChatClient(transport=transport, base_url="http://test/api") as ac:
+        yield ac
+
+
+def customer_cpf(client: ChatClient, session_id: str) -> str:
+    """O CPF em que esta conversa escreve. Quem entra como persona trabalha em uma cópia."""
+    session = session_store.get(client.current_session(session_id))
+    assert session is not None and session.cpf is not None
+    return session.cpf
+
+
+@pytest.fixture
+async def raw_client() -> AsyncGenerator[AsyncClient, None]:
+    """Sem a troca automática do id de sessão."""
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test/api") as ac:
         yield ac

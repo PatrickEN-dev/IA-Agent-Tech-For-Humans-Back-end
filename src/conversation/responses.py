@@ -1,0 +1,208 @@
+"""Da `Reply` de um fluxo para a sessão atualizada e o JSON que o cliente recebe.
+
+É o único lugar que escreve na sessão o que a resposta mudou. Assim a resposta do turno e o
+snapshot lido depois de um F5 dizem sempre a mesma coisa.
+"""
+
+from collections.abc import Iterable, Mapping
+
+from src.config import get_settings
+from src.conversation.actions import ActionDesk
+from src.conversation.flow import Flow, Reply, Turn
+from src.conversation.session import EXPECTED_ANSWER, Offer, Session, State
+from src.i18n import t
+from src.models.chat_schemas import (
+    ChatResponse,
+    InsightView,
+    MessageView,
+    OfferView,
+    ProposedActionView,
+    SessionSnapshot,
+)
+from src.models.credit_schemas import DecisionView
+from src.models.schemas import RedirectAction
+from src.observability.trace import TurnTrace, add_step, current_trace, decided_by
+from src.services.insights import InsightService
+from src.services.llm_service import LLMService
+
+MENU_ACTIONS = ("consultar_limite", "solicitar_aumento", "cotacao_cambio", "atualizar_perfil")
+
+# O nome que os clientes antigos conhecem para cada oferta.
+_LEGACY_TARGETS = {
+    "request_increase": "credit_increase",
+    "credit_limit": "credit",
+    "interview": "interview",
+}
+
+
+class Responder:
+    def __init__(
+        self, flows: Iterable[Flow], *, llm: LLMService, insights: InsightService
+    ) -> None:
+        flows = tuple(flows)
+        self._by_name: Mapping[str, Flow] = {flow.name: flow for flow in flows}
+        self._by_state = {state: flow for flow in flows for state in flow.states}
+        self._llm = llm
+        self._insights = insights
+
+    async def respond(
+        self, session: Session, reply: Reply, turn: Turn | None = None
+    ) -> ChatResponse:
+        signed_in_now = session.new_token is not None
+        text = self._apply(session, reply)
+        if reply.warm:
+            text = await self._warm(session, text, turn)
+        if session.notice:
+            text = f"{t(session.notice)}\n\n{text}"
+            session.notice = None
+
+        insight = reply.insight
+        if insight is None and signed_in_now and session.cpf:
+            insight = await self._insights.for_customer(session.cpf)
+
+        decision = DecisionView.of(reply.decision) if reply.decision else None
+        trace = self._close_trace(turn, decision)
+        message = session.add_message("assistant", text, decision=decision, trace=trace)
+        token, session.new_token = session.new_token, None
+        return ChatResponse(
+            **self._signals(session),
+            message=text,
+            message_id=message.id,
+            decision=decision,
+            insight=(
+                InsightView(code=insight.code, message=insight.message, action=insight.action)
+                if insight
+                else None
+            ),
+            trace=trace,
+            token=token,
+            redirect_suggestion=self._legacy_offer(session.offer),
+        )
+
+    def snapshot(self, session: Session) -> SessionSnapshot:
+        return SessionSnapshot(
+            **self._signals(session),
+            messages=[
+                MessageView(
+                    id=message.id,
+                    role=message.role,
+                    content=message.content,
+                    created_at=message.created_at,
+                    decision=message.decision,
+                    trace=message.trace,
+                )
+                for message in session.messages
+            ],
+        )
+
+    @staticmethod
+    def trace_rule(turn: Turn) -> None:
+        """Mostra o que a regra leu e as palavras que decidiram."""
+        decided_by("rule")
+        intent = t(f"trace.intent.{turn.rules.intent}")
+        terms = ", ".join(f'"{term}"' for term in turn.rules.terms)
+        add_step("intent", t("trace.intent_rule"), f"{intent} ({terms})" if terms else intent)
+
+    # ---------------------------------------------------------------- interno
+
+    def _apply(self, session: Session, reply: Reply) -> str:
+        """Leva a sessão para onde a resposta manda e devolve o texto com a pergunta do fim."""
+        before = self._by_state.get(session.state)
+        # Sem login não existe menu: quem atende antes dele devolve o cliente à pergunta em curso.
+        if reply.state and (session.signed_in or reply.state is not State.AUTHENTICATED):
+            session.state = reply.state
+        ended = before if before and self._by_state.get(session.state) is not before else None
+        if ended:
+            session.flow_misses = 0
+            if session.paused is None or session.paused.flow != ended.name:
+                session.data.pop(ended.name, None)
+
+        offer = self._resume_offer(session, reply) or reply.offer
+        session.offer = offer
+        session.action_in_focus = reply.action is not None
+        session.expects = reply.expects or (
+            "yes_no" if offer or reply.action else EXPECTED_ANSWER.get(session.state)
+        )
+        return f"{reply.text}\n\n{offer.question}" if offer and offer.question else reply.text
+
+    def _resume_offer(self, session: Session, reply: Reply) -> Offer | None:
+        """Atendido o outro assunto, oferece voltar ao que ficou pela metade. Uma vez só."""
+        paused = session.paused
+        if (
+            paused is None
+            or paused.offered
+            or reply.action
+            or session.state is not State.AUTHENTICATED
+        ):
+            return None
+        paused.offered = True
+        flow = self._by_name[paused.flow]
+        question = t("flow.resume", flow=t(f"flow_label.{flow.name}"))
+        return Offer(intent=paused.intent, question=question)
+
+    async def _warm(self, session: Session, text: str, turn: Turn | None) -> str:
+        if turn is None or not turn.text:
+            return text
+        return await self._llm.humanize_response(
+            user_message=turn.text,
+            technical_response=text,
+            user_name=session.user_name,
+            allow_llm=turn.began_signed_in,
+        )
+
+    def _signals(self, session: Session) -> dict:
+        action = ActionDesk.open_action(session)
+        return {
+            "session_id": session.id,
+            "revision": session.revision,
+            "state": session.state.value,
+            "authenticated": session.signed_in,
+            "locale": session.locale,
+            "user_name": session.first_name,
+            "current_agent": session.agent.value,
+            "available_actions": self._available_actions(session),
+            "expects": session.expects,
+            "pending_offer": OfferView(intent=session.offer.intent) if session.offer else None,
+            "proposed_action": (
+                ProposedActionView.model_validate(action, from_attributes=True) if action else None
+            ),
+        }
+
+    def _available_actions(self, session: Session) -> list[str]:
+        if not session.signed_in:
+            return ["autenticar"]
+        in_flow = session.state in self._by_state
+        return ["cancelar", *MENU_ACTIONS] if in_flow else list(MENU_ACTIONS)
+
+    @staticmethod
+    def _legacy_offer(offer: Offer | None) -> RedirectAction | None:
+        target = _LEGACY_TARGETS.get(offer.intent) if offer else None
+        if offer is None or target is None:
+            return None
+        return RedirectAction(
+            should_redirect=True, target_agent=target, suggested_action=offer.intent
+        )
+
+    @staticmethod
+    def _close_trace(turn: Turn | None, decision: DecisionView | None) -> dict | None:
+        trace = current_trace()
+        if trace is None:
+            return None
+        if decision is not None:
+            trace.policy_version = decision.policy_version
+            outcome = t(f"trace.outcome.{decision.outcome}")
+            trace.add_step("policy", t("trace.policy"), f"{decision.rule_id}: {outcome}")
+        _explain_silence(trace, identity=turn is not None and not turn.began_signed_in)
+        trace.close()
+        settings = get_settings()
+        return trace.to_dict() if settings.demo_mode and settings.trace_public else None
+
+
+def _explain_silence(trace: TurnTrace, *, identity: bool) -> None:
+    """Quando o modelo ou a guarda não rodaram, o trace diz por quê."""
+    kinds = {step.kind for step in trace.steps}
+    if "llm" not in kinds:
+        reason = "identity" if identity else "not_needed"
+        trace.add_step("llm", t("trace.llm"), t(f"trace.skipped.{reason}"), status="skipped")
+    if "guard" not in kinds:
+        trace.add_step("guard", t("trace.guard"), t("trace.guard_not_needed"), status="skipped")

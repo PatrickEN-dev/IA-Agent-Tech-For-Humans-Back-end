@@ -123,6 +123,7 @@ class Paused:
 
     flow: str
     state: State
+    intent: str
     offered: bool = False
 
 
@@ -165,8 +166,9 @@ class Session:
     auth_attempts: int = 0
     locked: bool = False
 
-    # Dados coletados, um dicionário por fluxo.
+    # Dados coletados, um dicionário por fluxo, e a intenção que abriu o último.
     data: dict[str, dict[str, Any]] = field(default_factory=dict)
+    intent: str | None = None
     paused: Paused | None = None
     flow_misses: int = 0
     pending_request: PendingRequest | None = None
@@ -250,6 +252,8 @@ class Session:
         self.private_texts = (cpf, format_cpf(cpf), *private_texts)
         self.state, self.agent, self.expects = State.AUTHENTICATED, AgentType.TRIAGE, None
         self.locked, self.auth_attempts = False, 0
+        # O CPF digitado e o rascunho do cadastro já cumpriram o papel deles.
+        self.data = {}
 
     def start_over(self) -> None:
         """Esquece o cliente e a conversa. Fica só o que é do visitante.
@@ -286,7 +290,7 @@ class SessionStore:
         self, settings: Settings | None = None, *, now: Callable[[], float] = time.monotonic
     ) -> None:
         self._settings = settings or get_settings()
-        self._now = now
+        self.now = now
         self._sessions: dict[str, Session] = {}
         self._retired: OrderedDict[str, _Retired] = OrderedDict()
 
@@ -311,10 +315,10 @@ class SessionStore:
         return session if session and not self._is_expired(session) else None
 
     def touch(self, session: Session) -> None:
-        session.last_activity = self._now()
+        session.last_activity = self.now()
 
     def mark_signed_in(self, session: Session) -> None:
-        session.signed_in_at = self._now()
+        session.signed_in_at = self.now()
 
     def rotate(self, session: Session) -> None:
         """Troca o id da sessão. O antigo deixa de valer na hora."""
@@ -362,7 +366,7 @@ class SessionStore:
             self._retired.popitem(last=False)
 
     def _is_expired(self, session: Session) -> bool:
-        now = self._now()
+        now = self.now()
         if now - session.last_activity > self._settings.session_ttl_minutes * 60:
             return True
         # Prazo absoluto: cada mensagem renova a sessão, e sem ele uma identificação de ontem

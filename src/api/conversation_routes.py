@@ -7,10 +7,23 @@ Uma rota que precisa do cliente pede `current_customer`; uma que só precisa da 
 
 from typing import Annotated
 
-from fastapi import Depends, Header, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 
+from src.api.dependencies import require_demo_mode
+from src.api.services import demo_service, engine
 from src.conversation.session import Session, session_store
-from src.i18n import t
+from src.i18n import Locale, negotiate_locale, t
+from src.models.chat_schemas import (
+    ActionRequest,
+    ChatRequest,
+    ChatResponse,
+    DemoLoginRequest,
+    DemoResetRequest,
+    InitRequest,
+    SessionSnapshot,
+)
+from src.services.rate_limit import limit
+from src.utils.exceptions import PersonaNotFound
 
 
 async def _session_id_in_body(request: Request) -> str | None:
@@ -48,3 +61,83 @@ def current_customer(session: CurrentSession) -> str:
 
 
 CurrentCustomer = Annotated[str, Depends(current_customer)]
+
+
+# ------------------------------------------------------------------ a conversa
+
+router = APIRouter(prefix="/unified")
+
+
+def _ui_locale(request: Request, locale: Locale | None) -> Locale | None:
+    """O idioma da tela. Quem não manda `locale` é lido pelo `Accept-Language`, se houver um."""
+    header = request.headers.get("Accept-Language")
+    return locale or (negotiate_locale(header) if header else None)
+
+
+@router.post("/init", response_model=ChatResponse)
+@limit("chat")
+async def init_conversation(request: Request, payload: InitRequest | None = None) -> ChatResponse:
+    return await engine.start(_ui_locale(request, payload.locale if payload else None))
+
+
+@router.post("/chat", response_model=ChatResponse)
+@limit("chat")
+async def chat(request: Request, payload: ChatRequest) -> ChatResponse:
+    return await engine.chat(
+        payload.session_id,
+        payload.message,
+        ui_locale=_ui_locale(request, payload.locale),
+        client_message_id=payload.client_message_id,
+    )
+
+
+@router.post("/actions/{action_id}", response_model=ChatResponse)
+@limit("chat")
+async def settle_action(request: Request, action_id: str, payload: ActionRequest) -> ChatResponse:
+    return await engine.act(
+        payload.session_id,
+        action_id,
+        confirm=payload.decision == "confirm",
+        ui_locale=_ui_locale(request, payload.locale),
+    )
+
+
+@router.get("/session", response_model=SessionSnapshot)
+async def read_session(session: CurrentSession) -> SessionSnapshot:
+    """A conversa inteira, para a tela se redesenhar depois de um F5."""
+    return engine.snapshot(session)
+
+
+@router.delete("/session", status_code=status.HTTP_204_NO_CONTENT)
+async def end_session(session: CurrentSession) -> None:
+    """Encerra de verdade: a sessão deixa de valer e a cópia da persona é apagada."""
+    await engine.end(session)
+
+
+@router.post(
+    "/demo-login", response_model=ChatResponse, dependencies=[Depends(require_demo_mode)]
+)
+@limit("chat")
+async def demo_login(request: Request, payload: DemoLoginRequest) -> ChatResponse:
+    """Entra como uma persona em uma chamada só.
+
+    O front poderia mandar CPF e data como duas mensagens de chat, mas isso exibiria o CPF como se
+    o visitante o tivesse digitado e deixaria a sessão pela metade se a segunda chamada falhasse.
+    """
+    persona = await demo_service.get_persona(payload.persona_id)
+    if persona is None:
+        raise PersonaNotFound()
+    return await engine.demo_login(
+        payload.session_id, persona, ui_locale=_ui_locale(request, payload.locale)
+    )
+
+
+@router.post(
+    "/demo-reset", response_model=ChatResponse, dependencies=[Depends(require_demo_mode)]
+)
+@limit("chat")
+async def demo_reset(request: Request, payload: DemoResetRequest) -> ChatResponse:
+    """Volta a cópia da persona ao ponto de partida, sem mexer na de nenhum outro visitante."""
+    return await engine.demo_reset(
+        payload.session_id, ui_locale=_ui_locale(request, payload.locale)
+    )

@@ -60,7 +60,8 @@ async def test_demo_login_autentica_em_uma_chamada(client: AsyncClient) -> None:
 
 
 @pytest.mark.asyncio
-async def test_demo_login_reaproveita_sessao_existente(client: AsyncClient) -> None:
+async def test_demo_login_troca_o_id_da_sessao(client: AsyncClient) -> None:
+    """Quem conhecia o id de antes do login não pode ficar com a sessão identificada."""
     session_id = (await client.post("/unified/init")).json()["session_id"]
     persona = (await client.get("/demo/personas")).json()["personas"][0]
 
@@ -69,7 +70,11 @@ async def test_demo_login_reaproveita_sessao_existente(client: AsyncClient) -> N
         json={"session_id": session_id, "persona_id": persona["id"]},
     )
     assert response.status_code == 200
-    assert response.json()["session_id"] == session_id
+    signed_in = response.json()["session_id"]
+    assert signed_in != session_id
+    for used, status in ((session_id, 404), (signed_in, 200)):
+        snapshot = await client.get("/unified/session", headers={"X-Session-Id": used})
+        assert snapshot.status_code == status
 
 
 @pytest.mark.asyncio

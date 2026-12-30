@@ -9,13 +9,23 @@ from src.agents.credito import CreditAgent
 from src.agents.entrevista import InterviewAgent
 from src.agents.orchestrator import Orchestrator
 from src.agents.triagem import TriageAgent
+from src.conversation.actions import ActionDesk
+from src.conversation.engine import ConversationEngine
+from src.conversation.flow import Flow
+from src.conversation.flows.exchange import ExchangeFlow
+from src.conversation.legacy import auth_flow, credit_flow, interview_flow, signup_flow
+from src.conversation.responses import Responder
+from src.conversation.session import session_store
+from src.conversation.sign_in import SignIn
 from src.db.repositories import ClientRepository
 from src.services.address_service import AddressService
 from src.services.auth_service import AuthService
 from src.services.cpf_provider import build_cpf_provider
 from src.services.decision_service import DecisionService
 from src.services.demo_service import DemoService
+from src.services.insights import InsightService
 from src.services.llm_service import LLMService
+from src.services.sandbox_service import SandboxService
 from src.services.signup_service import SignupService
 
 client_repository = ClientRepository()
@@ -34,12 +44,34 @@ triage_agent = TriageAgent(client_repository, auth_service, llm_service)
 credit_agent = CreditAgent(decision_service=decision_service)
 interview_agent = InterviewAgent(decision_service=decision_service)
 exchange_agent = ExchangeAgent()
+
+sandbox_service = SandboxService(client_repository)
+sign_in = SignIn(session_store, sandbox_service, auth_service)
+action_desk = ActionDesk(decision_service)
+
 orchestrator = Orchestrator(
+    sign_in=sign_in,
     credit_agent=credit_agent,
     interview_agent=interview_agent,
-    exchange_agent=exchange_agent,
     client_repository=client_repository,
     auth_service=auth_service,
     llm_service=llm_service,
     signup_service=signup_service,
+)
+# Um fluxo por linha. Mover um deles é trocar a linha.
+flows: list[Flow] = [
+    auth_flow(orchestrator),
+    signup_flow(orchestrator),
+    credit_flow(orchestrator),
+    interview_flow(orchestrator),
+    ExchangeFlow(exchange_agent),
+]
+engine = ConversationEngine(
+    store=session_store,
+    flows=flows,
+    actions=action_desk,
+    sign_in=sign_in,
+    sandboxes=sandbox_service,
+    llm=llm_service,
+    responder=Responder(flows, llm=llm_service, insights=InsightService(decision_service)),
 )
