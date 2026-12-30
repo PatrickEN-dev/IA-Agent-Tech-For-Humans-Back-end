@@ -30,7 +30,12 @@ from src.observability.metrics import measure_turn
 from src.observability.trace import add_step, decided_by, identify
 from src.services.llm_service import LLMService
 from src.services.sandbox_service import SandboxService
-from src.utils.exceptions import ClientNotFoundError, DomainError, LimitChanged
+from src.utils.exceptions import (
+    ClientNotFoundError,
+    DomainError,
+    LimitChanged,
+    SandboxNotFound,
+)
 from src.utils.formatting import format_brl
 from src.utils.logging_config import request_id_var
 
@@ -82,12 +87,12 @@ class ConversationEngine:
         ui_locale: Locale | None = None,
         client_message_id: str | None = None,
     ) -> ChatResponse:
-        if replayed := self._store.replay(session_id, client_message_id):
-            return replayed
-        async with self._session(session_id, ui_locale) as session:
-            # De novo, já na vez deste envio: o primeiro podia estar em andamento.
-            if client_message_id in session.answers:
-                return session.answers[client_message_id]
+        async with self._locked(session_id) as known:
+            # Depois da trava: o primeiro envio podia estar em andamento. Vale também para o id
+            # antigo, porque o login troca o id e o reenvio da data de nascimento chega com ele.
+            if replayed := self._store.replay(session_id, client_message_id):
+                return replayed
+            session = known or self._new_session(session_id, ui_locale)
             if session.state is State.GOODBYE and not session.locked:
                 session.start_over()
             text = text.strip()
@@ -116,7 +121,8 @@ class ConversationEngine:
     ) -> ChatResponse:
         """O botão do cartão. O mesmo clique repetido recebe a mesma resposta."""
         key = f"action:{action_id}:{confirm}"
-        async with self._session(session_id, ui_locale) as session:
+        async with self._locked(session_id) as known:
+            session = known or self._new_session(session_id, ui_locale)
             if key in session.answers:
                 return session.answers[key]
             locale = session.choose_locale("", ui_locale)
@@ -137,14 +143,16 @@ class ConversationEngine:
     async def demo_login(
         self, session_id: str | None, persona: Client, *, ui_locale: Locale | None = None
     ) -> ChatResponse:
-        async with self._session(session_id, ui_locale) as session:
-            session.notice = None
+        async with self._locked(session_id) as known:
+            session = known or self._new_session(None, ui_locale)
             return await self._enter_demo(session, ui_locale, self._sign_in(session, persona))
 
     async def demo_reset(
         self, session_id: str, *, ui_locale: Locale | None = None
     ) -> ChatResponse:
-        async with self._session(session_id, ui_locale) as session:
+        async with self._locked(session_id) as session:
+            if session is None:
+                raise SandboxNotFound()
             return await self._enter_demo(session, ui_locale, self._sign_in.reset(session))
 
     async def push(self, session: Session, reply: Reply) -> ChatResponse:
@@ -168,28 +176,31 @@ class ConversationEngine:
     # ---------------------------------------------------------------- sessão
 
     @asynccontextmanager
-    async def _session(
-        self, session_id: str | None, ui_locale: Locale | None
-    ) -> AsyncGenerator[Session, None]:
-        """A sessão pedida, trancada, ou uma nova com o aviso de que a anterior acabou."""
+    async def _locked(self, session_id: str | None) -> AsyncGenerator[Session | None, None]:
+        """A sessão deste id, só para este turno, ou `None` se o id não abre nenhuma."""
         await self._sweep()
         session = self._store.get(session_id)
-        if session is not None:
-            async with session.lock:
-                # O id pode ter trocado enquanto esperávamos a vez. Quem mandou o antigo não
-                # pode ganhar a sessão identificada só porque estava na fila na hora do login.
-                if self._store.get(session_id) is session:
-                    self._store.touch(session)
-                    if session.sandboxed:
-                        await self._sandboxes.touch(session.id)
-                    yield session
-                    return
-        locale = self._store.last_locale(session_id) or ui_locale or get_locale()
-        session = self._store.create(locale, ui_locale=ui_locale)
-        if session_id:
-            session.notice = "session.expired"
+        if session is None:
+            yield None
+            return
         async with session.lock:
+            # O id pode ter trocado enquanto esperávamos a vez. Quem mandou o antigo não pode
+            # ganhar a sessão identificada só porque estava na fila na hora do login.
+            if self._store.get(session_id) is not session:
+                yield None
+                return
+            self._store.touch(session)
+            if session.sandboxed:
+                await self._sandboxes.touch(session.id)
             yield session
+
+    def _new_session(self, lost_id: str | None, ui_locale: Locale | None) -> Session:
+        """Uma sessão nova. Se veio no lugar de outra, a primeira resposta diz que aquela acabou."""
+        locale = self._store.last_locale(lost_id) or ui_locale or get_locale()
+        session = self._store.create(locale, ui_locale=ui_locale)
+        if lost_id:
+            session.notice = "session.expired"
+        return session
 
     async def _sweep(self) -> None:
         now = self._store.now()
@@ -333,7 +344,7 @@ class ConversationEngine:
         if reply.understood:
             session.flow_misses = 0
             return reply
-        if turn.rules.intent == "reject" and turn.rules.negated in flow.intents:
+        if self._gives_up(flow, turn):
             return flow.cancel(session)
         if turn.rules.intent != session.intent and (other := await self._open(turn)):
             return other
@@ -342,12 +353,26 @@ class ConversationEngine:
             return replace(reply, text=f"{reply.text}\n\n{t('menu.cancel_hint')}")
         return reply
 
+    @staticmethod
+    def _gives_up(flow: Flow, turn: Turn) -> bool:
+        """Desistiu sem dizer "cancelar"? "Não quero mais aumento", ou um "não" a "qual moeda?".
+
+        Com respostas já dadas o "não" sozinho é ambíguo, e apagar o que o cliente contou custa
+        mais do que perguntar de novo.
+        """
+        if turn.rules.intent != "reject":
+            return False
+        if turn.rules.negated in flow.intents:
+            return True
+        asked_yes_or_no = turn.session.expects == "yes_no"
+        return turn.control == "no" and not asked_yes_or_no and not turn.session.has_answers(flow.name)
+
     def _pause(self, session: Session, *, unless: Flow) -> None:
         """Guarda o fluxo em curso, se ele já tinha recebido alguma resposta."""
         flow = self._by_state.get(session.state)
         if flow is None or flow is unless or not session.signed_in or session.intent is None:
             return
-        if session.data.get(flow.name):
+        if session.has_answers(flow.name):
             session.paused = Paused(flow.name, session.state, session.intent)
 
     async def _start(self, flow: Flow, intent: str, turn: Turn) -> Reply:

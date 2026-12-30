@@ -199,6 +199,10 @@ class Session:
         """Os dados coletados por este fluxo. O motor os apaga quando o fluxo termina."""
         return self.data.setdefault(flow, {})
 
+    def has_answers(self, flow: str) -> bool:
+        """O cliente já respondeu alguma coisa neste fluxo?"""
+        return any(value is not None for value in self.data.get(flow, {}).values())
+
     def choose_locale(self, text: str, ui_locale: Locale | None) -> Locale:
         """O idioma deste turno: pedido explícito, idioma da frase, troca na interface, o atual."""
         switched = ui_locale if ui_locale and ui_locale != self.ui_locale else None
