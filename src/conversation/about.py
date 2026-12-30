@@ -13,7 +13,7 @@ from src.conversation.session import State
 from src.i18n import t
 from src.nlu.text import clauses, clean
 
-Topic = Literal["who", "can", "safe", "cpf", "birthdate", "cep"]
+Topic = Literal["who", "can", "safe", "cpf", "birthdate", "cep", "reais", "work", "limit"]
 
 
 def _words(pattern: str) -> re.Pattern[str]:
@@ -55,6 +55,37 @@ _SAFE_TO_TELL = _words(
 )
 _WHY = _words(r"por ?que|pq|para que|what (?:do you need|is) .* for|why|precisa\w* mesmo")
 _WHAT_IS_A_CPF = _words(r"(?:o )?que (?:e|significa)(?: (?:o|um|esse|isso de))? cpf|what is (?:a |my |the )?cpf")
+_WHAT_IS_A_CEP = _words(r"(?:o )?que (?:e|significa)(?: (?:o|um|esse|isso de))? cep|what is (?:a |my |the )?cep")
+# As palavras do Brasil e do banco que a tela usa. Sem isto a resposta era o menu.
+_GLOSSARY: dict[Topic, re.Pattern[str]] = {
+    "reais": re.compile(
+        r"(?:what (?:is|are|does)|what the hell is) (?:a |the )?(?:r|reais|brl|brazilian real|brazilian reais)(?: (?:mean|stand for))?"
+        r"|(?:what|which) currency (?:is|are) (?:this|that|it|these|those|you using)(?: in)?"
+        r"|(?:is|are) (?:this|that|it|these|those|the (?:limit|amounts?|values?)) (?:in )?(?:us |american )?"
+        r"(?:dollars?|usd|pounds?|gbp|euros?)"
+    ),
+    "work": re.compile(
+        r"(?:what (?:is|are|does)|(?:o )?que (?:e|significa)) (?:a |an |the |um |o )?(?:clt|mei)(?: mean)?"
+    ),
+    "limit": re.compile(
+        r"(?:what (?:is|does)|(?:o )?que (?:e|significa)) (?:a |um |o )?(?:credit limit|limite(?: de credito)?)(?: mean)?"
+    ),
+}
+# Logo depois da pergunta, "what's that?" é sobre o que acabamos de pedir; "what's this?" é o site.
+_WHAT_IS_THAT = re.compile(r"(?:(?:and|sorry|wait|e|mas) )?(?:what (?:is|are) (?:that|it|those)|(?:o )?que (?:e|seria) isso)")
+_WHAT_IS_THIS = re.compile(
+    r"(?:(?:so|hey|hi|hello|wait|e|mas|oi|ola) )?(?:(?:what|where) (?:is|am) (?:this|i)|(?:o )?que (?:site|lugar|chat) e (?:esse|este))"
+    r"(?: (?:site|app|page|place|website|chat|thing))?(?: (?:about|exactly))?"
+)
+# Quem não é do Brasil, ou só quer olhar, não tem CPF nenhum para dar.
+_NO_BRAZILIAN_ID = _words(
+    r"(?:i am|i am not|not) (?:a |an )?(?:brazilian|from brazil|in brazil|american|british|indian|canadian|foreigner|european|tourist)"
+    r"|(?:do not|never) (?:live|lived) in brazil|not have a brazilian|outside (?:of )?brazil"
+    r"|nao (?:sou|moro)(?: \w+){0,2} (?:brasil|brasileir[oa])|sou estrangeir[oa]"
+    r"|(?:try|test|see|use|open|start|the|a) (?:\w+ )?demo(?: (?:account|customer|user))?|demo (?:account|customer|user|login)"
+    r"|(?:just )?(?:look|looking|browse|browsing) around|(?:just|only) (?:testing|browsing|looking)"
+    r"|(?:log|sign) (?:me )?in as \w+"
+)
 # Quem não lembra o número, ou não quer dar o de verdade, tem outro caminho aqui.
 _WITHOUT_CPF = _words(
     r"(?:nao|nem) (?:sei|lembro|me lembro|quero|vou|posso|gosto de)(?: \w+){0,5} cpf"
@@ -91,6 +122,12 @@ def refuses_the_cpf(text: str) -> bool:
     return _WITHOUT_CPF.search(clean(text)) is not None
 
 
+def glossary(text: str) -> Topic | None:
+    """ "What's R$?", "is that in dollars?", "o que é MEI?": a palavra, e não o serviço."""
+    said = clean(text)
+    return next((topic for topic, asked in _GLOSSARY.items() if asked.fullmatch(said)), None)
+
+
 def topic_of(text: str, state: State) -> Topic | None:
     """Sobre o que é a pergunta, ou `None` se ela não é sobre o assistente."""
     said = clean(text)
@@ -100,6 +137,16 @@ def topic_of(text: str, state: State) -> Topic | None:
         return "cpf"
     if state is State.COLLECTING_CPF and _DOES_NOT_KNOW.fullmatch(said):
         return "cpf"
+    if _WHAT_IS_A_CEP.search(said):
+        return "cep"
+    if word := glossary(text):
+        return word
+    if _ASKED_IN.get(state) in ("cpf", "cep") and _WHAT_IS_THAT.fullmatch(said):
+        return _ASKED_IN[state]
+    if state is State.COLLECTING_CPF and _NO_BRAZILIAN_ID.search(said):
+        return "cpf"
+    if state is State.COLLECTING_CPF and _WHAT_IS_THIS.fullmatch(said):
+        return "who"
     if state in _ASKED_IN and _WHY.search(said):
         named = (topic for topic, pattern in _NAMED.items() if pattern.search(said))
         # "Por que precisa disso?" é sobre o que acabamos de pedir.

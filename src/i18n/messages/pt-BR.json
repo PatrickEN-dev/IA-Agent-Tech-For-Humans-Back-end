@@ -602,7 +602,8 @@
       "denied": "Não consegui aprovar este pedido. Seu limite segue em {after}.",
       "scored": "Perfil atualizado. Seu score passou de {score_before} para {score_after}.",
       "recorded_only": "Guardei suas respostas. Elas ainda não mudam o score, que segue em {score_after}."
-    }
+    },
+    "not_sent_yet": "Esse pedido ainda não foi enviado: ele está esperando você confirmar."
   },
   "my_data": {
     "privacy": "Este é um ambiente de demonstração, com dados fictícios. Uso o CPF e a data de nascimento só para confirmar quem é você, e retiro CPF, data, e-mail, CEP e nome do texto antes de qualquer chamada ao modelo de IA. As decisões de crédito são do código, não do modelo.",
@@ -716,7 +717,10 @@
     "cpf": "O CPF é o número de 11 dígitos que identifica cada cliente, e eu uso só para encontrar a conta certa.",
     "cpf_demo": "Como isto é uma demonstração, não use o seu de verdade: escolha um cliente de demonstração ou diga \"criar conta\", que eu gero um número de teste.",
     "birthdate": "A data de nascimento confirma que a conta é sua: é com ela e com o CPF que você entra.",
-    "cep": "Uso o CEP só para preencher cidade e estado, e ele é opcional."
+    "cep": "Uso o CEP só para preencher cidade e estado, e ele é opcional.",
+    "reais": "Todos os valores aqui estão em reais. Se quiser comparar com outra moeda, é só me pedir a cotação.",
+    "work": "CLT é o emprego com carteira assinada. MEI é o microempreendedor individual, que tem CNPJ e trabalha por conta própria.",
+    "limit": "O limite de crédito é o máximo que você pode usar de uma vez. Seu score define até quanto eu aprovo na hora, e um pedido acima disso vai para uma pessoa ou é negado."
   },
   "two_subjects": {
     "one_at_a_time": "Você pediu mais de uma coisa, então vou por partes. Quando terminarmos esta, é só me pedir para {others}.",

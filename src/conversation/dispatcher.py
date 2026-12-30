@@ -5,6 +5,7 @@ se decide a quem entregar o turno.
 """
 
 import logging
+import re
 from collections.abc import Awaitable, Iterable
 from dataclasses import replace
 
@@ -27,7 +28,7 @@ from src.i18n import get_locale, requested_language, t
 from src.nlu.amounts import scan
 from src.nlu.control import goes_back, is_polite_no, is_soft_yes
 from src.nlu.subjects import Subject, subjects_in
-from src.nlu.text import has_digits
+from src.nlu.text import clean, has_digits
 from src.observability.trace import add_step, decided_by
 from src.services.llm_service import LLMService
 from src.utils.exceptions import ClientNotFoundError, DomainError, LimitChanged
@@ -41,6 +42,12 @@ _NOT_AN_ANSWER_TO_A_CARD = (None, "confirm", "off_topic", "thanks", "greeting")
 _MISSES_BEFORE_HINT = 2
 # Uma oferta é um convite: perguntada duas vezes sem um sim ou um não, ela sai do caminho.
 _MISSES_BEFORE_LETTING_GO = 2
+# "That's it" no menu encerra a conversa. No meio de uma pergunta só fecha a resposta anterior, e sair
+# dali apagaria o cadastro ou a entrevista pela metade.
+_ONLY_THAT = re.compile(
+    r"(?:(?:and|e|ok) )?(?:that is|this is|it is) (?:it|all|everything)|nothing else|nada mais"
+    r"|(?:(?:e|era) )?so isso|(?:isso )?e tudo|e isso"
+)
 # O que um fluxo pode ler no meio de outro. Só perguntas: um pedido de limite ou um "por quê?"
 # dito ali responde à pergunta que está aberta.
 _READ_IN_ANY_FLOW = frozenset(
@@ -154,8 +161,10 @@ class Dispatcher:
         """ "Quem é você?", "pra que o CPF?": responde e volta à pergunta que estava em aberto."""
         session = turn.session
         ours = turn.rules.intent in (None, "off_topic") or self._doubts_us(turn)
+        # "Is that in dollars?" cita uma moeda, e as regras leem uma cotação.
+        asks_a_word = about.glossary(turn.text) is not None
         keeps_the_cpf = not session.signed_in and about.refuses_the_cpf(turn.text)
-        if not ours and not keeps_the_cpf:
+        if not (ours or asks_a_word or keeps_the_cpf):
             return None
         topic = about.topic_of(turn.text, session.state)
         in_flow = session.signed_in and session.state in self._by_state
@@ -214,7 +223,7 @@ class Dispatcher:
             # "Não preciso mais", logo depois de pedir um atendente. Sair apagaria a demonstração.
             self._trace_context("close_case")
             return await self._open(turn, "close_case")
-        if turn.control == "goodbye":
+        if turn.control == "goodbye" and not (flow and _ONLY_THAT.fullmatch(clean(turn.text))):
             decided_by("rule")
             return await self._goodbye(session)
         if turn.control == "cancel" and flow:

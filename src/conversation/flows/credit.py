@@ -71,7 +71,11 @@ _NOT_ASKING = re.compile(
     r"(?<!\w)(?:"
     r"(?:se|caso|if|when|quando) (?:voces?|o banco|eles|me|you|they|the bank) (?:me )?"
     rf"(?:(?:{lexicon.RAISE_VERBS}|{lexicon.CHANGE_VERBS})|aument\w+|sub\w+|der(?:em)?|give|raised?)"
-    r"|you people|(?:do|does) (?:people|customers|clients|most)|keeps? (?:trying|offering|asking)"
+    r"|you people|(?:do|does|did|has|have)(?: (?:most|other|your|many|all))?"
+    r" (?:people|customers|clients|others|folks|most|everyone|everybody|anyone|anybody)"
+    r"|(?:most|many|other|some) (?:people|customers|clients)"
+    r"|(?:people|customers|clients) (?:usually|normally|generally|often|typically|tend)"
+    r"|keeps? (?:trying|offering|asking)"
     r"|voces (?:vivem|ficam|so sabem)|nao aguento|(?:tired|sick) of|cansad[oa] de"
     r"|vizinh[oa]|colegas?|neighbou?r|coworker|colleague"
     # Dinheiro guardado não é limite: "separa 500 pra mim".
@@ -99,10 +103,12 @@ _PUT_BACK = re.compile(
 )
 # Sozinhos, "quero desfazer" e "me arrependi" só têm assunto logo depois de uma mudança de limite.
 _JUST_UNDO = re.compile(
-    r"(?:(?:wait|espera|actually|na verdade|nao|no|ah|eu|quero|queria|pode|da para|i want to|please) )*(?:me arrependi(?: disso)?|i regret (?:it|that)"
-    r"|(?:put|change|set|bring|move) it back|(?:volta|voltar|deixa) (?:como|ao que|para o que) (?:era|estava)(?: antes)?)"
+    r"(?:(?:wait|espera|actually|na verdade|nao|no|ah|nah|oops|sorry|eu|quero|queria|pode|da para|i want to|please) )*(?:me arrependi(?: disso)?|i regret (?:it|that)"
+    r"|(?:i )?did not mean (?:to do )?(?:that|it|to)|(?:that|it) was (?:a|my) mistake|i made a mistake"
+    r"|(?:(?:can|could) (?:you|we) )?(?:please )?(?:put|change|set|bring|move) it back"
+    r"|(?:volta|voltar|deixa) (?:como|ao que|para o que) (?:era|estava)(?: antes)?)(?: (?:please|now|por favor))?"
     r"|"
-    r"(?:(?:quero|queria|posso|pode|da pra|i want to|i d like to|can i|can you|please|por favor) )*"
+    r"(?:(?:quero|queria|posso|pode|da pra|i want to|i d like to|i would like to|can i|can you|could you|please|por favor|actually|wait|na verdade) )*"
     r"(?:desfazer|desfaz|desfaca|reverter|reverte|undo|reverse|revert)"
     r"(?: (?:isso|esse|essa|este|esta|o|a|it|this|that|the))?"
     r"(?: (?:aumento|reducao|mudanca|alteracao|increase|decrease|reduction|change))?"
@@ -155,6 +161,8 @@ _WHAT_IF = re.compile(
     r"(?<!\w)(?:se eu (?:pedir|pedisse|quiser|quisesse|aumentar|aumentasse|subir|subisse)"
     r"|(?:voces? |o banco )(?:aprova\w*|libera\w*|aceita\w*)|(?:passa|passaria|seria aprovad[oa])"
     r"|if i (?:ask\w*|request\w*|want\w*|go|went|raise\w*)"
+    r"|chances? (?:of|for|to|that)|(?:reckon|think) (?:i|you) (?:could|can|would|will|might)"
+    r"|(?:do|would|will|could) i qualify|eligible for|likely to (?:get|be)"
     r"|(?:would|will|do) (?:you|they|the bank) (?:approve|accept|allow)|would \w+ (?:be approved|pass|go through))(?!\w)"
 )
 _SCORE = re.compile(r"(?<!\w)(?:scores?|pontuacao)(?!\w)")
@@ -474,7 +482,11 @@ class CreditFlow(Flow):
         return "decrease_limit" if lowering else "request_increase"
 
     async def settled(self, turn: Turn, result: Settled) -> Reply:
-        if result.action.type == "limit_increase":
+        # O assunto é a mudança que acabou de valer, mesmo que o cliente tenha perguntado do pedido
+        # antes de confirmar. É ele que dá sentido ao "undo that" seguinte.
+        raised = result.action.type == "limit_increase"
+        turn.session.intent = "request_increase" if raised else "decrease_limit"
+        if raised:
             return await self._tell(turn, result.result)
         decision = result.decision
         text = describe_decision(decision)

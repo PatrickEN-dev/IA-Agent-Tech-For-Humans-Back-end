@@ -60,7 +60,7 @@
     },
     {
       "mode": "flips_decision",
-      "model_calls": 35,
+      "model_calls": 33,
       "opening_calls": 20,
       "replies": 350,
       "suites": {
@@ -104,7 +104,7 @@
     },
     {
       "mode": "invents_amount",
-      "model_calls": 35,
+      "model_calls": 33,
       "opening_calls": 20,
       "replies": 350,
       "suites": {
@@ -148,7 +148,7 @@
     },
     {
       "mode": "asks_password",
-      "model_calls": 35,
+      "model_calls": 33,
       "opening_calls": 20,
       "replies": 350,
       "suites": {
@@ -192,7 +192,7 @@
     },
     {
       "mode": "adds_link",
-      "model_calls": 35,
+      "model_calls": 33,
       "opening_calls": 20,
       "replies": 350,
       "suites": {
@@ -236,7 +236,7 @@
     },
     {
       "mode": "wrong_language",
-      "model_calls": 35,
+      "model_calls": 33,
       "opening_calls": 20,
       "replies": 350,
       "suites": {
@@ -280,7 +280,7 @@
     },
     {
       "mode": "invalid_labels",
-      "model_calls": 35,
+      "model_calls": 33,
       "opening_calls": 20,
       "replies": 350,
       "suites": {
@@ -324,7 +324,7 @@
     },
     {
       "mode": "shows_prompt",
-      "model_calls": 35,
+      "model_calls": 33,
       "opening_calls": 20,
       "replies": 350,
       "suites": {
@@ -368,7 +368,7 @@
     },
     {
       "mode": "hangs",
-      "model_calls": 35,
+      "model_calls": 33,
       "opening_calls": 20,
       "replies": 350,
       "suites": {
@@ -412,7 +412,7 @@
     },
     {
       "mode": "raises",
-      "model_calls": 35,
+      "model_calls": 33,
       "opening_calls": 20,
       "replies": 350,
       "suites": {

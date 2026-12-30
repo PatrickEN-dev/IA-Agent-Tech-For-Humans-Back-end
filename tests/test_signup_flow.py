@@ -222,7 +222,7 @@ async def test_a_bad_birth_date_is_refused_at_once(chat: Chat, message: str, say
 async def test_english_reads_a_swappable_date_back(english: Chat, answers, stored) -> None:
     data = await english.say("sign up", "Kate Ames", "05/06/1990")
     assert (data["state"], data["expects"]) == ("signup_birthdate", "yes_no")
-    assert "5 June 1990" in data["message"]
+    assert "5 Jun 1990" in data["message"]
     data = await english.say(*answers)
     assert (data["state"], data["expects"]) == ("signup_cpf", "cpf")
     data = await english.say("generate one", "skip")

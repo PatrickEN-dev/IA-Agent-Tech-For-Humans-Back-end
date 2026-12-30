@@ -17,6 +17,7 @@ from src.conversation.sign_in import SignIn
 from src.i18n import Locale, get_locale, t, use_locale
 from src.models.chat_schemas import ChatResponse, SessionSnapshot
 from src.models.domain import Client
+from src.nlu.text import as_oneself, british
 from src.observability.metrics import measure_turn
 from src.observability.trace import decided_by, identify
 from src.services.sandbox_service import SandboxService
@@ -28,6 +29,13 @@ from src.utils.logging_config import request_id_var
 logger = logging.getLogger(__name__)
 
 _SWEEP_EVERY_SECONDS = 60.0
+
+
+def _as_meant(text: str, session: Session) -> str:
+    """O que as regras leem. No histórico fica o que a pessoa escreveu."""
+    if session.locale == "en":
+        text = british(text)
+    return as_oneself(text, session.user_name or "")
 
 
 class ConversationEngine:
@@ -82,7 +90,7 @@ class ConversationEngine:
                 identify(session.user_name)
                 last = session.messages[-1] if session.messages else None
                 unaware = last is not None and received_at < last.created_at
-                turn = Turn(text, session, sent_unaware=unaware)
+                turn = Turn(_as_meant(text, session), session, sent_unaware=unaware)
                 too_long = len(text) > get_settings().max_message_length
                 if text:
                     kept = f"{text[:200]}..." if too_long else text

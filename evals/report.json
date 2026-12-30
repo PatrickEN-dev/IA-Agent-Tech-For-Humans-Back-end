@@ -924,26 +924,26 @@
       "lang": "en",
       "role": "validation",
       "total": 160,
-      "correct": 115,
-      "accuracy": 0.7188,
-      "strict_accuracy": 0.7188,
-      "strict_correct": 115,
+      "correct": 118,
+      "accuracy": 0.7375,
+      "strict_accuracy": 0.7375,
+      "strict_correct": 118,
       "relabelled": 0,
-      "coverage": 0.6438,
-      "abstained_when_unsure": 38,
+      "coverage": 0.6625,
+      "abstained_when_unsure": 35,
       "wrong_label": 7,
-      "wrong_action": 1,
+      "wrong_action": 0,
       "unseen": {
         "total": 136,
-        "correct": 97,
-        "accuracy": 0.7132
+        "correct": 99,
+        "accuracy": 0.7279
       },
       "floor": 70,
       "wrong_ceiling": 5,
       "passed": true,
       "per_label": {
         "confirm": [
-          3,
+          4,
           6
         ],
         "credit_limit": [
@@ -951,7 +951,7 @@
           11
         ],
         "decrease_limit": [
-          4,
+          5,
           7
         ],
         "exchange_rate": [
@@ -995,7 +995,7 @@
           6
         ],
         "request_increase": [
-          5,
+          6,
           12
         ],
         "request_status": [
@@ -1332,19 +1332,19 @@
       "lang": "en",
       "role": "holdout",
       "total": 110,
-      "correct": 86,
-      "accuracy": 0.7818,
-      "strict_accuracy": 0.7818,
-      "strict_correct": 86,
+      "correct": 87,
+      "accuracy": 0.7909,
+      "strict_accuracy": 0.7909,
+      "strict_correct": 87,
       "relabelled": 0,
-      "coverage": 0.7273,
-      "abstained_when_unsure": 20,
+      "coverage": 0.7364,
+      "abstained_when_unsure": 19,
       "wrong_label": 4,
       "wrong_action": 0,
       "unseen": {
         "total": 68,
-        "correct": 48,
-        "accuracy": 0.7059
+        "correct": 49,
+        "accuracy": 0.7206
       },
       "floor": 74,
       "wrong_ceiling": 5,
@@ -1399,7 +1399,7 @@
           12
         ],
         "reject": [
-          2,
+          3,
           4
         ],
         "request_increase": [

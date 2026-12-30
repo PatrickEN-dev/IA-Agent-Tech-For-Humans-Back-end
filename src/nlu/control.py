@@ -31,8 +31,13 @@ _ACCEPTS_WITH_A_QUESTION = re.compile(_YES_WHERE)
 # "simm", "yess", "naoo": ênfase com uma letra a mais, só como mensagem inteira. Com três ou mais
 # letras quem resolve é `text.clean`.
 _DOUBLED_END = re.compile(r"([^\W\d_])\1$")
-_NO = _whole(rf"(?:nao |no )*(?:{lexicon.NO_PT}|{lexicon.NO_EN})(?: nao)?")
-_CANCEL = _whole(lexicon.CANCEL_PT, lexicon.CANCEL_EN)
+_NO = _whole(rf"(?:nao |no |nah |nope )*(?:{lexicon.NO_PT}|{lexicon.NO_EN})(?: nao)?")
+# "Please cancel", "can you cancel it": a cortesia na frente deixava o cartão de pé.
+_ASKING_NICELY = (
+    r"(?:(?:please|kindly|just|actually|sorry|can (?:you|we)|could (?:you|we)|i would like to"
+    r"|por favor|por gentileza|voce pode|da para) )*"
+)
+_CANCEL = _whole(rf"{_ASKING_NICELY}(?:{lexicon.CANCEL_PT}|{lexicon.CANCEL_EN})")
 _GOODBYE = _whole(lexicon.GOODBYE_PT, lexicon.GOODBYE_EN)
 _REPEAT = _whole(lexicon.REPEAT_PT, lexicon.REPEAT_EN)
 _HUMAN_WHOLE = _whole(lexicon.HUMAN_WHOLE)
@@ -70,7 +75,7 @@ _APOLOGY = re.compile(
 
 _COURTESY = _whole(
     lexicon.THANKS_PT, lexicon.THANKS_EN, lexicon.GREETING_PT, lexicon.GREETING_EN,
-    rf"(?:{lexicon.LEADING_FILLERS})",
+    rf"(?:{lexicon.LEADING_FILLERS})", r"please|kindly|sorry|por favor|por gentileza",
 )  # fmt: skip
 _THANKED = re.compile(rf"(?<!\w)(?:{lexicon.THANKS_PT}|{lexicon.THANKS_EN})$")
 _LEAD = re.compile(rf"^(?:(?:{lexicon.LEADING_FILLERS}) )+(?=\w)")

@@ -315,7 +315,9 @@ CURRENCIES: list[tuple[str, tuple[int | None, tuple[str, ...], bool]]] = [
     ("convert 300 to euros", (300, ("EUR",), False)),
     ("euro and pound", (None, ("EUR", "GBP"), False)),
     ("quero ver o dólar", (None, ("USD",), False)),
-    ("$100 to reais", (100, ("BRL",), False)),
+    ("$100 to reais", (100, ("USD", "BRL"), True)),
+    ("R$ 500 to $", (500, ("BRL", "USD"), True)),
+    ("de $3000 para R$ 5000", (5000, ("BRL",), False)),
 ]
 
 

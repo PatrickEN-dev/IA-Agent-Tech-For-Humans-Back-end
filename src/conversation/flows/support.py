@@ -95,7 +95,7 @@ _COMPLAINT = re.compile(
     r"(?<!\w)(?:procon|reclame aqui|reclam(?:ar|acao)|absurdo|palhacada|vergonha|pessim[oa]|horrivel"
     r"|ridicul[oa]|inutil|inuteis|incompetentes?|ladr(?:ao|oes)|(?:nao|nunca) (?:me )?(?:ajuda|resolve)\w*"
     r"|ridiculous|useless|terrible|awful|horrible|(?:the )?worst|unacceptable|pathetic"
-    r"|(?:file|make|have) a complaint|complain)(?!\w)"
+    r"|(?:file|make|have|raise|lodge|submit) a (?:formal )?complaint|complain)(?!\w)"
 )
 # "Isso muda meu score?" e "só se não mexer no score": a dúvida é o efeito, não o número.
 _SCORE_MOVES = re.compile(

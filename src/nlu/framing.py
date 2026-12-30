@@ -87,6 +87,15 @@ def says_it_wants(before: str) -> bool:
     return bool(ends) and _is_made_of(before[ends[-1] :], _IN_BETWEEN)
 
 
+_ANYONE = re.compile(r"(?:^| )(?:can|could) (?:anyone|anybody|someone|somebody)(?: (?:here|please|kindly|help))* ?$")
+
+
+def asks_anyone(before: str) -> bool:
+    """ "Can anyone raise my limit?" pede a quem estiver ouvindo. Só com o limite de quem escreve: "can
+    anyone get a limit of 5000?" pergunta dos outros."""
+    return _ANYONE.search(before) is not None
+
+
 def opens_the_order(before: str) -> bool:
     return _is_made_of(before, _OPENS_AN_ORDER) and (not before or before.split()[-1] not in _DETERMINERS)
 

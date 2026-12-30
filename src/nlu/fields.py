@@ -167,7 +167,7 @@ _SUPPORTS = re.compile(
 )
 _ZERO_ANSWER = re.compile(
     r"(?:nenhum|nenhuma|zero|nada|ninguem|nao tenho|nao possuo|nao|none|nobody|no one|nil"
-    r"|i do not|i do not have any|not any|no|nope|n)"
+    r"|i do not|i do not have any|not any|no|nope|nah|n)"
 )
 _BARE_COUNT = re.compile(
     rf"(?:(?:sao|tenho|temos|so|apenas|somente|uns|umas|acho que|toda|semana|just|only|i have|have"
@@ -401,7 +401,25 @@ _NOT_THE_CURRENCY = re.compile(r"(?:for|tempo|time|vida|na|valor)\s+real(?!\w)")
 _DIRECTION = re.compile(
     r"(?<!\w)(?:para|pra|pro|em|to|in|into|vs|versus|contra|against|x|por|per)(?!\w)|[/>→]|^\s*-?\s*$"
 )
+# "$100 in reais", "R$ 500 to $": o cifrão sozinho não diz a moeda, a não ser de um lado de uma
+# conversão com o real do outro. "De $3000 para R$ 5000" traz dois valores, e é um limite mudando.
+_BARE_DOLLAR = re.compile(r"(?<![a-z\d])\$")
+_THOUSANDS, _INTO = r"(?: ?(?:k|mil|thousand|grand))?", r"(?:to|in|into|em|para|pra)"
+_REAL_AFTER_DOLLAR = re.compile(
+    rf" ?[\d.,]*{_THOUSANDS} {_INTO} (?:r\$(?! ?\d)|reais|real|brl|brazilian)"
+)
+_REAL_BEFORE_DOLLAR = re.compile(rf"(?:r\$ ?[\d.,]+|reais|real|brl){_THOUSANDS} {_INTO} $")
 _HOW_MANY = re.compile(r"(?<!\w)(?:how many|quant[oa]s)\s+$")
+
+
+def _name_the_dollar(text: str) -> str:
+    folded = fold(text)
+    for dollar in _BARE_DOLLAR.finditer(folded):
+        before, after = folded[: dollar.start()], folded[dollar.end() :]
+        converts_back = _REAL_BEFORE_DOLLAR.search(before) and not after.strip(" ?!.")
+        if _REAL_AFTER_DOLLAR.match(after) or converts_back:
+            return f"{text[: dollar.start()]}US{text[dollar.start() :]}"
+    return text
 
 
 def _currency_positions(text: str) -> tuple[list[tuple[int, int, str]], str | None]:
@@ -432,6 +450,7 @@ def extract_currencies(text: str) -> CurrencyRequest:
     "quanto é 100 dólares em reais?" -> 100, USD para BRL; "how many reais for 250
     pounds?" pergunta ao contrário e também sai como GBP para BRL.
     """
+    text = _name_the_dollar(compose(text))
     folded = fold(text)
     positions, unsupported = _currency_positions(text)
     codes = list(dict.fromkeys(code for _, _, code in positions))

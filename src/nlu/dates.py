@@ -23,7 +23,8 @@ _PLAUSIBLE_YEARS = range(1900, 2101)
 
 _MONTH_NAMES = "|".join(sorted(MONTHS, key=len, reverse=True))
 _DAY = r"(?P<day>\d{1,2})(?:st|nd|rd|th|[ºª°o])?|(?P<first>primeiro|first)"
-_YEAR = r"(?P<year>\d{4}|\d{2})(?!\d)"
+# "Jan 2nd '91": o apóstrofo é do século que ficou de fora.
+_YEAR = r"'?(?P<year>\d{4}|\d{2})(?!\d)"
 _GLUE = r"[\s,./\-]*(?:(?:de|do|of|the)\s+)?"
 
 _ISO = re.compile(r"(?<!\d)(?P<year>\d{4})\s?[-/.]\s?(?P<b>\d{1,2})\s?[-/.]\s?(?P<a>\d{1,2})(?!\d)")

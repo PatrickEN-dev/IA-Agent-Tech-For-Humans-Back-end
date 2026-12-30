@@ -28,6 +28,18 @@ HOME = "BRL"
 # A resposta a "peso de qual país?" costuma vir sem a palavra "peso".
 _PESOS = ((re.compile(r"(?<!\w)argentin"), "ARS"), (re.compile(r"(?<!\w)(?:mexic|mejic)"), "MXN"))
 
+# "200 canadian", "swiss", "aussie": em um câmbio já aberto o país basta para dizer a moeda. Sem isto
+# o valor era lido e a moeda não, e a resposta vinha na moeda da pergunta anterior.
+_COUNTRY = (
+    ("CAD", r"canadian|canadenses?"), ("AUD", r"aussies?|australian|australianos?"), ("CHF", r"swiss|suicos?"),
+    ("USD", r"american|americanos?"), ("GBP", r"british|english"), ("JPY", r"japanese|japones"),
+    ("CNY", r"chinese|chines"), ("ARS", r"argentin(?:e|ian|a|o)s?"), ("MXN", r"mexican|mexicanos?"),
+)  # fmt: skip
+_JUST_THE_COUNTRY = tuple(
+    (code, re.compile(rf"(?:(?:and|e|what about|how about|in|em|to|the|o) )*(?:[\d.,]+ ?(?:k|mil)? )?(?:{name})(?: (?:ones?|please|por favor))?"))
+    for code, name in _COUNTRY
+)
+
 # Só uma frase que continua a anterior herda a conta dela. "Cotação do dólar" é pergunta nova.
 _CONTINUES = re.compile(
     r"(?:e|and|agora|now|mas|but|ou|or|em|in|para|pra|pro|to|into|so|then|que tal|what about|how about)(?!\w)"
@@ -107,7 +119,7 @@ class ExchangeFlow(Flow):
         self._rates = rates
 
     async def start(self, turn: Turn) -> Reply:
-        asked = extract_currencies(turn.text)
+        asked = self._read(turn.text, by_country=turn.offer is not None)
         if asked.unsupported:
             return self._not_served(turn, asked.unsupported)
         last = turn.offer.params.get("last") if turn.offer else None
@@ -138,7 +150,7 @@ class ExchangeFlow(Flow):
         # "Qual meu limite em reais?" cita uma moeda e não responde à pergunta.
         if turn.rules.intent not in (None, *self.intents):
             return Reply.unclear(self.prompt(session).text)
-        asked = self._read(turn.text, which_peso="which_peso" in data)
+        asked = self._read(turn.text, which_peso="which_peso" in data, by_country=True)
         if asked.unsupported:
             return self._not_served(turn, asked.unsupported)
 
@@ -166,7 +178,7 @@ class ExchangeFlow(Flow):
 
     def accepts(self, turn: Turn) -> bool:
         offer = turn.session.offer
-        asked = extract_currencies(turn.text)
+        asked = self._read(turn.text, by_country=offer is not None)
         has_last = offer is not None and "last" in offer.params
         return bool(
             asked.codes
@@ -183,8 +195,13 @@ class ExchangeFlow(Flow):
         return t("exchange.ask_target_amount", amount=format_brl(amount))
 
     @staticmethod
-    def _read(text: str, *, which_peso: bool) -> CurrencyRequest:
+    def _read(text: str, *, which_peso: bool = False, by_country: bool = False) -> CurrencyRequest:
         asked = extract_currencies(text)
+        if by_country and not (asked.codes or asked.unsupported or which_peso):
+            said = clean(text)
+            named = [code for code, pattern in _JUST_THE_COUNTRY if pattern.fullmatch(said)]
+            if named:
+                return replace(asked, codes=(named[0],), amount=_bare_amount(text))
         if which_peso and not asked.codes:
             named = [code for pattern, code in _PESOS if pattern.search(clean(text))]
             if len(named) == 1:

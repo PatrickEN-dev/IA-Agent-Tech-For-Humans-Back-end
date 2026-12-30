@@ -150,12 +150,12 @@ _TOOLS = (
     ),
     (
         "list_decisions",
-        "List the customer's most recent credit decisions, newest first, with their protocols.",
+        "List the customer's most recent credit decisions, newest first, each with its reference (`protocol`).",
         _READ,
     ),
     (
         "explain_decision",
-        "Explain one credit decision by its protocol (for example BA-2026-7F3K9Q): the reasons, "
+        "Explain one credit decision by its reference, the `protocol` field (for example BA-2026-7F3K9Q): the reasons, "
         "the score factors and what would change the answer.",
         _READ,
     ),

@@ -126,7 +126,7 @@
     "explain": {
       "request_increase": "Here's how it works: you pick an amount, I tell you right away if it fits, and your limit only changes after you confirm.",
       "interview": "Here's how it works: I ask five questions about income, work and expenses, and recalculate your score. Nothing is saved before you check it.",
-      "human_handoff": "Here's how it works: I record your request with a protocol, so a person can help you later.",
+      "human_handoff": "Here's how it works: I record your request with a reference number, so a person can help you later.",
       "request_review": "Here's how it works: a person on the credit team looks at the request I denied and decides again.",
       "exchange_rate": "Here's how it works: you name a currency and I show what it is worth in Brazilian reais.",
       "decrease_limit": "Here's how it works: I prepare the reduction, and your limit only changes after you confirm.",
@@ -146,12 +146,12 @@
     "hint_top": "Your limit is already the highest I can approve on the spot for your score.",
     "hint_above": "Your limit is above the ceiling for your score today, and it still stands. I can't approve an increase on the spot for now.",
     "hint_above_interview": "Your limit is above the ceiling for your score today, and it still stands. If you like, I can update your financial profile and reassess your score, which may go up or down.",
-    "pending_review": "Your request for {requested} needs a person to look at it, because it is above what I can approve on my own. It is now in the credit team's queue under protocol {protocol}. Your limit stays at {limit} until they answer.",
-    "pending_review_declared": "{requested} fits within your ceiling, but it depends on what you declared in the interview, so a person will check it. The request is now in the credit team's queue under protocol {protocol}. Your limit stays at {limit} until they answer.",
-    "review_already_open": "You already have a request for {requested} under review since {date}, protocol {protocol}. Once a person answers it, we can open another one if you like.",
+    "pending_review": "Your request for {requested} needs a person to look at it, because it is above what I can approve on my own. It is now in the credit team's queue, reference {protocol}. Your limit stays at {limit} until they answer.",
+    "pending_review_declared": "{requested} fits within your ceiling, but it depends on what you declared in the interview, so a person will check it. The request is now in the credit team's queue, reference {protocol}. Your limit stays at {limit} until they answer.",
+    "review_already_open": "You already have a request for {requested} under review since {date}, reference {protocol}. Once a person answers it, we can open another one if you like.",
     "denied_with_offer": "I can't approve {requested} right now. With your current score, the ceiling is {ceiling} and your limit is {limit}. I can approve up to {offer} right away if you ask for it.",
     "hint_room": "I can approve up to {offer} right away today.",
-    "hint_review": "Your request for {requested} is under review, protocol {protocol}. Can I help with anything else?",
+    "hint_review": "Your request for {requested} is under review, reference {protocol}. Can I help with anything else?",
     "ask_value_up_to": "Your limit is {limit}, and I can approve up to {offer} right away today. What would you like your new limit to be?",
     "ask_lower": "Your limit is {limit} today. What would you like to lower it to?",
     "ask_lower_value": "What would you like to lower your limit to? E.g. 3000 or 3 thousand.",
@@ -271,7 +271,7 @@
     "ask_target_amount": "Which currency would you like to convert {amount} to?",
     "which_peso": "Which peso? I can quote the Argentine (ARS) and the Mexican (MXN).",
     "not_served": "I don't work with that currency yet. I can quote USD, EUR, GBP, JPY, CNY, CHF, CAD, AUD, ARS and MXN. Which one would you like to see?",
-    "published": "Published at: {timestamp} (Brasília time)",
+    "published": "Published at: {timestamp} (Brasília time, UTC-3)",
     "another": "Would you like to see another currency?",
     "not_sold": "I don't buy or sell currency here, I only show the rate.",
     "no_forecast": "I don't forecast exchange rates. What I have is the rate right now."
@@ -419,7 +419,7 @@
   "error": {
     "rate_unavailable": "I couldn't get the rate from {from_currency} to {to_currency} right now. I'd rather not guess, so please try again in a few minutes.",
     "unsupported_currency": "I don't work with the currency {code} yet. I can quote BRL, USD, EUR, GBP, JPY, ARS, CNY, CHF, CAD, AUD and MXN.",
-    "decision_not_found": "I couldn't find a decision with that protocol.",
+    "decision_not_found": "I couldn't find a decision with that reference.",
     "idempotency_conflict": "This confirmation was already used for another request. Please start a new one.",
     "limit_changed": "Your limit changed after I prepared this proposal, so I didn't apply anything. Ask me again and I'll redo the numbers.",
     "concurrent_update": "Another operation on your account was in progress, and nothing was changed. Please try again in a moment.",
@@ -454,7 +454,7 @@
       "ABOVE_CEILING": "The amount is above {ceiling}, the ceiling for your score of {score}.",
       "WITHIN_REVIEW_BAND": "With your score, requests up to {review_limit} go to a person for review.",
       "ABOVE_REVIEW_BAND": "The amount is also above {review_limit}, the most that goes straight to human review.",
-      "SCORE_BELOW_REVIEW_MINIMUM": "A request above the ceiling only goes straight to human review from a score of {review_min_score}.",
+      "SCORE_BELOW_REVIEW_MINIMUM": "A request above the ceiling only goes straight to human review with a score of {review_min_score} or higher.",
       "DECLARED_INCOME_IMPLAUSIBLE": "The income you declared is unusual. An increase that depends on it goes to a person.",
       "DECLARED_EXPENSES_IMPLAUSIBLE": "The expenses you declared are very low for your income. An increase that depends on them goes to a person.",
       "DECLARED_INCOME_JUMP": "The income you declared is more than 50% higher than in your previous interview. An increase that depends on it goes to a person.",
@@ -560,14 +560,14 @@
       }
     },
     "answer": {
-      "approved": "A person on the credit team approved your request: your limit went from {limit_before} to {limit_after}.\nReason: {reason}\nProtocol: {protocol}",
-      "rejected": "A person on the credit team reviewed your request for {requested} and did not approve it. Your limit is still {limit_after}.\nReason: {reason}\nProtocol: {protocol}"
+      "approved": "A person on the credit team approved your request: your limit went from {limit_before} to {limit_after}.\nReason: {reason}\nReference: {protocol}",
+      "rejected": "A person on the credit team reviewed your request for {requested} and did not approve it. Your limit is still {limit_after}.\nReason: {reason}\nReference: {protocol}"
     }
   },
   "insight": {
-    "review_approved": "A person on the credit team approved your request for {requested} (protocol {protocol}).",
-    "review_rejected": "A person on the credit team reviewed your request for {requested} and did not approve it (protocol {protocol}). I can show you why.",
-    "review_open": "Your request for {requested} is still under review (protocol {protocol}).",
+    "review_approved": "A person on the credit team approved your request for {requested} (reference {protocol}).",
+    "review_rejected": "A person on the credit team reviewed your request for {requested} and did not approve it (reference {protocol}). I can show you why.",
+    "review_open": "Your request for {requested} is still under review (reference {protocol}).",
     "limit_above_ceiling": "Your limit of {limit} is above your score's ceiling, which is {ceiling} today. It still stands, but I can't approve new increases on the spot.",
     "clear_debts_first": "You declared outstanding debt. Paying off what you owe could add up to {points} points to your score in a future interview.",
     "room_to_grow": "Your score already supports a limit of up to {offer}. Today it is {limit}.",
@@ -598,11 +598,12 @@
     "result": {
       "approved": "Done! Your limit went from {before} to {after}.",
       "already_covered": "There was nothing to change: your limit is {after}.",
-      "pending_review": "A person on the credit team will review your request, under protocol {protocol}. Your limit stays at {after} until they answer.",
+      "pending_review": "A person on the credit team will review your request, reference {protocol}. Your limit stays at {after} until they answer.",
       "denied": "I couldn't approve this request. Your limit stays at {after}.",
       "scored": "Profile updated. Your score went from {score_before} to {score_after}.",
       "recorded_only": "I saved your answers. They don't change your score yet, so it stays at {score_after}."
-    }
+    },
+    "not_sent_yet": "This request hasn't been sent yet: it is waiting for you to confirm it."
   },
   "my_data": {
     "privacy": "This is a demo with made-up data. I use the CPF and date of birth only to confirm who you are, and I strip CPF, dates, e-mail, postal code and your name from the text before any call to the AI model. Credit decisions are made by code, not by the model.",
@@ -626,38 +627,38 @@
   },
   "decision": {
     "headline": {
-      "limit_increase": "Request to raise your limit to {requested}, from {date} (protocol {protocol}): {outcome}.",
-      "limit_decrease": "On {date}, your limit went from {before} to {after} (protocol {protocol}).",
-      "interview": "Interview from {date} (protocol {protocol}): your score was {score_before} and is now {score_after}."
+      "limit_increase": "Your request of {date} to raise your limit to {requested} (reference {protocol}): {outcome}.",
+      "limit_decrease": "On {date}, your limit went from {before} to {after} (reference {protocol}).",
+      "interview": "Interview on {date} (reference {protocol}): your score was {score_before} and is now {score_after}."
     },
     "what_changes": "What would change the answer:",
     "analyst_reason": "What the person who reviewed it wrote: \"{reason}\"",
     "none": "There is no decision on record about that. Your limit is {limit}, and the ceiling for your score of {score} is {ceiling}.",
-    "waiting": "Your request for {requested} has been under review since {date}, protocol {protocol}. A person on the credit team hasn't answered yet, and your limit stays at {limit}.",
+    "waiting": "Your request for {requested} has been under review since {date}, reference {protocol}. A person on the credit team hasn't answered yet, and your limit stays at {limit}.",
     "no_request": "You haven't requested an increase yet.",
     "nothing_to_withdraw": "You have no open request to cancel.",
     "offer_withdraw": "Do you really want to cancel the request for {requested}?",
-    "withdrawn": "Done, I cancelled the request for {requested} (protocol {protocol}). Your limit stays at {limit}.",
+    "withdrawn": "Done, I cancelled the request for {requested} (reference {protocol}). Your limit stays at {limit}.",
     "offer_review": "Would you like a person on the credit team to review this decision?",
-    "review_opened": "Done. A person on the credit team will review the request for {requested}, under protocol {protocol}. Your limit stays at {limit} until they answer.",
+    "review_opened": "Done. A person on the credit team will review the request for {requested}, reference {protocol}. Your limit stays at {limit} until they answer.",
     "nothing_to_review": "You have no denied request that a person could review.",
     "closed": "closed",
     "no_deadline": "I can't give you a time frame. Once there is an answer, it shows up here in the conversation.",
-    "already_reviewed": "A person on the credit team already looked at your request for {requested} (protocol {protocol}) and didn't approve it. It won't be reviewed again, but you can make another one whenever you like.",
+    "already_reviewed": "A person on the credit team already looked at your request for {requested} (reference {protocol}) and didn't approve it. It won't be reviewed again, but you can make another one whenever you like.",
     "offer_go_back": "Would you like your limit to go back to {before}?"
   },
   "support": {
     "urgent": "I'm sorry this happened. Let's deal with it first. Do this now:\n- Block the card in your bank's app.\n- Call your bank's official number and dispute anything you don't recognise.\n- Don't give your password or any code to anyone, even if they say they are from the bank.",
-    "urgent_case": "I opened an urgent case in your name, under protocol {protocol}.",
-    "urgent_case_again": "Your urgent case is already on record, under protocol {protocol}.",
+    "urgent_case": "I opened an urgent case in your name, reference {protocol}.",
+    "urgent_case_again": "Your urgent case is already on record, reference {protocol}.",
     "proposal_closed": "I also cancelled the proposal that was open. Nothing changed in your limit.",
     "demo_urgent": "Please note: Banco Ágil is a demo, and no card is blocked from here. If this really happened, contact your bank now.",
     "identify": "To open a case in your name, I need to confirm who you are.",
     "handoff_sign_in": "Of course, I can record your request to talk to a person.",
-    "handoff": "I recorded your request to talk to a person, under protocol {protocol}. Whoever picks it up will get this summary:\n{summary}",
-    "handoff_again": "Your request to talk to a person has been on record since {date}, under protocol {protocol}.",
+    "handoff": "I recorded your request to talk to a person, reference {protocol}. Whoever picks it up will get this summary:\n{summary}",
+    "handoff_again": "Your request to talk to a person has been on record since {date}, reference {protocol}.",
     "summary_standing": "- Limit of {limit} and a score of {score}",
-    "summary_decision": "- Latest decision: protocol {protocol}, {outcome}",
+    "summary_decision": "- Latest decision: reference {protocol}, {outcome}",
     "demo_handoff": "As this is a demo, there is no agent on duty to answer right now.",
     "offer_human": "Would you like me to record a request for you to talk to a person?",
     "score": "Your score is {score}, on a scale from 0 to 1000. It gives you a limit ceiling of {ceiling}.",
@@ -688,7 +689,7 @@
     "case_closed_on": "Case {protocol} was closed on {date}.",
     "offer_close": "Would you like to close case {protocol}?",
     "closed": {
-      "handoff": "Done, I closed your request to talk to a person (protocol {protocol}). If you need one again, just ask.",
+      "handoff": "Done, I closed your request to talk to a person (reference {protocol}). If you need one again, just ask.",
       "security": "Done, I closed urgent case {protocol}. If you see anything you don't recognise, tell me right away and I'll open another one."
     },
     "hardship": "I'm sorry, that is hard. I can't renegotiate debts or give financial advice here. What I can do is lower your limit, if that helps you keep spending under control.",
@@ -704,7 +705,7 @@
       "too_many_proposals": "This customer has already received the maximum number of requests for today. They can still ask for the increase themselves in the chat with the bank.",
       "above_maximum": "The customer allowed requests of up to {maximum} for this access. For a higher amount, they need to create another access or ask in the chat with the bank.",
       "customer_is_deciding": "The customer hasn't answered a request they made themselves in the chat with the bank. Try again after they answer it.",
-      "review_in_progress": "There is already a request under review, with protocol {protocol}. Wait for that answer before proposing another one.",
+      "review_in_progress": "There is already a request under review, reference {protocol}. Wait for that answer before proposing another one.",
       "nothing_to_raise": "The limit is already {current}, so there is no increase to ask for.",
       "would_be_denied": "A request for {requested} would be denied today: with the current score, the ceiling is {ceiling}. Nothing was sent to the customer."
     }
@@ -716,7 +717,10 @@
     "cpf": "A CPF is the Brazilian tax ID, an 11-digit number. I only use it to find the right account.",
     "cpf_demo": "This is a demo, so please don't use a real one: pick a demo customer, or say \"create account\" and I'll generate a test number for you.",
     "birthdate": "Your date of birth confirms that the account is yours: you sign in with it and the CPF.",
-    "cep": "I only use the CEP to fill in your city and state, and it's optional."
+    "cep": "A CEP is a Brazilian postal code. I only use it to fill in your city and state, and it's optional.",
+    "reais": "Every amount here is in Brazilian reais. The symbol is R$, the code is BRL, and one of them is a real. Ask me for the exchange rate if you'd like to compare.",
+    "work": "Both are kinds of work in Brazil. CLT is a job on the books, with an employer. MEI is a registered one-person business.",
+    "limit": "Your credit limit is the most you can use at any one time. Your score sets the highest limit I can approve on the spot, and a request above it is either sent to a person or denied."
   },
   "two_subjects": {
     "one_at_a_time": "You asked for more than one thing, so let's take them one at a time. When we finish this one, just ask me to {others}.",

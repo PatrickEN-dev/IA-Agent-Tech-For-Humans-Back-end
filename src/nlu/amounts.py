@@ -636,9 +636,15 @@ def _direction(before: str, after: str, clause: str) -> int:
     return 0
 
 
+# "1500ish", "15k-ish": quem arredonda disse o valor.
+_ISH = re.compile(r"(?<=[\dk])-?ish(?![a-z])")
+
+
 def scan(text: str) -> Scan:
     """Todos os valores do texto, com a posição de cada um em `compose(text)`."""
-    original, folded = compose(text), fold(text)
+    original = compose(text)
+    # Espaços no lugar das letras: as posições continuam valendo.
+    folded = _ISH.sub(lambda ish: " " * len(ish.group()), fold(text))
     reader = _Reader(folded, _blocked_spans(text, folded))
     numbers, unclear = _read_numbers(reader)
     if len(numbers) > _MAX_NUMBERS:

@@ -48,7 +48,19 @@ _PORTUGUESE = frozenset(
     mil milhao milhoes reais cem duzentos trezentos vinte trinta quarenta cinquenta dez
     dois duas tres quatro cinco sete oito nove
     ingles portugues atualizar perfil entrevista melhorar ver saber ajuda ajudar falar fala
+    certeza novo nova
     """.split()
+) - {"reais"}
+# "Reais" é o nome da moeda também em inglês ("£100 in reais"), e nós mesmos pedimos ao cliente
+# que o escreva. Sozinho, ele passava a conversa inteira para o português.
+
+# O que parece português em uma frase inglesa: o "um..." de quem hesita, o "yes na" e o "thank you o"
+# da Nigéria, o "ta" (obrigado) dos britânicos e o endereço ditado. Só nestes lugares: "comecei em
+# um emprego novo" também só tem palavras curtas, e é português.
+_ENGLISH_USES = re.compile(
+    r"^u+m+(?=\s*(?:$|[,.…]|\d))|(?<!\w)dot com(?!\w)|^(?:ok(?:ay)? |no |cheers |oh )?ta(?:[ -]ta)?(?: x+)?[\s.!]*$"
+    r"|(?<!\w)(?:yes|no|ok|okay|thanks|thank you|please|abeg|later|hello|sorry|come)(?=,? (?:na|o+)(?!\w))"
+    r",? (?:na|o+)(?!\w)"
 )
 
 # "Marco", "Abril", "April" e "May" são nomes de gente. Só dizem o idioma perto de um
@@ -85,7 +97,8 @@ def detect_language(text: str) -> Locale | None:
 
     O vencedor precisa de folga: "qual o limit?" e "my limite" não decidem.
     """
-    words = clean(text).split()
+    # Antes de `clean`, que abre "ta" em "esta". Com acento, "tá" é sempre português.
+    words = clean(_ENGLISH_USES.sub(" ", compose(text).lower())).split()
     is_name = _looks_like_a_name(text)
     skipped = _NAME_PARTICLES if is_name else frozenset()
     near_a_number = any(char.isdigit() for char in text)
@@ -146,7 +159,9 @@ _ABOUT_THE_LANGUAGE = re.compile(
     r"|learning|study|aprender|estudar|prova|test)\b"
 )
 # "O contrato está em inglês" descreve; "me mostra em inglês" pede.
-_DESCRIBES = re.compile(r"\b(?:esta|estao|e|veio|vem|is|are|was|were|came|comes|written|escrit[oa])(?: \w+){0,2} (?:in|em) $")
+_DESCRIBES = re.compile(
+    r"\b(?:esta|estao|e|veio|vem|is|are|was|were|came|comes|written|escrit[oa])(?: \w+){0,2} (?:in|em) $"
+)
 _NEGATED = re.compile(r"\b(?:not|nao|never|nunca|stop|(?:para|pare|parem|parar) de)\b")
 # "vocês não falam inglês?" quer inglês; "I don't speak English" não quer.
 _YOU = re.compile(r"\b(?:you|voce|voces|alguem|anyone|someone|somebody)\b")
