@@ -11,7 +11,13 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from src.config import get_settings
-from src.nlu.amounts import extract_amount, find_amounts, parse_numeral, scan
+from src.nlu.amounts import (
+    UNSERVED_CURRENCY,
+    extract_amount,
+    find_amounts,
+    parse_numeral,
+    scan,
+)
 from src.nlu.text import compose
 from src.utils.formatting import format_brl
 from tests.spoken_numbers import english, portuguese
@@ -389,3 +395,145 @@ def test_any_text_is_safe_to_scan(text: str) -> None:
 @given(st.text(alphabet="0123456789., -/kmilRe$%", max_size=40))
 def test_numeric_noise_never_raises(text: str) -> None:
     extract_amount(text)
+
+
+# ------------------------------------------------------------------ entradas da revisão
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        # O decimal dito em voz alta: antes sobrava só "five thousand"
+        ("three point five thousand", 3_500),
+        ("two point two five million", 2_250_000),
+        ("três vírgula cinco mil", 3_500),
+        ("dois ponto cinco milhões", 2_500_000),
+        ("ten k", 10_000),
+        ("dez k", 10_000),
+        ("dois mi", 2_000_000),
+        # O traço separa o rótulo; só é sinal quando está colado no valor
+        ("limite - 5000", 5_000),
+        ("renda - R$ 5.000", 5_000),
+        ("quero -5000", -5_000),
+        ("- R$ 5.000", -5_000),
+        # Ter não é querer
+        ("I have 5k and want 8k", 8_000),
+        ("12 mil não, 10 mil", 10_000),
+        ("it's 9k, not 8k", 9_000),
+        ("apartamento de 50 m², quero 9 mil", 9_000),
+        ("quero 9 mil, minha senha é 123456", 9_000),
+        ("R$\u202f10\u202f000", 10_000),
+        ("１０.０００", 10_000),
+    ],
+)
+def test_ways_of_writing_that_were_misread(text: str, expected: int) -> None:
+    assert value_of(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "10.0000",  # um zero a mais em 10.000, não dez reais
+        "1,234.5678",
+        "1e5",
+        "12k5",
+        "1O mil",  # a letra O
+        ".5 mil",
+        "10²",
+        "2½ mil",
+        "½ milhão",
+        "2-3k",
+        "12 mil não",
+        "não é 5 mil",
+        "2000 every two weeks",
+        "2000 bi-weekly",
+        "2000 bi weekly",
+        "5000 a cada 15 dias",
+        "9000 every 3 months",
+        "9000 por trimestre",
+        "1000 every other week",
+        "10\u200b000",
+    ],
+)
+def test_what_cannot_be_read_whole_is_not_read_in_part(text: str) -> None:
+    assert extract_amount(text) is None
+
+
+@pytest.mark.parametrize("text", ["2-3k", "2k-3k", "R$ 2 mil-3 mil"])
+def test_a_range_has_no_negative_end(text: str) -> None:
+    assert [amount.value for amount in find_amounts(text)] == [2_000, 3_000]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "senha 1234",
+        "my password is 4455",
+        "cvv 123",
+        "meu protocolo é o 98765",
+        "my score went from 500 to 700",
+        "o score subiu para 700",
+    ],
+)
+def test_secrets_ids_and_scores_are_not_money(text: str) -> None:
+    assert find_amounts(text) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "currency"),
+    [
+        ("5000€", "EUR"),
+        ("5.000 €", "EUR"),
+        ("5000£", "GBP"),
+        ("5 mil pesos argentinos", "ARS"),
+        ("5 mil pesos", UNSERVED_CURRENCY),
+        ("5 mil pesos chilenos", UNSERVED_CURRENCY),
+        ("2 bitcoins", UNSERVED_CURRENCY),
+        ("₹5000", UNSERVED_CURRENCY),
+    ],
+)
+def test_a_foreign_amount_never_passes_for_reais(text: str, currency: str) -> None:
+    amount = extract_amount(text)
+    assert amount is not None and amount.currency == currency
+
+
+@pytest.mark.parametrize(
+    ("text", "times"),
+    [
+        ("1 salário e meio", "1.5"),
+        ("um salário e meio", "1.5"),
+        ("2 salários mínimos e meio", "2.5"),
+    ],
+)
+def test_half_a_minimum_wage_is_not_dropped(text: str, times: str) -> None:
+    assert value_of(text) == Decimal(times) * get_settings().minimum_wage
+
+
+def test_percent_is_recognised_however_it_is_spelled() -> None:
+    for text in ("10 porcento", "10 por cento", "10%", "ten percent"):
+        amount = extract_amount(text)
+        assert amount is not None and (amount.kind, amount.value) == ("percent", 10), text
+
+
+def test_a_day_of_the_month_is_not_a_daily_income() -> None:
+    [amount] = find_amounts("todo dia 5 recebo 3 mil")
+    assert (amount.value, amount.period) == (3_000, None)
+
+
+@given(st.integers(min_value=1, max_value=99), st.integers(min_value=1, max_value=9))
+def test_a_spoken_decimal_is_the_written_one(whole: int, tenth: int) -> None:
+    written = extract_amount(f"{whole}.{tenth} thousand")
+    for spoken in (
+        f"{english(whole)} point {english(tenth)} thousand",
+        f"{portuguese(whole)} vírgula {portuguese(tenth)} mil",
+    ):
+        assert value_of(spoken) == written.value, spoken
+
+
+@pytest.mark.parametrize("piece", ["1 ", "1/", "1 de ", "mil ", "R$ ", "1/1/2000 ", "5k, "])
+def test_a_message_full_of_numbers_is_cheap(piece: str) -> None:
+    """Um processo só atende todo mundo. O que limita o custo é parar de procurar."""
+    message = piece * (get_settings().max_message_length // len(piece))
+    result = scan(message)
+    assert len(result.found) <= 30
+    assert extract_amount(message) is None

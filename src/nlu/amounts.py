@@ -76,15 +76,18 @@ def parse_numeral(raw: str, multiplier: int | None = None) -> Decimal | None:
 
     if len(set(separators)) == 2:
         # Os dois presentes: o último é o decimal. Três casas decimais não são dinheiro.
-        if separators.count(separators[-1]) > 1 or not grouped or len(last) == 3:
+        if separators.count(separators[-1]) > 1 or not grouped or len(last) > 2:
             return None
         return Decimal(f"{head}{''.join(rest[:-1])}.{last}")
 
     if len(separators) > 1:
         return Decimal(head + "".join(rest)) if grouped and len(last) == 3 else None
 
-    if len(last) != 3 or (multiplier or 0) > 1_000:
+    if len(last) < 3 or (multiplier or 0) > 1_000:
         return Decimal(f"{head}.{last}")
+    if len(last) > 3:
+        # "10.0000" é um dedo a mais em 10.000, não dez reais.
+        return None
     if multiplier:
         # "1.500 mil" é 1.500 ou 1,5 milhão? Os dois usos existem.
         return None
@@ -97,7 +100,7 @@ def parse_numeral(raw: str, multiplier: int | None = None) -> Decimal | None:
 
 _MONEY_MARK = r"\s?(?:k|mil|thousand|grand|mi|milhao|milhoes|million|reais|dollars?|dolar\w*|euros?|%)\b"
 _NOT_MONEY_AFTER = rf"(?![\d./\-]*\d)(?!{_MONEY_MARK})"
-_FILLER = r"(?:\s*(?:is|e|era|numero|number|n|no|com|em|:|#|[ºª°.]))*"
+_FILLER = r"(?:\s*(?:is|e|era|was|numero|number|n|no|o|a|the|com|em|:|#|[ºª°.]))*"
 
 _NOT_MONEY = [
     re.compile(pattern)
@@ -123,8 +126,9 @@ _NOT_MONEY = [
         r"(?:street|st|avenue|ave|road|rd|boulevard|blvd)(?!\w)",
         rf"(?<!\w)live at\s+\d{{1,5}}{_NOT_MONEY_AFTER}",
         # Score não é valor de limite
-        r"(?<!\w)scores?(?:\s*(?:e|is|of|de|at|was|era|esta|em|to|para|atual|hoje|agora|now"
-        rf"|around|about|above|below|acima|abaixo|:|=))*\s*\d{{1,4}}{_NOT_MONEY_AFTER}",
+        r"(?<!\w)scores?(?:\s*(?:e|is|of|de|at|was|era|esta|em|to|from|para|atual|hoje|agora|now"
+        r"|around|about|above|below|acima|abaixo|foi|subiu|caiu|passou|went|goes|up|down|dropped"
+        rf"|rose|:|=))*\s*\d{{1,4}}(?:\s+(?:to|para|pra|a)\s+\d{{1,4}})?{_NOT_MONEY_AFTER}",
         r"(?<!\w)\d{1,4}\s+(?:(?:de|e|is|um|a|an|bom|good|bad|great|high|low)\s+){0,3}score(?!\w)",
         # Idade
         r"(?<!\w)(?:i'?m|i am|aged?|age is|age:|turned|turning|idade(?: e| de|:)?)\s+\d{1,3}"
@@ -207,6 +211,8 @@ class _Reader:
             return 1_000_000
         if word in lexicon.DIGIT_ONLY_MULTIPLIERS and not after_digits:
             return None
+        if word == "bi" and _BI_AS_PREFIX.match(self.folded, self._at(index).end):
+            return None
         return lexicon.MULTIPLIERS.get(word)
 
     def _half_after(self, index: int) -> int | None:
@@ -241,6 +247,30 @@ class _Reader:
         return base, index
 
     def _group(self, index: int) -> tuple[Decimal | None, int] | None:
+        group = self._whole_group(index)
+        if group is None or self._word(group[1]) not in lexicon.DECIMAL_WORDS:
+            return group
+        value, after = group
+        decimals = self._spoken_decimals(after + 1)
+        if value is None or decimals is None:
+            return group
+        return Decimal(f"{value}.{decimals[0]}"), decimals[1]
+
+    def _spoken_decimals(self, index: int) -> tuple[str, int] | None:
+        """ "vírgula vinte e cinco", "point two five": em inglês, algarismo por algarismo."""
+        token = self._at(index)
+        if token.kind == "number":
+            return (token.text, index + 1) if token.text.isdigit() else None
+        digits = ""
+        while self._word(index) in lexicon.UNITS:
+            digits += str(lexicon.UNITS[self._word(index)])
+            index += 1
+        if digits:
+            return digits, index
+        tens = self._below_hundred(index)
+        return (str(tens[0]), tens[1]) if tens else None
+
+    def _whole_group(self, index: int) -> tuple[Decimal | None, int] | None:
         """Um grupo menor que mil por extenso, ou qualquer número em algarismos."""
         token = self._at(index)
         if token.kind == "number":
@@ -348,26 +378,35 @@ class _Reader:
 
 # ------------------------------------------------------------------ em volta do número
 
+# Moeda que o cliente citou e o banco não atende (bitcoin, peso chileno, rupia). "XXX" é o
+# código da ISO 4217 para "nenhuma moeda". Sem ele, "5 mil bitcoins" seriam 5 mil reais.
+UNSERVED_CURRENCY = "XXX"
+
 _NAMES = {code: re.compile(rf"(?:{names})(?!\w)") for code, names in lexicon.CURRENCY_NAMES}
 _SYMBOL_ALTERNATIVES = "|".join(pattern for _, pattern in lexicon.CURRENCY_SYMBOLS)
 _CODES = "|".join(code.lower() for code in lexicon.CURRENCY_CODES)
 _ANY_NAME = "|".join(names for _, names in lexicon.CURRENCY_NAMES)
 
-# O hífen só é sinal quando não está entre dois números ("5-8 mil" é uma faixa).
+# O hífen só é sinal colado ao valor ou no começo do texto: "5-8 mil" é uma faixa e em
+# "limite - 5000" ele separa o rótulo.
 _BEFORE = re.compile(
-    r"(?:(?<![\w.,)])(?P<minus>-)\s?)?"
-    rf"(?P<symbol>{_SYMBOL_ALTERNATIVES}|(?<!\w)rs|(?<!\w)(?:{_CODES})|\$)?\s?(?P<minus2>-)?\s?$"
+    r"(?P<minus>(?<![\w.,)])-(?!\s)|^\s*-\s)?"
+    rf"(?:(?P<symbol>{_SYMBOL_ALTERNATIVES}|{lexicon.UNSUPPORTED_SYMBOLS}|(?<!\w)rs"
+    rf"|(?<!\w)(?:{_CODES})|\$)\s?(?P<minus2>-)?)?\s?$"
 )
 _NEGATIVE_WORD = re.compile(r"(?:^\s*|(?<!\w)(?:negative|negativo|negativa)\s+)(?:menos\s+|minus\s+)?$")
 
-_CURRENCY_AFTER = re.compile(rf"\s?(?:de\s+)?(?:{_ANY_NAME}|real(?!\s\w))(?!\w)")
+_CURRENCY_AFTER = re.compile(
+    rf"\s?(?:de\s+)?(?:{_ANY_NAME}|real(?!\s\w)|{lexicon.UNSUPPORTED_CURRENCIES})(?!\w)"
+    rf"|\s?(?:[€£¥]|{lexicon.UNSUPPORTED_SYMBOLS})"
+)
 _CURRENCY_IN = re.compile(rf"\s(?:em|in)\s+(?:{_ANY_NAME})(?!\w)")
 _CONVERSION = lexicon.alternatives(
     r"quanto|quantos|quantas|quant[oa] (?:e|da|vale)|how much|how many|converter|converte|convert"
     r"|exchange|cambio|cotacao|rate|worth|what is|what's"
 )
 _CENTS = re.compile(r"\s?(?P<unit>centavos?|cents?)(?!\w)")
-_PERCENT = re.compile(r"\s?(?:%|por cento|percent|per cent|pct)")
+_PERCENT = re.compile(r"\s?(?:%|por ?cento|percent|per cent|pct)")
 _COUNTED = re.compile(
     rf"\s?(?:(?:{lexicon.DEPENDENT_ADJECTIVES})\s+)?(?P<noun>{lexicon.COUNT_NOUNS})(?!\w)"
 )
@@ -376,6 +415,14 @@ _PERIOD_NOUN: dict[str, Period] = {
     "semana": "week", "week": "week", "dia": "day", "day": "day",
 }  # fmt: skip
 _GLUED_LETTERS = re.compile(r"[a-z]")
+# "12k5" e "1e5" são um valor só, escrito de um jeito que não dá para confirmar.
+_DIGITS_THEN_LETTERS = re.compile(r"(?<!\w)\d[\d.,]*[a-z]+$")
+# "10²", "2½ mil": o expoente e a fração mudam o número, e ler só o resto erraria calado.
+_POWER_OR_FRACTION = re.compile(r"\d[⁰¹²³⁴-⁹½¼¾⅓⅔]|[½¼¾⅓⅔]\s?(?:mil|k\b|bi)")
+# "1O mil" com a letra O, ".5 mil" sem o zero: pular o pedaço ilegível deixaria só o "mil".
+_TYPO_BEFORE_SCALE = re.compile(r"[a-z]+\s?(?:mil|thousand|milh\w+|million)(?!\w)")
+_BARE_DECIMAL = re.compile(r"(?:^|[\s$-])[.,]$")
+_BI_AS_PREFIX = re.compile(r"\s?-?\s?(?:week|month|annual|semanal|mensal|anual)")
 
 _PERIODS: list[tuple[Period, re.Pattern[str]]] = [
     (period, re.compile(rf"(?<!\w)(?:{pattern})(?!\w)|/\s?(?:{slash})(?!\w)"))
@@ -384,17 +431,22 @@ _PERIODS: list[tuple[Period, re.Pattern[str]]] = [
                  r"|per annum|yearly|annual(?:ly)?", r"ano|year|yr"),
         ("week", r"(?:por|toda|cada|na) semana|semana(?:l|is|lmente)|(?:a|per|each|every) week"
                  r"|weekly", r"semana|week|wk"),
-        ("day", r"(?:por|ao|todo|cada) dia|diari[oa]s?|(?:a|per|each|every) day|daily", r"dia|day"),
+        # "todo dia 5 recebo 3 mil" diz quando, não quanto por dia.
+        ("day", r"(?:por|ao|todo|cada) dia(?!\s+\d)|diari[oa]s?|(?:a|per|each|every) day|daily",
+                r"dia|day"),
         ("month", r"(?:por|ao|no|todo|cada) mes|mensa(?:l|is|lmente)|(?:a|per|each|every) month"
                   r"|monthly", r"mes|month|mo"),
     )
 ]  # fmt: skip
 # Fora da tabela porque o ponto de "p.a." também termina oração.
-_PER_ANNUM = re.compile(r"\s?p\.\s?a(?:\.|(?!\w))")
-# Hora e quinzena não cabem em `Period`, e tratar como mês erraria por muito.
+_PER_ANNUM = re.compile(r"\s?[pa]\.\s?a(?:\.|(?!\w))")
+# Hora, quinzena e trimestre não cabem em `Period`, e tratar como mês erraria por muito.
 _UNSUPPORTED_PERIOD = re.compile(
-    r"\s?(?:(?:reais|dollars?)\s)?(?:(?:(?:por|a|an|per|cada|each)\s|/\s?)"
-    r"(?:hora|hour|hr|h|quinzena|fortnight)(?!\w)|quinzena\w*|biweekly|every two weeks)"
+    r"\s?(?:(?:reais|dollars?)\s)?(?:(?:(?:por|a|an|ao|per|cada|each)\s|/\s?)"
+    r"(?:hora|hour|hr|h|quinzena|fortnight|bimestre|trimestre|semestre|quarter)(?!\w)"
+    r"|quinzena\w*|bi-?\s?weekly|bi-?monthly|quarterly|(?:bi|tri|se)mestra(?:l|is)(?!\w)"
+    r"|every (?:\w+ )?(?:weeks|months|days)|every other (?:week|month)"
+    r"|a cada \w+ (?:dias|semanas|meses)|de \w+ em \w+ dias)"
 )
 
 _MORE_BEFORE = re.compile(
@@ -420,7 +472,7 @@ _CLAUSE_END = re.compile(r"[;!?\n]|,(?!\d)|\.(?!\d)|\s(?:mas|but|porem)\s")
 
 _MINIMUM_WAGES = re.compile(
     r"\s+(?:(?P<full>salarios?\s+minimos?|minimum\s+(?:wages?|salar(?:y|ies)))"
-    r"|salarios?(?!\s+(?:de|mensa\w+)))(?!\w)"
+    r"|salarios?(?!\s+(?:de|mensa\w+)))(?P<half>\s+e\s+meio)?(?!\w)"
 )
 _ONE_MINIMUM_WAGE = re.compile(
     r"(?<!\w)(?:ganho|recebo|tiro|earn|make|get|paid|on)\s+(?:o |the )?"
@@ -451,13 +503,18 @@ class _Raw(NamedTuple):
     end: int
 
 
+# Quem faz um pedido cita dois ou três números. Uma mensagem com dezenas deles não tem um
+# valor para achar, e procurar custa quadrático: 2.000 caracteres de "1 1 1" ocupavam o
+# processo por quatro segundos.
+_MAX_NUMBERS = 30
+
 # "10 ou 12 mil", "entre 5 e 8 mil", "de 8 para 12 mil": o "mil" vale para os dois.
 _SHARED = re.compile(r"\s?(?:ou|or|a|to|para|pra|e|and|-|ate)\s?")
 
 
 def _read_numbers(reader: _Reader) -> tuple[list[_Raw], bool]:
     raw: list[_Raw] = []
-    unclear = False
+    unclear = _POWER_OR_FRACTION.search(reader.folded) is not None
     index = 0
     while index < len(reader.tokens):
         token = reader.tokens[index]
@@ -468,11 +525,18 @@ def _read_numbers(reader: _Reader) -> tuple[list[_Raw], bool]:
         end = reader.tokens[number.next - 1].end
         following = reader.folded[end:]
         index = number.next
+        before = reader.folded[max(0, token.start - 20) : token.start]
+        if token.kind == "number" and (
+            _DIGITS_THEN_LETTERS.search(before) or _BARE_DECIMAL.search(before)
+        ):
+            unclear = True
+            continue
         glued_before = token.kind == "number" and re.search(
-            rf"(?<!\w)(?!(?:rs|{_CODES})$)[a-z]+$", reader.folded[: token.start]
+            rf"(?<!\w)(?!(?:rs|{_CODES})$)[a-z]+$", before
         )
         glued_after = _GLUED_LETTERS.match(following) and not _CURRENCY_AFTER.match(following)
         if glued_before or (glued_after and not _COUNTED.match(following)):
+            unclear = unclear or _TYPO_BEFORE_SCALE.match(following) is not None
             continue  # "covid19", "5g", "b2b"
         if number.value is None:
             unclear = True
@@ -534,11 +598,15 @@ def _find_period(text: str) -> tuple[Period, int] | None:
     return period, end
 
 
-def _currency_code(name: str) -> str | None:
+def _currency_code(name: str) -> str:
     name = re.sub(r"^\s?(?:(?:de|em|in)\s+)?", "", name)
     if name == "real":
         return "BRL"
-    return next((code for code, pattern in _NAMES.items() if pattern.fullmatch(name)), None)
+    if symbol := {"€": "EUR", "£": "GBP", "¥": "JPY"}.get(name):
+        return symbol
+    return next(
+        (code for code, pattern in _NAMES.items() if pattern.fullmatch(name)), UNSERVED_CURRENCY
+    )
 
 
 def _symbol_code(symbol: str | None) -> str | None:
@@ -549,7 +617,7 @@ def _symbol_code(symbol: str | None) -> str | None:
     for code, pattern in lexicon.CURRENCY_SYMBOLS:
         if re.fullmatch(pattern, symbol):
             return code
-    return symbol.upper()
+    return symbol.upper() if symbol.isalpha() else UNSERVED_CURRENCY
 
 
 def _direction(before: str, after: str, clause: str) -> int:
@@ -573,6 +641,8 @@ def scan(text: str) -> Scan:
     original, folded = compose(text), fold(text)
     reader = _Reader(folded, _blocked_spans(text, folded))
     numbers, unclear = _read_numbers(reader)
+    if len(numbers) > _MAX_NUMBERS:
+        return Scan((), unclear=True)
     numbers = _share_multiplier(numbers, folded)
 
     found: list[LocatedAmount] = []
@@ -596,9 +666,10 @@ def scan(text: str) -> Scan:
             start = prefix.start() + len(prefix.group()) - len(prefix.group().lstrip())
 
         wages = _MINIMUM_WAGES.match(following)
-        if wages and (wages["full"] or not raw.bare_one):
+        if wages and (wages["full"] or wages["half"] or not raw.bare_one):
+            count = raw.value + (Decimal("0.5") if wages["half"] else 0)
             located = Amount(
-                raw.value * get_settings().minimum_wage,
+                count * get_settings().minimum_wage,
                 "BRL",
                 "month",
                 "absolute",
@@ -615,7 +686,8 @@ def scan(text: str) -> Scan:
             glued_period = _PERIOD_NOUN.get(counted["noun"]) if raw.multiplier or currency else None
             if glued_period is None:
                 continue
-        if _UNSUPPORTED_PERIOD.match(following):
+        # Até o fim da oração, não até o próximo número: "every two weeks" tem um "two".
+        if _UNSUPPORTED_PERIOD.match(folded[raw.end : stop]):
             unclear = True
             continue
 
@@ -631,7 +703,7 @@ def scan(text: str) -> Scan:
             currency = "BRL" if cent["unit"].startswith("centavo") else None
             end += cent.end()
         elif named := _CURRENCY_AFTER.match(following):
-            currency = _currency_code(named.group()) or currency
+            currency = _currency_code(named.group())
             end += named.end()
             if position + 1 < len(numbers):
                 cents = numbers[position + 1]
@@ -711,8 +783,10 @@ _WISHED = re.compile(
     rf"(?<!\w)(?:{lexicon.WISH_VERBS})\s+(?:\w+\s+){{0,3}}?(?:de\s+|of\s+)?$"
 )
 _ALTERNATIVE = re.compile(r"(?<!\w)(?:ou|or)(?!\w)")
+# "12 mil não, 10 mil": em português a recusa também vem depois.
+_REFUSED_AFTER = re.compile(r"\s+(?:nao|not)\s*(?:[,.;!]|$)")
 _REFUSED = re.compile(
-    r"(?<!\w)(?:nao|not|instead of|em vez de|ao inves de|rather than|nem)\s+"
+    r"(?<!\w)(?:nao|not|\w+n't|instead of|em vez de|ao inves de|rather than|nem)\s+"
     r"(?:(?:quero|queria|want|e|era|eram|foi|sao|por|para|a|os|as|preciso|need)\s+){0,2}$"
 )
 CORRECTION = re.compile(
@@ -720,6 +794,13 @@ CORRECTION = re.compile(
     r"|desculpa|desculpe|errei|me enganei|actually|i mean|i meant|sorry|make that|wait"
     r"|correction|scratch that|my mistake)(?!\w)|,\s*(?:nao|no)\s*,"
 )
+
+
+def is_refused(folded: str, item: LocatedAmount) -> bool:
+    """O valor foi citado para dizer que não é ele ("não 10 mil", "a renda não é 5 mil")."""
+    return bool(
+        _REFUSED.search(folded[: item.start]) or _REFUSED_AFTER.match(folded, item.end)
+    )
 
 
 def extract_amount(text: str) -> Amount | None:
@@ -736,8 +817,11 @@ def extract_amount(text: str) -> Amount | None:
     folded = fold(text)
     found = list(result.found)
 
-    kept = [item for item in found if not _REFUSED.search(folded[: item.start])]
-    found = kept or found
+    # Um valor que só foi recusado não é "o valor da mensagem": quem recebesse 12.000 de
+    # "12 mil não" teria que lembrar de perguntar se era uma recusa.
+    found = [item for item in found if not is_refused(folded, item)]
+    if not found:
+        return None
 
     for i in range(len(found) - 1, 0, -1):
         if CORRECTION.search(folded[found[i - 1].end : found[i].start]):
