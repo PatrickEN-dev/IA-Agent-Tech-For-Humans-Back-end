@@ -13,7 +13,9 @@ CPF_LENGTH = 11
 
 def strip_cpf(cpf: str) -> str:
     """Mantém apenas os dígitos de um CPF ("529.982.247-25" -> "52998224725")."""
-    return re.sub(r"\D", "", cpf or "")
+    # `[^0-9]`, e não `\D`: para o Python, "١٢٣" também são dígitos. Um CPF escrito assim passava
+    # na conta dos verificadores e virava uma segunda conta para o mesmo número.
+    return re.sub(r"[^0-9]", "", cpf or "")
 
 
 def _check_digit(digits: list[int], weight_start: int) -> int:

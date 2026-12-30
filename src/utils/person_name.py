@@ -15,12 +15,16 @@ _LEAD_INS = re.compile(
     r"^(?:"
     r"(?:(?:oi|ola|olá|hi|hello|hey)[\s,!.]+)?"
     r"(?:"
-    r"(?:o\s+)?meu\s+nome(?:\s+completo)?\s+(?:é|e|eh)\s+|"
+    r"(?:o\s+)?meu\s+nome(?:\s+completo)?\s+(?:é|e|eh)\s*:?\s+|"
+    r"aqui\s+(?:quem\s+fala\s+)?(?:é|eh)\s+(?:[oa]\s+)?|"
+    r"é\s+(?:[oa]\s+)?|"
     r"(?:eu\s+)?me\s+chamo\s+|"
     r"(?:pode\s+)?me\s+chama(?:r)?\s+de\s+|"
     r"(?:eu\s+)?sou\s+(?:[oa]\s+)?|"
     r"nome(?:\s+completo)?\s*:\s*|"
-    r"my\s+(?:full\s+)?name(?:\s+is|['’]s)\s+|"
+    r"my\s+(?:full\s+)?name(?:\s+is|['’]s)\s*:?\s+|"
+    r"(?:this|it)\s+is\s+|"
+    r"it['’]s\s+|"
     r"(?:you\s+can\s+)?call\s+me\s+|"
     r"i\s*['’]\s*m\s+|"
     r"i\s+am\s+|"
@@ -31,17 +35,29 @@ _LEAD_INS = re.compile(
 )
 
 # Palavras que aparecem em pedidos ao banco e não em nome de gente. Uma basta para recusar, então
-# as que também são nome ficam de fora: "Seu" Jorge, Orson "Card", "Loan" Nguyen, "My" Tran.
+# as que também são nome ficam de fora: "Seu" Jorge, Orson "Card", "Loan" Nguyen, "My" Tran,
+# "Sim" Wong.
 _NOT_A_NAME = frozenset(
     # português
     "quero queria gostaria preciso meu minha meus minhas limite credito aumentar aumento conta "
     "cadastro cadastrar cpf cep cancelar cancela cancele desistir voltar parar menu ajuda "
     "atendente cotacao dolar emprestimo cartao saldo score senha nao obrigado obrigada qual "
-    "quanto como porque nome tenho posso pode fazer aqui "
+    "quanto como porque nome tenho posso pode fazer aqui voce voces quem abrir poupanca "
+    "tudo prefiro isso "
     # inglês
     "want need would limit credit increase account signup cancel stop never help please what "
-    "why not name exchange password thanks here".split()
+    "why not name exchange password thanks here you your who know don't dont can't open "
+    "savings rather this that".split()
 )
+
+# Respostas inteiras que não são um nome, embora cada palavra delas possa ser parte de um.
+_NOT_AN_ANSWER = frozenset(
+    {
+        "bom dia", "boa tarde", "boa noite", "sei la", "tanto faz", "sim claro", "com certeza", "ok beleza",
+        "good morning", "good afternoon", "good evening", "good night", "no way", "yes sure",
+        "yes of course", "of course", "no idea",
+    }
+)  # fmt: skip
 
 # Continuam minúsculas no meio do nome: "Maria da Silva", "Ana e Souza".
 _PARTICLES = frozenset("da de do das dos e di du del della van von der den la le y".split())
@@ -87,6 +103,7 @@ def parse_person_name(text: str) -> list[str] | None:
         words[-1] = words[-1][:-1]
     if not words or not all(_is_name_word(word) for word in words):
         return None
-    if any(_fold(word) in _NOT_A_NAME for word in words):
+    folded = [_fold(word).removesuffix(".").replace("’", "'") for word in words]
+    if " ".join(folded) in _NOT_AN_ANSWER or any(word in _NOT_A_NAME for word in folded):
         return None
     return [_capitalize(word, position) for position, word in enumerate(words)]

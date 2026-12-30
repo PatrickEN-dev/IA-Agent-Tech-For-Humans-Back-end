@@ -70,6 +70,17 @@ async def test_lost_race_tells_the_customer_and_logs_nothing_personal(caplog) ->
         assert secret not in text
 
 
+@pytest.mark.parametrize("written", ["١٢٣٤٥٦٧٨٩٠٩", "１２３４５６７８９０９", "१२३४५६७८९०९"])
+async def test_same_cpf_in_other_digits_is_not_a_second_account(written) -> None:
+    """Para o Python isto são dígitos, e a conta dos verificadores fecha."""
+    assert not is_valid_cpf(written)
+    with pytest.raises(SignupError) as error:
+        await SignupService().register(
+            nome="Ana Souza", cpf=written, data_nascimento=date(1990, 1, 1)
+        )
+    assert error.value.code == "cpf_invalid"
+
+
 def test_suggested_cpfs_do_not_come_from_a_seedable_generator() -> None:
     """Com `random`, quem fixasse a semente previa o CPF do próximo visitante."""
     import random
@@ -124,6 +135,20 @@ def test_age_is_counted_on_the_brazilian_calendar(monkeypatch, birthdate, code) 
         ("Ronald McDonald", "Ronald McDonald"),
         ("Martin Luther King Jr.", "Martin Luther King Jr."),
         ("José d'Ávila", "José d'Ávila"),
+        # Outros jeitos de se apresentar viravam parte do nome: "This Is John Smith".
+        ("this is John Smith", "John Smith"),
+        ("It's John Smith", "John Smith"),
+        ("My name is: John Smith", "John Smith"),
+        ("é João da Silva", "João da Silva"),
+        ("Meu nome é: João Silva", "João Silva"),
+        ("aqui é o João Silva", "João Silva"),
+        ("Aqui quem fala é a Ana Lima", "Ana Lima"),
+        ("Hi! I'm Mary Ann", "Mary Ann"),
+        # Nomes curtos ou que também são palavras.
+        ("Ng Wei", "Ng Wei"),
+        ("Sim Wong", "Sim Wong"),
+        ("Will Smith", "Will Smith"),
+        ("Nguyễn Văn An", "Nguyễn Văn An"),
     ],
 )
 def test_name_is_what_the_person_is_called(written, stored) -> None:
@@ -140,6 +165,18 @@ def test_name_is_what_the_person_is_called(written, stored) -> None:
         ("<script>alert(1)</script> x", "name_invalid"),
         ("Ana\u202eevil Souza", "name_invalid"),
         ("Ana https://golpe.example", "name_invalid"),
+        # Conversa no lugar do nome: o banco passava a chamar o cliente de "Bom".
+        ("bom dia", "name_invalid"),
+        ("Boa tarde!", "name_invalid"),
+        ("good morning.", "name_invalid"),
+        ("tanto faz", "name_invalid"),
+        ("sei lá", "name_invalid"),
+        ("I don't know", "name_invalid"),
+        ("I don’t know", "name_invalid"),
+        ("who are you?", "name_invalid"),
+        ("João Silva e você", "name_invalid"),
+        ("abrir poupança", "name_invalid"),
+        ("open savings", "name_invalid"),
         ("Ana", "name_incomplete"),
         ("My name is John", "name_incomplete"),
         ("Jo", "name_too_short"),
