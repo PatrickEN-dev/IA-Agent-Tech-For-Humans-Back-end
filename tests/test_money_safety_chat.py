@@ -52,7 +52,7 @@ async def test_the_limit_stays_where_it_was(client: AsyncClient, entry: str | No
         data = await talk.say(message)
         assert data["proposed_action"] is None, (message, data["message"])
         assert data["decision"] is None, message
-        # Mesmo quem responde "sim" em seguida não pode acabar com um limite de 12 mil.
+        # Sai do fluxo, para a próxima frase partir do mesmo lugar.
         await talk.say("cancelar")
     assert await talk.limit() == 8000 and await talk.decisions() == []
 
