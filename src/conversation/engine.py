@@ -135,20 +135,17 @@ class ConversationEngine:
                 raise SandboxNotFound()
             return await self._enter_demo(session, ui_locale, self._sign_in.reset(session))
 
-    async def push(self, session: Session, reply: Reply) -> ChatResponse:
-        """Uma mensagem que não responde a nada que o cliente escreveu, como a do analista.
-
-        Ela aparece para o cliente na próxima consulta ao snapshot.
-        """
-        async with session.lock:
-            with use_locale(session.locale):
-                return await self._responder.respond(session, reply)
-
     async def end(self, session: Session) -> None:
         """Sair pelo botão: a sessão e a cópia da persona deixam de existir."""
         async with session.lock:
             self._store.remove(session)
             await self._sign_in.sign_out(session)
+
+    async def end_everywhere(self, session: Session) -> None:
+        """Com a conta apagada, nenhuma conversa daquele cliente continua."""
+        async with session.lock:
+            self._store.remove(session)
+            await self._sign_in.sign_out_everywhere(session)
 
     def snapshot(self, session: Session) -> SessionSnapshot:
         return self._responder.snapshot(session)

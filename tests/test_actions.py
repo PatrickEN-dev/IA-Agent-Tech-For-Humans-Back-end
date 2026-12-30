@@ -7,7 +7,7 @@ from decimal import Decimal
 import pytest
 from httpx import AsyncClient
 
-from src.api.services import action_desk, client_repository, decision_service, engine
+from src.api.services import action_desk, client_repository, decision_service, responder
 from src.conversation.actions import ProposedAction, describe_action
 from src.conversation.flow import Reply, Turn
 from src.conversation.session import Session, session_store
@@ -28,7 +28,7 @@ async def propose(client: ChatClient, session_id: str, **fields) -> tuple[Sessio
         **fields,
     }
     action = action_desk.propose(session, **fields)
-    await engine.push(session, Reply(describe_action(action), action=action))
+    await responder.respond(session, Reply(describe_action(action), action=action))
     return session, action
 
 

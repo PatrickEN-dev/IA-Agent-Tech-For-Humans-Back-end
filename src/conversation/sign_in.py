@@ -47,6 +47,18 @@ class SignIn:
             await self._sandboxes.delete_by_session(session.id)
         session.start_over()
 
+    async def sign_out_everywhere(self, session: Session) -> None:
+        """Depois de apagar a conta: a outra aba do mesmo cliente não pode seguir dentro dela.
+
+        As outras saem do ar sem esperar a vez. Pedir a trava de uma sessão com a de outra na mão
+        travaria as duas quando elas apagam a conta ao mesmo tempo.
+        """
+        cpf = session.cpf
+        await self.sign_out(session)
+        for other in self._store.of_customer(cpf) if cpf else ():
+            self._store.remove(other)
+            other.answers.clear()
+
     def _adopt(self, session: Session, client: Client) -> None:
         born = date.fromisoformat(client.data_nascimento)
         written = (client.data_nascimento, *(format_date(born, code) for code in ("pt-BR", "en")))

@@ -6,7 +6,6 @@ import pytest
 from httpx import AsyncClient
 
 from src.api.services import client_repository, engine, llm_service
-from src.conversation.flow import Reply
 from src.conversation.session import session_store
 from src.services.sandbox_service import sandbox_key
 from tests.conftest import TEST_CPF, ChatClient, customer_cpf
@@ -451,12 +450,3 @@ async def test_trace_is_private_outside_the_demo(client: ChatClient, test_settin
     session_id = await authenticate(client)
     monkeypatch.setattr(test_settings, "trace_public", False)
     assert (await say(client, session_id, "meu limite"))["trace"] is None
-
-
-async def test_a_pushed_message_reaches_the_snapshot(client: ChatClient) -> None:
-    session_id = await authenticate(client)
-    session = live(client, session_id)
-    before = session.revision
-    pushed = await engine.push(session, Reply("Uma pessoa respondeu ao seu pedido."))
-    assert pushed.revision == before + 1
-    assert session.messages[-1].id == pushed.message_id

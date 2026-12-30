@@ -88,7 +88,7 @@ class MyDataFlow(OneTurnFlow):
     async def _erase(self, session: Session, cpf: str) -> Reply:
         """As decisões e as entrevistas saem junto, por cascata, e a sessão esquece o cliente."""
         await self._accounts.delete(cpf)
-        await self._sign_in.sign_out(session)
+        await self._sign_in.sign_out_everywhere(session)
         return Reply(t("my_data.erased"), state=State.GOODBYE)
 
     def _summary(self, account: AccountData) -> str:

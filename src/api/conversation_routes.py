@@ -31,7 +31,7 @@ async def _session_id_in_body(request: Request) -> str | None:
         return None
     try:
         body = await request.json()
-    except ValueError:
+    except (ValueError, RecursionError):  # um JSON com dez mil colchetes também não tem sessão
         return None
     value = body.get("session_id") if isinstance(body, dict) else None
     return value if isinstance(value, str) else None

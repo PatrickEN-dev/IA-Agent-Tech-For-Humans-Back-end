@@ -19,4 +19,4 @@ async def export_my_data(cpf: CurrentCustomer) -> AccountDataView:
 async def delete_my_account(cpf: CurrentCustomer, session: CurrentSession) -> None:
     """Apaga a conta, as entrevistas e as decisões, e encerra a conversa."""
     await account_service.delete(cpf)
-    await engine.end(session)
+    await engine.end_everywhere(session)
