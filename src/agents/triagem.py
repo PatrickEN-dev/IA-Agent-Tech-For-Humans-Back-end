@@ -46,7 +46,7 @@ class TriageAgent:
         )
 
         if check.status == "locked":
-            raise MaxAttemptsExceededError()
+            raise MaxAttemptsExceededError(check.retry_after)
         if check.status == "invalid_cpf":
             raise InvalidCPFError(remaining_attempts=check.remaining_attempts)
         if check.client is None:

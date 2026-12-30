@@ -312,7 +312,8 @@
       "identity": "This turn has personal data, so nothing was sent",
       "greeted": "The reply already starts with a courtesy",
       "facts": "This reply has an amount, a decision or sign-in details, so only the code writes it",
-      "not_needed": "Not needed: the rules and the state of the conversation were enough"
+      "not_needed": "Not needed: the rules and the state of the conversation were enough",
+      "rate_limited": "Too many model calls this minute: rules only for now"
     },
     "intent_model": "Intent read by the model",
     "intent_cache": "Intent already known",
@@ -396,7 +397,6 @@
   },
   "api": {
     "persona_not_found": "Demo customer not found",
-    "rate_limited": "Too many requests in a short time. Wait a few seconds and try again.",
     "internal_error": "Internal error. Please try again in a moment."
   },
   "error": {
@@ -426,7 +426,9 @@
     "cep_not_found": "I couldn't find that postal code (CEP).",
     "session_not_found": "Session not found. It may have ended.",
     "sign_in_required": "Please sign in to continue.",
-    "action_already_done": "You had already confirmed this proposal and it went through, so declining it now doesn't undo anything. If you want to change it again, just tell me."
+    "action_already_done": "You had already confirmed this proposal and it went through, so declining it now doesn't undo anything. If you want to change it again, just tell me.",
+    "rate_limited": "Too many requests in a short time. Try again in {seconds} s.",
+    "body_too_large": "That message is too large for me to receive. Please send a shorter one."
   },
   "policy": {
     "reason": {

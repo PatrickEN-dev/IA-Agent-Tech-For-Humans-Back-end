@@ -72,7 +72,7 @@ class AddressService:
         try:
             response = await self._get_client().get(url)
             if response.status_code == 404:
-                logger.info("CEP nao encontrado: %s", digits)
+                logger.info("CEP nao encontrado")
                 return None
             response.raise_for_status()
             payload = response.json()

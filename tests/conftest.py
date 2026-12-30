@@ -10,6 +10,7 @@ verdade, então sem isso o teste seguinte herdaria o score alterado pelo anterio
 
 import asyncio
 import os
+import secrets
 import shutil
 import tempfile
 from collections.abc import AsyncGenerator
@@ -51,7 +52,8 @@ def write_test_data() -> None:
 
 write_test_data()
 
-os.environ["JWT_SECRET_KEY"] = "test-secret-key-for-testing"
+# Sorteado por execução: um segredo escrito aqui seria mais um segredo público.
+os.environ["JWT_SECRET_KEY"] = secrets.token_urlsafe(48)
 os.environ["USE_LANGCHAIN"] = "false"
 os.environ["DATA_DIR"] = str(TEST_DATA_DIR)
 os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{TEST_DB_PATH.as_posix()}"

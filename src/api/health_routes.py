@@ -1,28 +1,30 @@
-"""Duas perguntas diferentes: o processo responde, e ele consegue atender?
+"""As sondas. "O processo está de pé" e "dá para atender alguém" são perguntas diferentes.
 
-`live` não toca em nada de fora: se consultasse o banco, uma queda dele faria a plataforma
-reiniciar um processo saudável. `ready` consulta, porque sem banco nenhuma conversa funciona. O
-modelo fora do ar não conta como defeito: o assistente segue só com regras, e a resposta diz isso.
+`/health/live` não olha nada fora do processo: é a sonda do container, e reiniciar não conserta
+um banco fora do ar. `/health/ready` confere o que o atendimento precisa e é a do Render, que só
+manda visitante para uma versão nova depois que ela responde. O modelo aparece ali como
+informação e não como condição, porque sem ele o assistente atende com regras.
+
+`/health` continua em `src/main.py` com o formato de sempre, para quem já o lia.
 """
 
 import asyncio
 import logging
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, Request, Response, status
 from pydantic import BaseModel
+from sqlalchemy import func, select
 
-from src.api.services import client_repository, llm_service
+from src.api.routes import llm_service
 from src.config import get_settings
-from src.db.repositories import ScoreLimitRepository
+from src.db.models import ClientModel, ScoreLimitModel
+from src.db.session import session_scope
+
+DATABASE_TIMEOUT_SECONDS = 2.0
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/health")
-
-DatabaseState = Literal["ok", "empty", "unavailable"]
-
-# Abaixo do prazo da plataforma: um banco pendurado precisa virar "não", e não silêncio.
-DATABASE_TIMEOUT_SECONDS = 2.0
 
 
 class LiveResponse(BaseModel):
@@ -31,29 +33,18 @@ class LiveResponse(BaseModel):
 
 class ReadyResponse(BaseModel):
     status: Literal["ready", "not_ready"]
-    database: DatabaseState
-    # Só regras é um modo de funcionar, e não uma falha. `reason` diz por quê.
-    mode: Literal["full", "rules_only"]
+    # `empty` é um banco que responde mas não foi semeado: ninguém entraria nele.
+    database: Literal["ok", "empty", "unavailable"]
+    # "full" ou "rules_only"; `reason` diz por quê.
+    mode: str
     reason: str | None
     model: str | None
     breaker: str
+    # De onde sai a chave do limite por visitante. "connection" em produção quer dizer que
+    # falta PROXY_SECRET e que todos os visitantes dividem a mesma cota.
+    visitor_address: Literal["proxy", "connection"]
     version: str
     commit: str | None
-
-
-async def _database_state() -> DatabaseState:
-    """Um banco vazio também não atende: sem personas, ninguém consegue entrar."""
-    try:
-        async with asyncio.timeout(DATABASE_TIMEOUT_SECONDS):
-            if not await ScoreLimitRepository().read_all():
-                return "empty"
-            if get_settings().demo_mode and not await client_repository.list_demo_personas():
-                return "empty"
-    except Exception as error:
-        # Só o tipo: a mensagem do driver traz o endereço do banco.
-        logger.warning("Banco indisponivel na verificacao de prontidao (%s)", type(error).__name__)
-        return "unavailable"
-    return "ok"
 
 
 @router.get("/live")
@@ -61,19 +52,37 @@ async def live() -> LiveResponse:
     return LiveResponse()
 
 
+async def _database_state() -> Literal["ok", "empty", "unavailable"]:
+    async def count_seed() -> tuple[int, int]:
+        async with session_scope() as session:
+            clients = await session.scalar(select(func.count()).select_from(ClientModel))
+            bands = await session.scalar(select(func.count()).select_from(ScoreLimitModel))
+            return clients or 0, bands or 0
+
+    try:
+        counts = await asyncio.wait_for(count_seed(), DATABASE_TIMEOUT_SECONDS)
+    except Exception as error:
+        # Qualquer falha do banco tem a mesma resposta aqui; o tipo no log diz qual foi.
+        logger.warning("Readiness: database check failed (%s)", type(error).__name__)
+        return "unavailable"
+    return "ok" if all(counts) else "empty"
+
+
 @router.get("/ready", responses={503: {"model": ReadyResponse}})
 async def ready(request: Request, response: Response) -> ReadyResponse:
+    settings = get_settings()
     database = await _database_state()
+    model: dict[str, Any] = llm_service.gateway.status()
     if database != "ok":
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
-    llm = llm_service.gateway.status()
     return ReadyResponse(
         status="ready" if database == "ok" else "not_ready",
         database=database,
-        mode=llm["mode"],
-        reason=llm["reason"],
-        model=llm["model"],
-        breaker=llm["breaker"],
+        mode=model["mode"],
+        reason=model["reason"],
+        model=model["model"],
+        breaker=model["breaker"],
+        visitor_address="proxy" if settings.proxy_secret else "connection",
         version=request.app.version,
-        commit=get_settings().render_git_commit,
+        commit=settings.render_git_commit,
     )

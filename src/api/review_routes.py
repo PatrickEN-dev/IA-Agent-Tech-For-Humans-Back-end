@@ -54,6 +54,8 @@ async def _tell_the_customer(session: Session, cpf: str, decision: Decision) -> 
 
 
 def _add_answer(session: Session, decision: Decision) -> None:
+    if decision.requested is None:  # só pedido de limite vai para a fila
+        return
     with use_locale(session.locale):
         text = t(
             f"review.answer.{'approved' if decision.outcome == 'approved' else 'rejected'}",

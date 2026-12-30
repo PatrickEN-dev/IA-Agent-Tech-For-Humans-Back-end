@@ -1,5 +1,10 @@
 # Plano de evolução: deixar o app pronto para qualquer pessoa testar
 
+> **Documento histórico, de 17/09/2026.** Várias afirmações daqui já não valem: hoje há migrações, e a
+> interface de sessão citada abaixo nunca existiu. O estado atual está nas
+> [decisões de arquitetura](adr/README.md), no [modelo de ameaças](THREAT-MODEL.md) e no
+> [runbook](RUNBOOK.md).
+
 ## Status (execução de 17/09/2026)
 
 | # | Item | Status |

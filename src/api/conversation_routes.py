@@ -78,7 +78,7 @@ def _ui_locale(request: Request, locale: Locale | None) -> Locale | None:
 
 
 @router.post("/init", response_model=ChatResponse)
-@limit("chat")
+@limit("init")
 async def init_conversation(request: Request, payload: InitRequest | None = None) -> ChatResponse:
     return await engine.start(_ui_locale(request, payload.locale if payload else None))
 
@@ -120,7 +120,7 @@ async def end_session(session: CurrentSession) -> None:
 @router.post(
     "/demo-login", response_model=ChatResponse, dependencies=[Depends(require_demo_mode)]
 )
-@limit("chat")
+@limit("demo")
 async def demo_login(request: Request, payload: DemoLoginRequest) -> ChatResponse:
     """Entra como uma persona em uma chamada só.
 
@@ -138,7 +138,7 @@ async def demo_login(request: Request, payload: DemoLoginRequest) -> ChatRespons
 @router.post(
     "/demo-reset", response_model=ChatResponse, dependencies=[Depends(require_demo_mode)]
 )
-@limit("chat")
+@limit("demo")
 async def demo_reset(request: Request, payload: DemoResetRequest) -> ChatResponse:
     """Volta a cópia da persona ao ponto de partida, sem mexer na de nenhum outro visitante."""
     return await engine.demo_reset(

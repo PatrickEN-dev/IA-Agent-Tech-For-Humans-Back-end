@@ -1,3 +1,5 @@
+from typing import Any
+
 from fastapi import HTTPException, status
 
 from src.i18n import t
@@ -12,8 +14,10 @@ class DomainError(Exception):
 
     code = "domain_error"
     status_code = 400
+    # Cabeçalhos da resposta de erro, como o `Retry-After` de um 429.
+    headers: dict[str, str] | None = None
 
-    def __init__(self, **params: object) -> None:
+    def __init__(self, **params: Any) -> None:
         self.params = params
         super().__init__(self.code)
 
@@ -191,12 +195,16 @@ class InvalidCPFError(HTTPException):
 
 
 class MaxAttemptsExceededError(HTTPException):
-    def __init__(self) -> None:
+    """Credencial bloqueada. Como todo 429 daqui, diz quando voltar e traz um `code`."""
+
+    def __init__(self, retry_after: int) -> None:
         super().__init__(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail={
-                "message": "Maximum authentication attempts exceeded",
+                "code": "cpf_locked",
+                "message": t("auth.cpf_locked"),
                 "remaining_attempts": 0,
             },
+            headers={"Retry-After": str(retry_after)},
         )
 

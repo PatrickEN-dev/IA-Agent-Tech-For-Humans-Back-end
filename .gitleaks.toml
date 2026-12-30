@@ -1,0 +1,12 @@
+# As regras padrão, menos dois valores que não são segredo de ninguém. Inteiros (`^...$`), para
+# uma chave de verdade que contenha um deles continuar reprovando.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "O valor de mentira de tests/test_rate_limit.py"
+regexes = ['''^um-segredo-de-teste-com-mais-de-32-bytes$''']
+
+[[allowlists]]
+description = "O cabecalho de um JWT, igual em todo token HS256, no exemplo da documentacao tecnica"
+regexes = ['''^eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.\.\.$''']

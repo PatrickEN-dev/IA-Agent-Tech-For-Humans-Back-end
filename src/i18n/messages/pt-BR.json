@@ -312,7 +312,8 @@
       "identity": "Há dados pessoais neste turno, então nada foi enviado",
       "greeted": "A resposta já começa com uma cortesia",
       "facts": "Resposta com valor, decisão ou dado de cadastro: só o código escreve",
-      "not_needed": "Não foi preciso: as regras e o ponto da conversa bastaram"
+      "not_needed": "Não foi preciso: as regras e o ponto da conversa bastaram",
+      "rate_limited": "Muitas chamadas ao modelo neste minuto: só regras por enquanto"
     },
     "intent_model": "Intenção lida pelo modelo",
     "intent_cache": "Intenção já conhecida",
@@ -396,7 +397,6 @@
   },
   "api": {
     "persona_not_found": "Persona não encontrada",
-    "rate_limited": "Muitas requisições em pouco tempo. Aguarde alguns segundos e tente novamente.",
     "internal_error": "Erro interno. Tente novamente em instantes."
   },
   "error": {
@@ -426,7 +426,9 @@
     "cep_not_found": "Não encontrei esse CEP.",
     "session_not_found": "Sessão não encontrada. Ela pode ter terminado.",
     "sign_in_required": "Entre na sua conta para continuar.",
-    "action_already_done": "Você já tinha confirmado esta proposta e ela foi executada, então recusar agora não desfaz nada. Se quiser mudar de novo, é só me dizer."
+    "action_already_done": "Você já tinha confirmado esta proposta e ela foi executada, então recusar agora não desfaz nada. Se quiser mudar de novo, é só me dizer.",
+    "rate_limited": "Muitas requisições em pouco tempo. Tente de novo em {seconds} s.",
+    "body_too_large": "Essa mensagem é grande demais para eu receber. Mande um texto menor."
   },
   "policy": {
     "reason": {

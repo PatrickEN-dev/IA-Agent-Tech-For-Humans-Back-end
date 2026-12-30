@@ -97,7 +97,7 @@ class ConversationEngine:
             return response
 
     async def act(
-        self, session_id: str, action_id: str, *, confirm: bool, ui_locale: Locale | None = None
+        self, session_id: str | None, action_id: str, *, confirm: bool, ui_locale: Locale | None = None
     ) -> ChatResponse:
         """O botão do cartão. O mesmo clique repetido recebe a mesma resposta."""
         key = (action_id, confirm)

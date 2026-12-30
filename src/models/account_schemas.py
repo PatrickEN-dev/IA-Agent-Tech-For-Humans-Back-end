@@ -36,7 +36,7 @@ class ProfileView(BaseModel):
     state: str | None
     postal_code: str | None
     score: int
-    base_score: int
+    base_score: int | None
     current_limit: MoneyOut
     opened_at: datetime | None
 

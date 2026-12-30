@@ -45,11 +45,12 @@ from src.llm.providers import (
 from src.llm.redaction import IDENTITY_KINDS, Redaction, redact
 from src.nlu.text import normalize_text
 from src.observability.trace import TurnTrace, add_step, current_trace, decided_by
+from src.utils.rate_window import RateWindow
 
 logger = logging.getLogger(__name__)
 
 SkipReason = Literal[
-    "disabled", "budget_spent", "breaker_open", "deadline", "identity", "greeted", "facts"
+    "disabled", "budget_spent", "rate_limited", "breaker_open", "deadline", "identity", "greeted", "facts"
 ]
 RewriteStatus = Literal["rewritten", "rejected", "unavailable", "skipped", "disabled"]
 
@@ -159,6 +160,9 @@ class LLMGateway:
             list(providers) if providers is not None else build_providers(self._settings)
         )
         self._budget = budget or DailyBudget(self._settings.llm_daily_token_budget)
+        # Uma janela só, para todos os visitantes. O orçamento do dia não impede que uma rajada o
+        # gaste em minutos, e com ele iriam as chamadas de todo mundo até a meia-noite.
+        self._calls = RateWindow(self._settings.llm_calls_per_minute, 60, clock=clock)
         self._breakers = {
             provider.name: CircuitBreaker(
                 failure_threshold=self._settings.llm_breaker_failures,
@@ -183,6 +187,8 @@ class LLMGateway:
             return "disabled"
         if self._budget.exhausted:
             return "budget_spent"
+        if self._calls.wait() > 0:
+            return "rate_limited"
         if all(breaker.state == "open" for breaker in self._breakers.values()):
             return "breaker_open"
         return None
@@ -369,6 +375,10 @@ class LLMGateway:
             breaker = self._breakers[provider.name]
             if not breaker.allow():
                 continue
+            if self._calls.hit() > 0:
+                breaker.release()
+                self._skip(label, "rate_limited")
+                return None
             if not self._budget.reserve(estimate):
                 breaker.release()
                 self._skip(label, "budget_spent")

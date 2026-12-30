@@ -1,23 +1,19 @@
 """Laboratório do guarda, métricas, relatórios e personas."""
 
-import importlib.util
 import json
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from fastapi import FastAPI
-from httpx import ASGITransport, AsyncClient
-from slowapi.errors import RateLimitExceeded
+from httpx import AsyncClient
 
-from src.api import demo_routes
 from src.config import get_settings
 from src.i18n import use_locale
-from src.main import app, rate_limit_handler
+from src.main import app
 from src.observability.metrics import metrics
 from src.policy.credit_policy import best_approvable_amount, evaluate_increase
+from src.services import rate_limit
 from src.services.guard_lab import SCENARIOS
-from src.services.rate_limit import limiter
 from tests.api_helpers import new_visitor
 
 REPO = Path(__file__).parents[1]
@@ -142,26 +138,20 @@ async def test_lab_does_not_log_what_the_visitor_wrote(client: AsyncClient, capl
     assert "frase secreta" not in caplog.text
 
 
-async def test_lab_allows_twenty_tries_a_minute(monkeypatch: pytest.MonkeyPatch) -> None:
-    """O limite é decidido no import, e a suíte roda sem ele: aqui a rota é montada com."""
+async def test_lab_allows_twenty_tries_a_minute(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(get_settings(), "rate_limit_enabled", True)
-    monkeypatch.setattr(limiter, "enabled", True)
-    limiter.reset()
-    spec = importlib.util.spec_from_file_location("limited_demo_routes", demo_routes.__file__)
-    limited = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(limited)
-    lab = FastAPI()
-    lab.state.limiter = limiter
-    lab.include_router(limited.router)
-    lab.add_exception_handler(RateLimitExceeded, rate_limit_handler)
-
-    body = {"scenario_id": "denied", "rewrite": "oi"}
-    async with AsyncClient(transport=ASGITransport(app=lab), base_url="http://test") as visitor:
-        codes = [(await visitor.post("/demo/guard-lab", json=body)).status_code for _ in range(21)]
+    rate_limit.reset()
+    try:
+        body = {"scenario_id": "denied", "rewrite": "oi"}
+        answers = [await client.post("/demo/guard-lab", json=body) for _ in range(21)]
+        codes = [answer.status_code for answer in answers]
         assert codes == [200] * 20 + [429]
         # Ler os cenários não gasta tentativa.
-        assert (await visitor.get("/demo/guard-lab")).status_code == 200
-    limiter.reset()
+        assert (await client.get("/demo/guard-lab")).status_code == 200
+    finally:
+        rate_limit.reset()
 
 
 # ------------------------------------------------------------------ números

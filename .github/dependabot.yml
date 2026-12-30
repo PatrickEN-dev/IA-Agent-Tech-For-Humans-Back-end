@@ -15,3 +15,9 @@ updates:
     directory: "/"
     schedule:
       interval: monthly
+
+  # A imagem base e fixada por digest: sem isto, ela nunca receberia uma correcao.
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: weekly

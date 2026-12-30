@@ -1,7 +1,6 @@
 """A conta do cliente: entrar com CPF e data, e abrir uma."""
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from slowapi.util import get_remote_address
 
 from src.api.dependencies import require_signup_enabled
 from src.api.services import address_service, signup_service, triage_agent
@@ -16,6 +15,7 @@ from src.models.schemas import (
 )
 from src.services.rate_limit import limit
 from src.services.signup_service import SignupError
+from src.services.visitor import visitor_key
 from src.utils.cpf import format_cpf
 from src.utils.exceptions import CepNotFound
 
@@ -29,7 +29,7 @@ def _refusal(error: SignupError, status_code: int) -> HTTPException:
 @router.post("/triage/authenticate", response_model=AuthResponse)
 @limit("auth")
 async def authenticate(request: Request, payload: AuthRequest) -> AuthResponse:
-    return await triage_agent.authenticate(payload, visitor=get_remote_address(request))
+    return await triage_agent.authenticate(payload, visitor=visitor_key(request))
 
 
 @router.get(
@@ -51,7 +51,8 @@ async def suggested_cpf(request: Request) -> SuggestedCpfResponse:
 
 
 @router.get("/address/{cep}", response_model=AddressResponse)
-async def lookup_address(cep: str) -> AddressResponse:
+@limit("address")
+async def lookup_address(request: Request, cep: str) -> AddressResponse:
     """Consulta de CEP via BrasilAPI, usada pelo cadastro para preencher cidade e UF."""
     address = await address_service.lookup(cep)
     if address is None:

@@ -6,9 +6,9 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Literal
 
+import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jose import JWTError, jwt
 
 from src.config import Settings, get_settings
 from src.conversation.session import session_store
@@ -34,6 +34,8 @@ class CredentialCheck:
     remaining_attempts: int
     # Presente só quando a credencial confere.
     client: Client | None = None
+    # Em quantos segundos o bloqueio vence. Só com `locked`.
+    retry_after: int = 0
 
     @property
     def ok(self) -> bool:
@@ -73,7 +75,7 @@ class AuthService:
         """
         if self._attempts.is_locked(cpf):
             logger.warning("CPF %s bloqueado: credencial nem foi conferida", mask_cpf(cpf))
-            return CredentialCheck("locked", 0)
+            return CredentialCheck("locked", 0, retry_after=self._attempts.seconds_locked(cpf))
 
         if not is_valid_cpf(cpf):
             return CredentialCheck("invalid_cpf", self._attempts.register_failure(cpf))
@@ -86,7 +88,8 @@ class AuthService:
         # Daqui até o fim não há `await`: palpites simultâneos entram em fila neste ponto, e só
         # os primeiros têm a data comparada. Um banco fora do ar também não gasta tentativa.
         if not self._attempts.try_reserve(cpf, owner):
-            return CredentialCheck("locked", 0)
+            wait = self._attempts.seconds_locked(cpf, owner)
+            return CredentialCheck("locked", 0, retry_after=wait)
 
         expected = client.data_nascimento if client else _NO_BIRTHDATE
         matches = hmac.compare_digest(expected.encode(), birthdate.isoformat().encode())
@@ -122,14 +125,14 @@ class AuthService:
                 token,
                 self._settings.jwt_secret_key,
                 algorithms=[self._settings.jwt_algorithm],
+                # Sem isto, um token assinado mas sem validade valeria para sempre.
+                options={"require": ["exp", "sub"]},
             )
-            cpf: str | None = payload.get("sub")
-            if cpf is None or not _conversation_goes_on(cpf, payload.get("jti")):
-                return None
-            return cpf
-        except JWTError as e:
-            logger.warning(f"Token verification failed: {e}")
+        except jwt.InvalidTokenError as error:
+            logger.info("Token recusado (%s)", type(error).__name__)
             return None
+        cpf: str = payload["sub"]
+        return cpf if _conversation_goes_on(cpf, payload.get("jti")) else None
 
 
 def _conversation_goes_on(cpf: str, token_id: str | None) -> bool:

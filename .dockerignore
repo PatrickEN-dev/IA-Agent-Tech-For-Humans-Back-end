@@ -1,20 +1,11 @@
-# Nada disso precisa ir para a imagem (o venv sozinho tem centenas de MB)
-venv/
-.venv/
-env/
-.git/
-.gitignore
-.pytest_cache/
-__pycache__/
-*.pyc
-htmlcov/
-.coverage
-tests/
-docs/
-*.md
-.env
-.env.*
-!.env.example
-token_usage.json
-*.lock
-start_system.bat
+# Lista do que entra, e não do que fica de fora: um arquivo novo na raiz (um .env, um banco
+# local, uma chave) não vai para a imagem por esquecimento.
+*
+!requirements.txt
+!src
+!scripts/seed.py
+!evals/*.json
+
+**/__pycache__/
+**/*.pyc
+**/.env*

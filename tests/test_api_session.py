@@ -4,7 +4,7 @@ from decimal import Decimal
 
 import pytest
 from fastapi.dependencies.models import Dependant
-from fastapi.routing import APIRoute
+from fastapi.routing import iter_route_contexts
 from httpx import AsyncClient
 
 from src.api.conversation_routes import current_customer
@@ -45,7 +45,7 @@ def _asks_for_the_customer(dependant: Dependant) -> bool:
 
 def test_no_session_route_is_missing_here() -> None:
     """Quem criar uma rota com `CurrentCustomer` e esquecer da lista é avisado por este teste."""
-    routes = [route for route in app.routes if isinstance(route, APIRoute)]
+    routes = [route for route in iter_route_contexts(app.routes) if route.path.startswith("/api")]
     guarded = {
         (method, route.path.removeprefix("/api"))
         for route in routes

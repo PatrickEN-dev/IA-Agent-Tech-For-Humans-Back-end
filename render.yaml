@@ -3,7 +3,8 @@ services:
     name: ia-agent-tech-for-humans
     runtime: docker
     branch: main
-    healthCheckPath: /health
+    # Confere o banco e o seed. Um deploy que não consegue atender ninguém não recebe visitante.
+    healthCheckPath: /health/ready
     envVars:
       - key: JWT_SECRET_KEY
         generateValue: true
@@ -57,6 +58,10 @@ services:
       - key: ANTHROPIC_API_KEY
         sync: false
 
+      # O mesmo valor nas variáveis do projeto na Vercel (docs/RUNBOOK.md). `sync: false`: o
+      # Render pede na criação e nunca o mostra aqui. Vazio, todos dividem a mesma cota.
+      - key: PROXY_SECRET
+        sync: false
       - key: RATE_LIMIT_ENABLED
         value: "true"
 
@@ -64,6 +69,6 @@ services:
         value: INFO
       - key: JSON_LOGS
         value: "true"
-      # Domínios do front. Trocar por uma lista fechada quando houver domínio próprio.
+      # Fechado: o navegador fala com o domínio do front, que repassa /api para cá.
       - key: CORS_ORIGINS
-        value: "*"
+        value: ""
