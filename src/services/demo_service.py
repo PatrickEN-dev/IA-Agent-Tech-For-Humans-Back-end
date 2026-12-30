@@ -7,36 +7,38 @@ editar código nem arriscar uma lista que diverge dos dados.
 """
 
 import logging
+from decimal import Decimal
 
 from src.config import get_settings
 from src.db.repositories import ClientRepository
 from src.i18n import t
 from src.models.domain import Client
 from src.models.schemas import DemoPersona
-from src.services.score_service import ScoreService
+from src.policy.credit_policy import CREDIT_POLICY
 from src.utils.cpf import format_cpf
 from src.utils.formatting import format_brl
 
 logger = logging.getLogger(__name__)
 
 
-def _profile_line(client: Client, ceiling: float) -> str:
-    """Uma linha dizendo o que esse perfil demonstra na prática."""
-    if client.score < 400:
-        outcome = "outcome_low"
-    elif client.score < 600:
-        outcome = "outcome_medium"
-    elif client.score < 800:
-        outcome = "outcome_good"
-    else:
-        outcome = "outcome_top"
+def _profile_line(client: Client, ceiling: Decimal) -> str:
+    """Uma linha dizendo o que esse perfil demonstra na prática.
 
+    Sai do limite comparado com o teto, não do score sozinho: a persona de score mais alto já
+    está no teto, e prometer que "quase tudo é aprovado na hora" era falso justamente para ela.
+    """
+    room = "room" if client.limite_atual < ceiling else "full"
+    reviewed = client.score >= CREDIT_POLICY.review_min_score
     return t(
         "demo.profile",
         score=client.score,
         limit=format_brl(client.limite_atual),
         ceiling=format_brl(ceiling),
-        outcome=t(f"demo.{outcome}"),
+        outcome=t(
+            f"demo.outcome_{room}_{'review' if reviewed else 'denial'}",
+            ceiling=format_brl(ceiling),
+            review_limit=format_brl(ceiling * CREDIT_POLICY.review_multiplier),
+        ),
     )
 
 
@@ -44,18 +46,16 @@ class DemoService:
     def __init__(
         self,
         client_repository: ClientRepository | None = None,
-        score_service: ScoreService | None = None,
     ) -> None:
         self._settings = get_settings()
         self._clients = client_repository or ClientRepository()
-        self._score_service = score_service or ScoreService()
 
     async def list_personas(self) -> list[DemoPersona]:
         clients = await self._clients.list_demo_personas()
         personas: list[DemoPersona] = []
 
         for client in clients:
-            ceiling = await self._score_service.get_limit_for_score(client.score)
+            ceiling = CREDIT_POLICY.ceiling_for(client.score)
             personas.append(
                 DemoPersona(
                     # O CPF é o id: são dados fictícios e públicos na própria listagem,
