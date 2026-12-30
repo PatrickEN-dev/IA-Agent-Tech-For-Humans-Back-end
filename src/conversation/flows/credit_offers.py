@@ -4,6 +4,8 @@ Cada oferta leva junto o que o "sim" vai abrir. A frase e o destino nascem na me
 quando saíam de lugares diferentes a mensagem oferecia uma coisa e o "sim" começava outra.
 """
 
+from decimal import Decimal
+
 from src.conversation.session import Offer
 from src.i18n import t
 from src.models.domain import Decision
@@ -56,12 +58,16 @@ def withdraw_offer(waiting: Decision) -> Offer:
     return Offer("withdraw_request", question=question, params={"protocol": waiting.protocol})
 
 
-def describe_waiting(waiting: Decision) -> str:
-    """O andamento de um pedido que uma pessoa ainda não respondeu. Sem prazo: não existe um."""
+def describe_waiting(waiting: Decision, limit: Decimal) -> str:
+    """O andamento de um pedido que uma pessoa ainda não respondeu. Sem prazo: não existe um.
+
+    `limit` é o de agora. O que está gravado no pedido é o do dia em que ele foi feito, e outro
+    aumento pode ter sido aprovado enquanto este esperava.
+    """
     return t(
         "decision.waiting",
         requested=format_brl(waiting.requested),
         date=format_date(clock.to_br_date(waiting.created_at)),
         protocol=waiting.protocol,
-        limit=format_brl(waiting.limit_after),
+        limit=format_brl(limit),
     )

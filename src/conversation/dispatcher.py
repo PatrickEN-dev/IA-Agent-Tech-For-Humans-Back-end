@@ -26,6 +26,7 @@ from src.conversation.sign_in import SignIn
 from src.i18n import get_locale, requested_language, t
 from src.nlu.amounts import scan
 from src.nlu.control import goes_back, is_polite_no, is_soft_yes
+from src.nlu.subjects import Subject, subjects_in
 from src.nlu.text import has_digits
 from src.observability.trace import add_step, decided_by
 from src.services.llm_service import LLMService
@@ -106,7 +107,11 @@ class Dispatcher:
             return Reply(t("session.locked"))
         if not turn.text:
             return self._ask_again(session)
-        reply = self._language_request(turn) or await self._command(turn)
+        reply = (
+            self._language_request(turn)
+            or await self._two_subjects(turn)
+            or await self._command(turn)
+        )
         if reply is None:
             flow = self._by_state.get(session.state)
             reply = await (self._in_flow(flow, turn) if flow else self._at_menu(turn))
@@ -122,7 +127,8 @@ class Dispatcher:
         if request is None or flow is None:
             menu = t("menu.how_can_i_help", menu=t("menu.list"))
             return replace(greeting, text=f"{greeting.text}\n\n{menu}", state=State.AUTHENTICATED)
-        following = await self._start(flow, request.intent, Turn(request.text, session))
+        asked = Turn(request.text, session)
+        following = await self._two_subjects(asked) or await self._start(flow, request.intent, asked)
         return replace(following, text=f"{greeting.text}\n\n{following.text}")
 
     def _something_open(self, session: Session) -> bool:
@@ -132,6 +138,11 @@ class Dispatcher:
 
     def _say_again(self, session: Session) -> Reply:
         """ "Não entendi": sem pergunta em aberto, o que repetir é a última resposta."""
+        card = session.action_in_focus and self._actions.open_action(session) is not None
+        if session.offer and not card and session.offer.intent != "my_data":
+            # Repetir a mesma pergunta a quem não a entendeu não ajuda: diz o que o "sim" faz.
+            again = self._repeat_offer(session.offer, "offer.again")
+            return replace(again, text=f"{t(f'offer.explain.{session.offer.intent}')} {again.text}")
         if self._something_open(session):
             return self._ask_again(session)
         last = next((each for each in reversed(session.messages) if each.role == "assistant"), None)
@@ -142,7 +153,9 @@ class Dispatcher:
     def _about_me(self, turn: Turn) -> Reply | None:
         """ "Quem é você?", "pra que o CPF?": responde e volta à pergunta que estava em aberto."""
         session = turn.session
-        if turn.rules.intent not in (None, "off_topic") and not self._doubts_us(turn):
+        ours = turn.rules.intent in (None, "off_topic") or self._doubts_us(turn)
+        keeps_the_cpf = not session.signed_in and about.refuses_the_cpf(turn.text)
+        if not ours and not keeps_the_cpf:
             return None
         topic = about.topic_of(turn.text, session.state)
         in_flow = session.signed_in and session.state in self._by_state
@@ -194,6 +207,13 @@ class Dispatcher:
             return reply
         if turn.control == "human" and (reply := await self._open(turn, "human_handoff")):
             return reply
+        if session.offer and turn.repeats_the_offer:
+            decided_by("rule")
+            return await self._start(self._by_intent[session.offer.intent], session.offer.intent, turn)
+        if turn.control == "goodbye" and self._from_context(turn) == "close_case":
+            # "Não preciso mais", logo depois de pedir um atendente. Sair apagaria a demonstração.
+            self._trace_context("close_case")
+            return await self._open(turn, "close_case")
         if turn.control == "goodbye":
             decided_by("rule")
             return await self._goodbye(session)
@@ -205,6 +225,69 @@ class Dispatcher:
             decided_by("rule")
             return self._say_again(session)
         return None
+
+    # ---------------------------------------------------------------- dois assuntos de uma vez
+
+    async def _two_subjects(self, turn: Turn) -> Reply | None:
+        """ "Qual meu limite e quanto está o dólar?": nenhum dos dois some em silêncio.
+
+        O que é só consulta é respondido na hora. O que pede uma conversa vai um por vez, e a
+        resposta diz qual ficou para depois. Dentro de um fluxo a pergunta em aberto vem antes.
+        """
+        session = turn.session
+        if not session.signed_in or session.state in self._by_state:
+            return None
+        asked = subjects_in(turn.text)
+        if turn.rules.intent == "score_info" and [item.intent for item in asked] == ["credit_limit"]:
+            # A tela do limite já traz o score, e a do score não traz o limite.
+            return await self._open(Turn(asked[0].text, session), "credit_limit")
+        if len(asked) < 2:
+            return None
+
+        urgent = next((item for item in asked if item.intent == "urgent_security"), None)
+        if urgent is not None:
+            # Nada de crédito por cima de um roubo: o outro pedido só é lembrado, no fim.
+            reply = await self._open(turn, "urgent_security")
+            waiting = self._name([item for item in asked if item is not urgent])
+            return reply and replace(
+                reply, text=f"{reply.text}\n\n{t('two_subjects.after_urgent', others=waiting)}"
+            )
+
+        answers = [(item, await self._glance(item, turn)) for item in asked]
+        first = next((item for item, answer in answers if answer is None), asked[-1])
+        parts = [answer for item, answer in answers if answer is not None and item is not first]
+        later = [item for item, answer in answers if answer is None and item is not first]
+        if later:
+            parts.append(t("two_subjects.one_at_a_time", others=self._name(later)))
+        rest = turn.text
+        for item, _ in answers:
+            # Os valores do outro assunto não podem virar o valor deste.
+            rest = rest if item is first else rest.replace(item.text, " ", 1)
+        main = Turn(rest.strip(), session, sent_unaware=turn.sent_unaware)
+        reply = await self._open(main, first.intent)
+        return reply and replace(reply, text="\n\n".join([*parts, reply.text]))
+
+    async def _with_asides(self, flow: Flow, turn: Turn, reply: Reply) -> Reply:
+        """ "8 mil, e quanto está o dólar?": a resposta entra no fluxo e a consulta também é feita."""
+        if not turn.session.signed_in:
+            return reply
+        others = [item for item in subjects_in(turn.text) if item.intent not in flow.intents]
+        parts = [answer for item in others if (answer := await self._glance(item, turn))]
+        return replace(reply, text="\n\n".join([*parts, reply.text]))
+
+    async def _glance(self, subject: Subject, turn: Turn) -> str | None:
+        flow = self._by_intent[subject.intent]
+        aside = Turn(subject.text, turn.session, intent=subject.intent)
+        answer = await flow.glance(aside)
+        if answer is not None:
+            label = t(f"trace.intent.{subject.intent}")
+            add_step("intent", t("trace.intent_also"), label)
+        return answer
+
+    @staticmethod
+    def _name(subjects: Iterable[Subject]) -> str:
+        labels = [t(f"two_subjects.subject.{item.intent}") for item in subjects]
+        return t("two_subjects.and").join(labels)
 
     async def _open(self, turn: Turn, intent: str | None = None) -> Reply | None:
         """Abre o dono da intenção, se há um e ele pode atender agora."""
@@ -232,7 +315,7 @@ class Dispatcher:
         reply = await flow.handle(turn)
         if reply.understood:
             session.flow_misses = 0
-            return reply
+            return await self._with_asides(flow, turn, reply)
         if self._gives_up(flow, turn):
             return flow.cancel(session)
         if turn.rules.intent != session.intent and (other := await self._open(turn)):
@@ -300,6 +383,8 @@ class Dispatcher:
                 settle = self.confirm if turn.explicit_yes else self.reject
                 return await settle(turn, action.id)
 
+        if session.offer and (about_offer := self._about_offer(turn, session.offer)):
+            return about_offer
         if self._from_context(turn) is None and (about_me := self._about_me(turn)):
             return about_me
         intent = await self._understand(turn)
@@ -308,7 +393,9 @@ class Dispatcher:
             return await self.reject(turn, action.id)
         if action and session.action_in_focus and intent in _NOT_AN_ANSWER_TO_A_CARD:
             session.flow_misses += 1
-            text = t("action.confirm", summary=describe_action(action))
+            note = await self._by_action[action.type].note_on(action, session)
+            summary = "\n".join(part for part in (describe_action(action), note) if part)
+            text = t("action.confirm", summary=summary)
             if session.flow_misses >= _MISSES_BEFORE_HINT:
                 text = f"{text}\n\n{t('menu.cancel_hint')}"
             return Reply(text, action=action)
@@ -375,6 +462,16 @@ class Dispatcher:
                 offer, "offer.off_topic" if intent == "off_topic" else "offer.yes_or_no"
             )
         return None
+
+    def _about_offer(self, turn: Turn, offer: Offer) -> Reply | None:
+        """ "Demora?" pergunta antes de aceitar. Cobrar um "sim ou não" ali era não ter ouvido."""
+        told = self._by_intent[offer.intent].answer_about_offer(turn)
+        if told is None:
+            return None
+        decided_by("rule")
+        again = self._repeat_offer(offer, "offer.again")
+        asks_at_the_end = again.offer is not None and again.offer.question
+        return replace(again, text=told if asks_at_the_end else f"{told}\n\n{again.text}")
 
     @staticmethod
     def _repeat_offer(offer: Offer, key: str) -> Reply:

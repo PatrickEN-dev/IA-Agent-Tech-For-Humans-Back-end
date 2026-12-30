@@ -179,6 +179,32 @@ def question_about(text: str, asked: FieldName | None, intent: str | None) -> st
     return TOPIC[about] if about else None
 
 
+# "Isso vai me prejudicar?", dito antes de começar, teme pelo score.
+_COULD_HURT = _words(r"prejudic\w+|piorar?|risco|hurt\w*|make (?:it|things) worse|harm\w*|risk\w*")
+
+_NEEDS_PROOF = _words(
+    r"(?:precisa|preciso|tem que|tenho que|exige\w*|pede\w*)(?: \w+){0,3} (?:comprovantes?|comprovar|holerites?|documentos?)"
+    r"|(?:do i|will i) need(?: \w+){0,3} (?:proof|payslips?|documents?)"
+)
+
+
+def question_about_offer(text: str, intent: str | None) -> str | None:
+    """A dúvida de quem ainda decide se faz a entrevista.
+
+    O "por quê?" fica de fora: depois de uma recusa ele pergunta da recusa, e não da oferta.
+    """
+    said = clean(text)
+    if _NEEDS_PROOF.search(said):
+        # As regras leem "comprovante" como o de um pagamento.
+        return "proof"
+    if intent not in (None, "interview") or not ("?" in text or is_question(text)):
+        return None
+    if _COULD_HURT.search(said):
+        return "score"
+    asked = (topic for topic, pattern in _QUESTIONS if topic != "why" and pattern.search(said))
+    return next(asked, None)
+
+
 def fields_named(text: str) -> tuple[FieldName, ...]:
     said = clean(text)
     return tuple(name for name, pattern in _NAMED.items() if pattern.search(said))

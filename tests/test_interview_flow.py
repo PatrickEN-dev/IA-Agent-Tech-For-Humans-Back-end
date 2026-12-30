@@ -12,6 +12,7 @@ from src.conversation.flows.interview_reading import question_about, statements
 from src.conversation.session import Session, session_store
 from src.policy.credit_policy import FinancialProfile
 from src.utils import clock
+from tests.chat_helpers import talk_as
 from tests.conftest import ChatClient, customer_cpf
 from tests.credit_helpers import answers, count_decisions, make_client, reload, travel_to
 
@@ -719,3 +720,19 @@ async def test_only_one_request_waits_for_a_person(client) -> None:
     data = await talk.say("atualizar perfil: ganho 90 mil, CLT, gasto 10 mil, sem filhos, sem dívidas", "sim")
     assert data["proposed_action"] is None
     assert (await reload(await client_repository.get_by_cpf(talk.cpf))).limite_atual == 15000
+
+
+@pytest.mark.parametrize(
+    ("question", "says"),
+    [("demora?", "faltam 5 perguntas"), ("quanto tempo leva?", "faltam 5 perguntas"),
+     ("isso vai me prejudicar?", "pode subir ou descer"), ("precisa de comprovante?", "Não peço comprovante"),
+     ("how long does it take?", "5 short questions")],
+)  # fmt: skip
+async def test_a_doubt_before_accepting_keeps_the_offer(client: ChatClient, question, says) -> None:
+    """ "Demora?" recebia "é só responder sim ou não", como se ninguém tivesse ouvido."""
+    talk = await talk_as(client, score=315, limit="1000")
+    offered = await talk.say("qual meu limite?")
+    assert offered["pending_offer"] == {"intent": "interview"}
+    data = await talk.say(question)
+    assert says in data["message"] and data["pending_offer"] == {"intent": "interview"}
+    assert (await talk.say("sim"))["state"] == "interview_income"

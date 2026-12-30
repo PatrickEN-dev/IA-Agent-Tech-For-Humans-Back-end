@@ -189,3 +189,23 @@ async def test_impossible_amount_is_refused(client, message: str) -> None:
 async def test_another_subject_that_names_a_currency_leaves_the_flow(client, message) -> None:
     data = await ask(client, "câmbio", message)
     assert data["current_agent"] == "credit" and data["state"] == "authenticated"
+
+
+@pytest.mark.parametrize(
+    ("message", "says"),
+    [
+        ("vocês vendem dólar?", "Não compro nem vendo moeda"),
+        ("quero comprar 100 dólares", "Não compro nem vendo moeda"),
+        ("can I buy euros here?", "I don't buy or sell currency"),
+        ("o dólar vai subir?", "Não faço previsão"),
+        ("will the dollar go up?", "I don't forecast"),
+    ],
+)
+async def test_what_we_do_not_do_is_said_with_the_rate(client, message: str, says: str) -> None:
+    """Só a cotação, sem uma palavra, parecia o começo de uma compra ou um conselho."""
+    data = await ask(client, message)
+    assert data["message"].startswith(says) and "BRL" in data["message"]
+
+
+async def test_a_plain_question_has_no_warning(client) -> None:
+    assert (await ask(client, "quanto tá o dólar?"))["message"].startswith("1 USD")

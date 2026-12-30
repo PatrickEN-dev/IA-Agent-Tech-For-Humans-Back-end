@@ -46,6 +46,13 @@ _SAFE = _words(
     r"|is (?:this|it) (?:safe|secure|legit|legitimate|real|a scam|for real)"
     r"|(?:can|should|how can) i trust"
 )
+# "É golpe isso?", "é seguro passar meu cpf aqui?": aponta para cá, e não para uma ligação recebida.
+_HERE = r"(?:isso|isto|aqui|ai|mesmo|(?:esse|este|o) (?:site|chat|banco)|this|here|this site)"
+_SAFE_HERE = re.compile(rf"(?:{_SAFE.pattern})(?: {_HERE})*")
+_SAFE_TO_TELL = _words(
+    r"e segur[oa] (?:passar|dar|informar|colocar|digitar|usar|por|falar)"
+    r"|(?:is it|is this) safe to (?:give|type|enter|use|share|put)"
+)
 _WHY = _words(r"por ?que|pq|para que|what (?:do you need|is) .* for|why|precisa\w* mesmo")
 _WHAT_IS_A_CPF = _words(r"(?:o )?que (?:e|significa)(?: (?:o|um|esse|isso de))? cpf|what is (?:a |my |the )?cpf")
 # Quem não lembra o número, ou não quer dar o de verdade, tem outro caminho aqui.
@@ -75,12 +82,20 @@ _ASKED_IN: dict[State, Topic] = {
 
 def only_asks_if_safe(text: str) -> bool:
     """ "É golpe?" sozinho pergunta de nós. "Recebi um SMS, é golpe?" conta outra coisa."""
-    return _SAFE.fullmatch(clean(text)) is not None
+    said = clean(text)
+    return _SAFE_HERE.fullmatch(said) is not None or _SAFE_TO_TELL.search(said) is not None
+
+
+def refuses_the_cpf(text: str) -> bool:
+    """ "Não quero passar meu CPF": tem um "não" e não recusa oferta nenhuma."""
+    return _WITHOUT_CPF.search(clean(text)) is not None
 
 
 def topic_of(text: str, state: State) -> Topic | None:
     """Sobre o que é a pergunta, ou `None` se ela não é sobre o assistente."""
     said = clean(text)
+    if only_asks_if_safe(text):
+        return "safe"
     if _WHAT_IS_A_CPF.search(said) or _WITHOUT_CPF.search(said):
         return "cpf"
     if state is State.COLLECTING_CPF and _DOES_NOT_KNOW.fullmatch(said):
@@ -89,7 +104,7 @@ def topic_of(text: str, state: State) -> Topic | None:
         named = (topic for topic, pattern in _NAMED.items() if pattern.search(said))
         # "Por que precisa disso?" é sobre o que acabamos de pedir.
         return next(named, _ASKED_IN[state])
-    if _SAFE.search(said):
+    if _SAFE.search(said) or _SAFE_TO_TELL.search(said):
         return "safe"
     if _WHO.search(said):
         return "who"

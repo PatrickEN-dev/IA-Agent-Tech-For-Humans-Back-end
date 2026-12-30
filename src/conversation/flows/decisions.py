@@ -55,11 +55,18 @@ _REVIEW = re.compile(
     r"|(?:uma pessoa|alguem|um humano|um analista|humano)(?: \w+){0,2} (?:revis\w+|reanalis\w+|analis\w+|olh\w+|reve(?:r|ja)?)"
     r"|(?:revis\w+|reve(?:r|ja)|reanalis\w+|contest\w+|recorrer)(?: \w+){0,3} (?:decisao|recusa|negativa|pedido|resultado)"
     r"|quero (?:contestar|recorrer)"
+    r"|(?:outra pessoa|outro (?:analista|humano))(?: \w+){0,2} (?:ve(?:r|ja)|olh\w+|analis\w+|avali\w+|decid\w+)"
     r"|human (?:review|check)|(?:manual|second) review|second (?:look|opinion)"
     r"|(?:a |an )?(?:person|human|someone|somebody|analyst)(?: \w+){0,2} (?:review|check|look)\w*"
     r"|(?:review|appeal|dispute|contest|reconsider)(?: \w+){0,3} (?:decision|denial|refusal|request)"
     r"|(?:want|like) to (?:appeal|dispute|contest)"
     r")(?!\w)"
+)
+# O texto da recusa diz "se você discorda". Quem responde com essa palavra ainda não pediu a revisão.
+_DISAGREES = re.compile(
+    r"(?:(?:eu|mas|e|i|but|pois|entao|well|isso|that|it) )*(?:nao concordo|discordo|nao acho justo"
+    r"|(?:(?:e|foi|is|was) )?(?:muito |very |so )?(?:injust[oa]|unfair)|(?:is|was) not fair|disagree|do not agree)"
+    r"(?: (?:com (?:isso|essa decisao|a decisao|voces?)|nao|with (?:this|that|the decision|you)|at all|de jeito nenhum))*"
 )
 _WHY = re.compile(r"(?<!\w)(?:por ?que|pq|motivo|why|reason)(?!\w)")
 _PROGRESS = re.compile(r"(?<!\w)(?:status|andamento|situacao|resposta|novidade|news|update)(?!\w)")
@@ -85,13 +92,14 @@ HOW_LONG = re.compile(
     r"|who (?:will|is going to|would) (?:look|review|check|see))(?!\w)"
 )
 _WITHDRAW = re.compile(r"(?<!\w)(?:cancel\w*|desist\w*|retir\w+|withdraw\w*|drop|take back)(?!\w)")
+_CANCEL_THIS = re.compile(r"^(?:cancela|cancele|cancelar|cancel) (?:isso|iss[oa]|tudo|essa? \w+|it|this|that)(?: \w+)?$")
 _SCORE = re.compile(r"(?<!\w)(?:scores?|pontuacao|entrevista|interview)(?!\w)")
 _DENIAL = re.compile(
     r"(?<!\w)(?:neg(?:ad|ar|ou|at)\w*|recus\w*|reprov\w*|den(?:y|ied|ial)|reject\w*|refus\w*"
     r"|declin\w*|turned down|nao aprov\w*|not approve\w*)(?!\w)"
 )
 _CHANGE = re.compile(
-    r"(?<!\w)(?:baix\w+|caiu|diminu\w+|reduz\w*|cort\w+|mud(?:ou|aram)|alter\w+|mexeu|aument(?:ou|aram|ado)"
+    r"(?<!\w)(?:a?baix\w+|caiu|diminu\w+|reduz\w*|cort\w+|mud(?:ou|aram)|alter\w+|mexeu|aument(?:ou|aram|ado)"
     r"|subi\w+|era|quem|drop\w*|lower\w*|cut|chang\w+|raised|increased|decreased|was|who|anymore)(?!\w)"
 )
 _ABOUT_A_REQUEST = frozenset(
@@ -101,6 +109,15 @@ _AFTER_A_DECISION = frozenset(
     {"request_increase", "decrease_limit", "interview", "explain_decision", "request_status",
      "request_review", "withdraw_request", "amount_only"}
 )  # fmt: skip
+
+
+def _disagrees(text: str) -> bool:
+    return any(_DISAGREES.fullmatch(clause) for clause in clauses(text))
+
+
+def _gives_up(turn: Turn) -> bool:
+    """ "Cancela" ou "cancela isso", sem dizer o quê."""
+    return turn.control == "cancel" or _CANCEL_THIS.search(clean(turn.text)) is not None
 
 
 def asks_for_news(text: str) -> bool:
@@ -131,6 +148,14 @@ class DecisionFlow(OneTurnFlow):
             return await self._status(turn)
         return await self._explain(turn)
 
+    async def glance(self, turn: Turn) -> str | None:
+        if turn.intent != "request_status":
+            return None
+        standing = await self._decisions.standing(turn.session.cpf)
+        if standing.open_review is None:
+            return await self._last_request(turn)
+        return describe_waiting(standing.open_review, standing.client.limite_atual)
+
     def reads(self, turn: Turn) -> str | None:
         said = clean(turn.text)
         if _REVIEW.search(said) and not is_negated(turn.text):
@@ -141,6 +166,13 @@ class DecisionFlow(OneTurnFlow):
             return "request_status"
         if turn.rules.intent not in (None, "reject"):
             return None
+        after_decision = session.intent in _AFTER_A_DECISION and not session.action_in_focus
+        if after_decision and _disagrees(turn.text):
+            return "request_review"
+        if _gives_up(turn) and session.offer is None and session.intent in _ABOUT_A_REQUEST:
+            # "Cancela", com um pedido na fila, é sobre ele. Um "tudo bem" deixava a pessoa achar que
+            # tinha cancelado.
+            return "request_status"
         if _HOW_IS_IT.search(said):
             return "request_status"
         if (find_protocol(turn.text) or "").startswith("BA"):
@@ -202,7 +234,8 @@ class DecisionFlow(OneTurnFlow):
 
     async def _status(self, turn: Turn) -> Reply:
         session = turn.session
-        waiting = (await self._decisions.standing(session.cpf)).open_review
+        standing = await self._decisions.standing(session.cpf)
+        waiting = standing.open_review
         wants_out = _WITHDRAW.search(clean(turn.text)) is not None
         proposal = self._actions.open_action(session)
         if wants_out and proposal is not None:
@@ -212,36 +245,54 @@ class DecisionFlow(OneTurnFlow):
             asked = await self._decisions.get_decision(session.cpf, protocol)
             if not asked.is_open_review:
                 return _closing(_describe_last(asked), None)
+        if _gives_up(turn) and (raised := await self._raised_since(session.cpf, waiting)):
+            # O último assunto é o aumento que acabou de valer, e não um pedido mais antigo na fila.
+            text = _headline(raised)
+            if waiting is None:
+                text = f"{t('decision.nothing_to_withdraw')} {text}"
+            return _closing(text, _go_back_offer(raised))
         if waiting is not None:
             offer = withdraw_offer(waiting) if wants_out else None
-            text = describe_waiting(waiting)
+            text = describe_waiting(waiting, standing.client.limite_atual)
             if HOW_LONG.search(clean(turn.text)):
                 text = f"{text} {t('decision.no_deadline')}"
             return _closing(text, offer)
         if wants_out:
             return _closing(t("decision.nothing_to_withdraw"), None)
 
-        decisions = await self._decisions.list_decisions(session.cpf)
+        return _closing(await self._last_request(turn), None)
+
+    async def _raised_since(self, cpf: str, waiting: Decision | None) -> Decision | None:
+        """O aumento aprovado, se ele foi a última decisão: é ele que o cliente quer desfazer."""
+        last = next(iter(await self._decisions.list_decisions(cpf)), None)
+        if last is None or last.kind != "limit_increase" or last.outcome != "approved":
+            return None
+        older = waiting is not None and waiting.created_at > last.created_at
+        return None if older or last.limit_before <= 0 else last
+
+    async def _last_request(self, turn: Turn) -> str:
+        decisions = await self._decisions.list_decisions(turn.session.cpf)
         last = next((item for item in decisions if item.kind == "limit_increase"), None)
-        return _closing(_describe_last(last) if last else t("decision.no_request"), None)
+        return _describe_last(last) if last else t("decision.no_request")
 
     async def _withdraw(self, turn: Turn) -> Reply:
-        """Só um "sim" à pergunta encerra o pedido. Um palpite do modelo ou um "sim, espera" não."""
+        """Só um "sim" claro encerra o pedido. Um "ok", um palpite do modelo ou um "sim, espera" não."""
         if turn.offer is None:
             return await self._status(turn)
-        if not turn.plain_yes:
-            standing = await self._decisions.standing(turn.session.cpf)
-            if standing.open_review is None:
+        # "Ok" também quer dizer "li", e aqui ele tirava o pedido da fila. Encerrar não tem volta.
+        standing = await self._decisions.standing(turn.session.cpf)
+        limit = standing.client.limite_atual
+        if not turn.explicit_yes:
+            waiting = standing.open_review
+            if waiting is None:
                 return await self._status(turn)
-            return _closing(
-                describe_waiting(standing.open_review), withdraw_offer(standing.open_review)
-            )
+            return _closing(describe_waiting(waiting, limit), withdraw_offer(waiting))
         closed = await self._reviews.withdraw(turn.session.cpf, turn.offer.params["protocol"])
         text = t(
             "decision.withdrawn",
             requested=format_brl(closed.requested),
             protocol=closed.protocol,
-            limit=format_brl(closed.limit_after),
+            limit=format_brl(limit),
         )
         # A tela só para de esperar uma pessoa quando recebe este protocolo encerrado. O motivo que
         # vai junto diz que foi o cliente quem desistiu.
@@ -253,7 +304,8 @@ class DecisionFlow(OneTurnFlow):
         cpf = turn.session.cpf
         standing = await self._decisions.standing(cpf)
         if standing.open_review is not None:
-            return _closing(describe_waiting(standing.open_review), None)
+            text = describe_waiting(standing.open_review, standing.client.limite_atual)
+            return _closing(text, None)
 
         reason = None
         offer = turn.offer if turn.offer and turn.offer.intent == "request_review" else None
@@ -267,11 +319,15 @@ class DecisionFlow(OneTurnFlow):
         else:
             # Quem pede com as próprias palavras já disse por quê. O analista lê a frase.
             reason = turn.text[:MAX_REASON_LENGTH]
-            protocol = find_protocol(turn.text) or self._last_denied(
-                await self._decisions.list_decisions(cpf), standing
-            )
-            if protocol is not None and is_question(turn.text):
-                # "Uma pessoa pode rever?" pergunta se dá. Dá, e quem decide pedir é o cliente.
+            decisions = await self._decisions.list_decisions(cpf)
+            protocol = find_protocol(turn.text) or self._last_denied(decisions, standing)
+            if protocol is None and (reviewed := _last_kept_by_a_person(decisions)):
+                requested = format_brl(reviewed.requested)
+                text = t("decision.already_reviewed", requested=requested, protocol=reviewed.protocol)
+                return _closing(text, counter_offer(standing))
+            if protocol is not None and (is_question(turn.text) or _disagrees(turn.text)):
+                # "Uma pessoa pode rever?" pergunta se dá, e "discordo" ainda não pede. Dá, e quem
+                # decide pedir é o cliente.
                 denied = await self._decisions.get_decision(cpf, protocol)
                 question = t("decision.offer_review")
                 offer = Offer("request_review", question, {"protocol": protocol})
@@ -302,6 +358,18 @@ class DecisionFlow(OneTurnFlow):
 
 
 # ----------------------------------------------------------------------- escolher
+
+
+def _go_back_offer(raised: Decision) -> Offer:
+    question = t("decision.offer_go_back", before=format_brl(raised.limit_before))
+    return Offer("decrease_limit", question, {"amount": raised.limit_before})
+
+
+def _last_kept_by_a_person(decisions: Sequence[Decision]) -> Decision | None:
+    """O último pedido de aumento, se foi uma pessoa quem o recusou."""
+    last = next((item for item in decisions if item.kind == "limit_increase"), None)
+    by_a_person = last is not None and last.outcome == "denied" and last.analyst_reason is not None
+    return last if by_a_person else None
 
 
 def _asked_about(said: str, decisions: Sequence[Decision]) -> Decision | None:

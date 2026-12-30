@@ -118,6 +118,9 @@ class MyDataFlow(OneTurnFlow):
                 requests=len(decisions) - interviews,
                 interviews=interviews,
             ),
+            t("my_data.line_cases", count=len(account.support_cases))
+            if account.support_cases
+            else "",
         ]
         listed = "\n".join(f"- {line}" for line in lines if line)
         return f"{t('my_data.summary')}\n{listed}\n\n{self._how_long_it_is_kept(client)}"

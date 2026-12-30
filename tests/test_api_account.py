@@ -47,6 +47,7 @@ async def test_export_has_everything_the_bank_keeps(client: AsyncClient) -> None
         "interviews",
         "decisions",
         "assistant_access",
+        "support_cases",
     }
     assert body["assistant_access"] == []
     profile = body["profile"]

@@ -400,3 +400,8 @@ def test_someone_elses_limit_is_never_a_change_to_mine(text: str) -> None:
 def test_mentioning_a_relative_does_not_hide_my_own_request(text: str) -> None:
     assert not is_for_someone_else(text)
     assert classify(text).intent == "request_increase"
+
+
+@pytest.mark.parametrize("text", ["kero almentar meu limiti", "qro almento de limite"])
+def test_the_spelling_of_the_street(text: str) -> None:
+    assert classify(text).intent == "request_increase"

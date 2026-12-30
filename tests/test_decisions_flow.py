@@ -190,6 +190,18 @@ async def test_withdrawing_asks_first(client: AsyncClient, language, ask, cancel
     assert "Você cancelou este pedido" in status and "recusado" not in status
 
 
+@pytest.mark.parametrize("vague", ["ok", "beleza"])
+async def test_ok_does_not_withdraw(client: AsyncClient, vague) -> None:
+    """ "Ok" também quer dizer "li", e tirava da fila um pedido que a pessoa queria manter."""
+    talk = await talk_as(client)
+    await talk.say("quero 20 mil de limite", "sim", "cancela meu pedido")
+    data = await talk.say(vague)
+    assert len(await reviews.list_cases(talk.customer.cpf)) == 1
+    assert data["pending_offer"] == {"intent": "withdraw_request"}
+    await talk.say("pode cancelar")
+    assert await reviews.list_cases(talk.customer.cpf) == []
+
+
 async def test_a_guess_of_the_model_does_not_withdraw(client: AsyncClient, monkeypatch) -> None:
     """O modelo pode ler um "sim" onde não há. Encerrar um pedido exige a palavra do cliente."""
     talk = await talk_as(client)
@@ -298,3 +310,80 @@ async def test_nothing_to_review_offers_a_person(client: AsyncClient, text, expe
     data = await talk.say(text)
     assert expected in data["message"] and data["pending_offer"] == {"intent": "human_handoff"}
     assert await talk.decisions() == []
+
+
+@pytest.mark.parametrize(
+    ("ask", "disagree"),
+    [("quero 20 mil de limite", "não concordo"), ("quero 20 mil de limite", "discordo, é injusto"),
+     ("I want a 20000 limit", "I disagree")],
+)  # fmt: skip
+async def test_disagreeing_offers_the_review_and_does_not_open_it(
+    client: AsyncClient, ask, disagree
+) -> None:
+    """A recusa diz "se você discorda", e a palavra não era entendida."""
+    talk = await talk_as(client, score=650, limit="1000")
+    data = await talk.say(ask, disagree)
+    assert data["pending_offer"] == {"intent": "request_review"}
+    assert await reviews.list_cases(talk.customer.cpf) == []
+
+
+@pytest.mark.parametrize("ask", ["quero que outra pessoa veja", "não concordo"])
+async def test_after_a_person_said_no_there_is_no_second_review(client: AsyncClient, ask) -> None:
+    talk = await talk_as(client)
+    protocol = (await talk.say("quero 20 mil de limite", "sim"))["decision"]["protocol"]
+    await reviews.reject(talk.customer.cpf, protocol, "Valor alto para o histórico")
+    data = await talk.say(ask)
+    assert "já analisou" in data["message"] and protocol in data["message"]
+    assert data["pending_offer"] == {"intent": "request_increase"}
+
+
+async def test_giving_up_after_all_is_about_the_request(client: AsyncClient) -> None:
+    talk = await talk_as(client)
+    data = await talk.say("quero 20 mil de limite", "sim", "cancela meu pedido", "não")
+    data = await talk.say("desisti, cancela")
+    assert data["pending_offer"] == {"intent": "withdraw_request"}
+
+
+async def test_who_lowered_my_limit(client: AsyncClient) -> None:
+    talk = await talk_as(client)
+    await talk.say("reduz meu limite para 5 mil", "sim", "quero 6 mil de limite", "não")
+    text = (await talk.say("abaixaram meu limite, por quê?"))["message"]
+    assert "passou de R$ 8.000,00 para R$ 5.000,00" in text
+
+
+@pytest.mark.parametrize("words", ["cancela", "desisti", "cancela essa porcaria", "cancela isso"])
+async def test_cancel_right_after_the_request_is_about_it(client: AsyncClient, words) -> None:
+    """ "Tudo bem!" fazia a pessoa achar que tinha cancelado, e o pedido seguia na fila."""
+    talk = await talk_as(client)
+    data = await talk.say("quero 20 mil de limite", "sim", words)
+    assert data["pending_offer"] == {"intent": "withdraw_request"}
+    assert len(await reviews.list_cases(talk.customer.cpf)) == 1
+
+
+async def test_cancel_right_after_an_approval_offers_the_old_limit(client: AsyncClient) -> None:
+    talk = await talk_as(client)
+    data = await talk.say("quero 12 mil de limite", "sim", "cancela isso")
+    assert data["pending_offer"] == {"intent": "decrease_limit"} and "8.000,00" in data["message"]
+    assert await talk.limit() == 12000
+    await talk.say("sim", "sim")
+    assert await talk.limit() == 8000
+
+
+async def test_the_limit_told_with_a_waiting_request_is_the_one_of_today(client: AsyncClient) -> None:
+    """Com 12 mil já valendo, a resposta dizia "seu limite segue em R$ 8.000,00"."""
+    talk = await talk_as(client)
+    await talk.say("quero 20 mil de limite", "sim", "quero 12 mil de limite", "sim")
+    waiting = await talk.say("como está meu pedido?")
+    assert "segue em R$ 12.000,00" in waiting["message"]
+    done = await talk.say("cancela meu pedido de 20 mil", "sim")
+    assert "segue em R$ 12.000,00" in done["message"] and await talk.limit() == 12000
+
+
+async def test_cancel_this_is_about_the_last_thing_done(client: AsyncClient) -> None:
+    """Oferecia cancelar o pedido antigo da fila a quem queria desfazer o aumento de agora."""
+    talk = await talk_as(client)
+    data = await talk.say("quero 20 mil de limite", "sim", "quero 12 mil de limite", "sim", "cancela isso")
+    assert data["pending_offer"] == {"intent": "decrease_limit"}
+    assert "nenhum pedido em aberto" not in data["message"]
+    await talk.say("sim", "sim")
+    assert await talk.limit() == 8000

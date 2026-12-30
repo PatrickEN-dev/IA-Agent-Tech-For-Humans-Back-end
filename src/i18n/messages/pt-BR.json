@@ -34,7 +34,9 @@
     "explain_decision": "explicar uma decisão",
     "request_status": "ver o andamento do seu pedido",
     "score_info": "falar do seu score",
-    "urgent_security": "registrar um caso urgente"
+    "urgent_security": "registrar um caso urgente",
+    "close_case": "encerrar seu caso",
+    "support_status": "acompanhar seu atendimento"
   },
   "flow_label": {
     "increase": "a solicitação de aumento",
@@ -85,8 +87,8 @@
     "cpf_not_found_in_text": "Não encontrei 11 dígitos aí. Envie o CPF ou diga \"gera um pra mim\".",
     "cpf_check_digits": "Esse número não passa na validação de dígitos verificadores. Envie outro ou diga \"gera um pra mim\".",
     "ask_cep": "Anotado: {cpf}.\n\nPor último, qual é o seu CEP? Uso só para preencher cidade e estado. Se preferir, diga \"pular\".",
-    "created": "Conta criada, {name}!\n\nCPF: {cpf}\nNascimento: {birthdate}\nScore inicial: {score}\nLimite: {limit} (teto do seu score: {ceiling})\n\nGuarde o CPF e a data: é com eles que você entra de novo.",
-    "created_with_place": "Conta criada, {name}! Bem-vindo em {place}.\n\nCPF: {cpf}\nNascimento: {birthdate}\nScore inicial: {score}\nLimite: {limit} (teto do seu score: {ceiling})\n\nGuarde o CPF e a data: é com eles que você entra de novo.",
+    "created": "Conta criada, {name}!\n\nCPF: {cpf}\nNascimento: {birthdate}\nScore inicial: {score}\nLimite: {limit} (teto do seu score: {ceiling})\n\nAnote o CPF e a data agora: é com eles que você entra de novo. Por segurança, eles somem daqui quando a página é recarregada.",
+    "created_with_place": "Conta criada, {name}! Bem-vindo em {place}.\n\nCPF: {cpf}\nNascimento: {birthdate}\nScore inicial: {score}\nLimite: {limit} (teto do seu score: {ceiling})\n\nAnote o CPF e a data agora: é com eles que você entra de novo. Por segurança, eles somem daqui quando a página é recarregada.",
     "created_api": "Conta criada para {name}. Entre com o CPF {cpf} e a data de nascimento informada.",
     "suggested_cpf_notice": "CPF fictício gerado para testes: passa na validação de dígitos verificadores e não pertence a ninguém.",
     "ask_name": "Como você quer ser chamado? Me diga um nome e um sobrenome.",
@@ -120,7 +122,17 @@
     "again": "Você quer {intent}? Responda sim ou não.",
     "yes_or_no_same_question": "Não entendi bem. É só responder sim ou não.",
     "off_topic_same_question": "Com isso eu não consigo ajudar, só com assuntos do banco.",
-    "again_same_question": "É só responder sim ou não."
+    "again_same_question": "É só responder sim ou não.",
+    "explain": {
+      "request_increase": "Funciona assim: você escolhe um valor, eu digo na hora se dá, e o limite só muda depois que você confirmar.",
+      "interview": "Funciona assim: eu faço cinco perguntas sobre renda, trabalho e despesas, e recalculo o seu score. Nada é gravado antes de você conferir.",
+      "human_handoff": "Funciona assim: eu registro seu pedido com um protocolo, para uma pessoa atender você depois.",
+      "request_review": "Funciona assim: uma pessoa do time de crédito olha o pedido que eu recusei e decide de novo.",
+      "exchange_rate": "Funciona assim: você diz o nome de uma moeda e eu mostro quanto ela vale em reais.",
+      "decrease_limit": "Funciona assim: eu preparo a redução, e o limite só muda depois que você confirmar.",
+      "withdraw_request": "Funciona assim: se você disser sim, o pedido sai da fila e ninguém mais vai analisá-lo.",
+      "close_case": "Funciona assim: se você disser sim, o caso é encerrado. Se precisar de novo, é só abrir outro."
+    }
   },
   "credit": {
     "limit": "Seu limite atual: {limit}\nScore: {score}\nTeto do score: {ceiling}",
@@ -132,8 +144,8 @@
     "denied": "Não consigo aprovar {requested} agora. Com o seu score atual, o teto é {ceiling} e seu limite é {limit}.",
     "offer_interview": "Quer fazer uma entrevista financeira rápida? Com renda, despesas e trabalho atualizados, reavalio seu score na hora. Ele pode subir ou descer.",
     "hint_top": "Seu limite já está no maior valor que aprovo na hora para o seu score.",
-    "hint_above": "Seu limite foi concedido com um score maior que o de hoje e continua valendo. Por enquanto, não consigo aprovar um aumento na hora.",
-    "hint_above_interview": "Seu limite foi concedido com um score maior que o de hoje e continua valendo. Se quiser, posso atualizar seu perfil financeiro e reavaliar o score, que pode subir ou descer.",
+    "hint_above": "Seu limite está acima do teto do seu score de hoje e continua valendo. Por enquanto, não consigo aprovar um aumento na hora.",
+    "hint_above_interview": "Seu limite está acima do teto do seu score de hoje e continua valendo. Se quiser, posso atualizar seu perfil financeiro e reavaliar o score, que pode subir ou descer.",
     "pending_review": "Seu pedido de {requested} precisa da análise de uma pessoa, porque passa do que aprovo sozinho. Ele já está na fila do time de crédito, com o protocolo {protocol}. Seu limite segue em {limit} até a resposta.",
     "pending_review_declared": "O valor de {requested} cabe no seu teto, mas depende do que você declarou na entrevista, então uma pessoa vai conferir. O pedido já está na fila do time de crédito, com o protocolo {protocol}. Seu limite segue em {limit} até a resposta.",
     "review_already_open": "Você já tem um pedido de {requested} em análise desde {date}, com o protocolo {protocol}. Assim que uma pessoa responder, abrimos outro se você quiser.",
@@ -216,7 +228,7 @@
     "guess_thousands": "{said} parece pouco para um mês. Você quis dizer {value}? (sim/não)",
     "too_high": "Consigo registrar até {maximum} por mês. Qual é o valor de um mês?",
     "too_many_dependents": "Consigo registrar até {maximum} dependentes. Quantas pessoas dependem da sua renda?",
-    "above_ceiling": "Seu limite segue em {limit}: ele foi concedido com um score maior e continua valendo. Hoje o teto do seu score é {ceiling}.",
+    "above_ceiling": "Seu limite segue em {limit} e continua valendo, mesmo acima do teto do seu score, que hoje é {ceiling}.",
     "offer_increase": "Se quiser, já posso aumentar o seu limite de {limit} para {proposed}. Posso fazer isso? (sim/não)",
     "offer_review": "Se quiser, posso pedir um limite de {proposed} no lugar dos {limit} de hoje. Este valor passa por uma pessoa do time de crédito antes de valer. Posso enviar o pedido? (sim/não)",
     "about": {
@@ -260,7 +272,9 @@
     "which_peso": "Peso de qual país? Posso cotar o argentino (ARS) e o mexicano (MXN).",
     "not_served": "Com essa moeda eu ainda não trabalho. Posso cotar USD, EUR, GBP, JPY, CNY, CHF, CAD, AUD, ARS e MXN. Qual delas você quer ver?",
     "published": "Publicada em: {timestamp} (Brasília)",
-    "another": "Quer ver outra moeda?"
+    "another": "Quer ver outra moeda?",
+    "not_sold": "Não compro nem vendo moeda por aqui, só mostro a cotação.",
+    "no_forecast": "Não faço previsão de câmbio. O que tenho é a cotação de agora."
   },
   "parser": {
     "income_negative": "O valor da renda não pode ser negativo. Qual é sua renda mensal?",
@@ -342,7 +356,9 @@
       "withdraw_request": "cancelar um pedido em análise",
       "support_status": "acompanhar um atendimento",
       "amount_only": "um valor, sem dizer de quê",
-      "complaint": "reclamar do atendimento"
+      "complaint": "reclamar do atendimento",
+      "close_case": "encerrar um atendimento",
+      "hardship": "dificuldade financeira"
     },
     "guard": "Guarda confere a abertura",
     "guard_passed": "Só cortesia: nenhum número, decisão, link ou pedido de dados",
@@ -373,7 +389,8 @@
     "intent_context": "Intenção lida pelo que acabou de ser dito",
     "policy_preview": "Prévia da política, sem gravar nada",
     "decision_record": "Registro da decisão",
-    "interview": "Respostas entendidas"
+    "interview": "Respostas entendidas",
+    "intent_also": "Outro assunto na mesma mensagem"
   },
   "guard": {
     "rule": {
@@ -551,7 +568,7 @@
     "review_approved": "Uma pessoa do time de crédito aprovou o seu pedido de {requested} (protocolo {protocol}).",
     "review_rejected": "Uma pessoa do time de crédito analisou o seu pedido de {requested} e não aprovou (protocolo {protocol}). Posso mostrar o motivo.",
     "review_open": "Seu pedido de {requested} ainda está em análise (protocolo {protocol}).",
-    "limit_above_ceiling": "Seu limite de {limit} foi concedido com um score maior. Hoje o teto do seu score é {ceiling}, então não consigo aprovar novos aumentos na hora.",
+    "limit_above_ceiling": "Seu limite de {limit} está acima do teto do seu score, que hoje é {ceiling}. Ele continua valendo, mas não consigo aprovar novos aumentos na hora.",
     "clear_debts_first": "Você declarou dívidas em aberto. Quitar o que deve pode render até {points} pontos no seu score em uma próxima entrevista.",
     "room_to_grow": "Seu score já permite um limite de até {offer}. Hoje ele é de {limit}.",
     "interview_may_help": "Seu limite está no teto do seu score, {ceiling}. Uma entrevista financeira pode levar esse teto a até {best_ceiling}, mas o score também pode descer.",
@@ -604,7 +621,8 @@
     "kept_seed": "Esta conta faz parte da base fixa da demonstração e não pode ser apagada por aqui.",
     "how_to_erase": "Para apagar tudo, diga \"apagar meus dados\".",
     "confirm_erase": "Isso apaga a sua conta, os pedidos de limite e as entrevistas, e encerra esta conversa. Não dá para desfazer. Posso apagar tudo? Responda sim ou não.",
-    "erased": "Pronto, apaguei a sua conta e tudo o que havia nela. Obrigado pela visita! Se quiser começar de novo, é só mandar uma mensagem."
+    "erased": "Pronto, apaguei a sua conta e tudo o que havia nela. Obrigado pela visita! Se quiser começar de novo, é só mandar uma mensagem.",
+    "line_cases": "Pedidos de atendimento: {count}"
   },
   "decision": {
     "headline": {
@@ -624,7 +642,9 @@
     "review_opened": "Pronto. Uma pessoa do time de crédito vai rever o pedido de {requested}, com o protocolo {protocol}. Até ela responder, seu limite segue em {limit}.",
     "nothing_to_review": "Você não tem nenhum pedido recusado que uma pessoa possa rever.",
     "closed": "encerrado",
-    "no_deadline": "Não tenho um prazo para te passar. Quando houver resposta, ela aparece aqui na conversa."
+    "no_deadline": "Não tenho um prazo para te passar. Quando houver resposta, ela aparece aqui na conversa.",
+    "already_reviewed": "Uma pessoa do time de crédito já analisou o pedido de {requested} (protocolo {protocol}) e não aprovou. Ele não volta para análise, mas você pode fazer outro quando quiser.",
+    "offer_go_back": "Quer voltar o seu limite para {before}?"
   },
   "support": {
     "urgent": "Sinto muito. Vamos cuidar disso primeiro. Faça agora:\n- Bloqueie o cartão no aplicativo do seu banco.\n- Ligue para o número oficial do banco e conteste o que você não reconhece.\n- Não passe senha nem código a ninguém, nem a quem disser que é do banco.",
@@ -663,7 +683,16 @@
       "fees": "juros e tarifas"
     },
     "no_case": "Você não tem nenhum atendimento registrado.",
-    "complaint": "Sinto muito que a experiência não esteja sendo boa."
+    "complaint": "Sinto muito que a experiência não esteja sendo boa.",
+    "no_open_case": "Você não tem nenhum atendimento aberto.",
+    "case_closed_on": "O caso {protocol} foi encerrado em {date}.",
+    "offer_close": "Quer encerrar o caso {protocol}?",
+    "closed": {
+      "handoff": "Pronto, encerrei seu pedido para falar com uma pessoa (protocolo {protocol}). Se precisar de novo, é só pedir.",
+      "security": "Pronto, encerrei o caso urgente {protocol}. Se aparecer algo que você não reconhece, me avise na hora que eu abro outro."
+    },
+    "hardship": "Sinto muito, isso aperta mesmo. Aqui eu não renegocio dívidas nem dou conselho financeiro. O que posso fazer é reduzir seu limite, se isso ajudar a segurar os gastos.",
+    "score_needed": "Com o seu score de hoje, {requested} já cabem no teto, que é de {ceiling}."
   },
   "agent_access": {
     "proposal": "O assistente externo que você conectou preparou um pedido:\n\n{summary}\n\nNada mudou ainda. Só você pode confirmar, e o pedido espera a sua resposta aqui na conversa.",
@@ -688,5 +717,22 @@
     "cpf_demo": "Como isto é uma demonstração, não use o seu de verdade: escolha um cliente de demonstração ou diga \"criar conta\", que eu gero um número de teste.",
     "birthdate": "A data de nascimento confirma que a conta é sua: é com ela e com o CPF que você entra.",
     "cep": "Uso o CEP só para preencher cidade e estado, e ele é opcional."
+  },
+  "two_subjects": {
+    "one_at_a_time": "Você pediu mais de uma coisa, então vou por partes. Quando terminarmos esta, é só me pedir para {others}.",
+    "after_urgent": "Você também falou em {others}. Quando o cartão estiver resolvido, é só me pedir.",
+    "and": " e ",
+    "subject": {
+      "credit_limit": "consultar seu limite",
+      "request_increase": "aumentar seu limite",
+      "decrease_limit": "reduzir seu limite",
+      "interview": "atualizar seu perfil financeiro",
+      "exchange_rate": "ver a cotação",
+      "my_data": "ver ou apagar seus dados",
+      "human_handoff": "falar com uma pessoa",
+      "request_status": "acompanhar seu pedido",
+      "score_info": "entender seu score",
+      "unsupported_service": "tratar do outro assunto"
+    }
   }
 }

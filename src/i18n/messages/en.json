@@ -34,7 +34,9 @@
     "explain_decision": "explain a decision",
     "request_status": "check on your request",
     "score_info": "go over your score",
-    "urgent_security": "open an urgent case"
+    "urgent_security": "open an urgent case",
+    "close_case": "close your case",
+    "support_status": "check on your support case"
   },
   "flow_label": {
     "increase": "the limit increase request",
@@ -85,8 +87,8 @@
     "cpf_not_found_in_text": "I couldn't find 11 digits there. Send the CPF or say \"generate one for me\".",
     "cpf_check_digits": "That number fails the check-digit validation. Send another one or say \"generate one for me\".",
     "ask_cep": "Got it: {cpf}.\n\nLast one: what is your CEP (Brazilian postal code)? I only use it to fill in your city and state. You can say \"skip\" if you prefer.",
-    "created": "Account created, {name}!\n\nCPF: {cpf}\nDate of birth: {birthdate}\nStarting score: {score}\nLimit: {limit} (your score ceiling: {ceiling})\n\nKeep the CPF and the date: you'll need them to sign in again.",
-    "created_with_place": "Account created, {name}! Welcome from {place}.\n\nCPF: {cpf}\nDate of birth: {birthdate}\nStarting score: {score}\nLimit: {limit} (your score ceiling: {ceiling})\n\nKeep the CPF and the date: you'll need them to sign in again.",
+    "created": "Account created, {name}!\n\nCPF: {cpf}\nDate of birth: {birthdate}\nStarting score: {score}\nLimit: {limit} (your score ceiling: {ceiling})\n\nWrite down the CPF and the date now: you'll need them to sign in again. For your safety, they disappear from here when the page is reloaded.",
+    "created_with_place": "Account created, {name}! Welcome from {place}.\n\nCPF: {cpf}\nDate of birth: {birthdate}\nStarting score: {score}\nLimit: {limit} (your score ceiling: {ceiling})\n\nWrite down the CPF and the date now: you'll need them to sign in again. For your safety, they disappear from here when the page is reloaded.",
     "created_api": "Account created for {name}. Sign in with CPF {cpf} and the date of birth you gave.",
     "suggested_cpf_notice": "Fictional CPF generated for testing: it passes check-digit validation and belongs to nobody.",
     "ask_name": "What should I call you? Please give me a first and last name.",
@@ -120,7 +122,17 @@
     "again": "Would you like to {intent}? Please answer yes or no.",
     "yes_or_no_same_question": "I didn't quite get that. A yes or no is enough.",
     "off_topic_same_question": "I can't help with that, only with banking.",
-    "again_same_question": "A yes or no is enough."
+    "again_same_question": "A yes or no is enough.",
+    "explain": {
+      "request_increase": "Here's how it works: you pick an amount, I tell you right away if it fits, and your limit only changes after you confirm.",
+      "interview": "Here's how it works: I ask five questions about income, work and expenses, and recalculate your score. Nothing is saved before you check it.",
+      "human_handoff": "Here's how it works: I record your request with a protocol, so a person can help you later.",
+      "request_review": "Here's how it works: a person on the credit team looks at the request I denied and decides again.",
+      "exchange_rate": "Here's how it works: you name a currency and I show what it is worth in Brazilian reais.",
+      "decrease_limit": "Here's how it works: I prepare the reduction, and your limit only changes after you confirm.",
+      "withdraw_request": "Here's how it works: if you say yes, the request leaves the queue and nobody will review it.",
+      "close_case": "Here's how it works: if you say yes, the case is closed. If you need one again, just open another."
+    }
   },
   "credit": {
     "limit": "Current limit: {limit}\nScore: {score}\nScore ceiling: {ceiling}",
@@ -132,8 +144,8 @@
     "denied": "I can't approve {requested} right now. With your current score, the ceiling is {ceiling} and your limit is {limit}.",
     "offer_interview": "Would you like to take a quick financial interview? With up-to-date income, expenses and work details, I can reassess your score right away. It may go up or down.",
     "hint_top": "Your limit is already the highest I can approve on the spot for your score.",
-    "hint_above": "Your limit was granted when your score was higher, and it still stands. I can't approve an increase on the spot for now.",
-    "hint_above_interview": "Your limit was granted when your score was higher, and it still stands. If you like, I can update your financial profile and reassess your score, which may go up or down.",
+    "hint_above": "Your limit is above the ceiling for your score today, and it still stands. I can't approve an increase on the spot for now.",
+    "hint_above_interview": "Your limit is above the ceiling for your score today, and it still stands. If you like, I can update your financial profile and reassess your score, which may go up or down.",
     "pending_review": "Your request for {requested} needs a person to look at it, because it is above what I can approve on my own. It is now in the credit team's queue under protocol {protocol}. Your limit stays at {limit} until they answer.",
     "pending_review_declared": "{requested} fits within your ceiling, but it depends on what you declared in the interview, so a person will check it. The request is now in the credit team's queue under protocol {protocol}. Your limit stays at {limit} until they answer.",
     "review_already_open": "You already have a request for {requested} under review since {date}, protocol {protocol}. Once a person answers it, we can open another one if you like.",
@@ -216,7 +228,7 @@
     "guess_thousands": "{said} looks low for a month. Did you mean {value}? (yes/no)",
     "too_high": "I can record up to {maximum} a month. What is the amount for one month?",
     "too_many_dependents": "I can record up to {maximum} dependents. How many people rely on your income?",
-    "above_ceiling": "Your limit stays at {limit}: it was granted when your score was higher, and it still stands. Your score ceiling is {ceiling} today.",
+    "above_ceiling": "Your limit stays at {limit} and still stands, even though it is above your score's ceiling, which is {ceiling} today.",
     "offer_increase": "If you like, I can raise your limit from {limit} to {proposed} now. Shall I? (yes/no)",
     "offer_review": "If you like, I can request a limit of {proposed} instead of today's {limit}. A person on the credit team checks this amount before it takes effect. Shall I send the request? (yes/no)",
     "about": {
@@ -260,7 +272,9 @@
     "which_peso": "Which peso? I can quote the Argentine (ARS) and the Mexican (MXN).",
     "not_served": "I don't work with that currency yet. I can quote USD, EUR, GBP, JPY, CNY, CHF, CAD, AUD, ARS and MXN. Which one would you like to see?",
     "published": "Published at: {timestamp} (Brasília time)",
-    "another": "Would you like to see another currency?"
+    "another": "Would you like to see another currency?",
+    "not_sold": "I don't buy or sell currency here, I only show the rate.",
+    "no_forecast": "I don't forecast exchange rates. What I have is the rate right now."
   },
   "parser": {
     "income_negative": "Income can't be negative. What is your monthly income?",
@@ -342,7 +356,9 @@
       "withdraw_request": "cancel a request under review",
       "support_status": "check on a support case",
       "amount_only": "an amount, without saying what for",
-      "complaint": "complain about the service"
+      "complaint": "complain about the service",
+      "close_case": "close a support case",
+      "hardship": "money trouble"
     },
     "guard": "Guard checks the opening line",
     "guard_passed": "Courtesy only: no number, decision, link or request for data",
@@ -373,7 +389,8 @@
     "intent_context": "Intent read from what was just said",
     "policy_preview": "Policy preview, nothing is saved",
     "decision_record": "Decision record",
-    "interview": "Answers understood"
+    "interview": "Answers understood",
+    "intent_also": "Another subject in the same message"
   },
   "guard": {
     "rule": {
@@ -551,7 +568,7 @@
     "review_approved": "A person on the credit team approved your request for {requested} (protocol {protocol}).",
     "review_rejected": "A person on the credit team reviewed your request for {requested} and did not approve it (protocol {protocol}). I can show you why.",
     "review_open": "Your request for {requested} is still under review (protocol {protocol}).",
-    "limit_above_ceiling": "Your limit of {limit} was granted when your score was higher. Your score ceiling is {ceiling} today, so I can't approve new increases on the spot.",
+    "limit_above_ceiling": "Your limit of {limit} is above your score's ceiling, which is {ceiling} today. It still stands, but I can't approve new increases on the spot.",
     "clear_debts_first": "You declared outstanding debt. Paying off what you owe could add up to {points} points to your score in a future interview.",
     "room_to_grow": "Your score already supports a limit of up to {offer}. Today it is {limit}.",
     "interview_may_help": "Your limit is at your score ceiling, {ceiling}. A financial interview could raise that ceiling to as much as {best_ceiling}, but your score can also go down.",
@@ -604,7 +621,8 @@
     "kept_seed": "This account is part of the demo's fixed data and can't be deleted from here.",
     "how_to_erase": "To delete everything, say \"delete my data\".",
     "confirm_erase": "This deletes your account, limit requests and interviews, and ends this conversation. It can't be undone. Shall I delete everything? Please answer yes or no.",
-    "erased": "Done. I deleted your account and everything in it. Thanks for stopping by! To start again, just send a message."
+    "erased": "Done. I deleted your account and everything in it. Thanks for stopping by! To start again, just send a message.",
+    "line_cases": "Support cases: {count}"
   },
   "decision": {
     "headline": {
@@ -624,7 +642,9 @@
     "review_opened": "Done. A person on the credit team will review the request for {requested}, under protocol {protocol}. Your limit stays at {limit} until they answer.",
     "nothing_to_review": "You have no denied request that a person could review.",
     "closed": "closed",
-    "no_deadline": "I can't give you a time frame. Once there is an answer, it shows up here in the conversation."
+    "no_deadline": "I can't give you a time frame. Once there is an answer, it shows up here in the conversation.",
+    "already_reviewed": "A person on the credit team already looked at your request for {requested} (protocol {protocol}) and didn't approve it. It won't be reviewed again, but you can make another one whenever you like.",
+    "offer_go_back": "Would you like your limit to go back to {before}?"
   },
   "support": {
     "urgent": "I'm sorry this happened. Let's deal with it first. Do this now:\n- Block the card in your bank's app.\n- Call your bank's official number and dispute anything you don't recognise.\n- Don't give your password or any code to anyone, even if they say they are from the bank.",
@@ -663,7 +683,16 @@
       "fees": "interest or fees"
     },
     "no_case": "You have no support case on record.",
-    "complaint": "I'm sorry this hasn't been a good experience."
+    "complaint": "I'm sorry this hasn't been a good experience.",
+    "no_open_case": "You have no open support case.",
+    "case_closed_on": "Case {protocol} was closed on {date}.",
+    "offer_close": "Would you like to close case {protocol}?",
+    "closed": {
+      "handoff": "Done, I closed your request to talk to a person (protocol {protocol}). If you need one again, just ask.",
+      "security": "Done, I closed urgent case {protocol}. If you see anything you don't recognise, tell me right away and I'll open another one."
+    },
+    "hardship": "I'm sorry, that is hard. I can't renegotiate debts or give financial advice here. What I can do is lower your limit, if that helps you keep spending under control.",
+    "score_needed": "With your score today, {requested} already fits within your ceiling, which is {ceiling}."
   },
   "agent_access": {
     "proposal": "The outside assistant you connected has prepared a request:\n\n{summary}\n\nNothing has changed yet. Only you can confirm it, and it is waiting for your answer here in the chat.",
@@ -688,5 +717,22 @@
     "cpf_demo": "This is a demo, so please don't use a real one: pick a demo customer, or say \"create account\" and I'll generate a test number for you.",
     "birthdate": "Your date of birth confirms that the account is yours: you sign in with it and the CPF.",
     "cep": "I only use the CEP to fill in your city and state, and it's optional."
+  },
+  "two_subjects": {
+    "one_at_a_time": "You asked for more than one thing, so let's take them one at a time. When we finish this one, just ask me to {others}.",
+    "after_urgent": "You also asked to {others}. Once the card is sorted out, just ask me again.",
+    "and": " and ",
+    "subject": {
+      "credit_limit": "check your limit",
+      "request_increase": "raise your limit",
+      "decrease_limit": "lower your limit",
+      "interview": "update your financial profile",
+      "exchange_rate": "show the exchange rate",
+      "my_data": "show or delete your data",
+      "human_handoff": "get you a person",
+      "request_status": "check on your request",
+      "score_info": "explain your score",
+      "unsupported_service": "help with the other matter"
+    }
   }
 }
