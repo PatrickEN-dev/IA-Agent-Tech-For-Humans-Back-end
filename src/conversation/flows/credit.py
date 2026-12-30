@@ -101,7 +101,7 @@ _PUT_BACK = re.compile(
 )
 # Sozinhos, "quero desfazer" e "me arrependi" só têm assunto logo depois de uma mudança de limite.
 _JUST_UNDO = re.compile(
-    r"(?:(?:wait|espera|actually|na verdade|nao|no|ah|oops|sorry) )*(?:me arrependi(?: disso)?|i regret (?:it|that)"
+    r"(?:(?:wait|espera|actually|na verdade|nao|no|ah|nah|oops|sorry) )*(?:me arrependi(?: disso)?|i regret (?:it|that)"
     r"|(?:i )?did not mean (?:to do )?(?:that|it|to)|(?:that|it) was (?:a|my) mistake|i made a mistake"
     r"|(?:(?:can|could) (?:you|we) )?(?:please )?(?:put|change|set|bring|move) it back"
     r"|(?:volta|voltar|deixa) (?:como|ao que|para o que) (?:era|estava)(?: antes)?)(?: (?:please|now|por favor))?"
