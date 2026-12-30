@@ -123,7 +123,7 @@ CURRENCY_NAMES: list[tuple[str, str]] = [
     ("CAD", r"dolar(?:es)? canadenses?|canadian dollars?|cad"),
     ("AUD", r"dolar(?:es)? australianos?|australian dollars?|aussie dollars?|aud"),
     ("USD", r"dolar(?:es)? (?:americanos?|comercial|turismo)|(?:us|american|u s) dollars?"
-            r"|dolar(?:es)?|dollars?|bucks|usd"),
+            r"|dolar(?:es)?|dollars?|bucks|usd|dolas?"),
     ("EUR", r"euros?|eur"),
     ("GBP", r"libras? esterlinas?|libras?|esterlinas?|pounds? sterling|british pounds?|pounds?"
             r"|sterling|quid|gbp"),
@@ -284,7 +284,9 @@ def alternatives(pattern: str) -> re.Pattern[str]:
 RAISE_VERBS = (
     r"aumentar|aumenta|aumente|aumentem|aumentando|subir|sobe|suba|elevar|eleva|eleve|ampliar"
     r"|amplia|amplie|expandir|estender|crescer|acrescentar|liberar|libera|libere"
+    r"|esticar|estica|estique|dobrar|dobra|dobre|triplicar|triplica|arrochar|arrocha"
     r"|increase|increasing|raise|raising|bump|bumping|boost|boosting|expand|expanding|grow|up"
+    r"|double|doubling|triple|stretch|enhance|enhancing|upgrade|upgrading|hike"
 )
 LOWER_VERBS = (
     r"diminuir|diminui|diminua|diminuindo|reduzir|reduz|reduza|reduzindo|baixar|baixa|baixe"
@@ -308,7 +310,7 @@ WISH_VERBS = (
 # "show me the menu", "my sim card" e "minha esposa falou" de responderem a uma oferta.
 
 YES_PT = (
-    r"sim|claro|claro que sim|com certeza|quero|quero sim|gostaria|gostaria sim|aceito"
+    r"sim|s|ss|claro|claro que sim|com certeza|quero|quero sim|gostaria|gostaria sim|aceito"
     r"|pode|pode (?:ser|sim|ir|seguir|continuar|prosseguir|fazer|mandar|mandar ver|confirmar"
     r"|gravar|salvar|aplicar|atualizar|enviar|crer|fechar)"
     r"|vamos|vamos la|vamos nessa|bora|bora la|manda|manda ver|manda bala"
@@ -324,8 +326,9 @@ YES_EN = (
     r"|let us do that|let us go|that is right|that is correct|correct|right|exactly"
     r"|confirm|confirmed|i confirm|i do|i would|i would like that|i would love to|i think so"
     r"|looks good|looks right|perfect|great|i accept|i agree|agreed|deal|true|cool|awesome"
-    r"|works for me|that works|proceed|please proceed|let us do this|that would be great"
-    r"|yes that would be great|i am in"
+    r"|works for me|that works|proceed|please proceed|let us do this"
+    r"|(?:yes )?that would be (?:great|lovely|nice|perfect|wonderful|brilliant|fine|ideal)"
+    r"|i am in|(?:sure )?why not"
     r"|sounds (?:good|great|fine|perfect)(?: to me)?|absolutely|go for it"
 )
 # Concordância frouxa: "ok, cancela" é um cancelamento e "ok, obrigado" é um agradecimento.
@@ -340,13 +343,17 @@ NO_PT = (
     r"|agora nao|hoje nao|no momento nao|nao agora|ainda nao|por enquanto nao|melhor nao|prefiro nao"
     r"|acho que nao|claro que nao|com certeza nao|nao foi (?:isso|o) que eu (?:disse|pedi|falei)|depois|mais tarde|talvez depois|talvez mais tarde"
     r"|deixa para depois|outra hora|nunca|jamais|negativo|dispenso|nem|nem pensar"
-    r"|de jeito nenhum|nada|nao nada"
+    r"|de jeito nenhum|nada|nao nada|(?:eu )?(?:ja )?(?:disse|falei) (?:que )?nao"
+    r"|declino(?: d[ao] (?:oferta|proposta))?|recuso(?: a (?:oferta|proposta))?"
+    r"|nao (?:me interessa|me convem|estou interessad[oa]|tenho interesse)|sem interesse"
     r"|errado|esta errado|isso esta errado|esta tudo errado|incorreto|nao esta certo"
     r"|nao e isso|nao confere|nao confirmo|tem um erro|tem erro|que errado"
 )
 NO_EN = (
     r"no|nope|nah|no way|no need|no thanks|no thank you|not now|not yet|not today|not really"
     r"|not interested|maybe later|later|another time|some other time|never|negative|false"
+    r"|(?:nah|nope|no) (?:i am |you are |your )?(?:good|fine|all right|alright)"
+    r"|i (?:already )?said no|i decline|not for me|i am not interested"
     r"|i do not|no i do not|i do not want (?:it|to|that|this)|i would rather not"
     r"|i do not think so|please do not|do not|skip it|i (?:would )?prefer not to|i am (?:good|fine)"
     r"|(?:that is )?not what i (?:said|meant|want|wanted|asked)(?: for)?|i am all set"
@@ -377,11 +384,16 @@ GOODBYE_PT = (
     r"|(?:e |era )?so isso|e so isso por hoje|(?:e |era )isso|(?:isso )?e tudo|por hoje e so|nada mais"
     r"|nao preciso (?:de )?mais nada|nao preciso mais|estou (?:indo|saindo)"
     r"|(?:preciso|tenho que) ir(?: embora)?|ja vou|vou nessa|falamos depois|a gente se fala"
+    r"|fui|vou indo|inte|ate (?:um )?(?:outro|outra|otro|otra) (?:dia|hora)|ate (?:depois|a vista)"
+    r"|(?:fica|fique|fiquem|vai|va) (?:com|cum) deus|(?:passar|passe|passem) bem"
+    r"|dou por encerrad[oa](?: \w+){0,4}|(?:um )?(?:abraco|abracos|beijo|beijos|bjs|bjo|abs)"
 )
 GOODBYE_EN = (
     r"bye|bye bye|goodbye|good bye|bye \w+|see you|see ya|see you (?:later|soon|tomorrow|around)"
     r"|take care|good night|i am done|we are done|that is all|that is it"
-    r"|that will be (?:all|it|everything)|(?:i )?(?:have to|got to|need to) (?:run|go)"
+    r"|that (?:will|would) be (?:all|it|everything)(?: from me| for (?:now|today)| i needed)?"
+    r"|(?:i )?(?:have to|got to|need to) (?:run|go)|i am off(?: now)?|signing off|farewell|cheerio"
+    r"|(?:bye|goodbye) (?:and |for )?(?:take care|now)"
     r"|(?:talk|speak) to you (?:later|soon|tomorrow)|catch you later"
     r"|that is everything(?: i needed)?|that is all i needed|i am leaving(?: now)?|i have to go"
     r"|talk soon"
@@ -401,8 +413,17 @@ HUMAN_IS_MY_JOB = (
 # Procurado dentro da oração: quem pede uma pessoa raramente usa só uma palavra.
 HUMAN_REQUEST_PT = (
     r"atendente|atendimento humano|central de atendimento"
-    r"|(?:falar|conversar|fala) com (?:um |uma |o |a |algum |alguma )?"
-    r"(?:pessoa|humano|alguem|gerente|ser humano|gente de verdade|representante|supervisor)"
+    r"|(?:falar|conversar|fala|resolver|tratar) com (?:um |uma |o |a |algum |alguma |seu )?"
+    r"(?:pessoa|humano|alguem|gerente|ser humano|gente|representante|supervisor|responsavel"
+    r"|funcionari[oa]|consultor(?:a)?)"
+    # "Me transfere pro gerente", "chama um humano": o verbo de passar a conversa adiante.
+    r"|(?:chama|chame|chamar|transfere|transfira|transferir|passa|passe|encaminha|encaminhe|me bota"
+    r"|me coloca|me liga|me conecta) (?:me )?(?:(?:para|com|ai|logo|um|uma|o|a|seu|algum|alguma) ){0,3}"
+    r"(?:humano|ser humano|gerente|representante|supervisor|responsavel|pessoa|alguem|gente)"
+    # Cansar de falar com a máquina é pedir uma pessoa.
+    r"|(?:cans\w+|chega|farto|farta|nao (?:quero|aguento|adianta)(?: mais)?|parar?|pare)"
+    r"(?: \w+){0,5} (?:com|para) (?:um |uma |o |a |essa |esse )?(?:robo|maquina|bot|computador)"
+    r"|(?:telefone|numero) (?:para|de) (?:contato|ligar|falar)"
     r"|(?:pessoa|humano|alguem|gente) (?:para |que )?(?:me atender|me atenda|falar comigo)"
     r"|me (?:liga|ligue|ligar|ligam) alguem|alguem (?:me ligar|me liga|pode me ligar)"
     r"|(?:reclamar|resolver(?: isso)?|tratar(?: disso)?) com (?:um |uma |o |a |seu )?(?:gerente|supervisor|responsavel)"
@@ -412,9 +433,17 @@ HUMAN_REQUEST_PT = (
     r"|me (?:transfere|transfira|passa) para (?:um |uma )?(?:pessoa|humano|alguem)"
 )
 HUMAN_REQUEST_EN = (
-    r"(?:speak|talk|chat|connect me|transfer me|put me through) (?:to|with) (?:an? |the |your |some )?"
-    r"(?:real |live |actual )?(?:human|person|people|agent|representative|rep|someone|somebody"
-    r"|attendant|supervisor|manager|advisor|operator)"
+    r"(?:speak|speaking|talk|chat|connect me|connect us|transfer me|put me through|pass me|hand me over)"
+    r" (?:over )?(?:to|with) (?:(?:an?|the|your|some|one|any|of|real|live|actual|proper) ){0,4}"
+    r"(?:human|person|people|agent|representative|rep|someone|somebody|anyone|staff|officer"
+    r"|attendant|attendent|supervisor|manager|advisor|adviser|operator|employee|member of staff)"
+    r"|(?:get|give|bring|call|find) me (?:(?:an?|the|your|some|real|live) ){0,3}"
+    r"(?:human|manager|supervisor|representative|agent|operator|person)"
+    # Cansar de falar com a máquina é pedir uma pessoa.
+    r"|(?:tired|sick|done|fed up|enough|stop|hate|not)(?: \w+){0,6} (?:to|with) (?:an? |this |the )?"
+    r"(?:machine|robot|bot|computer)"
+    r"|(?:phone|telephone|contact|helpline) (?:number )?(?:\w+ ){0,2}(?:somebody|someone|to call|i can call"
+    r"|to ring|to reach you)"
     r"|(?:can|could|have) (?:somebody|someone)(?: from (?:the )?\w+)? (?:call|ring|phone|contact) me"
     r"|(?:human|live|real) (?:agent|support|person please|operator|representative)"
     r"|customer (?:service|support|care)|(?:call|phone|contact|reach) (?:the )?support"
@@ -450,22 +479,25 @@ THANKS_PT = (
     r"(?:muito |mt )?(?:obrigad[oa]|obrigadao|brigadao|valeu|agradeco|agradecid[oa]|grat[oa])"
     r"(?: (?:mesmo|demais|viu|por tudo|pela ajuda|pela atencao|pelas informacoes|por ajudar|pela forca))*"
     r"|(?:voce |vc )?(?:me )?ajudou (?:muito|bastante|demais)"
+    # Bênção é agradecimento em boa parte do país.
+    r"|deus (?:te |lhe |os |vos )?(?:abencoe|pague)(?: \w+){0,3}"
 )
 THANKS_EN = (
     r"(?:ok |many |great )?(?:thanks|thank you|ty|i appreciate it|i appreciate that)"
     r"(?: (?:a lot|so much|very much|a million|again|for (?:your|the|all your) (?:help|time|support)"
     r"|for everything|for helping))*"
-    r"|cheers|much appreciated|(?:that (?:was|is) )?(?:really |very |so |super )?helpful"
+    r"|cheers(?: mate)?|much appreciated|(?:that (?:was|is) )?(?:really |very |so |super )?helpful"
+    r"|god bless(?: you)?"
     r"|you (?:have been|are|were) (?:a |of |such a )?(?:great |big |huge |real )?help"
     r"|i am (?:very |so |really )?(?:grateful|thankful)(?: for (?:the|your) (?:help|support))?"
 )
 
 GREETING_PT = (
-    r"oi|oii+|ola|oie|opa|alo|e ai|eai|bom dia|boa tarde|boa noite|tudo bem|tudo bom|como vai"
+    r"oi|oii+|ola|oie|opa|alo|e ai|eai|eae|salve|o de casa|bom dia|boa tarde|boa noite|tudo bem|tudo bom|como vai"
     r"|(?:oi|ola|e ai|opa) (?:tudo bem|tudo bom|bom dia|boa tarde|boa noite|gente|pessoal)"
 )
 GREETING_EN = (
-    r"hi|hii+|hello|hey|morning|hi there|hello there|hey there|good morning|good afternoon|good evening"
+    r"hi|hii+|hiya|heya|yo|hello|hey|morning|hi there|hello there|hey there|good (?:morning|afternoon|evening|day)"
     r"|how are you|how are you doing|how is it going|what is up|howdy|greetings"
     r"|(?:hi|hello|hey) (?:good morning|good afternoon|good evening|everyone|bank)"
 )
@@ -473,11 +505,12 @@ GREETING_EN = (
 # Palavras que cercam uma resposta sem mudar o que ela diz.
 LEADING_FILLERS = (
     r"ah|oh|entao|bom|olha|bem|hmm+|hum+|um|uh|well|so|ei|oi|ola|hey|hi|hello|ok|okay|humm+"
-    r"|obrigad[oa]|valeu|thanks|thank you"
+    r"|obrigad[oa]|valeu|thanks|thank you|actually|na verdade|right|alright|anyway|ue|oxe|uai|eita"
 )
 TRAILING_FILLERS = (
     r"por favor|please|obrigad[oa]|thanks|thank you|valeu|entao|then|viu|cara|amig[oa]|moc[oa]"
     r"|agora|now|mesmo|ne|man|mate|bro|dude|sir|for now|por enquanto|por hoje|for today"
+    r"|my friend|meu (?:amigo|fi|filho|rei|bem)|minha (?:filha|fia|gente)|macho|mano|rapaz"
 )
 CONTRAST_WORDS = frozenset(
     {"mas", "porem", "contudo", "exceto", "menos", "but", "except", "however", "though", "although"}
