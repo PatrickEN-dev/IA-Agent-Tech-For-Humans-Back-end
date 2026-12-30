@@ -167,7 +167,7 @@ class MaxAttemptsExceededError(HTTPException):
         super().__init__(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail={
-                "code": "too_many_attempts",
+                "code": "cpf_locked",
                 "message": t("auth.cpf_locked"),
                 "remaining_attempts": 0,
             },

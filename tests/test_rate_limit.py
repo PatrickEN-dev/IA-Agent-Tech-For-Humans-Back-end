@@ -139,7 +139,7 @@ class TestAnswer:
         window = get_settings().auth_lockout_minutes * 60
         assert window - 30 <= int(locked.headers["Retry-After"]) <= window
         detail = locked.json()["detail"]
-        assert (detail["code"], detail["remaining_attempts"]) == ("too_many_attempts", 0)
+        assert (detail["code"], detail["remaining_attempts"]) == ("cpf_locked", 0)
         assert detail["message"].startswith(text)
 
     async def test_a_lockout_over_the_api_stays_with_the_visitor(self, proxy: AsyncClient) -> None:
