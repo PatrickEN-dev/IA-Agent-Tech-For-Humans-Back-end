@@ -9,7 +9,14 @@ from datetime import datetime
 from pydantic import BaseModel
 
 from src.models.credit_schemas import DecisionView, ReasonView
-from src.models.domain import AccountData, Client, Decision, ScoreEvent
+from src.models.domain import (
+    AccountData,
+    AgentAccessRecord,
+    AgentCallOutcome,
+    Client,
+    Decision,
+    ScoreEvent,
+)
 from src.models.money import MoneyOut
 from src.policy.explanation import Reason
 from src.utils import clock
@@ -97,11 +104,41 @@ class ExportedDecision(DecisionView):
         )
 
 
+class AssistantCallView(BaseModel):
+    tool: str
+    at: datetime
+    outcome: AgentCallOutcome
+
+
+class AssistantAccessView(BaseModel):
+    granted_at: datetime
+    expires_at: datetime
+    revoked_at: datetime | None
+    max_amount: MoneyOut
+    calls: list[AssistantCallView]
+
+    @classmethod
+    def of(cls, access: AgentAccessRecord) -> "AssistantAccessView":
+        return cls(
+            granted_at=access.granted_at,
+            expires_at=access.expires_at,
+            revoked_at=access.revoked_at,
+            max_amount=access.max_amount,
+            calls=[
+                AssistantCallView(tool=call.tool, at=call.at, outcome=call.outcome)
+                for call in access.calls
+            ],
+        )
+
+
 class AccountDataView(BaseModel):
     exported_at: datetime
     profile: ProfileView
     interviews: list[InterviewView]
     decisions: list[ExportedDecision]
+    # Vazia quando nenhum assistente de fora teve acesso: a chave aparece sempre, para o cliente
+    # não ficar sem saber.
+    assistant_access: list[AssistantAccessView]
 
     @classmethod
     def of(cls, data: AccountData) -> "AccountDataView":
@@ -110,4 +147,5 @@ class AccountDataView(BaseModel):
             profile=ProfileView.of(data.client),
             interviews=[InterviewView.of(event) for event in data.interviews],
             decisions=[ExportedDecision.of(decision) for decision in data.decisions],
+            assistant_access=[AssistantAccessView.of(each) for each in data.agent_accesses],
         )

@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 
 from src.db.models import AgentCallModel, AgentTokenModel
 from src.db.session import session_scope
-from src.models.domain import AgentAccess, AgentCall, AgentCallOutcome
+from src.models.domain import AgentAccess, AgentAccessRecord, AgentCall, AgentCallOutcome
 from src.utils import clock
 
 # Quanto tempo o registro das chamadas sobrevive ao acesso.
@@ -24,6 +24,10 @@ def _to_access(row: AgentTokenModel) -> AgentAccess:
         max_amount=row.max_amount,
         expires_at=row.expires_at,
     )
+
+
+def _to_call(row: AgentCallModel) -> AgentCall:
+    return AgentCall(row.tool, row.created_at, row.outcome)  # type: ignore[arg-type]
 
 
 class AgentAccessRepository:
@@ -96,7 +100,34 @@ class AgentAccessRepository:
                 .order_by(AgentCallModel.id.desc())
                 .limit(limit)
             )
-            return [AgentCall(row.tool, row.created_at, row.outcome) for row in rows]  # type: ignore[arg-type]
+            return [_to_call(row) for row in rows]
+
+    async def history(self, cpf: str) -> list[AgentAccessRecord]:
+        """Todos os acessos que ainda guardamos, mesmo os encerrados, do mais novo para o mais velho."""
+        async with session_scope() as session:
+            tokens = await session.scalars(
+                select(AgentTokenModel)
+                .where(AgentTokenModel.cpf_cliente == cpf)
+                .order_by(AgentTokenModel.id.desc())
+            )
+            calls: dict[int, list[AgentCall]] = {}
+            for row in await session.scalars(
+                select(AgentCallModel)
+                .join(AgentTokenModel, AgentTokenModel.id == AgentCallModel.token_id)
+                .where(AgentTokenModel.cpf_cliente == cpf)
+                .order_by(AgentCallModel.id.desc())
+            ):
+                calls.setdefault(row.token_id, []).append(_to_call(row))
+            return [
+                AgentAccessRecord(
+                    granted_at=token.created_at,
+                    expires_at=token.expires_at,
+                    revoked_at=token.revoked_at,
+                    max_amount=token.max_amount,
+                    calls=calls.get(token.id, []),
+                )
+                for token in tokens
+            ]
 
 
 def _revocation(session_key: str, now: datetime) -> Update:

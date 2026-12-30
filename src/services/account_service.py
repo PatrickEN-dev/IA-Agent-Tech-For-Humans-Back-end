@@ -3,6 +3,7 @@
 A conversa não está aqui: ela vive na sessão, e o cliente já a tem na tela.
 """
 
+from src.db.agent_repository import AgentAccessRepository
 from src.db.repositories import ClientRepository, DecisionRepository
 from src.models.domain import AccountData
 from src.services.closed_accounts import closed_accounts
@@ -17,6 +18,7 @@ class AccountService:
     ) -> None:
         self._clients = client_repository or ClientRepository()
         self._decisions = decision_repository or DecisionRepository()
+        self._agent_accesses = AgentAccessRepository()
 
     async def export(self, cpf: str) -> AccountData:
         """Tudo, sem corte por quantidade: uma cópia que omite o começo não é uma cópia."""
@@ -27,6 +29,7 @@ class AccountService:
             client=client,
             interviews=await self._clients.list_score_events(cpf, limit=None),
             decisions=await self._decisions.list_by_cpf(cpf, limit=None),
+            agent_accesses=await self._agent_accesses.history(cpf),
         )
 
     async def delete(self, cpf: str) -> None:
