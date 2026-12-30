@@ -19,16 +19,26 @@ class Settings(BaseSettings):
     jwt_expiration_minutes: int = 15
 
     use_langchain: bool = False
+    # Provedor preferido. O outro entra como reserva quando a chave dele também existe.
     llm_provider: Literal["openai", "anthropic"] = "openai"
-    llm_temperature: float = 0.3
-    llm_max_tokens: int = 100
-    llm_model: str = "gpt-4o-mini"
-    anthropic_model: str = "claude-haiku-4-5-20251001"
+    llm_model: str = "gpt-6-luna"
+    anthropic_model: str = "claude-haiku-5-5"
 
-    # Tempo maximo esperando o LLM antes de cair no fallback por regras/template.
-    llm_intent_timeout_seconds: float = 2.5
-    llm_humanize_timeout_seconds: float = 4.0
+    # Tempo por chamada, e o teto somado de todas as chamadas de um mesmo turno. O teto é
+    # menor que a soma para que um provedor pendurado não custe duas esperas inteiras.
+    llm_intent_timeout_seconds: float = 2.0
+    llm_humanize_timeout_seconds: float = 2.0
+    llm_turn_deadline_seconds: float = 3.0
+    # Corte aplicado dentro do gateway, para nenhum chamador conseguir esquecer dele.
+    llm_max_input_chars: int = 2000
+    # Teto diário de tokens (UTC). Gasto o teto, o assistente segue só com regras.
+    llm_daily_token_budget: int = 300_000
+    # Abaixo disto a classificação do modelo conta como abstenção.
+    llm_min_confidence: float = 0.5
+    llm_breaker_failures: int = 3
+    llm_breaker_cooldown_seconds: float = 30.0
     intent_cache_max_size: int = 500
+    intent_cache_ttl_seconds: float = 3600.0
 
     openai_api_key: str | None = None
     anthropic_api_key: str | None = None
@@ -38,6 +48,8 @@ class Settings(BaseSettings):
     exchange_api_timeout_seconds: float = 4.0
 
     log_level: str = "INFO"
+    # O Render preenche sozinho com o commit publicado; aparece nas métricas públicas.
+    render_git_commit: str | None = None
     # JSON em produção (filtrável por request_id), texto alinhado em desenvolvimento.
     json_logs: bool = False
 
@@ -99,11 +111,7 @@ class Settings(BaseSettings):
         return self.data_dir / "solicitacoes_aumento_limite.csv"
 
     def has_llm_api_key(self) -> bool:
-        if self.llm_provider == "openai":
-            return bool(self.openai_api_key)
-        elif self.llm_provider == "anthropic":
-            return bool(self.anthropic_api_key)
-        return False
+        return bool(self.openai_api_key or self.anthropic_api_key)
 
     def llm_enabled(self) -> bool:
         return self.use_langchain and self.has_llm_api_key()
