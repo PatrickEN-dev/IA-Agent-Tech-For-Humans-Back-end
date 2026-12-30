@@ -688,6 +688,9 @@
     "cpf": "O CPF é o número de 11 dígitos que identifica cada cliente, e eu uso só para encontrar a conta certa.",
     "cpf_demo": "Como isto é uma demonstração, não use o seu de verdade: escolha um cliente de demonstração ou diga \"criar conta\", que eu gero um número de teste.",
     "birthdate": "A data de nascimento confirma que a conta é sua: é com ela e com o CPF que você entra.",
-    "cep": "Uso o CEP só para preencher cidade e estado, e ele é opcional."
+    "cep": "Uso o CEP só para preencher cidade e estado, e ele é opcional.",
+    "reais": "Todos os valores aqui estão em reais. Se quiser comparar com outra moeda, é só me pedir a cotação.",
+    "work": "CLT é o emprego com carteira assinada. MEI é o microempreendedor individual, que tem CNPJ e trabalha por conta própria.",
+    "limit": "O limite de crédito é o máximo que você pode usar de uma vez. Seu score define até quanto eu aprovo na hora, e um pedido acima disso vai para uma pessoa ou é negado."
   }
 }

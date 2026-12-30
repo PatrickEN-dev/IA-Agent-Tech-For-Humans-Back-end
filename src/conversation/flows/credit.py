@@ -450,7 +450,11 @@ class CreditFlow(Flow):
         return "decrease_limit" if lowering else "request_increase"
 
     async def settled(self, turn: Turn, result: Settled) -> Reply:
-        if result.action.type == "limit_increase":
+        # O assunto é a mudança que acabou de valer, mesmo que o cliente tenha perguntado do pedido
+        # antes de confirmar. É ele que dá sentido ao "undo that" seguinte.
+        raised = result.action.type == "limit_increase"
+        turn.session.intent = "request_increase" if raised else "decrease_limit"
+        if raised:
             return await self._tell(turn, result.result)
         decision = result.decision
         text = describe_decision(decision)

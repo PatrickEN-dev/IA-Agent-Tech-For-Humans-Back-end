@@ -13,7 +13,7 @@ from src.conversation.session import State
 from src.i18n import t
 from src.nlu.text import clauses, clean
 
-Topic = Literal["who", "can", "safe", "cpf", "birthdate", "cep"]
+Topic = Literal["who", "can", "safe", "cpf", "birthdate", "cep", "reais", "work", "limit"]
 
 
 def _words(pattern: str) -> re.Pattern[str]:
@@ -49,6 +49,21 @@ _SAFE = _words(
 _WHY = _words(r"por ?que|pq|para que|what (?:do you need|is) .* for|why|precisa\w* mesmo")
 _WHAT_IS_A_CPF = _words(r"(?:o )?que (?:e|significa)(?: (?:o|um|esse|isso de))? cpf|what is (?:a |my |the )?cpf")
 _WHAT_IS_A_CEP = _words(r"(?:o )?que (?:e|significa)(?: (?:o|um|esse|isso de))? cep|what is (?:a |my |the )?cep")
+# As palavras do Brasil e do banco que a tela usa. Sem isto a resposta era o menu.
+_GLOSSARY: dict[Topic, re.Pattern[str]] = {
+    "reais": re.compile(
+        r"(?:what (?:is|are|does)|what the hell is) (?:a |the )?(?:r|reais|brl|brazilian real|brazilian reais)(?: (?:mean|stand for))?"
+        r"|(?:what|which) currency (?:is|are) (?:this|that|it|these|those|you using)(?: in)?"
+        r"|(?:is|are) (?:this|that|it|these|those|the (?:limit|amounts?|values?)) (?:in )?(?:us |american )?"
+        r"(?:dollars?|usd|pounds?|gbp|euros?)"
+    ),
+    "work": re.compile(
+        r"(?:what (?:is|are|does)|(?:o )?que (?:e|significa)) (?:a |an |the |um |o )?(?:clt|mei)(?: mean)?"
+    ),
+    "limit": re.compile(
+        r"(?:what (?:is|does)|(?:o )?que (?:e|significa)) (?:a |um |o )?(?:credit limit|limite(?: de credito)?)(?: mean)?"
+    ),
+}
 # Logo depois da pergunta, "what's that?" é sobre o que acabamos de pedir; "what's this?" é o site.
 _WHAT_IS_THAT = re.compile(r"(?:(?:and|sorry|wait|e|mas) )?(?:what (?:is|are) (?:that|it|those)|(?:o )?que (?:e|seria) isso)")
 _WHAT_IS_THIS = re.compile(
@@ -94,6 +109,12 @@ def only_asks_if_safe(text: str) -> bool:
     return _SAFE.fullmatch(clean(text)) is not None
 
 
+def glossary(text: str) -> Topic | None:
+    """ "What's R$?", "is that in dollars?", "o que é MEI?": a palavra, e não o serviço."""
+    said = clean(text)
+    return next((topic for topic, asked in _GLOSSARY.items() if asked.fullmatch(said)), None)
+
+
 def topic_of(text: str, state: State) -> Topic | None:
     """Sobre o que é a pergunta, ou `None` se ela não é sobre o assistente."""
     said = clean(text)
@@ -103,6 +124,8 @@ def topic_of(text: str, state: State) -> Topic | None:
         return "cpf"
     if _WHAT_IS_A_CEP.search(said):
         return "cep"
+    if word := glossary(text):
+        return word
     if _ASKED_IN.get(state) in ("cpf", "cep") and _WHAT_IS_THAT.fullmatch(said):
         return _ASKED_IN[state]
     if state is State.COLLECTING_CPF and _NO_BRAZILIAN_ID.search(said):

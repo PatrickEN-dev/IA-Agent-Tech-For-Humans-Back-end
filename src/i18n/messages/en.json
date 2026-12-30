@@ -688,6 +688,9 @@
     "cpf": "A CPF is the Brazilian tax ID, an 11-digit number. I only use it to find the right account.",
     "cpf_demo": "This is a demo, so please don't use a real one: pick a demo customer, or say \"create account\" and I'll generate a test number for you.",
     "birthdate": "Your date of birth confirms that the account is yours: you sign in with it and the CPF.",
-    "cep": "A CEP is a Brazilian postal code. I only use it to fill in your city and state, and it's optional."
+    "cep": "A CEP is a Brazilian postal code. I only use it to fill in your city and state, and it's optional.",
+    "reais": "Every amount here is in Brazilian reais. The symbol is R$, the code is BRL, and one of them is a real. Ask me for the exchange rate if you'd like to compare.",
+    "work": "Both are kinds of work in Brazil. CLT is a job on the books, with an employer. MEI is a registered one-person business.",
+    "limit": "Your credit limit is the most you can use at any one time. Your score sets the highest limit I can approve on the spot, and a request above it is either sent to a person or denied."
   }
 }

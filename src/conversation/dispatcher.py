@@ -149,7 +149,10 @@ class Dispatcher:
     def _about_me(self, turn: Turn) -> Reply | None:
         """ "Quem é você?", "pra que o CPF?": responde e volta à pergunta que estava em aberto."""
         session = turn.session
-        if turn.rules.intent not in (None, "off_topic") and not self._doubts_us(turn):
+        # "Is that in dollars?" cita uma moeda, e as regras leem uma cotação.
+        asks_a_word = about.glossary(turn.text) is not None
+        known = turn.rules.intent not in (None, "off_topic")
+        if known and not asks_a_word and not self._doubts_us(turn):
             return None
         topic = about.topic_of(turn.text, session.state)
         in_flow = session.signed_in and session.state in self._by_state

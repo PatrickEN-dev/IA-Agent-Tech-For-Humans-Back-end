@@ -8,8 +8,9 @@ import pytest
 from httpx import AsyncClient
 
 from src.i18n import Locale, detect_language, t
+from src.nlu.amounts import scan
 from src.nlu.control import control
-from src.nlu.fields import extract_currencies
+from src.nlu.fields import extract_currencies, extract_dependents, extract_employment
 from src.nlu.rules import classify, is_for_someone_else
 from src.nlu.text import MISTYPED, as_oneself, british, clean
 from tests.chat_helpers import talk_as
@@ -203,6 +204,13 @@ async def test_changing_ones_mind_after_the_increase(client: AsyncClient, undo: 
     assert card is not None and (card["type"], card["proposed"]) == ("limit_decrease", 8000)
 
 
+async def test_undo_still_works_after_asking_about_the_card(client: AsyncClient) -> None:
+    talk = await talk_as(client)
+    asked = ("raise my limit to 12000", "what's happening with my request?", "go on then")
+    card = (await talk.say(*asked, "actually undo that"))["proposed_action"]
+    assert card is not None and (card["type"], card["proposed"]) == ("limit_decrease", 8000)
+
+
 @pytest.mark.parametrize("text", ["what are my chances of getting 12000?", "reckon I could get twelve grand?"])
 async def test_asking_about_a_chance_is_answered(client: AsyncClient, text: str) -> None:
     talk = await talk_as(client)
@@ -224,6 +232,79 @@ async def test_past_requests_and_what_can_i_do_here(client: AsyncClient) -> None
     data = await talk.say("show me my past requests")
     assert sent["decision"]["protocol"] in data["message"]
     assert t("menu.list", locale="en") in (await talk.say("what can I do here?"))["message"]
+
+
+# ------------------------------------------------------------------ as palavras da tela
+
+
+@pytest.mark.parametrize(
+    ("text", "topic"),
+    [
+        ("what's R$?", "reais"), ("what are reais?", "reais"), ("is that in dollars?", "reais"),
+        ("what currency is this?", "reais"), ("what is CLT?", "work"), ("what's MEI?", "work"),
+        ("what's a credit limit?", "limit"),
+    ],
+)  # fmt: skip
+async def test_a_word_of_the_screen_is_explained(client: AsyncClient, text: str, topic: str) -> None:
+    talk = await talk_as(client)
+    explained = t(f"about.{topic}", locale="en")
+    assert (await talk.say("hello", text))["message"].startswith(explained)
+    # Com um cartão aberto, explica e volta à pergunta, com o cartão de pé.
+    card = (await talk.say("raise my limit to 12000"))["proposed_action"]
+    data = await talk.say(text)
+    assert data["message"].startswith(explained) and data["proposed_action"] == card
+
+
+@pytest.mark.parametrize("text", ["how do I dispute this?", "can I appeal?", "como contesto isso?"])
+async def test_asking_how_to_appeal_offers_a_person(client: AsyncClient, text: str) -> None:
+    """Quem pergunta ainda não pediu: a resposta oferece, e o "yes" manda."""
+    talk = await talk_as(client, score=315, limit="500")
+    data = await talk.say("I want a 2000 limit", text)
+    assert data["pending_offer"] == {"intent": "request_review"}, data["message"]
+    assert (await talk.say("yes"))["decision"]["outcome"] == "pending_review"
+
+
+async def test_knock_it_down_is_a_decrease(client: AsyncClient) -> None:
+    talk = await talk_as(client)
+    card = (await talk.say("what's my limit?", "could you knock it down to 5 grand"))["proposed_action"]
+    assert card is not None and (card["type"], card["proposed"]) == ("limit_decrease", 5000)
+
+
+async def test_raising_a_complaint_is_not_raising_a_limit(client: AsyncClient) -> None:
+    talk = await talk_as(client)
+    data = await talk.say("hello", "I want to raise a complaint")
+    assert data["message"].startswith(t("support.complaint", locale="en"))
+
+
+# ------------------------------------------------------------------ valores e trabalho
+
+
+@pytest.mark.parametrize(
+    ("text", "value"),
+    [("2 lakhs", 200_000), ("1.5 lakh", 150_000), ("like 1500ish", 1500), ("15k-ish", 15_000)],
+)
+def test_amounts_as_people_say_them(text: str, value: int) -> None:
+    assert [item.amount.value for item in scan(text).found] == [value]
+
+
+@pytest.mark.parametrize(
+    ("text", "kind"),
+    [
+        ("I'm a teacher at a state school", "PUBLICO"), ("I'm a nurse in the NHS", "PUBLICO"),
+        ("I run a small shop on my own", "MEI"), ("I own a small cafe", "MEI"),
+    ],
+)  # fmt: skip
+def test_work_as_people_describe_it(text: str, kind: str) -> None:
+    assert extract_employment(text) == kind
+
+
+def test_nah_is_no_dependents() -> None:
+    assert extract_dependents("nah") == 0
+
+
+async def test_me_limit_is_my_limit(client: AsyncClient) -> None:
+    talk = await talk_as(client)
+    assert "R$ 8,000.00" in (await talk.say("hello", "what's me limit?"))["message"]
 
 
 # ------------------------------------------------------------------ câmbio

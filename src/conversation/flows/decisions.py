@@ -55,11 +55,11 @@ _REVIEW = re.compile(
     r"(?:revisao|reanalise|analise) (?:humana|de uma pessoa|por uma pessoa|da decisao)"
     r"|(?:uma pessoa|alguem|um humano|um analista|humano)(?: \w+){0,2} (?:revis\w+|reanalis\w+|analis\w+|olh\w+|reve(?:r|ja)?)"
     r"|(?:revis\w+|reve(?:r|ja)|reanalis\w+|contest\w+|recorrer)(?: \w+){0,3} (?:decisao|recusa|negativa|pedido|resultado)"
-    r"|quero (?:contestar|recorrer)"
     r"|human (?:review|check)|(?:manual|second) review|second (?:look|opinion)"
     r"|(?:a |an )?(?:person|human|someone|somebody|analyst)(?: \w+){0,2} (?:review|check|look)\w*"
     r"|(?:review|appeal|dispute|contest|reconsider)(?: \w+){0,3} (?:decision|denial|refusal|request)"
-    r"|(?:want|like) to (?:appeal|dispute|contest)"
+    r"|(?:want|like) to (?:appeal|dispute|contest)|(?:how (?:do|can)|can|could|may) i (?:appeal|dispute|contest)"
+    r"|(?:como|posso|quero) (?:eu )?(?:faco para |posso )?(?:contesto|recorro|contestar|recorrer)"
     r")(?!\w)"
 )
 _WHY = re.compile(r"(?<!\w)(?:por ?que|pq|motivo|why|reason)(?!\w)")
