@@ -601,9 +601,9 @@ async def test_changing_the_language_keeps_the_answers(client) -> None:
 @pytest.mark.parametrize(
     ("locale", "said", "phrases"),
     [("pt-BR", "atualizar perfil: ganho 3 mil, desempregado, gasto 2900, 3 filhos, com dívidas",
-      ("Seu score caiu 232 pontos", "Seu limite segue em R$ 3.000,00")),
+      ("Seu score passou de 580 para 348", "Seu limite segue em R$ 3.000,00")),
      ("en", "update my profile: I make 3k, unemployed, spend 2900, 3 kids, I have debts",
-      ("Your score went down 232 points", "Your limit stays at R$ 3,000.00"))],
+      ("Your score went from 580 to 348", "Your limit stays at R$ 3,000.00"))],
 )  # fmt: skip
 async def test_a_worse_score_is_said_and_offers_nothing(client, locale, said, phrases) -> None:
     talk = await sign_in(client, locale, score=580, limit="3000")
@@ -624,7 +624,7 @@ async def test_who_declares_debts_is_not_invited_to_borrow_more(client) -> None:
         data = await talk.say(later)
         offer = data["pending_offer"] or {}
         assert offer.get("intent") != "request_increase", data["message"]
-        assert "Quer solicitar um aumento" not in data["message"]
+        assert "Quer pedir um aumento" not in data["message"]
     # Quem pede assim mesmo é atendido como qualquer um.
     assert (await talk.say("aumenta para 1500"))["proposed_action"]["proposed"] == 1500
 
@@ -665,7 +665,7 @@ async def test_repeating_the_interview_changes_nothing_and_says_when_it_will(cli
     assert (after.score, after.limite_atual) == (first.score, 500)
 
 
-@pytest.mark.parametrize(("locale", "button"), [("pt-BR", "Reiniciar minha demo"), ("en", "Reset my demo")])
+@pytest.mark.parametrize(("locale", "button"), [("pt-BR", "Reiniciar a demonstração"), ("en", "Reset the demo")])
 async def test_a_demo_customer_is_told_how_to_start_over(client, locale, button) -> None:
     persona = (await client.get("/demo/personas")).json()["personas"][0]
     login = {"persona_id": persona["id"], "locale": locale}

@@ -123,8 +123,8 @@ def describe_interview(result: InterviewResult) -> str:
         ),
         t(f"interview.{room_key}", limit=format_money(limit), ceiling=format_money(ceiling)),
     ]
-    if ceiling > limit:
-        # Dito agora, e não na hora do pedido: anunciar um teto novo e depois mandar para
-        # análise o valor que cabe nele parece uma armadilha.
-        sentences += [Reason(flag).text for flag in declared.flags]
-    return " ".join(sentence for sentence in sentences if sentence)
+    facts = " ".join(sentence for sentence in sentences if sentence)
+    # Dito agora, e não na hora do pedido: anunciar um teto novo e depois mandar para análise o valor
+    # que cabe nele parece uma armadilha. Em outro parágrafo: o site troca o primeiro pelo cartão.
+    warnings = [Reason(flag).text for flag in declared.flags] if ceiling > limit else []
+    return "\n\n".join([facts, *warnings])

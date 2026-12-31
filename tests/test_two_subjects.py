@@ -51,9 +51,9 @@ async def test_the_dot_inside_an_amount_does_not_cut_it(client, text, rate, limi
     ],
 )
 async def test_a_question_next_to_a_request(client: AsyncClient, text, rate) -> None:
-    """O valor de um assunto não vira o do outro, e o cartão fica por último."""
+    """O valor de um assunto não vira o do outro, e os fatos do cartão vêm primeiro."""
     data = await (await talk_as(client)).say(text)
-    assert data["message"].startswith(rate) and data["proposed_action"]["proposed"] == 9000
+    assert rate in data["message"] and data["proposed_action"]["proposed"] == 9000
 
 
 @pytest.mark.parametrize(

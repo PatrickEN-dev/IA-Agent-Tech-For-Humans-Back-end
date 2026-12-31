@@ -357,7 +357,8 @@ class SupportFlow(OneTurnFlow):
         if card is not None and card.type != "profile_update":
             # O "sim" que vem em seguida é do cartão. Quem quiser a pessoa pede com as palavras dele.
             confirm = t("action.confirm", summary=describe_action(card))
-            return Reply.done(f"{text} {t('support.ask_for_a_person')}\n\n{confirm}", action=card)
+            told = f"{text} {t('support.ask_for_a_person')}"
+            return Reply.done(confirm, action=card).saying(told)
         return Reply.done(text, offer=Offer("human_handoff", question=t("support.offer_human")))
 
     @staticmethod
@@ -443,14 +444,14 @@ class SupportFlow(OneTurnFlow):
         if moves and _HOW_TO_IMPROVE.fullmatch(clean(turn.text)):
             return self._closing("\n\n".join(moves), interview_offer(standing))
         policy = policy_for(standing.client.country)
-        parts = [
-            t("support.score", score=standing.client.score, ceiling=format_money(standing.ceiling)),
-            t(
-                "support.score_made_of",
-                history=policy.history_weight * 10,
-                interview=policy.interview_weight * 10,
-            ),
-        ]
+        ceiling = format_money(standing.ceiling)
+        made_of = t(
+            "support.score_made_of",
+            history=policy.history_weight * 10,
+            interview=policy.interview_weight * 10,
+        )
+        score = t("support.score", score=standing.client.score, ceiling=ceiling)
+        parts = [f"{score} {made_of}"]
         if simulation.factors:
             lines = [
                 t(
@@ -463,8 +464,11 @@ class SupportFlow(OneTurnFlow):
             ]
             parts.append("\n".join([t("support.score_factors"), *lines]))
         parts.append(t("support.score_moves"))
-        parts.extend(moves)
-        return self._closing("\n\n".join(parts), interview_offer(standing))
+        offer = interview_offer(standing)
+        if offer is None:
+            # Com a entrevista oferecida, até onde ela levaria só interessa a quem pergunta como melhorar.
+            parts.extend(moves)
+        return self._closing("\n\n".join(parts), offer)
 
     async def _score_needed(self, cpf: str, standing: CreditStanding, wanted: Decimal) -> Reply:
         """ "Quanto de score preciso para ter 5 mil?": a conta é deste valor, e não a do próximo teto."""

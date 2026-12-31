@@ -137,7 +137,7 @@ class TestCreditIncrease:
         session_id = await authenticate(client)
         await say(client, session_id, "quero aumento")
         data = await say(client, session_id, "3 mil")
-        assert "já está disponível" in data["message"].lower()
+        assert "já cabe no seu limite" in data["message"].lower()
         assert "R$ 5.000,00" in data["message"]
 
     @pytest.mark.asyncio
@@ -273,7 +273,7 @@ class TestPendingOffers:
         await say(client, session_id, "2")
         await say(client, session_id, "não")
         data = await say(client, session_id, "sim")
-        assert "entrevista concluída" in data["message"].lower()
+        assert "perfil atualizado" in data["message"].lower()
         # A entrevista muda o teto (750 -> 666, faixa de 8.000), nunca o limite concedido.
         assert "teto do seu score é r$ 8.000,00" in data["message"].lower()
         action = data["proposed_action"]

@@ -33,6 +33,7 @@ from src.conversation.flows.support import asks_if_the_score_moves
 from src.conversation.session import AgentType, Offer, Session, State
 from src.country import get_country
 from src.i18n import t
+from src.models.domain import Decision
 from src.models.money import CENT, MAX_MONEY
 from src.nlu import lexicon
 from src.nlu.amounts import Amount, extract_amount, scan
@@ -390,7 +391,7 @@ class CreditFlow(Flow):
         self._drop_old_proposal(turn.session)
         if wanted.ask:
             return self._ask(wanted.ask, lowering=lowering)
-        return self._open_question(turn.session, standing, lowering=lowering)
+        return self._open_question(turn, standing, lowering=lowering)
 
     async def glance(self, turn: Turn) -> str | None:
         if turn.intent != "credit_limit":
@@ -404,8 +405,8 @@ class CreditFlow(Flow):
         help_text = t("credit.ask_lower_value") if lowering else t("parser.limit_missing")
         suggested = _SUGGESTED in session.flow_data(self.name)
         if turn.control == "yes" and suggested and not lowering:
-            # "Consigo aprovar até 5 mil. Qual valor?" e a pessoa diz "pode ser": é esse o valor. O
-            # cartão ainda pergunta antes de gravar.
+            # "Para quanto você quer aumentar?" e a pessoa diz "pode ser": é o maior valor que sai na
+            # hora. O cartão ainda pergunta antes de gravar.
             standing = await self._decisions.standing(session.customer)
             return await self._raise_to_the_most(turn, standing)
         # "10 mil dólares" cita uma moeda e ainda responde à pergunta. "Qual meu limite?" não.
@@ -416,7 +417,7 @@ class CreditFlow(Flow):
         # pergunta prendia a pessoa ali.
         chooses_the_most = suggested and self._wants_the_most(turn)
         if not lowering and self._asks_how_much(turn) and not chooses_the_most:
-            return self._open_question(session, standing, lowering=False)
+            return self._open_question(turn, standing, lowering=False)
         if _asks_what_if(turn.text):
             return await self._foresee(turn, standing)
         if not asks_for_something(turn.text):
@@ -440,8 +441,7 @@ class CreditFlow(Flow):
     def cancel(self, session: Session) -> Reply:
         if session.state is not State.CREDIT_FLOW:
             return super().cancel(session)
-        label = t("flow_label.decrease")
-        return Reply.done(t("menu.cancelled", flow=label, menu=t("menu.list")))
+        return Reply.done(t("menu.cancelled", flow=t("flow_label.decrease")))
 
     def accepts(self, turn: Turn) -> bool:
         if not asks_for_something(turn.text) or _answers_what_was_paused(turn):
@@ -511,8 +511,7 @@ class CreditFlow(Flow):
                 before=format_money(decision.limit_before),
                 after=format_money(decision.limit_after),
             )
-        closing = t("menu.anything_else")
-        return Reply.done(f"{text}\n\n{closing}", decision=decision, amount=decision.limit_after)
+        return Reply.done(text, decision=decision, amount=decision.limit_after)
 
     # ---------------------------------------------------------------- consultar
 
@@ -522,7 +521,7 @@ class CreditFlow(Flow):
         if waiting is not None:
             # O cartão está na tela. Oferecer outro aumento por cima faria o "sim" abrir um segundo.
             confirm = t("action.confirm", summary=describe_action(waiting))
-            return Reply.done(f"{text}\n\n{confirm}", action=waiting, amount=limit)
+            return Reply.done(confirm, action=waiting, amount=limit).saying(text)
         shown = "\n\n".join(part for part in (text, hint) if part)
         return Reply.done(shown, offer=offer, amount=limit)
 
@@ -572,7 +571,7 @@ class CreditFlow(Flow):
         amount, requested = wanted.amount, format_money(wanted.amount)
         self._drop_old_proposal(turn.session)
         # Quem só disse o valor ouve de quê ele é, porque podia ser um empréstimo.
-        lead = [t("credit.meant_limit", amount=requested)] if turn.intent == "amount_only" else []
+        lead = [t("credit.meant_limit")] if turn.intent == "amount_only" else []
         if amount <= client.limite_atual:
             covered = t("credit.already_covered", requested=requested, limit=format_money(client.limite_atual))
             # "Pra 2 mil", com um limite de 8 mil, pode ser um pedido para reduzir.
@@ -580,29 +579,28 @@ class CreditFlow(Flow):
         evaluation = (await self._decisions.preview_increase(client.cpf, amount)).evaluation
         if evaluation.outcome == "pending_review" and standing.open_review is not None:
             return self._done(describe_waiting(standing.open_review, client.limite_atual))
-        offer: Offer | None = Offer(
-            "request_increase",
-            question=t("credit.offer_amount", amount=requested),
-            params={"amount": amount},
-        )
+        # Sem obstáculo e sem mais nada a dizer, a pergunta do fim conta que passa na hora.
+        only_asks = bool(lead) and evaluation.outcome == "approved"
+        question = t(f"credit.offer_{'amount' if only_asks else 'this_amount'}", amount=requested)
+        offer: Offer | None = Offer("request_increase", question, {"amount": amount})
         if evaluation.outcome == "denied":
             offer = counter_offer(standing) or interview_offer(standing)
         ceiling = format_money(evaluation.ceiling)
         answer = t(f"credit.what_if.{evaluation.outcome}", requested=requested, ceiling=ceiling)
-        if lead and evaluation.outcome == "approved":
-            # Sem obstáculo, a pergunta do fim já diz tudo.
+        if only_asks:
             return Reply.done(lead[0], offer=offer)
         text = " ".join([*lead, answer])
         return self._with_offer(text, offer)
 
     # ----------------------------------------------------------------- perguntar
 
-    def _open_question(
-        self, session: Session, standing: CreditStanding, *, lowering: bool
-    ) -> Reply:
+    def _open_question(self, turn: Turn, standing: CreditStanding, *, lowering: bool) -> Reply:
         if not lowering and standing.best_offer is not None:
-            # Sem valor, para não contar como resposta do cliente. Marca só que sugerimos um.
-            session.flow_data(self.name)[_SUGGESTED] = None
+            # Sem valor, para não contar como resposta do cliente. Marca só que há um para um "pode ser".
+            turn.session.flow_data(self.name)[_SUGGESTED] = None
+        if turn.rules.intent == "request_increase" and not self._asks_how_much(turn):
+            # Quem já pediu o aumento só precisa dizer o valor. O teto é para quem pergunta quanto dá.
+            return self._ask(t("credit.ask_value_intro"), lowering=False)
         return self._ask(self._opening(standing, lowering=lowering), lowering=lowering)
 
     @staticmethod
@@ -611,12 +609,11 @@ class CreditFlow(Flow):
 
     @staticmethod
     def _opening(standing: CreditStanding, *, lowering: bool) -> str:
-        limit = format_money(standing.client.limite_atual)
         if lowering:
-            return t("credit.ask_lower", limit=limit)
+            return t("credit.ask_lower", limit=format_money(standing.client.limite_atual))
         if standing.best_offer is None:
             return t("credit.ask_value_intro")
-        return t("credit.ask_value_up_to", limit=limit, offer=format_money(standing.best_offer))
+        return t("credit.ask_value_up_to", offer=format_money(standing.best_offer))
 
     @staticmethod
     def _asks_how_much(turn: Turn) -> bool:
@@ -685,26 +682,16 @@ class CreditFlow(Flow):
             # A decisão é a do pedido antigo. Mostrá-la como nova diria que este foi aceito.
             return self._done(text)
         if decision.outcome == "already_covered":
-            return Reply.done(f"{text} {t('credit.covered_next')}", decision=decision)
+            return Reply.done(f"{text}\n\n{t('credit.covered_next')}", decision=decision)
         if decision.outcome != "denied":
             now = decision.limit_after if decision.outcome == "approved" else None
             return self._done(text, decision=decision, amount=now)
 
         text = describe_denial_with_card(decision)
         standing = await self._decisions.standing(turn.session.customer)
-        counter, interview = counter_offer(standing), interview_offer(standing)
-        review = review_offer(decision, standing)
-        offer = counter or interview or review
-        others = [
-            t(key)
-            for other, key in (
-                (interview, "credit.also_interview"),
-                (review, "credit.also_review"),
-            )
-            if other is not None and other is not offer
-        ]
-        if others:
-            text = f"{text}\n\n{' '.join(others)}"
+        offer = (
+            counter_offer(standing) or interview_offer(standing) or review_offer(decision, standing)
+        )
         return self._with_offer(text, offer, decision=decision)
 
     # ------------------------------------------------------------------- reduzir
@@ -774,8 +761,11 @@ class CreditFlow(Flow):
         )
 
     @staticmethod
-    def _done(text: str, **signals: object) -> Reply:
-        return Reply.done(f"{text}\n\n{t('menu.anything_else')}", **signals)
+    def _done(text: str, *, decision: Decision | None = None, **signals: object) -> Reply:
+        # O cartão da decisão encerra a resposta. Sem ele, ela termina devolvendo a palavra.
+        if decision is None:
+            text = f"{text}\n\n{t('menu.anything_else')}"
+        return Reply.done(text, decision=decision, **signals)
 
     def _with_offer(self, text: str, offer: Offer | None, **signals: object) -> Reply:
         if offer is None:

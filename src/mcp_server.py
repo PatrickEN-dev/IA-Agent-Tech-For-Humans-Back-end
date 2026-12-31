@@ -60,7 +60,7 @@ _DECISIONS_LISTED = 20
 _UNKNOWN_TOOL = "(unknown)"
 
 _INSTRUCTIONS = (
-    "Banco Ágil is a fictional bank used as a demo. You act for one customer, who gave you this "
+    "Cimbre is a fictional bank used as a demo. You act for one customer, who gave you this "
     "access. You can read their credit data, simulate limits and propose a limit increase. You "
     "cannot approve, confirm or change anything: a proposal waits in the customer's chat on the "
     "bank's page until the customer confirms it there. Never say that a limit changed because you "
@@ -195,8 +195,8 @@ class BankServer(MCPServer):
 
     def __init__(self, access: AgentAccessService, decisions: DecisionService) -> None:
         super().__init__(
-            "banco-agil",
-            title="Banco Ágil",
+            "cimbre",
+            title="Cimbre",
             instructions=_INSTRUCTIONS,
             # O SDK não mexe na configuração de log do resto do processo.
             log_level=None,

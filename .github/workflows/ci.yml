@@ -100,7 +100,7 @@ jobs:
         image: postgres:16@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084
         env:
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: banco_agil_test
+          POSTGRES_DB: cimbre_test
         ports: ["5432:5432"]
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
@@ -118,7 +118,7 @@ jobs:
         # O SQLite serializa as escritas, então ele sozinho não prova que as corridas entre
         # decisões se resolvem em um banco que grava em paralelo.
         env:
-          TEST_POSTGRES_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/banco_agil_test
+          TEST_POSTGRES_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/cimbre_test
         run: pytest tests/test_database.py
 
   audit:
@@ -168,11 +168,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: docker build --tag banco-agil:ci .
+      - run: docker build --tag cimbre:ci .
       - name: Subir sem privilégio nenhum
         run: >-
           docker run --detach --name api --cap-drop ALL --security-opt no-new-privileges
-          --publish 8000:8000 banco-agil:ci
+          --publish 8000:8000 cimbre:ci
       - name: Atender um visitante
         run: python3 scripts/smoke_http.py http://localhost:8000
       - name: Não roda como root nem leva o que não usa

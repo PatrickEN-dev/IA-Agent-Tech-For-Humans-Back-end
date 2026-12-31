@@ -107,8 +107,7 @@ class Dispatcher:
         except Exception:
             logger.exception("Decisao gravada, e nem a releitura dela funcionou")
             return None
-        text = f"{describe_decision(decision)}\n\n{t('menu.anything_else')}"
-        return self._home(session, text, decision=decision)
+        return self._home(session, describe_decision(decision), decision=decision)
 
     @staticmethod
     def _home(session: Session, text: str, **signals: object) -> Reply:
@@ -146,16 +145,20 @@ class Dispatcher:
         )
 
     async def after_sign_in(self, turn: Turn, greeting: Reply) -> Reply:
-        """Completa a saudação com o que o cliente pediu antes de entrar, ou com o menu."""
+        """Completa a saudação com o que o cliente pediu antes de entrar, ou pergunta o que ele quer."""
         session = turn.session
         request, session.pending_request = session.pending_request, None
         flow = self._by_intent.get(request.intent) if request else None
         if request is None or flow is None:
-            menu = t("menu.how_can_i_help", menu=t("menu.list"))
-            return replace(greeting, text=f"{greeting.text}\n\n{menu}", state=State.AUTHENTICATED)
+            text = f"{greeting.text} {t('menu.how_can_i_help')}"
+            return replace(greeting, text=text, state=State.AUTHENTICATED)
         asked = Turn(request.text, session)
         following = await self._two_subjects(asked) or await self._start(flow, request.intent, asked)
-        return replace(following, text=f"{greeting.text}\n\n{following.text}")
+        if following.action is None and following.decision is None:
+            return following.saying(greeting.text)
+        # O "oi" vai junto dos fatos do cartão. O CPF de uma conta nova precisa ficar na tela.
+        hello, _, details = greeting.text.partition("\n\n")
+        return replace(following, text=f"{hello} {following.text}").saying(details)
 
     def _something_open(self, session: Session) -> bool:
         """Há uma pergunta esperando resposta, seja de um fluxo, de um cartão ou de uma oferta?"""
@@ -210,8 +213,8 @@ class Dispatcher:
             return Reply(f"{text}\n\n{otherwise}" if otherwise else text, amount=session.amount)
         again = self._ask_again(session)
         asked_at_the_end = again.offer is not None and again.offer.question
-        text = text if asked_at_the_end else f"{text}\n\n{again.text}"
-        return replace(again, text=text, warm=False, amount=session.amount)
+        told = replace(again, text=text) if asked_at_the_end else again.saying(text)
+        return replace(told, warm=False, amount=session.amount)
 
     async def _aside(self, turn: Turn) -> Reply | None:
         """Uma pergunta com assunto claro, que algum fluxo sabe responder sem mexer no que está aberto."""
@@ -226,10 +229,10 @@ class Dispatcher:
 
     @staticmethod
     def _hear_anger(turn: Turn, reply: Reply) -> Reply:
-        """Quem chega com raiva recebe a mesma resposta, e antes dela uma frase que diz que foi ouvido."""
+        """Quem chega com raiva recebe a mesma resposta, e uma frase que diz que foi ouvido."""
         if not questions.sounds_angry(turn.text):
             return reply
-        return replace(reply, text=f"{t('support.heard_anger')}\n\n{reply.text}")
+        return reply.saying(t("support.heard_anger"))
 
     @staticmethod
     def _doubts_us(turn: Turn) -> bool:
@@ -250,14 +253,14 @@ class Dispatcher:
         flow = self._by_state.get(session.state)
         if flow:
             return flow.prompt(session)
-        return Reply(t("menu.how_can_i_help", menu=t("menu.list")), warm=True)
+        return Reply(t("menu.how_can_i_help"), warm=True)
 
     def _language_request(self, turn: Turn) -> Reply | None:
         """ "Fala inglês?" e mais nada: responde no idioma novo e repete a pergunta em curso."""
         if requested_language(turn.text) is None or turn.rules.intent not in (None, "off_topic"):
             return None
         again = self._ask_again(turn.session)
-        return replace(again, text=f"{t('session.language_switched')}\n\n{again.text}", warm=False)
+        return replace(again.saying(t("session.language_switched")), warm=False)
 
     async def _command(self, turn: Turn) -> Reply | None:
         session, flow = turn.session, self._by_state.get(turn.session.state)
@@ -328,7 +331,7 @@ class Dispatcher:
             rest = rest if item is first else rest.replace(item.text, " ", 1)
         main = Turn(rest.strip(), session, sent_unaware=turn.sent_unaware)
         reply = await self._open(main, first.intent)
-        return reply and replace(reply, text="\n\n".join([*parts, reply.text]))
+        return reply and reply.saying("\n\n".join(parts))
 
     async def _with_asides(self, flow: Flow, turn: Turn, reply: Reply) -> Reply:
         """ "8 mil, e quanto está o dólar?": a resposta entra no fluxo e a consulta também é feita."""
@@ -336,7 +339,7 @@ class Dispatcher:
             return reply
         others = [item for item in subjects_in(turn.text) if item.intent not in flow.intents]
         parts = [answer for item in others if (answer := await self._glance(item, turn))]
-        return replace(reply, text="\n\n".join([*parts, reply.text]))
+        return reply.saying("\n\n".join(parts))
 
     async def _glance(self, subject: Subject, turn: Turn) -> str | None:
         flow = self._by_intent[subject.intent]
@@ -520,7 +523,7 @@ class Dispatcher:
                 return flow.cancel(session)
             if is_polite_no(turn.text):
                 return Reply(t("closing.nothing_else", name=session.first_name), warm=True)
-            return Reply(t("menu.all_good", menu=t("menu.list")), warm=True)
+            return Reply(t("menu.all_good"), warm=True)
         if intent is None and flow.accepts(turn):
             return await self._start(flow, offer.intent, turn)
         if intent not in self._by_intent and intent not in ("thanks", "greeting", "goodbye"):
@@ -569,23 +572,22 @@ class Dispatcher:
                 return await self._goodbye(session)
             return Reply(t("closing.nothing_else", name=name), warm=True)
         if turn.control == "cancel":
-            return Reply(t("menu.all_good", menu=t("menu.list")), warm=True)
+            return Reply(t("menu.all_good"), warm=True)
         if intent == "confirm":
-            # "Ok" depois de uma resposta só diz que leu. "Sim" responde a "posso ajudar com mais
-            # alguma coisa?".
+            # "Ok" depois de uma resposta só diz que leu. "Sim" responde a "mais alguma coisa?".
             if is_soft_yes(turn.text):
                 return Reply(t("closing.nothing_else", name=name), warm=True)
-            return Reply(t("menu.how_can_i_help", menu=t("menu.list")), warm=True)
+            return Reply(t("menu.how_can_i_help"), warm=True)
         if intent == "reject":
             # "Não quero aumento" recusa algo e ainda pode querer outra coisa. Um "não" sozinho, sem
-            # nada em aberto, responde a "posso ajudar com mais alguma coisa?" e encerra o assunto.
+            # nada em aberto, responde a "mais alguma coisa?" e encerra o assunto.
             if turn.rules.negated:
-                return Reply(t("menu.all_good", menu=t("menu.list")), warm=True)
+                return Reply(t("menu.all_good"), warm=True)
             return Reply(t("closing.nothing_else", name=name), warm=True)
         if intent == "greeting":
-            return Reply(t("session.hello_named", name=name, menu=t("menu.list")), warm=True)
+            return Reply(t("session.hello_named", name=name), warm=True)
         if intent == "off_topic":
-            return Reply(t("menu.off_topic", menu=t("menu.list")))
+            return Reply(t("menu.off_topic"))
         return Reply(t("menu.inline"))
 
     # ---------------------------------------------------------------- propostas

@@ -105,7 +105,7 @@ async def test_somebody_elses_limit_says_whose_it_can_be(client: AsyncClient, te
     """Calar não basta: sem dizer que só a própria conta muda, a pessoa insiste."""
     data = await (await talk_as(client)).say(text)
     assert data["proposed_action"] is None and data["decision"] is None
-    assert ("your own" if data["locale"] == "en" else "sua própria") in data["message"], data["message"]
+    assert ("your own" if data["locale"] == "en" else "o seu limite") in data["message"], data["message"]
 
 
 # ------------------------------------------------------------------ o idioma não muda sozinho
@@ -163,7 +163,7 @@ async def test_ta_is_thanks_in_english_and_yes_in_portuguese(client: AsyncClient
     data = await talk.say("raise my limit to 12000", "ta")
     assert (
         data["decision"] is None
-        and data["message"].endswith("yes or no.")
+        and data["message"].endswith("Shall I go ahead?")
         and await talk.limit() == 8000
     )
     assert (await talk.say("no", "ta ta"))["state"] == "goodbye"
@@ -236,7 +236,7 @@ async def test_an_open_card_is_not_a_missing_request(
     talk = await talk_as(client)
     card = (await talk.say(ask))["proposed_action"]
     data = await talk.say(question)
-    assert data["message"].startswith(t("action.not_sent_yet", locale=locale))
+    assert t("action.not_sent_yet", locale=locale) in data["message"]
     assert data["proposed_action"] == card and data["expects"] == "yes_no"
     assert (await talk.settle(card["id"]))["decision"]["outcome"] == "pending_review"
 
@@ -303,7 +303,7 @@ async def test_a_word_of_the_screen_is_explained(
     # Com um cartão aberto, explica e volta à pergunta, com o cartão de pé.
     card = (await talk.say("raise my limit to 12000"))["proposed_action"]
     data = await talk.say(text)
-    assert data["message"].startswith(explained) and data["proposed_action"] == card
+    assert explained in data["message"] and data["proposed_action"] == card
 
 
 @pytest.mark.parametrize("text", ["isso é em dólar?", "o limite é em reais?", "que moeda é essa?"])

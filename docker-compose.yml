@@ -9,7 +9,7 @@ services:
       - path: .env
         required: false
     environment:
-      DATABASE_URL: sqlite+aiosqlite:///./data/banco_agil.db
+      DATABASE_URL: sqlite+aiosqlite:///./data/cimbre.db
       DATA_DIR: src/data
     volumes:
       # Só o banco. Os CSVs do seed vão dentro da imagem.

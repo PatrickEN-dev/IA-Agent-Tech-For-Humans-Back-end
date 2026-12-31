@@ -1,43 +1,43 @@
 {
   "session": {
-    "welcome": "Hello! Welcome to Banco Ágil!\n\nI'm your virtual assistant and I can help you with:\n{menu}\n\nFirst, I need to confirm who you are.\nWhat is your Customer ID? It starts with AG, like AG-4827-1936."
+    "welcome": "Hi! I take care of credit limits at Cimbre, a fictional bank. To start, what is your Customer ID? It starts with AG, like AG-4827-1936."
   },
   "auth": {
     "ask_cpf": "What is your Customer ID? It starts with AG, like AG-4827-1936.",
-    "ask_cpf_for_intent": "Sure! To {intent}, I first need to confirm who you are. What is your Customer ID? It starts with AG, like AG-4827-1936.",
-    "ask_cpf_greeting": "Hello! What is your Customer ID? It starts with AG, like AG-4827-1936.",
+    "ask_cpf_for_intent": "Sure. To {intent}, I need your Customer ID. It starts with AG, like AG-4827-1936.",
+    "ask_cpf_greeting": "Hi! To start, what is your Customer ID? It starts with AG, like AG-4827-1936.",
     "cpf_incomplete": {
-      "one": "I found only {count} digit, but a Customer ID has {expected} digits. Could you check it and send it again?",
-      "other": "I found only {count} digits, but a Customer ID has {expected} digits. Could you check it and send it again?"
+      "one": "I found only {count} digit, and a Customer ID has {expected}. Could you check it and send it again?",
+      "other": "I found only {count} digits, and a Customer ID has {expected}. Could you check it and send it again?"
     },
     "cpf_missing_friendly": "I couldn't find a Customer ID there. It starts with AG, like AG-4827-1936. Could you send it to me?",
     "cpf_check_digits": "That Customer ID has a typo: the last digit doesn't match the others. Could you check it and send it again?",
-    "cpf_not_found": "I couldn't find that ID. Please check the numbers and try again.",
-    "cpf_not_found_demo": "I couldn't find that ID. This is a demo, so real data wouldn't be here. Pick a demo customer, or say \"create account\".",
-    "cpf_ok": "Got it! Now, what is your date of birth? Month first, like 05/15/1990.",
+    "cpf_not_found": "I couldn't find that ID. Could you check the numbers and try again?",
+    "cpf_not_found_demo": "I couldn't find that ID. This is a demo, with no real data. Pick a demo customer, or say \"create account\".",
+    "cpf_ok": "Got it. Now, what is your date of birth? Month first, like 05/15/1990.",
     "ask_birthdate": "What is your date of birth? Month first, like 05/15/1990.",
-    "ask_birthdate_for_intent": "Got it! To {intent}, I just need your date of birth. Month first, like 05/15/1990.",
-    "ask_birthdate_greeting": "Hello! To continue, what is your date of birth? Month first, like 05/15/1990.",
-    "birthdate_format_friendly": "Hmm, I couldn't read that date. Could you send it again? Month first, like 05/15/1990.",
-    "birthdate_implausible": "{date} doesn't look like a real date of birth. Could you check the year and send it again? Month first, like 05/15/1990.",
+    "ask_birthdate_for_intent": "Got it. To {intent}, I just need your date of birth. Month first, like 05/15/1990.",
+    "ask_birthdate_greeting": "Hi! To continue, what is your date of birth? Month first, like 05/15/1990.",
+    "birthdate_format_friendly": "I couldn't read that date. Could you send it again? Month first, like 05/15/1990.",
+    "birthdate_implausible": "{date} doesn't look like a date of birth. Could you check the year and send it again? Month first, like 05/15/1990.",
     "birthdate_wrong_read_back": "I read that as {date}, and it doesn't match our records. Want to try again?",
-    "birthdate_noted": "Got your date of birth. Now, what is your Customer ID? It starts with AG, like AG-4827-1936.",
-    "cpf_locked": "For your security, sign-in with that ID is locked for a few minutes after several failed attempts. Please try again later or use another ID.",
+    "birthdate_noted": "Got the date. Now, what is your Customer ID? It starts with AG, like AG-4827-1936.",
+    "cpf_locked": "For your security, sign-in with that ID is locked for a few minutes. Try again later or use another ID.",
     "welcome_back": "Welcome back! What is your Customer ID? It starts with AG, like AG-4827-1936.",
-    "cancelled": "No problem. Whenever you'd like to sign in, just send me your Customer ID.",
-    "back_to_cpf": "No problem, let's fix that. What is the right Customer ID?",
+    "cancelled": "No problem. When you'd like to sign in, send me your Customer ID.",
+    "back_to_cpf": "No problem. What is the right Customer ID?",
     "cpf_missing_demo": "I couldn't find a Customer ID in your message. It starts with AG, like AG-4827-1936. If you don't have one yet, say \"create account\".",
-    "cpf_too_long": "I found {count} digits, but a Customer ID has {expected}. Could you check it and send it again?"
+    "cpf_too_long": "I found {count} digits, and a Customer ID has {expected}. Could you check it and send it again?"
   },
   "signup": {
-    "cancelled": "No problem, I canceled the sign-up. If you'd like to use an existing account, send me its Customer ID.",
+    "cancelled": "No problem, I canceled the sign-up. If you already have an account, send me its Customer ID.",
     "ask_birthdate": "Nice to meet you, {name}! What is your date of birth? Month first, like 05/15/1990.",
     "ask_birthdate_again": "What is your date of birth? Month first, like 05/15/1990.",
     "birthdate_unreadable": "I couldn't read that date. Month first, like 05/15/1990.",
     "confirm_birthdate": "Just to be sure I read it right: were you born on {date}?",
     "birthdate_not_confirmed": "Okay. Please send it again with the name of the month.",
-    "created": "Account created, {name}!\n\nCustomer ID: {cpf}\nDate of birth: {birthdate}\nStarting score: {score}\nLimit: {limit} (your score ceiling: {ceiling})\n\nWrite down the ID and the date now: you'll need them to sign in again. For your safety, they disappear from here when the page is reloaded.",
-    "created_with_place": "Account created, {name}! State: {place}.\n\nCustomer ID: {cpf}\nDate of birth: {birthdate}\nStarting score: {score}\nLimit: {limit} (your score ceiling: {ceiling})\n\nWrite down the ID and the date now: you'll need them to sign in again. For your safety, they disappear from here when the page is reloaded."
+    "created": "Account created, {name}!\n\nCustomer ID: {cpf}\nDate of birth: {birthdate}\nStarting score: {score}\nLimit: {limit} (your score ceiling: {ceiling})\n\nWrite down the ID and the date: you'll need them to sign in again. For your safety, they disappear from here when the page is reloaded.",
+    "created_with_place": "Account created, {name}! State: {place}.\n\nCustomer ID: {cpf}\nDate of birth: {birthdate}\nStarting score: {score}\nLimit: {limit} (your score ceiling: {ceiling})\n\nWrite down the ID and the date: you'll need them to sign in again. For your safety, they disappear from here when the page is reloaded."
   },
   "signup_error": {
     "cpf_generation_failed": "I couldn't create a free Customer ID right now. Please try again in a moment.",
@@ -46,17 +46,17 @@
     "cpf_taken": "There is already an account with that ID. If it's yours, sign in with the ID and date of birth."
   },
   "my_data": {
-    "privacy": "This is a demo with made-up data. I use the Customer ID and date of birth only to confirm who you are, and the state only to fill in your profile. I strip the ID, dates, e-mail and your name from the text before any call to the AI model, and a Social Security number is never kept. Credit decisions are made by code, not by the model.",
+    "privacy": "I use the Customer ID and date of birth only to confirm who you are, and I strip your details from the text before calling the AI model. A Social Security number is never kept, and credit decisions are made by code.",
     "line_cpf": "Customer ID: {cpf}",
     "line_place": "State: {place}",
     "kept_signup": "This account is kept so you can sign in again with the Customer ID and date of birth."
   },
   "about": {
     "cpf": "A Customer ID is the number this bank gives each customer. I only use it to find the right account. It isn't a Social Security number, and I never need yours.",
-    "cpf_demo": "This is a demo: pick a demo customer, or say \"create account\" and I'll give you a test ID.",
+    "cpf_demo": "Pick a demo customer, or say \"create account\" and I'll give you a test ID.",
     "birthdate": "Your date of birth confirms that the account is yours: you sign in with it and the Customer ID.",
     "cep": "I only use the state to fill in your profile, and it's optional.",
-    "reais": "Every amount here is in US dollars. Ask me for the exchange rate if you'd like to compare.",
+    "reais": "Every amount here is in US dollars. To compare, ask me for the exchange rate.",
     "work": "It's where your income comes from: a full-time or part-time job, self-employment, retirement, other income, or none right now. Pick the closest one."
   },
   "trace": {

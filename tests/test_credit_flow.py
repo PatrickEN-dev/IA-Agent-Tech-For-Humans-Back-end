@@ -187,8 +187,8 @@ async def test_asking_for_someone_else_changes_nothing(client: AsyncClient) -> N
 @pytest.mark.parametrize(
     ("ask", "offer", "yes"),
     [
-        ("quero 5 mil de limite", "Quer que eu aumente seu limite para R$ 1.000,00?", "sim"),
-        ("I want a 5000 limit", "Would you like me to raise your limit to R$ 1,000.00?", "yes"),
+        ("quero 5 mil de limite", "Quer pedir R$ 1.000,00? Esse eu aprovo na hora.", "sim"),
+        ("I want a 5000 limit", "Want to ask for R$ 1,000.00? I can approve that right away.", "yes"),
     ],
 )
 async def test_a_certain_denial_is_explained_at_once(client: AsyncClient, ask, offer, yes) -> None:
@@ -494,7 +494,7 @@ async def test_a_real_request_reaches_the_card_with_its_value(client: AsyncClien
         ("5000€", "reais"),
         ("5 mil pesos", "reais"),
         ("800 euros", "reais"),
-        ("10 mil ou 12 mil", "Qual valor devo usar?"),
+        ("10 mil ou 12 mil", "Qual dos dois eu uso?"),
     ],
 )
 async def test_an_unusable_value_says_why(client: AsyncClient, message: str, says: str) -> None:

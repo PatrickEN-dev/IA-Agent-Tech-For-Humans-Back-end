@@ -1,4 +1,4 @@
-"""Modelo relacional do Banco Ágil.
+"""Modelo relacional do Cimbre.
 
 Substitui os CSVs. Os nomes das colunas que vieram deles seguem os originais
 (`limite_atual`, `novo_limite_solicitado`) para que o seed e a documentação do desafio

@@ -7,7 +7,7 @@ dele: recebe um `Turn`, devolve uma `Reply`.
 
 import re
 from abc import ABC, abstractmethod
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from functools import cached_property
 
@@ -142,6 +142,17 @@ class Reply:
         """A mensagem não é resposta para a pergunta atual."""
         return cls(help_text, understood=False)
 
+    def saying(self, lead: str) -> "Reply":
+        """A mesma resposta, com `lead` dito antes dela.
+
+        Com um cartão, o primeiro parágrafo são os fatos dele, e o site mostra o cartão no lugar: a
+        frase entra logo depois, senão sumiria da tela.
+        """
+        facts, rest = "", self.text
+        if self.action or self.decision:
+            facts, _, rest = self.text.partition("\n\n")
+        return replace(self, text="\n\n".join(part for part in (facts, lead, rest) if part))
+
 
 class Flow(ABC):
     # Chave dos dados na sessão e de `flow_label.<name>` nos catálogos.
@@ -194,9 +205,7 @@ class Flow(ABC):
         return None
 
     def cancel(self, session: Session) -> Reply:
-        return Reply.done(
-            t("menu.cancelled", flow=t(f"flow_label.{self.name}"), menu=t("menu.list"))
-        )
+        return Reply.done(t("menu.cancelled", flow=t(f"flow_label.{self.name}")))
 
     async def note_on(self, action: ProposedAction, session: Session) -> str:
         """O que a proposta em aberto faz, para repetir junto dela. "Por quê?" pergunta isto."""
@@ -220,8 +229,7 @@ class Flow(ABC):
 
     async def settled(self, turn: Turn, result: Settled) -> Reply:
         """Conta o resultado de uma ação que o cliente confirmou."""
-        text = f"{describe_decision(result.decision)}\n\n{t('menu.anything_else')}"
-        return Reply.done(text, decision=result.decision)
+        return Reply.done(describe_decision(result.decision), decision=result.decision)
 
 
 class OneTurnFlow(Flow):

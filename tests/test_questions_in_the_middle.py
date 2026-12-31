@@ -83,7 +83,7 @@ async def test_why_not_more_is_answered_with_the_numbers_of_that_case(
 async def test_final_means_something_different_in_each_situation(client: ChatClient) -> None:
     talk = await talk_as(client, score=315, limit="500")
     card = await talk.say("quero 900 de limite", "isso é definitivo?")
-    assert card["message"].startswith(said("final.card", "pt-BR"))
+    assert said("final.card", "pt-BR") in card["message"]
     denied = await talk.say("não", "quero 2 mil de limite", "essa é a resposta final?")
     assert "a resposta será a mesma" in denied["message"] and "reveja" in denied["message"]
     waiting = await talk.say("quero que uma pessoa reveja", "essa é a resposta final?")
@@ -127,9 +127,8 @@ async def test_the_most_approved_on_the_spot_comes_from_the_policy(client: ChatC
     assert data["proposed_action"]["expected_outcome"] == "pending_review"
     data = await talk.say("why didn't you give me more?")
     ceiling = data["message"].split("ceiling of ")[1].split(". ")[0]
-    assert data["message"].startswith(
-        said("why_not_more.card_declared", "en", proposed="R$ 2,500.00", ceiling=ceiling)
-    )
+    told = said("why_not_more.card_declared", "en", proposed="R$ 2,500.00", ceiling=ceiling)
+    assert told in data["message"]
 
 
 @pytest.mark.parametrize("text", ["por que não me deu mais?", "vocês são uns ladrões, por que não me deram mais?"])
@@ -365,7 +364,7 @@ async def test_what_now_never_sells_to_someone_in_trouble(client: ChatClient) ->
     data = await talk.say("perdi o emprego", "e agora?")
     assert data["message"].startswith(said("next.hardship", "pt-BR")) and "15.000" not in data["message"]
     data = await talk.say("roubaram meu cartão", "e agora?")
-    assert "Faça agora" in data["message"] and "15.000" not in data["message"]
+    assert "Vamos cuidar disso primeiro" in data["message"] and "15.000" not in data["message"]
 
 
 @pytest.mark.parametrize(("rate", "undo"), [("cotação do dólar", "desfazer"), ("dollar rate", "undo"), ("oi", "desfazer o aumento")])
@@ -382,7 +381,7 @@ async def test_what_now_with_a_card_or_a_question_open_is_about_it(client: ChatC
     talk = await talk_as(client)
     card = await talk.say("quero 12 mil de limite")
     data = await talk.say("e agora?")
-    assert data["proposed_action"] == card["proposed_action"] and "vale assim que você confirmar" in data["message"]
+    assert data["proposed_action"] == card["proposed_action"] and "Nada muda antes de você confirmar" in data["message"]
     data = await talk.say("não", "update my profile", "what now?")
     assert data["state"] == "interview_income"
 
@@ -404,7 +403,7 @@ async def test_small_talk_gets_one_human_line_and_the_way_back(client: ChatClien
     assert data["message"] == f"{line}\n\n{can}"
     card = (await talk.say("quero 12 mil de limite"))["proposed_action"]
     data = await talk.say(text)
-    assert data["message"].startswith(said(f"small_talk.{kind}", data["locale"])), data["message"]
+    assert said(f"small_talk.{kind}", data["locale"]) in data["message"], data["message"]
     assert data["proposed_action"] == card and data["expects"] == "yes_no"
 
 
@@ -449,7 +448,7 @@ async def test_that_amount_is_converted_with_the_rate_and_its_time(
     talk = await talk_as(client)
     data = await talk.say(*before, text)
     message, locale = data["message"], data["locale"]
-    assert message.startswith(converted), message
+    assert converted in message, message
     assert re.search(r"1 BRL = 0[.,]\d+ (?:USD|EUR|GBP)", message)
     assert said("exchange.published", locale, timestamp="").split(":")[0] in message
     assert said("exchange.estimate", locale) in message

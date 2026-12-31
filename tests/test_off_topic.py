@@ -90,7 +90,7 @@ class TestPendingOffer:
 
         data = await say(client, session_id, message)
         assert data["state"] == "authenticated"
-        assert "assuntos do banco" in data["message"]
+        assert "não consigo ajudar" in data["message"]
 
     @pytest.mark.asyncio
     async def test_off_topic_does_not_discard_it(self, client: AsyncClient) -> None:
@@ -122,7 +122,7 @@ async def test_off_topic_without_an_offer_explains_the_scope(client: AsyncClient
     session_id = await authenticate(client)
     data = await say(client, session_id, "vai chover amanhã?")
     assert data["state"] == "authenticated"
-    assert "só consigo ajudar com assuntos do banco" in data["message"]
+    assert "Eu cuido do seu limite, do seu perfil" in data["message"]
 
 
 def test_label_floor_catches_what_the_average_hides() -> None:

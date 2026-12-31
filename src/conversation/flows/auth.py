@@ -21,7 +21,7 @@ import re
 from src.config import get_settings
 from src.conversation.flow import Flow, Reply, Turn
 from src.conversation.session import PendingRequest, Session, State
-from src.conversation.sign_in import SignIn
+from src.conversation.sign_in import SignIn, greeting
 from src.country import get_country
 from src.country.document import country_of_document, document_length, find_typed_id
 from src.db.repositories import ClientRepository
@@ -267,7 +267,7 @@ class AuthFlow(Flow):
         )
         if key is None:
             return None
-        return f"{t(key, menu=t('menu.list'))}\n\n{self.prompt(turn.session).text}"
+        return f"{t(key)}\n\n{self.prompt(turn.session).text}"
 
     # ---------------------------------------------------------------- conferência
 
@@ -283,7 +283,7 @@ class AuthFlow(Flow):
             own = await self._sign_in(session, check.client)
             known = "trace.identity_private_copy" if session.sandboxed else "trace.identity_ok"
             add_step("tool", t("trace.identity"), t(known))
-            return Reply(t("auth.success", name=own.nome))
+            return Reply(greeting(own))
 
         if check.status == "locked":
             add_step("tool", t("trace.identity"), t("trace.identity_locked"), status="rejected")

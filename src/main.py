@@ -84,7 +84,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
 
 app = FastAPI(
-    title="Banco Ágil",
+    title="Cimbre",
     description=(
         "Credit assistant of a fictional bank, in Portuguese and English: code decides, the customer "
         "confirms, a person can review."

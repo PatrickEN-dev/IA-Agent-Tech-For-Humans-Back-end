@@ -44,9 +44,9 @@ from src.conversation.flows.interview_texts import (
     explain_question,
     facts,
     intro,
+    new_score,
     paragraphs,
     reset_hint,
-    score_change,
 )
 from src.conversation.session import AgentType, Session, State
 from src.i18n import t
@@ -144,7 +144,7 @@ class InterviewFlow(Flow):
 
     def cancel(self, session: Session) -> Reply:
         self._forget(session)
-        return Reply.done(t("interview.cancelled", menu=t("menu.list")))
+        return Reply.done(t("interview.cancelled"))
 
     async def declined(self, turn: Turn) -> Reply:
         """O "não" ao resumo quase sempre quer dizer que algo está errado, não que a pessoa desistiu.
@@ -165,25 +165,20 @@ class InterviewFlow(Flow):
         decision = interview.decision
         self._forget(session)
         if not interview.scored:
-            hint, closing = reset_hint(session), t("menu.anything_else")
-            text = paragraphs([describe_interview(interview), hint, closing])
+            text = paragraphs([describe_interview(interview), reset_hint(session)])
             return Reply.done(text, decision=decision)
 
-        change = score_change(decision.score_after - decision.score_before)
-        parts: list[str | None] = [
-            t("interview.done", previous=decision.score_before, new=decision.score_after),
-            f"{change} {describe_interview(interview)}",
-        ]
+        facts_of_the_card = f"{new_score(decision)} {describe_interview(interview)}"
         # O reenvio de uma confirmação antiga repete o resultado, sem abrir outra proposta por cima
         # do que o cliente fez depois.
         increase = await self._propose_increase(session) if interview.status == "created" else None
         if increase is None:
-            parts.append(t("menu.anything_else"))
-            return Reply.done(paragraphs(parts), decision=decision)
+            return Reply.done(facts_of_the_card, decision=decision)
         key = "offer_review" if increase.expected_outcome == "pending_review" else "offer_increase"
         limit, proposed = (format_money(value) for value in increase.limits)
-        parts.append(t(f"interview.{key}", limit=limit, proposed=proposed))
-        return Reply.done(paragraphs(parts), action=increase, decision=decision)
+        question = t(f"interview.{key}", limit=limit, proposed=proposed)
+        text = paragraphs([facts_of_the_card, question])
+        return Reply.done(text, action=increase, decision=decision)
 
     # ---------------------------------------------------------------- leitura
 
@@ -268,10 +263,9 @@ class InterviewFlow(Flow):
             _drop_card(session)
             return Reply.ask(paragraphs([*lead, ask_for(left[0], data)]), STATE_OF[left[0]])
         action = self._propose(session)
-        summary = t("interview.confirm", summary=describe_profile(action.answers))
-        return Reply(
-            paragraphs([*lead, summary]), state=State.INTERVIEW_CONFIRM, action=action
-        )
+        text = t("interview.confirm", summary=describe_profile(action.answers))
+        reply = Reply(text, state=State.INTERVIEW_CONFIRM, action=action)
+        return reply.saying(paragraphs(lead))
 
     def _ask_again(self, session: Session, lead: list[str]) -> Reply:
         """A pergunta em curso, depois de uma dúvida respondida ou de um "repete"."""

@@ -13,6 +13,6 @@
     }
   },
   "about": {
-    "built": "Patrick Almeida built me as a portfolio project, and the code is open. Rules written in code read your message first. A language model is only asked when they don't recognize it, or to write a polite opening line, and it never decides anything."
+    "built": "Patrick Almeida built me as a portfolio project, and the code is open. Rules written in code read your message first. A language model only helps when they don't recognize it, and it never decides anything."
   }
 }
