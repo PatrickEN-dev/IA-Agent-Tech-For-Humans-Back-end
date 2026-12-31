@@ -767,7 +767,14 @@ class CreditFlow(Flow):
             text = f"{text}\n\n{t('menu.anything_else')}"
         return Reply.done(text, decision=decision, **signals)
 
-    def _with_offer(self, text: str, offer: Offer | None, **signals: object) -> Reply:
+    def _with_offer(
+        self,
+        text: str,
+        offer: Offer | None,
+        *,
+        decision: Decision | None = None,
+        **signals: object,
+    ) -> Reply:
         if offer is None:
-            return self._done(text, **signals)
-        return Reply.done(text, offer=offer, **signals)
+            return self._done(text, decision=decision, **signals)
+        return Reply.done(text, offer=offer, decision=decision, **signals)
