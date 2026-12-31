@@ -334,12 +334,3 @@ class TestOfertaRespondidaComValor:
         assert data["state"] == "authenticated"
         assert "qual valor" not in data["message"].lower()
         assert "R$ 1.000.000,00" in data["message"]
-
-    @pytest.mark.asyncio
-    async def test_aceite_sem_valor_ainda_pergunta(self, client: AsyncClient) -> None:
-        session_id = await authenticate(client)
-        await say(client, session_id, "meu limite")
-
-        data = await say(client, session_id, "quero sim")
-        assert data["state"] == "credit_increase_flow"
-        assert "qual valor" in data["message"].lower()

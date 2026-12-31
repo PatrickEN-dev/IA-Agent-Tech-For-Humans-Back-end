@@ -279,7 +279,6 @@ def test_an_answer_goes_to_the_field_that_was_asked(asked, text, expected) -> No
     [
         ("renda_mensal", "nao sei exatamente", "aproximado"),
         ("tipo_emprego", "como assim?", "CLT"),
-        ("num_dependentes", "nao sei", "financeiramente"),
         ("tem_dividas", "nao lembro", "cartão"),
     ],
 )

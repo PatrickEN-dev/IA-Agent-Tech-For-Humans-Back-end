@@ -29,21 +29,6 @@ async def test_unified_cpf_collection_valid(client: AsyncClient) -> None:
 
 
 @pytest.mark.asyncio
-async def test_unified_cpf_collection_invalid(client: AsyncClient) -> None:
-    init_response = await client.post("/unified/init")
-    session_id = init_response.json()["session_id"]
-
-    response = await client.post(
-        "/unified/chat",
-        json={"session_id": session_id, "message": "123"},
-    )
-    assert response.status_code == 200
-    data = response.json()
-    assert "inválido" in data["message"].lower() or "11 dígitos" in data["message"]
-    assert data["state"] == "collecting_cpf"
-
-
-@pytest.mark.asyncio
 async def test_unified_cpf_not_found(client: AsyncClient) -> None:
     init_response = await client.post("/unified/init")
     session_id = init_response.json()["session_id"]

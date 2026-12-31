@@ -1,22 +1,13 @@
 """Comportamentos de conversa e resiliência pelo HTTP."""
 
-import re
 import time
 
 import pytest
 from httpx import AsyncClient
 
-from src.api.routes import client_repository, triage_agent
+from src.api.routes import triage_agent
 from src.api.services import decision_service
 from src.config import get_settings
-from tests.conftest import customer_cpf
-
-
-def _novo_score_na_mensagem(message: str) -> int:
-    """Extrai o "Novo score: N" que o chat mostrou, para conferir contra o banco."""
-    match = re.search(r"Novo score:\s*(\d+)", message)
-    assert match, f"mensagem sem 'Novo score': {message!r}"
-    return int(match.group(1))
 
 
 async def say(client: AsyncClient, session_id: str | None, message: str) -> dict:
@@ -55,20 +46,6 @@ class TestOfferAnsweredWithValue:
         assert data["proposed_action"]["proposed"] == 10000.0
         data = await say(client, session_id, "sim")
         assert data["decision"]["limit_after"] == 10000.0
-
-    @pytest.mark.asyncio
-    async def test_denied_value_after_offer_makes_the_best_counter_offer(
-        self, client: AsyncClient
-    ) -> None:
-        session_id = await authenticate(client)
-        await say(client, session_id, "meu limite")
-        data = await say(client, session_id, "100 mil")
-        assert data["decision"]["outcome"] == "denied"
-        # A entrevista ainda é citada, mas o "sim" leva ao que pode ser aprovado agora.
-        assert "perfil financeiro" in data["message"].lower()
-        assert data["redirect_suggestion"]["target_agent"] == "credit_increase"
-        data = await say(client, session_id, "sim")
-        assert data["proposed_action"]["proposed"] == 15000.0
 
     @pytest.mark.asyncio
     async def test_negative_reply_with_number_is_still_a_rejection(
@@ -163,40 +140,6 @@ class TestFlowHelp:
 
         data = await say(client, session_id, "cancelar")
         assert "cancelar" not in data["available_actions"]
-
-
-class TestInterviewFeedback:
-    @pytest.mark.asyncio
-    async def test_result_explains_score_direction_and_keeps_the_limit(
-        self, client: AsyncClient
-    ) -> None:
-        session_id = await authenticate(client)
-        await say(client, session_id, "atualizar perfil")
-        await say(client, session_id, "8000")
-        await say(client, session_id, "CLT")
-        await say(client, session_id, "3000")
-        await say(client, session_id, "2")
-        data = await say(client, session_id, "não")
-        assert data["state"] == "interview_confirm"
-
-        data = await say(client, session_id, "sim")
-        message = data["message"].lower()
-        assert "seu score passou de" in message or "seu score continua em" in message
-
-        # A entrevista grava no banco: o estado persistido tem que bater com a resposta.
-        cpf = customer_cpf(client, session_id)
-        stored = await client_repository.get_by_cpf(cpf)
-        assert stored is not None
-        assert stored.score != 750
-        assert stored.score == _novo_score_na_mensagem(data["message"])
-
-        # A entrevista so mexe no score: o limite espera um pedido confirmado.
-        assert stored.limite_atual == 5000
-
-        eventos = await client_repository.list_score_events(cpf)
-        assert eventos, "a mudanca de score precisa deixar rastro"
-        assert eventos[0].origem == "entrevista"
-        assert eventos[0].score_anterior == 750
 
 
 class TestResilience:

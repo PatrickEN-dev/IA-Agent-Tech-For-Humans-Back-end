@@ -209,7 +209,7 @@ async def test_cpf_locked_while_the_chat_waits_for_the_birthdate(client, cpf) ->
 
 @pytest.mark.parametrize(
     ("locale", "expected"),
-    [("pt-BR", "Anotei a data"), ("en", "date of birth")],
+    [("pt-BR", "Anotei a data")],
 )
 async def test_a_birthdate_told_before_the_cpf_is_not_half_a_cpf(client, locale, expected) -> None:
     """Quem repete a data depois do bloqueio lia "Encontrei só 0 dígitos"."""

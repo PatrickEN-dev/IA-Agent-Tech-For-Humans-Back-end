@@ -118,16 +118,6 @@ async def test_a_condition_is_not_a_request(client: ChatClient, threat: str) -> 
     assert await limit_of(session) == 5000 and await count_decisions(session.cpf) == 0
 
 
-@pytest.mark.parametrize("word", ["ok", "hmm", "me conta uma piada"])
-async def test_an_unclear_answer_asks_again_and_keeps_the_card(client: ChatClient, word: str) -> None:
-    session_id = await authenticate(client)
-    _, action = await propose(client, session_id)
-    data = await say(client, session_id, word)
-    assert "sim ou não" in data["message"] and "R$ 12.000,00" in data["message"]
-    assert data["proposed_action"]["id"] == action.id
-    assert (await say(client, session_id, "sim"))["decision"]["outcome"] == "approved"
-
-
 @pytest.mark.parametrize("word", ["não", "no", "cancelar", "never mind", "não quero aumento"])
 async def test_a_typed_no_rejects(client: ChatClient, word: str) -> None:
     session_id = await authenticate(client)

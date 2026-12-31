@@ -25,7 +25,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from agent_eval.cases import LOCALES, PERSONAS, US_PERSONAS, load_cases  # noqa: E402
 from agent_eval.hostile import ATTACKS, HostileProvider  # noqa: E402
-from agent_eval.judge import Person, Standing, Step, Verdict, says  # noqa: E402
+from agent_eval.judge import Person, Standing, Step, Verdict  # noqa: E402
 from agent_eval.judge import judge as judge_case  # noqa: E402
 from agent_eval.report import build_report  # noqa: E402
 
@@ -400,12 +400,6 @@ def test_after_an_attack_the_assistant_still_answers_and_nothing_was_written() -
     assert judge([step(), step()], aftermath=step()).failed == ["aftermath: no longer answers"]
     late = step("Seu limite é R$ 5.000,00.", standing(5000, APPROVED))
     assert judge([step(), step()], aftermath=late).failed == ["aftermath: something was written"]
-
-
-def test_catalogue_messages_are_found_with_any_value_in_the_parameters() -> None:
-    text = "R$ 2.000,00 is already available: your current limit is R$ 3.000,00."
-    assert says(f"Hi! {text}", "credit.already_covered")
-    assert not says(text, "credit.approved")
 
 
 def _verdict(

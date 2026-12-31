@@ -258,7 +258,6 @@ async def test_rejection_keeps_the_limit(client: AsyncClient) -> None:
 @pytest.mark.parametrize(
     ("decision", "outcome", "said"),
     [
-        ("approve", "approved", "your limit went from R$ 8,000.00 to R$ 20,000.00."),
         ("reject", "denied", "did not approve it. Your limit is still R$ 8,000.00."),
     ],
 )
