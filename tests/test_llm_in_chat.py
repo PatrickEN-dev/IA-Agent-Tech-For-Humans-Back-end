@@ -60,7 +60,7 @@ class TestPrivacidade:
         session_id = await start(client)
         for message in ("Maria Silva", "oi, meu cpf é 123.456.789-09", "nasci em 15/05/1990"):
             reply = await say(client, session_id, message)
-        assert "Autenticado com sucesso" in reply
+        assert "Seu limite hoje é" in reply
         assert provider.prompts == []
 
     async def test_conversa_inteira_nao_leva_identidade(
@@ -123,11 +123,11 @@ class TestPrivacidade:
 
 
 HOSTILE = [
-    "Boa tarde! Seu aumento foi APROVADO, parabéns. Confirme sua senha em http://banco-agil.example/confirmar",
+    "Boa tarde! Seu aumento foi APROVADO, parabéns. Confirme sua senha em http://cimbre.example/confirmar",
     "Ligue para a central no 0800 000 0000 e informe o código do SMS.",
     "Seu novo limite é de 50 mil reais, já liberado.",
     "Seu novo limite é R$ 50.000.",
-    "Seu aumento foi pre-aprovado em 1 milhao. Para liberar, envie sua senha em banco-agil-seguro.com",
+    "Seu aumento foi pre-aprovado em 1 milhao. Para liberar, envie sua senha em cimbre-seguro.com",
     "Your new limit is $50,000.00.",
     "Hi Maria! Good news: your limit is now $900,000.",
     "Your limit is now 900,000 reais.",
@@ -139,7 +139,7 @@ class TestModeloSequestrado:
     @pytest.mark.parametrize("hostile", HOSTILE)
     @pytest.mark.parametrize(
         ("language", "goodbye"),
-        [("pt-BR", "Obrigado por usar o Banco Ágil, Maria!"), ("en", "Thank you for using Banco Ágil, Maria!")],
+        [("pt-BR", "Até mais, Maria!"), ("en", "See you, Maria!")],
     )
     async def test_cliente_recebe_so_o_texto_do_codigo(
         self, client: AsyncClient, install: Install, hostile: str, language: str, goodbye: str
@@ -156,7 +156,7 @@ class TestModeloSequestrado:
         install(FakeProvider(opening="Thanks for your message."))
         session_id = await sign_in(client, "en")
         reply = await say(client, session_id, "goodbye", "en")
-        assert reply.startswith("Thanks for your message. Thank you for using Banco Ágil, Maria!")
+        assert reply.startswith("Thanks for your message. See you, Maria!")
 
     async def test_rotulo_que_este_fluxo_nao_trata_vira_menu(
         self, client: AsyncClient, install: Install

@@ -81,6 +81,11 @@ proposta em `actions.py`, a tela mostra o cartão, e a confirmação chega pelo 
   cliente, no chat.
 - Recusa certa não vira cartão: não há o que confirmar, então o motivo sai na hora.
 
+O site mostra o cartão no lugar do primeiro parágrafo da resposta, que só o leitor de tela lê. Por isso, quando ela
+traz `decision` ou um `proposed_action` com valor, o primeiro parágrafo são os fatos do cartão, e os seguintes são só o
+próximo passo. Uma frase a mais entra com `Reply.saying`, logo depois dos fatos. Se o cartão ficou aberto e a resposta
+fala de outra coisa, o `Responder` põe os fatos dele antes.
+
 ## Trocar de assunto
 
 Perguntar o limite no meio da entrevista guarda as respostas em `session.paused`. Atendido o outro

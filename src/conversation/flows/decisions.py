@@ -350,7 +350,7 @@ class DecisionFlow(OneTurnFlow):
     def _not_sent_yet(card: ProposedAction) -> Reply:
         """O pedido é o cartão na tela. "Você ainda não pediu nada" parecia negar o que se vê."""
         question = t("action.confirm", summary=describe_action(card))
-        return Reply(f"{t('action.not_sent_yet')}\n\n{question}", action=card)
+        return Reply(question, action=card).saying(t("action.not_sent_yet"))
 
     async def _withdraw(self, turn: Turn) -> Reply:
         """Só um "sim" claro encerra o pedido. Um "ok", um palpite do modelo ou um "sim, espera" não."""
@@ -554,4 +554,6 @@ def _describe_last(decision: Decision) -> str:
 def _closing(text: str, offer: Offer | None, *, decision: Decision | None = None) -> Reply:
     if offer is not None:
         return Reply.done(text, offer=offer, decision=decision)
-    return Reply.done(f"{text}\n\n{t('menu.anything_else')}", decision=decision)
+    if decision is not None:
+        return Reply.done(text, decision=decision)
+    return Reply.done(f"{text}\n\n{t('menu.anything_else')}")

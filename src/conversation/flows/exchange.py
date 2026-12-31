@@ -293,7 +293,7 @@ class ExchangeFlow(Flow):
                 # O resumo da entrevista tem a pergunta dele, que o motor oferece de volta.
                 return Reply.done(text, amount=amount)
             confirm = t("action.confirm", summary=describe_action(card))
-            return Reply.done(f"{text}\n\n{confirm}", action=card, amount=amount)
+            return Reply.done(confirm, action=card, amount=amount).saying(text)
         if not found:
             return Reply.done(text, amount=session.amount)
         params = {"last": only} if only is not None else {}

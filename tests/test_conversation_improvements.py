@@ -181,8 +181,7 @@ class TestInterviewFeedback:
 
         data = await say(client, session_id, "sim")
         message = data["message"].lower()
-        assert "score anterior" in message
-        assert "pontos" in message or "manteve" in message
+        assert "seu score passou de" in message or "seu score continua em" in message
 
         # A entrevista grava no banco: o estado persistido tem que bater com a resposta.
         cpf = customer_cpf(client, session_id)

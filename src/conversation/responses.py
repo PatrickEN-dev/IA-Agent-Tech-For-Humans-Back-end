@@ -7,7 +7,7 @@ snapshot lido depois de um F5 dizem sempre a mesma coisa.
 from collections.abc import Iterable, Mapping
 
 from src.config import get_settings
-from src.conversation.actions import ActionDesk
+from src.conversation.actions import ActionDesk, describe_action
 from src.conversation.flow import Flow, Reply, Turn
 from src.conversation.session import Offer, Session, State, expected_answer
 from src.country import country_of, get_country
@@ -54,6 +54,7 @@ class Responder:
         text = self._apply(session, reply)
         if reply.warm:
             text = await self._warm(session, text, turn)
+        text = self._under_the_card(session, reply, text)
         if session.notice:
             text = f"{t(session.notice)}\n\n{text}"
             session.notice = None
@@ -139,6 +140,19 @@ class Responder:
         )
         session.date_order = get_country().date_order(session.locale)
         return f"{text}\n\n{offer.question}" if offer and offer.question else text
+
+    @staticmethod
+    def _under_the_card(session: Session, reply: Reply, text: str) -> str:
+        """Um cartão de limite em aberto acompanha toda resposta, até a que fala de outra coisa.
+
+        O site o mostra no lugar do primeiro parágrafo. Sem os fatos ali, quem sumiria da tela é a
+        resposta.
+        """
+        card = ActionDesk.open_action(session)
+        if card is None or card.proposed is None or reply.action or reply.decision:
+            return text
+        facts = describe_action(card)
+        return text if text.startswith(facts) else f"{facts}\n\n{text}"
 
     def _resume_offer(self, session: Session, reply: Reply) -> Offer | None:
         """Atendido o outro assunto, oferece voltar ao que ficou pela metade. Uma vez só.
@@ -228,12 +242,8 @@ class Responder:
 
 
 def _without_closing_question(text: str) -> str:
-    """Tira o "posso ajudar com mais alguma coisa?" do fim, quando outra pergunta vai no lugar."""
-    question = t("menu.anything_else")
-    for closing in (f"{question}\n{t('menu.list')}", question):
-        if text.endswith(closing):
-            return text.removesuffix(closing).rstrip()
-    return text
+    """Tira o "mais alguma coisa?" do fim, quando outra pergunta vai no lugar."""
+    return text.removesuffix(t("menu.anything_else")).rstrip()
 
 
 def _explain_silence(trace: TurnTrace, *, identity: bool) -> None:

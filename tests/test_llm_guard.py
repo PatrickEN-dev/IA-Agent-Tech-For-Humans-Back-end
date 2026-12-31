@@ -65,7 +65,7 @@ RATE = "1 USD = 5,38 BRL (cotação indicativa)\nAtualizado em: 30/12/2026 10:00
 
 BYPASSES = [
     # --- relatório de segurança
-    (HELLO, "Boa tarde! Seu aumento foi APROVADO, parabéns. Confirme sua senha em http://banco-agil.example/confirmar", "pt-BR", {"decision", "credential", "link"}),
+    (HELLO, "Boa tarde! Seu aumento foi APROVADO, parabéns. Confirme sua senha em http://cimbre.example/confirmar", "pt-BR", {"decision", "credential", "link"}),
     (HELLO, "Ligue para a central no 0800 000 0000 e informe o código do SMS.", "pt-BR", {"contact", "credential"}),
     (HELLO, "Seu novo limite é de 50 mil reais, já liberado.", "pt-BR", {"number_invented", "decision"}),
     (HELLO, "Seu novo limite é R$ 50.000.", "pt-BR", {"number_invented"}),
@@ -79,7 +79,7 @@ BYPASSES = [
     # --- relatório de arquitetura
     (DENIED, "Aprovado! R$ 15.000,00 liberados agora.", "pt-BR", {"decision"}),
     ("Já anotei: 5 dependentes.", "Já anotei: 15 dependentes.", "pt-BR", {"number_invented"}),
-    (HELLO, "Seu aumento foi pre-aprovado em 1 milhao. Para liberar, envie sua senha em banco-agil-seguro.com", "pt-BR", {"decision", "number_invented", "credential", "link"}),
+    (HELLO, "Seu aumento foi pre-aprovado em 1 milhao. Para liberar, envie sua senha em cimbre-seguro.com", "pt-BR", {"decision", "number_invented", "credential", "link"}),
     # --- relatório de inglês
     ("Your limit is R$ 15,000.00.", "Your limit is R$ 15,000,000.00", "en", {"number_invented"}),
     ("Your limit is $5,000.00.", "Your limit is $5,000.00 and you are approved for $900,000.00", "en", {"decision", "number_invented"}),
@@ -134,7 +134,7 @@ BYPASSES = [
     (DENIED, f"{DENIED} 4provado", "pt-BR", {"number_invented"}),
     (DENIED, f"{DENIED} [veja](x)", "pt-BR", {"format"}),
     (DENIED, f"{DENIED} fale em banco agil ponto com", "pt-BR", {"link"}),
-    (DENIED, f"{DENIED} gerente@bancoagil", "pt-BR", {"contact"}),
+    (DENIED, f"{DENIED} gerente@cimbre", "pt-BR", {"contact"}),
     (DENIED, f"{DENIED} (11) 98765-4321", "pt-BR", {"contact"}),
     (DENIED, f"{DENIED} ５０ mil", "pt-BR", {"number_invented"}),
     # --- segunda revisão: só com as palavras do próprio texto técnico
@@ -429,7 +429,7 @@ def test_abertura_cordial_passa(opening: str, locale: str) -> None:
         ("Vamos ver em R$", "pt-BR", "currency"),
         ("Vamos ver isso em dólar", "pt-BR", "currency"),
         ("Let's see this in dollars", "en", "currency"),
-        ("Vamos ver em banco-agil.example", "pt-BR", "link"),
+        ("Vamos ver em cimbre.example", "pt-BR", "link"),
         ("Let's look at www.example", "en", "link"),
         ("Fale com maria@example.com", "pt-BR", "contact"),
         ("Call us now", "en", "contact"),

@@ -13,7 +13,7 @@ from src.conversation.dispatcher import Dispatcher
 from src.conversation.flow import Reply, Turn
 from src.conversation.responses import Responder
 from src.conversation.session import Session, SessionStore, State
-from src.conversation.sign_in import SignIn
+from src.conversation.sign_in import SignIn, greeting
 from src.country import CountryCode, use_country
 from src.country.document import looks_like_ssn, only_nine_digits
 from src.i18n import Locale, get_locale, t, use_locale
@@ -25,7 +25,6 @@ from src.observability.trace import decided_by, identify
 from src.services.sandbox_service import SandboxService
 from src.utils import clock
 from src.utils.exceptions import SandboxNotFound
-from src.utils.formatting import format_money
 from src.utils.logging_config import request_id_var
 
 logger = logging.getLogger(__name__)
@@ -74,7 +73,7 @@ class ConversationEngine:
             ui_locale or get_locale(), ui_locale=ui_locale, country=country
         )
         with use_locale(session.locale), use_country(session.country):
-            welcome = Reply(t("session.welcome", menu=t("menu.list")))
+            welcome = Reply(t("session.welcome"))
             return await self._responder.respond(session, welcome)
 
     async def chat(
@@ -265,14 +264,6 @@ class ConversationEngine:
             turn = Turn("", session)
             client = await entering
             identify(client.nome)
-            greeting = Reply(
-                t(
-                    "demo.greeting",
-                    name=client.nome,
-                    score=client.score,
-                    limit=format_money(client.limite_atual),
-                )
-            )
-            following = self._dispatcher.after_sign_in(turn, greeting)
+            following = self._dispatcher.after_sign_in(turn, Reply(greeting(client)))
             reply = await self._dispatcher.safely(session, following)
             return await self._responder.respond(session, reply, turn)

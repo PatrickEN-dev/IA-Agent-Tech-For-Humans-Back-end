@@ -20,7 +20,7 @@ import httpx
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-TEST_DATA_DIR = Path(tempfile.mkdtemp(prefix="banco_agil_tests_"))
+TEST_DATA_DIR = Path(tempfile.mkdtemp(prefix="cimbre_tests_"))
 TEST_DB_PATH = TEST_DATA_DIR / "test.db"
 
 # 12345678909 e 98765432100 passam na validacao de digitos verificadores.

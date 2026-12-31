@@ -150,7 +150,7 @@ async def test_no_to_anything_else_closes_warmly_and_does_not_loop(client, messa
     session_id = await authenticate(client)
     await say(client, session_id, "meu limite")
     refused = await say(client, session_id, "não")
-    assert "Posso ajudar com mais alguma coisa?" in refused["message"]
+    assert "Se mudar de ideia, é só pedir." in refused["message"]
     for _ in range(2):
         data = await say(client, session_id, message)
         # Não oferece o menu nem pergunta de novo.
@@ -185,8 +185,8 @@ async def test_a_guess_of_the_model_does_not_end_the_session(client, monkeypatch
 
 @pytest.mark.parametrize(
     ("ask", "locale", "question"),
-    [("fala inglês", "en", "What are your total monthly expenses?"),
-     ("speak English please", "en", "What are your total monthly expenses?")],
+    [("fala inglês", "en", "How much do you spend per month?"),
+     ("speak English please", "en", "How much do you spend per month?")],
 )  # fmt: skip
 async def test_changing_language_midway_keeps_the_answers(client, ask, locale, question) -> None:
     session_id = await authenticate(client)
@@ -212,7 +212,7 @@ async def test_language_survives_goodbye_and_expiry(client) -> None:
 
 
 async def test_interface_language_opens_the_conversation(client) -> None:
-    for locale, says in (("en", "Welcome to Banco Ágil"), ("pt-BR", "Bem-vindo ao Banco Ágil")):
+    for locale, says in (("en", "credit limits at Cimbre"), ("pt-BR", "limite de crédito do Cimbre")):
         data = (await client.post("/unified/init", json={"locale": locale})).json()
         assert data["locale"] == locale and says in data["message"]
 

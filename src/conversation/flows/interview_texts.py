@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from src.conversation.flows.interview_reading import MONEY_FIELDS, TOPIC, Guess, missing
 from src.conversation.session import Session
 from src.i18n import plural, t
+from src.models.domain import Decision
 from src.nlu import lexicon
 from src.nlu.profile import MAX_DEPENDENTS, MAX_INCOME, FieldName, ProfileDraft
 from src.nlu.text import clean
@@ -102,7 +103,8 @@ def reset_hint(session: Session) -> str | None:
     return t("interview.reset_hint") if session.sandboxed else None
 
 
-def score_change(delta: int) -> str:
-    if delta == 0:
-        return t("interview.score_same")
-    return plural(f"interview.score_{'up' if delta > 0 else 'down'}", abs(delta))
+def new_score(decision: Decision) -> str:
+    before, after = decision.score_before, decision.score_after
+    if after == before:
+        return t("interview.score_same", score=after)
+    return t("interview.done", previous=before, new=after)

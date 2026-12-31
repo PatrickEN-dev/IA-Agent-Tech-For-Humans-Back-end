@@ -190,7 +190,7 @@ async def test_the_question_does_not_lose_the_card(client: ChatClient, text: str
     talk = await talk_as(client)
     card = (await talk.say(ask))["proposed_action"]
     data = await talk.say(text)
-    assert data["message"].startswith(said("about.who", data["locale"]))
+    assert said("about.who", data["locale"]) in data["message"]
     assert data["proposed_action"] == card and data["expects"] == "yes_no"
 
 

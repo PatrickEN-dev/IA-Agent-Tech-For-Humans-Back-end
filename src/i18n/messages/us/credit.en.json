@@ -1,6 +1,6 @@
 {
   "menu": {
-    "cancelled": "No problem, I canceled {flow}. Can I help with anything else?\n{menu}"
+    "cancelled": "No problem, I canceled {flow}. Anything else?"
   },
   "credit": {
     "too_small": "I read that as {amount}. If that is right, write it with the dollar sign. If you meant thousands, write the full amount, like 5000 or 5 thousand.",
@@ -11,16 +11,16 @@
   },
   "exchange": {
     "unknown_currency": "I didn't recognize that currency. It can be EUR, GBP, MXN, CAD, JPY, BRL, CNY, CHF, AUD or ARS.",
-    "ask_currency": "Which currency would you like to see? I can quote the euro (EUR), British pound (GBP), Mexican peso (MXN), Canadian dollar (CAD), Japanese yen (JPY), real (BRL), yuan (CNY), Swiss franc (CHF), Australian dollar (AUD) and Argentine peso (ARS).",
+    "ask_currency": "Which currency would you like to see? For example, the euro, the British pound or the Mexican peso.",
     "ask_target": "Against which currency? For example, the euro (EUR), the British pound (GBP) or the Mexican peso (MXN).",
     "not_served": "I don't work with that currency yet. I can quote EUR, GBP, MXN, CAD, JPY, BRL, CNY, CHF, AUD and ARS. Which one would you like to see?",
     "published": "Published: {timestamp} ET",
-    "estimate": "This is an estimate: it uses the reference rate above, with no fees or taxes. Your limit is still in US dollars.",
+    "estimate": "This is an estimate at the reference rate, with no fees or taxes. Your limit is still in US dollars.",
     "which_peso_read": "I read \"pesos\" as Mexican pesos (MXN). If you meant another country's, tell me which one."
   },
   "interview": {
-    "intro": "Let's do it! It's four quick questions. I'll use your answers to recalculate your score, which can go up or down. Your limit only changes if you ask for it.",
-    "ask_income": "How much do you make before taxes? You can say it per year or per month. You can leave out alimony or child support.",
+    "intro": "It's four quick questions. Your score can go up or down, and your limit only changes if you ask for it.",
+    "ask_income": "How much do you make before taxes, per year or per month? You can leave out alimony or child support.",
     "ask_income_not_working": "Do you have any other income, like a pension, benefits or savings? Tell me how much, per year or per month, or say zero. You can leave out alimony or child support.",
     "ask_employment": "What best describes your work? Full time, part time, self-employed, retired, or not working with other income.",
     "ask_expenses": "About how much do you spend per month, housing included?",
@@ -30,23 +30,23 @@
     "summary": "Monthly income: {income}\nWork: {employment}\nMonthly expenses: {expenses}\nDebt past due: {debts}",
     "fact_with_debts": "debt past due or in collections",
     "fact_without_debts": "nothing past due",
-    "cancelled": "No problem, I canceled the interview and didn't save anything. Can I help with anything else?\n{menu}",
+    "cancelled": "No problem, I canceled the interview and didn't save anything. Anything else?",
     "about": {
-      "income": "Use what you make before taxes, from any source you want to count: pay, a pension, benefits or other income. You can say it per year or per month, and you can leave out alimony or child support.",
-      "employment": "Full time and part time are for people who work for someone else. Self-employed means you work for yourself. If you don't work and have other income, like benefits or savings, say \"not working with other income\".",
+      "income": "Count what you make before taxes: pay, a pension, benefits or other income. It can be per year or per month. You can leave out alimony or child support.",
+      "employment": "Full time and part time are for people who work for someone else. Self-employed means you work for yourself. If you don't work and have other income, say \"not working with other income\".",
       "expenses": "Add up what goes out in a typical month: housing, bills, groceries, transportation and loan payments. A rough figure is fine.",
       "debts": "Only count what is past due or in collections. A loan, a mortgage or a card you pay on time doesn't count.",
-      "skip": "That's fine, you don't have to answer. The score needs all four answers, though, so I can't recalculate it without this one. A rough figure works, and \"cancel\" ends the interview without saving anything."
+      "skip": "You don't have to answer, but without this I can't recalculate your score. A rough figure works. To leave without saving anything, say \"cancel\"."
     }
   },
   "parser": {
     "income_negative": "Income can't be negative. How much do you make before taxes, per year or per month?",
-    "income_unsure": "That's fine! A rough figure works. How much do you make before taxes? For example, 52,000 a year or 4,300 a month.",
-    "income_missing": "I couldn't find an amount. How much do you make before taxes? For example, 52,000 a year or 4,300 a month. If you have no income, say zero.",
-    "expenses_unsure": "I understand. Think of a rough monthly total: rent or mortgage, bills, food and so on. What would it be?",
+    "income_unsure": "A rough figure works. How much do you make before taxes? For example, 52,000 a year or 4,300 a month.",
+    "income_missing": "I couldn't find an amount there. How much do you make before taxes? For example, 52,000 a year or 4,300 a month, or zero.",
+    "expenses_unsure": "A rough total works: rent or mortgage, bills, food and so on. How much is it per month?",
     "employment_options": "The options are full time, part time, self-employed, retired, not working with other income, or no income right now. Which one fits you best?",
-    "debts_explained": "Past due is a bill or a loan you still owe after the due date. In collections means an agency is trying to collect it. Do you have any? Yes or no.",
-    "debts_missing": "Do you have any debt that is past due or in collections? Please answer yes or no.",
+    "debts_explained": "Past due is a bill you still owe after the due date. In collections means an agency is trying to collect it. Do you have any, yes or no?",
+    "debts_missing": "Do you have any debt that is past due or in collections, yes or no?",
     "value_in_reais": "Your account is in US dollars. How much is that in dollars?"
   },
   "policy": {
@@ -78,23 +78,23 @@
   },
   "offer": {
     "explain": {
-      "interview": "Here's how it works: I ask four questions about income, work, expenses and debt, and recalculate your score. Nothing is saved before you check it.",
-      "exchange_rate": "Here's how it works: you name a currency and I show what it is worth in US dollars."
+      "interview": "I ask four questions about income, work, expenses and debt, and recalculate your score. Nothing is saved before you check it.",
+      "exchange_rate": "You name a currency and I show what it is worth in US dollars."
     }
   },
   "decision": {
     "withdrawn": "Done, I canceled the request for {requested} (reference {protocol}). Your limit stays at {limit}."
   },
   "support": {
-    "urgent": "I'm sorry this happened. Let's deal with it first. Do this now:\n- Lock the card in your bank's app.\n- Call your bank's official number and dispute anything you don't recognize.\n- Don't give your password or any code to anyone, even if they say they are from the bank.",
-    "score": "Your score is {score}. This is the bank's own score, from 0 to 1,000. It is not a FICO score. With it, your limit can go up to {ceiling}.",
-    "score_made_of": "Your history with the bank makes up {history}% of the score. The financial interview makes up {interview}%: income compared with expenses, type of work, and debt past due or in collections.",
-    "proposal_closed": "I also canceled the proposal that was open. Nothing changed in your limit.",
+    "urgent": "I'm sorry this happened. Let's deal with it first:\n- Lock the card in your bank's app.\n- Call your bank's official number and dispute anything you don't recognize.\n- Don't give your password or any code to anyone, even if they say they are from the bank.",
+    "score": "Your score is {score}. It is the bank's own score, from 0 to 1,000, and not a FICO score. With it, your limit can go up to {ceiling}.",
+    "score_made_of": "Your history with the bank makes up {history}% of it, and the interview makes up {interview}%: income, expenses, work and debt.",
+    "proposal_closed": "I also canceled the proposal that was open. Your limit didn't change.",
     "service": {
       "pix": "instant payments"
     },
     "closed": {
-      "security": "Done, I closed urgent case {protocol}. If you see anything you don't recognize, tell me right away and I'll open another one."
+      "security": "Done, I closed urgent case {protocol}. If you see anything you don't recognize, tell me right away."
     }
   }
 }

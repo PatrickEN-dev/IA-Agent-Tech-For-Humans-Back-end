@@ -204,7 +204,7 @@ async def test_the_four_questions_in_the_words_of_the_plan(client) -> None:
         for line in (START["en"], "$7,400 a month", "full time", "$4,100")
     ]
     assert asked == [
-        "How much do you make before taxes? You can say it per year or per month. "
+        "How much do you make before taxes, per year or per month? "
         "You can leave out alimony or child support.",
         "What best describes your work? Full time, part time, self-employed, retired, "
         "or not working with other income.",

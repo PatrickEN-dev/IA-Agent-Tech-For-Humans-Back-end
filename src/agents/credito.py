@@ -162,13 +162,11 @@ def describe_increase(result: DecisionResult) -> str:
 
 
 def describe_denial_with_card(decision: Decision) -> str:
-    """A recusa no chat. Os motivos ficam no cartão, logo abaixo: nos dois lugares, a pessoa lia a mesma
-    lista duas vezes antes de chegar à decisão.
-    """
+    """A recusa no chat, em um parágrafo só: são os fatos do cartão, que também mostra os motivos."""
     text = t("credit.denied", **_amounts(decision))
     if not principal_reasons(decision):
         return text
-    return "\n\n".join([text, *_what_passes(decision)])
+    return " ".join([text, *_what_passes(decision)])
 
 
 def _what_passes(decision: Decision) -> list[str]:

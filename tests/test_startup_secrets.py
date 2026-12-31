@@ -123,7 +123,7 @@ def test_a_database_address_that_cannot_open_says_what_to_write(url: str, fix: s
     "url",
     [
         "postgresql+asyncpg://ana:sslmode=@host/base?ssl=require",
-        "sqlite+aiosqlite:///./data/banco_agil.db",
+        "sqlite+aiosqlite:///./data/cimbre.db",
     ],
 )
 def test_a_good_database_address_is_kept(url: str) -> None:

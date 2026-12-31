@@ -249,7 +249,7 @@ async def test_a_what_if_does_not_blame_the_score(client) -> None:
 async def test_the_score_is_never_called_fico(client) -> None:
     talk = await talk_as_american(client, GRACE)
     said = (await talk.say("what is my score?"))["message"]
-    assert "the bank's own score, from 0 to 1,000. It is not a FICO score." in said
+    assert "the bank's own score, from 0 to 1,000, and not a FICO score." in said
     assert "ependents" not in said
 
 
@@ -261,7 +261,7 @@ def test_in_portuguese_expenses_have_one_name() -> None:
     )  # fmt: skip
     with use_country("US"), use_locale("pt-BR"):
         texts = [t(key).lower() for key in keys]
-        assert "Não é um score FICO." in t("support.score")
+        assert "não um score FICO" in t("support.score")
     assert [text for text in texts if "despesas" not in text or "gastos" in text] == []
 
 

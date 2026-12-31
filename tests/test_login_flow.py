@@ -398,8 +398,8 @@ async def test_outside_the_demo_the_chat_does_not_say_who_is_a_customer(
     [
         ("quero um empréstimo", "ainda não faço"),
         ("I need a loan", "can't do that here yet"),
-        ("me conta uma piada", "só consigo ajudar com assuntos do banco"),
-        ("tell me a joke", "only help with banking"),
+        ("me conta uma piada", "não consigo ajudar"),
+        ("tell me a joke", "can't help with that"),
     ],
 )
 async def test_what_the_bank_does_not_do_is_not_promised(chat: Chat, message, says) -> None:

@@ -8,7 +8,7 @@ async def test_unified_init_session(client: AsyncClient) -> None:
     assert response.status_code == 200
     data = response.json()
     assert "session_id" in data
-    assert "Banco Ágil" in data["message"]
+    assert "Cimbre" in data["message"]
     assert data["state"] == "collecting_cpf"
     assert data["current_agent"] == "triage"
     assert data["authenticated"] is False
@@ -352,9 +352,7 @@ async def test_unified_exit_command(client: AsyncClient) -> None:
     assert response.status_code == 200
     data = response.json()
     assert data["state"] == "goodbye"
-    assert (
-        "obrigado" in data["message"].lower() or "até logo" in data["message"].lower()
-    )
+    assert "até mais" in data["message"].lower()
 
 
 @pytest.mark.asyncio

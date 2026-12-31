@@ -51,7 +51,7 @@ CONNECTIVE: dict[Locale, frozenset[str]] = {
         segue seguem continua permanece como qual quais quanto onde porque
         pois tambem sobre entre mesmo mesma ou nos lhe consigo
         conseguimos diga conte favor gostaria quer deseja precisa preciso valor total
-        lembrando assim aos nas nos num numa pro cliente banco agil
+        lembrando assim aos nas nos num numa pro cliente banco cimbre
         """
     ),
     "en": word_set(
@@ -59,7 +59,7 @@ CONNECTIVE: dict[Locale, frozenset[str]] = {
         today current currently as do does has my our
         their there these those they he she which what what's where why who because
         also too about between same or than by stands remains
-        stays still able tell like want need amount total customer banco agil it's that's
+        stays still able tell like want need amount total customer bank cimbre it's that's
         here's you're you've i've its bank
         """
     ),

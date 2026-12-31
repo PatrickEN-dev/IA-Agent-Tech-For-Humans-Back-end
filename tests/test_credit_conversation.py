@@ -141,8 +141,8 @@ async def test_second_interview_is_told_it_does_not_count(client, locale, expect
 @pytest.mark.parametrize(
     ("locale", "announced", "answered"),
     [
-        ("pt-BR", "despesas declaradas são muito baixas", "cabe no seu teto, mas depende"),
-        ("en", "expenses you declared are very low", "fits within your ceiling, but it depends"),
+        ("pt-BR", "despesas declaradas são muito baixas", "depende do que você declarou"),
+        ("en", "expenses you declared are very low", "depends on what you declared"),
     ],
 )
 async def test_increase_held_for_checking_says_the_real_reason(

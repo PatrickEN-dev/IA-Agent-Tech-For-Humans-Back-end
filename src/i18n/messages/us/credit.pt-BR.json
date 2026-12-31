@@ -1,9 +1,9 @@
 {
   "menu": {
-    "cancelled": "Sem problemas, cancelei {flow}. Posso ajudar com mais alguma coisa?\n{menu}"
+    "cancelled": "Tudo bem, cancelei {flow}. Mais alguma coisa?"
   },
   "credit": {
-    "too_small": "Entendi {amount}. Se era isso mesmo, escreva \"dólares\" junto. Se eram milhares, escreva o valor inteiro, como 5000 ou 5 mil.",
+    "too_small": "Entendi {amount}. Se é isso mesmo, escreva com \"dólares\". Se eram milhares, escreva o valor inteiro, como 5000 ou 5 mil.",
     "denied": "Não consigo aprovar {requested} agora.",
     "what_if": {
       "denied": "{requested} não seria aprovado hoje. O maior limite que a sua conta permite agora é {ceiling}."
@@ -11,42 +11,42 @@
   },
   "exchange": {
     "unknown_currency": "Não reconheci essa moeda. Pode ser EUR, GBP, MXN, CAD, JPY, BRL, CNY, CHF, AUD ou ARS.",
-    "ask_currency": "Qual moeda você quer ver? Posso cotar euro (EUR), libra (GBP), peso mexicano (MXN), dólar canadense (CAD), iene (JPY), real (BRL), yuan (CNY), franco suíço (CHF), dólar australiano (AUD) e peso argentino (ARS).",
+    "ask_currency": "De qual moeda você quer a cotação? Por exemplo, euro, libra ou peso mexicano.",
     "ask_target": "Em relação a qual moeda? Por exemplo, o euro (EUR), a libra (GBP) ou o peso mexicano (MXN).",
     "not_served": "Com essa moeda eu ainda não trabalho. Posso cotar EUR, GBP, MXN, CAD, JPY, BRL, CNY, CHF, AUD e ARS. Qual delas você quer ver?",
     "published": "Publicada em: {timestamp} ET (horário de Nova York)",
-    "estimate": "É uma estimativa: usei a cotação de referência acima, sem tarifas nem impostos. Seu limite continua em dólares.",
+    "estimate": "É uma estimativa pela cotação de referência, sem tarifas nem impostos. Seu limite continua em dólares.",
     "which_peso_read": "Li \"pesos\" como pesos mexicanos (MXN). Se eram de outro país, me diga qual."
   },
   "interview": {
-    "intro": "Vamos lá! São quatro perguntas rápidas. Com as respostas eu recalculo o seu score, que pode subir ou descer. O seu limite só muda se você pedir.",
-    "ask_income": "Quanto você ganha antes dos impostos? Pode dizer por ano ou por mês. Você pode deixar de fora pensão alimentícia.",
-    "ask_income_not_working": "Você tem alguma outra renda, como aposentadoria, benefícios ou investimentos? Me diga quanto, por ano ou por mês, ou diga zero. Você pode deixar de fora pensão alimentícia.",
-    "ask_employment": "O que melhor descreve seu trabalho? Tempo integral, meio período, autônomo, aposentado, ou sem trabalho mas com outra renda.",
-    "ask_expenses": "Quanto você gasta por mês, mais ou menos, contando a moradia?",
+    "intro": "São quatro perguntas rápidas. Seu score pode subir ou descer, e o limite só muda se você pedir.",
+    "ask_income": "Quanto você ganha antes dos impostos, por ano ou por mês? Pode deixar de fora pensão alimentícia.",
+    "ask_income_not_working": "Você tem outra renda, como aposentadoria, benefícios ou investimentos? Diga quanto, por ano ou por mês, ou zero. Pode deixar de fora pensão alimentícia.",
+    "ask_employment": "Como é o seu trabalho? Tempo integral, meio período, autônomo, aposentado, ou sem trabalho mas com outra renda.",
+    "ask_expenses": "Quanto você gasta por mês, contando a moradia?",
     "ask_debts": "Você tem alguma dívida vencida ou em cobrança?",
     "guess_period": "{said} é por ano? Dá {value} por mês. Se você disser não, eu anoto como valor por mês.",
     "income_per_month": "Isso dá {value} por mês.",
     "summary": "Renda mensal: {income}\nTrabalho: {employment}\nDespesas mensais: {expenses}\nDívida vencida: {debts}",
     "fact_with_debts": "com dívida vencida ou em cobrança",
     "fact_without_debts": "nenhuma dívida vencida",
-    "cancelled": "Tudo bem, cancelei a entrevista e não gravei nada. Posso ajudar com mais alguma coisa?\n{menu}",
+    "cancelled": "Tudo bem, cancelei a entrevista e não gravei nada. Mais alguma coisa?",
     "about": {
-      "income": "Considere o que você ganha antes dos impostos, de qualquer fonte que queira contar: salário, aposentadoria, benefícios ou outra renda. Pode dizer por ano ou por mês, e pode deixar de fora pensão alimentícia.",
-      "employment": "Tempo integral e meio período são de quem trabalha para alguém. Autônomo trabalha por conta própria. Se você não trabalha e tem outra renda, como benefícios ou investimentos, diga \"sem trabalho mas com outra renda\".",
+      "income": "Conte o que você ganha antes dos impostos: salário, aposentadoria, benefícios ou outra renda. Pode ser por ano ou por mês. Pode deixar de fora pensão alimentícia.",
+      "employment": "Tempo integral e meio período são de quem trabalha para alguém. Autônomo trabalha por conta própria. Se você não trabalha e tem outra renda, diga \"sem trabalho mas com outra renda\".",
       "expenses": "Some o que sai em um mês comum: moradia, contas, mercado, transporte e parcelas. Um valor aproximado basta.",
       "debts": "Conta só o que está vencido ou em cobrança. Empréstimo, financiamento ou cartão pago em dia não conta.",
-      "skip": "Tudo bem, você não é obrigado a responder. Só que o score usa as quatro respostas, então sem esta eu não consigo recalcular. Um valor aproximado serve, e \"cancelar\" encerra sem gravar nada."
+      "skip": "Você não é obrigado a responder, mas sem isto eu não consigo recalcular o score. Um valor aproximado serve. Para sair sem gravar nada, diga \"cancelar\"."
     }
   },
   "parser": {
     "income_negative": "O valor da renda não pode ser negativo. Quanto você ganha antes dos impostos, por ano ou por mês?",
-    "income_unsure": "Tudo bem! Pode ser um valor aproximado. Quanto você ganha antes dos impostos? Por exemplo, 52 mil por ano ou 4.300 por mês.",
-    "income_missing": "Não consegui identificar o valor. Quanto você ganha antes dos impostos? Por exemplo, 52 mil por ano ou 4.300 por mês. Se não tem renda, diga zero.",
-    "expenses_unsure": "Entendo. Pense no total aproximado de um mês: aluguel ou financiamento da casa, contas, alimentação e assim por diante. Qual seria?",
+    "income_unsure": "Pode ser um valor aproximado. Quanto você ganha antes dos impostos? Por exemplo, 52 mil por ano ou 4.300 por mês.",
+    "income_missing": "Não encontrei um valor aí. Quanto você ganha antes dos impostos? Por exemplo, 52 mil por ano ou 4.300 por mês, ou zero.",
+    "expenses_unsure": "Pode ser aproximado: aluguel ou financiamento da casa, contas, alimentação e o resto. Quanto dá por mês?",
     "employment_options": "As opções são tempo integral, meio período, autônomo, aposentado, sem trabalho mas com outra renda, ou sem renda no momento. Qual combina mais com você?",
-    "debts_explained": "Vencida é a conta ou a parcela que passou da data e ainda não foi paga. Em cobrança é quando uma empresa está cobrando essa dívida. Você tem alguma? Sim ou não.",
-    "debts_missing": "Você tem alguma dívida vencida ou em cobrança? Responda sim ou não.",
+    "debts_explained": "Vencida é a conta que passou da data e não foi paga. Em cobrança é quando uma empresa cobra essa dívida. Você tem alguma, sim ou não?",
+    "debts_missing": "Você tem alguma dívida vencida ou em cobrança, sim ou não?",
     "value_in_reais": "Sua conta é em dólares. Quanto isso dá em dólares?"
   },
   "policy": {
@@ -78,23 +78,23 @@
   },
   "offer": {
     "explain": {
-      "interview": "Funciona assim: eu faço quatro perguntas sobre renda, trabalho, despesas e dívidas, e recalculo o seu score. Nada é gravado antes de você conferir.",
-      "exchange_rate": "Funciona assim: você diz o nome de uma moeda e eu mostro quanto ela vale em dólares."
+      "interview": "Faço quatro perguntas sobre renda, trabalho, despesas e dívidas e recalculo o seu score. Nada é gravado antes de você conferir.",
+      "exchange_rate": "Você diz o nome de uma moeda e eu mostro quanto ela vale em dólares."
     }
   },
   "decision": {
     "withdrawn": "Pronto, cancelei o pedido de {requested} (protocolo {protocol}). Seu limite segue em {limit}."
   },
   "support": {
-    "urgent": "Sinto muito. Vamos cuidar disso primeiro. Faça agora:\n- Bloqueie o cartão no aplicativo do seu banco.\n- Ligue para o número oficial do banco e conteste o que você não reconhece.\n- Não passe senha nem código a ninguém, nem a quem disser que é do banco.",
-    "score": "Seu score é {score}. Este é o score do próprio banco, de 0 a 1.000. Não é um score FICO. Com ele, o seu limite pode ir até {ceiling}.",
-    "score_made_of": "O histórico com o banco vale {history}% do score. A entrevista financeira vale {interview}%: renda comparada às despesas, tipo de trabalho e dívida vencida ou em cobrança.",
-    "proposal_closed": "Também cancelei a proposta que estava aberta. Nada mudou no seu limite.",
+    "urgent": "Sinto muito. Vamos cuidar disso primeiro:\n- Bloqueie o cartão no aplicativo do seu banco.\n- Ligue para o número oficial do banco e conteste o que você não reconhece.\n- Não passe senha nem código a ninguém, nem a quem disser que é do banco.",
+    "score": "Seu score é {score}. É o score do próprio banco, de 0 a 1.000, e não um score FICO. Com ele, seu limite pode ir até {ceiling}.",
+    "score_made_of": "O histórico com o banco vale {history}% dele, e a entrevista vale {interview}%: renda, despesas, trabalho e dívidas.",
+    "proposal_closed": "Também cancelei a proposta que estava aberta. Seu limite não mudou.",
     "service": {
       "pix": "pagamentos instantâneos"
     },
     "closed": {
-      "security": "Pronto, encerrei o caso urgente {protocol}. Se aparecer algo que você não reconhece, me avise na hora que eu abro outro."
+      "security": "Pronto, encerrei o caso urgente {protocol}. Se aparecer algo que você não reconhece, me avise na hora."
     }
   }
 }

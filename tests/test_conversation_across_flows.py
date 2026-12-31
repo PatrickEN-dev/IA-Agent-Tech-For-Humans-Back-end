@@ -19,14 +19,14 @@ SAY = {
         "none": "nenhum", "no": "não", "yes": "sim", "limit": "qual é o meu limite?",
         "dollar": "cotação do dólar", "raise": "quero 12 mil de limite", "person": "quero falar com um atendente",
         "stolen": "roubaram meu cartão", "bye": "tchau", "back": "voltar", "switch": "speak English please",
-        "resume": "Quer continuar a entrevista", "more": "Posso ajudar com mais alguma coisa?",
+        "resume": "Quer continuar a entrevista", "more": "Mais alguma coisa?",
     },
     "en": {
         "interview": "I want to do the interview", "income": "8000", "job": "full-time employee", "spend": "3000",
         "none": "none", "no": "no", "yes": "yes", "limit": "what is my limit?",
         "dollar": "dollar rate", "raise": "I want a 12000 limit", "person": "I want to talk to a person",
         "stolen": "my card was stolen", "bye": "goodbye", "back": "go back", "switch": "fala português",
-        "resume": "where we left off", "more": "Can I help with anything else?",
+        "resume": "where we left off", "more": "Anything else?",
     },
 }  # fmt: skip
 

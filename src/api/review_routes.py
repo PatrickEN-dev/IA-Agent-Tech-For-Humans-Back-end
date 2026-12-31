@@ -66,3 +66,6 @@ def _add_answer(session: Session, decision: Decision) -> None:
             protocol=decision.protocol,
         )
         session.add_message("assistant", text, decision=DecisionView.of(decision))
+        # A pergunta que estava aberta falava do limite de antes da decisão.
+        if session.offer:
+            session.offer = session.expects = None

@@ -194,7 +194,7 @@ async def test_the_preview_reads_like_the_card_in_both_languages(client: AsyncCl
 
     assert await message(12000, "pt-BR") == (
         "Aumentar seu limite de R$ 8.000,00 para R$ 12.000,00. "
-        "O valor cabe no teto do seu score, então vale assim que você confirmar."
+        "O valor cabe no teto do seu score. Nada muda antes de você confirmar."
     )
     assert await message(20000, "en") == (
         "Ask the credit team to raise your limit from R$ 8,000.00 to R$ 20,000.00. "

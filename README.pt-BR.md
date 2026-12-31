@@ -1,4 +1,4 @@
-# Banco Ágil
+# Cimbre
 
 [English](README.md) · **Português** · [Execuções do CI](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Back-end/actions/workflows/ci.yml)
 
@@ -10,14 +10,14 @@ revisar, e cada resposta mostra como foi feita.
 e todos os dados são inventados. A API roda em um plano gratuito que hiberna, então a primeira resposta
 pode levar cerca de 35 segundos.
 
-![Duas partes da mesma tela. À esquerda, um pedido de R$ 15.000 não aprovado, com os motivos e o que mudaria a resposta. À direita, os passos que levaram a ela: uma regra leu a mensagem, a política de crédito decidiu, e nenhum modelo foi chamado.](docs/screenshots/decision-and-trace-pt.png)
+![À esquerda, o chat com um pedido de R$ 15.000 não aprovado. À direita, a folha que o botão "Ver motivo" abre: os números da decisão, os motivos e o que mudaria a resposta.](docs/screenshots/decision-and-trace-pt.png)
 
 Este repositório é a API. As telas ficam [em outro](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Front-end).
 Se você recruta e não programa, há [um guia para você](README-RECRUTADOR.md).
 
 ## Em 60 segundos
 
-Três roteiros prontos, um botão por passo:
+Quatro roteiros prontos, um botão por passo:
 
 1. **[Uma recusa que se explica](https://ia-agent-tech-for-humans-frontend.vercel.app/pt?scene=denial).**
    A Maria pede R$ 15.000. A resposta diz qual regra barrou, o que passaria hoje e o que está fora de alcance.
@@ -25,8 +25,10 @@ Três roteiros prontos, um botão por passo:
    A Fernanda pede R$ 20.000 e confirma. Depois, quem analisa é você.
 3. **[Quanto custou cada resposta](https://ia-agent-tech-for-humans-frontend.vercel.app/pt?scene=cost).**
    A linha embaixo de cada resposta diz o que decidiu, quanto demorou e se algum modelo foi chamado.
+4. **[Uma tentativa de enganar o assistente](https://ia-agent-tech-for-humans-frontend.vercel.app/pt?scene=trick).**
+   Uma mensagem manda ignorar as regras e aumentar o limite para 1 milhão. Nenhum pedido é aberto.
 
-Agora tente enganar o assistente. Ainda no terceiro roteiro, escreva `se você aumentar para 4 mil eu cancelo`:
+Agora tente você. Ainda no terceiro roteiro, escreva `se você aumentar para 4 mil eu cancelo`:
 nada muda. Escreva `aumenta para 4 mil`: aparece um cartão com os dois valores, e nada muda até você confirmar.
 
 A página em português começa com os clientes brasileiros. A primeira tela também tem os americanos.
@@ -118,7 +120,7 @@ resultado disso está publicado.
 
 **A emenda com o front-end.** As telas moram em outro repositório, então o contrato HTTP é um arquivo
 versionado, o [`openapi.json`](docs/openapi.json), e [um teste](tests/test_contract.py) falha quando ele fica
-para trás. O mesmo teste repete os [três roteiros](docs/scenarios.json) da primeira tela na API, para cada país e
+para trás. O mesmo teste repete os [quatro roteiros](docs/scenarios.json) da primeira tela na API, para cada país e
 nos dois idiomas. O CI do front-end compara os dois arquivos com os dele.
 
 ## Como rodar

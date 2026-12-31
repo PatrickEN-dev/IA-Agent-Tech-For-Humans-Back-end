@@ -9,11 +9,17 @@ from datetime import date
 
 from src.conversation.session import Session, SessionStore
 from src.country import set_country
+from src.i18n import t
 from src.models.domain import Client
 from src.services.auth_service import AuthService
 from src.services.sandbox_service import SandboxService
 from src.utils.exceptions import PersonaNotFound
-from src.utils.formatting import format_date
+from src.utils.formatting import format_date, format_money
+
+
+def greeting(client: Client) -> str:
+    """A saudação de quem entra, pelo documento ou como cliente de demonstração."""
+    return t("auth.success", name=client.first_name, limit=format_money(client.limite_atual))
 
 
 class SignIn:

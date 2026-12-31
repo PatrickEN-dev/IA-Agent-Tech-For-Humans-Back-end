@@ -289,7 +289,7 @@ class TestRewrite:
         ("opening", "reply", "locale"),
         [
             ("No problem!", "No problem! Can I help with anything else?", "en"),
-            ("Obrigado.", "Obrigado por usar o Banco Ágil! Até logo.", "pt-BR"),
+            ("Obrigado.", "Obrigado por usar o Cimbre! Até logo.", "pt-BR"),
         ],
     )
     async def test_abertura_igual_ao_comeco_da_resposta_sai(

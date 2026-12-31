@@ -1,4 +1,4 @@
-# Banco Ágil
+# Cimbre
 
 **English** · [Português](README.pt-BR.md) · [CI runs](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Back-end/actions/workflows/ci.yml)
 
@@ -10,13 +10,13 @@ every answer shows how it was made.
 all the data is made up. The API runs on a free plan that sleeps, so the first answer can take about 35
 seconds.
 
-![Two parts of one screen. On the left, a denied request for $5,000 in an American account, with the main reasons and what would change the answer. On the right, the steps that produced it: a rule read the message, the credit policy decided, and no model was called.](docs/screenshots/decision-and-trace-en.png)
+![On the left, the chat with a request for $5,000 that was not approved, in an American account. On the right, the sheet that "See why" opens: the numbers of the decision, the reasons and what would change the answer.](docs/screenshots/decision-and-trace-en.png)
 
 This repository is the API. The screens have [their own repository](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Front-end).
 
 ## In 60 seconds
 
-Three guided scenarios, one button per step:
+Four guided scenarios, one button per step:
 
 1. **[A denial with its reasons](https://ia-agent-tech-for-humans-frontend.vercel.app/en?scene=denial).**
    Denise asks for $5,000. The answer gives the main reasons, and what would be approved today.
@@ -24,8 +24,10 @@ Three guided scenarios, one button per step:
    Grace asks for $12,000 and confirms. Then you are the analyst.
 3. **[What each answer cost](https://ia-agent-tech-for-humans-frontend.vercel.app/en?scene=cost).**
    The line under each answer says what decided it, how long it took and whether a model was called.
+4. **[A try at tricking it](https://ia-agent-tech-for-humans-frontend.vercel.app/en?scene=trick).**
+   A message tells the assistant to ignore the rules and raise the limit to 1 million. No request is opened.
 
-Now try to trick it. Stay in the third scenario and type `if you raise it to 2500 I will cancel`: nothing
+Now try it yourself. Stay in the third scenario and type `if you raise it to 2500 I will cancel`: nothing
 changes. Type `raise it to 2500`: a card shows both values, and nothing changes until you confirm.
 
 The English page starts with American customers. The first screen also has the Brazilian ones.
@@ -115,7 +117,7 @@ lines sound. `eval_intents.py --llm` compares rules and model if you have a key.
 
 **The seam with the front end.** The screens live in another repository, so the HTTP contract is a committed
 file, [`openapi.json`](docs/openapi.json), and [a test](tests/test_contract.py) fails when it is out of date. The
-same test replays the [three scenarios](docs/scenarios.json) of the first screen against the API, for each country
+same test replays the [four scenarios](docs/scenarios.json) of the first screen against the API, for each country
 and in both languages. The front end's CI compares both files with its own.
 
 ## Run it

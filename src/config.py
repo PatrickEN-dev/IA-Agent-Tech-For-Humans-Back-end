@@ -107,7 +107,7 @@ class Settings(BaseSettings):
     # Os relatórios que o CI gera e versiona; a página pública lê estes arquivos.
     evals_dir: Path = Path("evals")
 
-    database_url: str = "sqlite+aiosqlite:///./data/banco_agil.db"
+    database_url: str = "sqlite+aiosqlite:///./data/cimbre.db"
     # Apaga e recria o banco a partir do seed a cada boot. É destrutivo, então precisa ser
     # pedido: a demo pede em `render.yaml`, onde o disco é efêmero de qualquer jeito.
     demo_reset_on_start: bool = False

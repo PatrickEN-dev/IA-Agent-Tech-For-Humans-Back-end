@@ -29,7 +29,7 @@ WHERE = {
 
 
 def urgent_words(language: str) -> str:
-    return "Faça agora" if language == "pt" else "Do this now"
+    return "Vamos cuidar disso primeiro" if language == "pt" else "deal with it first"
 
 
 # ------------------------------------------------------------------------ urgência
@@ -248,7 +248,7 @@ async def test_a_polite_no_to_the_offer_ends_it_there(client, question: str, goo
 async def test_off_topic_says_what_this_is_for(client: AsyncClient, text: str) -> None:
     talk = await talk_as(client)
     data = await talk.say(text)
-    assert "assuntos do banco" in data["message"] or "only help with banking" in data["message"]
+    assert "não consigo ajudar" in data["message"] or "can't help with that" in data["message"]
 
 
 async def test_a_persona_can_be_helped_too(client: ChatClient) -> None:
@@ -407,7 +407,7 @@ async def test_two_subjects_before_sign_in(client: AsyncClient) -> None:
 @pytest.mark.parametrize("text", ["obrigadaa", "Eu não entendi nada, pode explicar mais devagar?"])
 async def test_small_talk_is_not_met_with_the_menu(client: AsyncClient, text) -> None:
     data = await (await talk_as(client)).say("qual meu limite?", text)
-    assert "Não sei se entendi" not in data["message"]
+    assert "Não entendi bem" not in data["message"]
 
 
 @pytest.mark.parametrize(
