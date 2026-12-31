@@ -14,7 +14,7 @@ pydantic-settings==2.14.2
 # PyJWT no lugar do python-jose, que tem falha de confusão de algoritmo sem correção publicada.
 pyjwt==2.15.1
 httpx==0.28.1
-python-dotenv==1.2.2
+python-dotenv==1.2.5
 
 # Servidor MCP para o assistente do cliente. So e importado com MCP_ENABLED (src/mcp_server.py).
 mcp==2.4.1
@@ -23,7 +23,7 @@ mcp==2.4.1
 sqlalchemy[asyncio]==2.0.54
 aiosqlite==0.22.1
 asyncpg==0.32.0
-alembic==1.20.0
+alembic==1.20.1
 
 # Os fusos horários, que o Windows e as imagens pequenas de container não trazem. São só dados. O
 # Brasil não depende deles: a hora dos Estados Unidos é que tem horário de verão.
