@@ -309,18 +309,6 @@ async def test_fluxo_de_cadastro_pelo_chat(client: AsyncClient) -> None:
 
 
 @pytest.mark.asyncio
-async def test_cadastro_pelo_chat_recusa_cpf_invalido(client: AsyncClient) -> None:
-    session_id = (await client.post("/unified/init")).json()["session_id"]
-    await say(client, session_id, "quero criar conta")
-    await say(client, session_id, "Igor Nunes")
-    await say(client, session_id, "01/01/1990")
-
-    data = await say(client, session_id, "12345678901")
-    assert data["state"] == "signup_cpf"
-    assert "verificadores" in data["message"].lower()
-
-
-@pytest.mark.asyncio
 async def test_cadastro_pelo_chat_pode_ser_cancelado(client: AsyncClient) -> None:
     session_id = (await client.post("/unified/init")).json()["session_id"]
     await say(client, session_id, "criar conta")

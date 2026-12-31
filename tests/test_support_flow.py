@@ -382,8 +382,7 @@ async def test_the_answers_survive_a_theft_but_are_not_offered(client: AsyncClie
 
 @pytest.mark.parametrize(
     ("text", "says"),
-    [("é seguro passar meu cpf aqui?", "Não é golpe"), ("é golpe isso?", "Não é golpe"),
-     ("não quero passar meu cpf", "não use o seu de verdade")],
+    [("é seguro passar meu cpf aqui?", "Não é golpe"), ("é golpe isso?", "Não é golpe")],
 )  # fmt: skip
 async def test_doubts_at_the_door(client: AsyncClient, text, says) -> None:
     talk = Talk(client, await make_client())

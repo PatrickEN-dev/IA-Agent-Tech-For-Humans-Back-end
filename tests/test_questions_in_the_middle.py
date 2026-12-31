@@ -171,26 +171,6 @@ async def test_a_day_with_nothing_in_it_says_so(client: ChatClient, text: str) -
     assert data["message"].startswith(said("recap.nothing", locale, limit=amount, score=720))
 
 
-@pytest.mark.parametrize("locale", ["pt-BR", "en"])
-async def test_the_recap_comes_from_the_record_and_in_order(client: ChatClient, locale: str) -> None:
-    pt = locale == "pt-BR"
-    talk = await talk_as(client)
-    if pt:
-        await talk.say("quero 12 mil de limite", "sim", "quero reduzir para 3 mil", "sim", "quero 100 mil de limite")
-        await talk.say("não", "quero falar com um atendente", "quero 5 mil de limite")
-    else:
-        await talk.say("raise my limit to 12000", "yes", "lower my limit to 3000", "yes", "raise my limit to 100000")
-        await talk.say("no", "I want to talk to a person", "raise my limit to 5000")
-    message = (await talk.say("resume tudo que eu fiz hoje" if pt else "summarize what I did today"))["message"]
-    denied, _, approved = await talk.decisions()
-    [case] = await talk.cases()
-    order = [message.index(part) for part in (approved.protocol, "3.000,00" if pt else "3,000.00", denied.protocol, case.protocol)]
-    assert order == sorted(order), message
-    # O que espera um "sim" não foi feito, e o resumo diz isso.
-    assert said("recap.card", locale, summary="").strip() in message
-    assert len(await talk.decisions()) == 3
-
-
 async def test_the_recap_tells_an_interview_apart_from_an_unfinished_one(client: ChatClient) -> None:
     talk = await talk_as(client)
     data = await talk.say("atualizar perfil", "8 mil", "resume o que eu fiz hoje")

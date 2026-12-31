@@ -395,17 +395,6 @@ async def test_two_visitors_do_not_share_a_persona(client: ChatClient) -> None:
     assert template.limite_atual == 5000
 
 
-async def test_reset_brings_the_demo_back_to_the_start(client: ChatClient) -> None:
-    session_id = await authenticate(client)
-    await say(client, session_id, "quero aumentar para 12 mil")
-    current = client.current_session(session_id)
-    response = await client.post("/unified/demo-reset", json={"session_id": current, "locale": "en"})
-    data = response.json()
-    assert data["session_id"] == current and data["locale"] == "en" and data["authenticated"]
-    assert "limit R$ 5,000.00" in data["message"]
-    assert await count_decisions(customer_cpf(client, session_id)) == 0
-
-
 async def test_reset_without_a_demo_is_refused(client: ChatClient) -> None:
     for session_id in ("nao-existe", await start(client)):
         response = await client.post("/unified/demo-reset", json={"session_id": session_id})

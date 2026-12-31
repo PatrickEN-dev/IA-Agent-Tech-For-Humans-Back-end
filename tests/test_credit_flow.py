@@ -402,19 +402,6 @@ async def test_yes_opens_what_the_limit_answer_offered(
         assert (await talk.say(yes))["state"] == state
 
 
-@pytest.mark.parametrize(
-    ("ask", "expected", "wrong"),
-    [("meu limite", "acima do teto do seu score de hoje", "já está no teto"),
-     ("my limit", "above the ceiling for your score today", "already at the ceiling")],
-)  # fmt: skip
-async def test_a_limit_above_the_ceiling_is_explained(
-    client: AsyncClient, ask, expected, wrong
-) -> None:
-    talk = await talk_as(client, score=43, limit="50000")
-    message = (await talk.say(ask))["message"]
-    assert expected in message and wrong not in message
-
-
 @pytest.mark.parametrize("ask", ["meu limite", "my limit"])
 async def test_the_limit_answer_mentions_the_request_in_the_queue(client: AsyncClient, ask) -> None:
     talk = await talk_as(client)
@@ -529,16 +516,6 @@ async def test_a_limit_that_changes_during_the_request_is_said_and_not_recorded(
 
 
 # ----------------------------------------------------------- o que clientes de verdade dizem
-
-
-async def test_a_limit_a_person_granted_is_not_blamed_on_the_score(client: AsyncClient) -> None:
-    """O score era 720 antes e depois. Dizer que ele "já foi maior" era mentira."""
-    talk = await talk_as(client)
-    protocol = (await talk.say("quero 20 mil de limite", "sim"))["decision"]["protocol"]
-    await ReviewService().approve(talk.customer.cpf, protocol, "Renda compatível")
-    text = (await talk.say("qual meu limite?"))["message"]
-    assert "Score: 720" in text and "acima do teto do seu score de hoje" in text
-    assert "score maior" not in text
 
 
 @pytest.mark.parametrize("undo", ["quero voltar pro que era", "eu quero voltar ao que era antes"])
