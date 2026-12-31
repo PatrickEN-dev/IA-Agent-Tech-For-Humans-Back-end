@@ -18,7 +18,7 @@ from src.models.domain import Decision, SupportCase
 from src.policy.credit_policy import CLOSED_BY_CUSTOMER
 from src.services.decision_service import CreditStanding, requested_amount
 from src.utils import clock
-from src.utils.formatting import format_brl, format_date
+from src.utils.formatting import format_date, format_money
 
 # Um resumo curto. O que passar disto vira uma contagem.
 _LINES_SHOWN = 8
@@ -41,7 +41,7 @@ def ways_forward(standing: CreditStanding, last: Decision | None) -> str:
     """Só os caminhos que podem dar em algo hoje. Prometer uma revisão sem alçada seria empurrar a espera."""
     ways: list[str] = []
     if counter_offer(standing) is not None and standing.best_offer is not None:
-        ways.append(t("next.raise", offer=format_brl(standing.best_offer)))
+        ways.append(t("next.raise", offer=format_money(standing.best_offer)))
     if last is not None and is_a_denial(last) and review_offer(last, standing) is not None:
         ways.append(t("next.review"))
     if standing.interview_can_help:
@@ -49,7 +49,7 @@ def ways_forward(standing: CreditStanding, last: Decision | None) -> str:
     if ways:
         return "\n".join([t("next.you_can"), *(f"- {way}" for way in ways)])
     if standing.next_interview_at is not None:
-        date = format_date(clock.to_br_date(standing.next_interview_at))
+        date = format_date(clock.date_here(standing.next_interview_at))
         return t("next.none_until", date=date)
     return t("next.none")
 
@@ -63,7 +63,7 @@ def next_steps(headline: str | None, standing: CreditStanding, last: Decision | 
     if standing.open_review is not None:
         return f"{describe_waiting(standing.open_review, limit)}\n\n{t('next.just_wait')}"
     if last is None or headline is None:
-        lead = t("next.nothing_asked", limit=format_brl(limit))
+        lead = t("next.nothing_asked", limit=format_money(limit))
     elif last.limit_after != last.limit_before:
         # O que mudou já vale. O caminho de volta é a única coisa que falta dizer.
         return f"{headline}\n\n{t('next.in_force')}"
@@ -83,29 +83,29 @@ def is_it_final(
     if last is not None and is_a_denial(last):
         by_a_person = last.analyst_reason is not None
         key = "final.denied_by_a_person" if by_a_person else "final.denied"
-        lead = t(key, requested=format_brl(requested_amount(last)))
+        lead = t(key, requested=format_money(requested_amount(last)))
     else:
-        lead = t("final.limit", limit=format_brl(standing.client.limite_atual))
+        lead = t("final.limit", limit=format_money(standing.client.limite_atual))
     return f"{lead}\n\n{ways_forward(standing, last)}"
 
 
 def why_not_more(standing: CreditStanding, card: ProposedAction | None) -> str:
     """Sem uma recusa para explicar: o valor é o que ele pediu, ou o que ele já tem."""
-    client, ceiling = standing.client, format_brl(standing.ceiling)
+    client, ceiling = standing.client, format_money(standing.ceiling)
     if card is not None and card.type == "limit_increase" and card.proposed is not None:
-        proposed, most = format_brl(card.proposed), standing.best_offer
+        proposed, most = format_money(card.proposed), standing.best_offer
         if card.proposed > standing.ceiling:
             return t("why_not_more.card_review", proposed=proposed, score=client.score, ceiling=ceiling)
         # Com uma declaração a conferir, o que sai na hora para antes do teto: quem diz é a política.
         if most is None or card.proposed > most:
             return t("why_not_more.card_declared", proposed=proposed, ceiling=ceiling)
         if most < standing.ceiling:
-            offer = format_brl(most)
+            offer = format_money(most)
             return t("why_not_more.card_held", proposed=proposed, offer=offer, ceiling=ceiling)
         return t("why_not_more.card", proposed=proposed, score=client.score, ceiling=ceiling)
     below = client.limite_atual < standing.ceiling
     key = "why_not_more.limit" if below else "why_not_more.at_ceiling"
-    limit = format_brl(client.limite_atual)
+    limit = format_money(client.limite_atual)
     return t(key, limit=limit, score=client.score, ceiling=ceiling)
 
 
@@ -120,16 +120,16 @@ def recap(
     card: ProposedAction | None,
 ) -> str:
     """O que esta pessoa fez hoje, na ordem em que fez, e como a conta ficou."""
-    today = clock.today_br()
+    today = clock.today_here()
     events = [
         (item.created_at, _line_of(item))
         for item in decisions
-        if clock.to_br_date(item.created_at) == today
+        if clock.date_here(item.created_at) == today
     ]
     events += [
         (case.created_at, _line_of_case(case))
         for case in cases
-        if clock.to_br_date(case.created_at) == today
+        if clock.date_here(case.created_at) == today
     ]
     lines = [line for _, line in sorted(events, key=lambda event: event[0])]
     hidden = len(lines) - _LINES_SHOWN
@@ -140,7 +140,7 @@ def recap(
     elif session.has_answers("interview"):
         lines.append(t("recap.interview_open"))
 
-    limit, score = format_brl(standing.client.limite_atual), standing.client.score
+    limit, score = format_money(standing.client.limite_atual), standing.client.score
     if not lines:
         return t("recap.nothing", limit=limit, score=score)
     listed = "\n".join(f"- {line}" for line in lines)
@@ -154,13 +154,13 @@ def _line_of(decision: Decision) -> str:
     if decision.kind == "limit_decrease":
         return t(
             "recap.lowered",
-            before=format_brl(decision.limit_before),
-            after=format_brl(decision.limit_after),
+            before=format_money(decision.limit_before),
+            after=format_money(decision.limit_after),
         )
     closed = not CLOSED_BY_CUSTOMER.isdisjoint(decision.reason_codes)
     return t(
         "recap.asked",
-        requested=format_brl(requested_amount(decision)),
+        requested=format_money(requested_amount(decision)),
         outcome=t("decision.closed" if closed else f"trace.outcome.{decision.outcome}"),
         protocol=decision.protocol,
     )

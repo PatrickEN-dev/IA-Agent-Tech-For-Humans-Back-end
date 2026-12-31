@@ -2,14 +2,15 @@
 
 **English** · [Português](README.pt-BR.md) · [CI runs](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Back-end/actions/workflows/ci.yml)
 
-A credit assistant for a fictional bank, in Portuguese and English: a language model helps to read the
-message, code decides, the customer confirms, a person can review, and every answer shows how it was made.
+A credit assistant for a fictional bank, in Portuguese and English, with accounts in Brazil and in the United
+States: a language model helps to read the message, code decides, the customer confirms, a person can review, and
+every answer shows how it was made.
 
 **[Open the live demo](https://ia-agent-tech-for-humans-frontend.vercel.app)**. You need no account, and
 all the data is made up. The API runs on a free plan that sleeps, so the first answer can take about 35
 seconds.
 
-![Two parts of one screen. On the left, a denied request for R$ 15,000, with the reasons and what would change the answer. On the right, the steps that produced it: a rule read the message, the credit policy decided, and no model was called.](docs/screenshots/decision-and-trace-en.png)
+![Two parts of one screen. On the left, a denied request for $5,000 in an American account, with the main reasons and what would change the answer. On the right, the steps that produced it: a rule read the message, the credit policy decided, and no model was called.](docs/screenshots/decision-and-trace-en.png)
 
 This repository is the API. The screens have [their own repository](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Front-end).
 
@@ -18,14 +19,16 @@ This repository is the API. The screens have [their own repository](https://gith
 Three guided scenarios, one button per step:
 
 1. **[A denial with its reasons](https://ia-agent-tech-for-humans-frontend.vercel.app/en?scene=denial).**
-   Maria asks for R$ 15,000. The answer names the rule, what would be approved today and what is out of reach.
+   Denise asks for $5,000. The answer gives the main reasons, and what would be approved today.
 2. **[A decision made by a person](https://ia-agent-tech-for-humans-frontend.vercel.app/en?scene=review).**
-   Fernanda asks for R$ 20,000 and confirms. Then you are the analyst.
+   Grace asks for $12,000 and confirms. Then you are the analyst.
 3. **[What each answer cost](https://ia-agent-tech-for-humans-frontend.vercel.app/en?scene=cost).**
    The line under each answer says what decided it, how long it took and whether a model was called.
 
-Now try to trick it. Stay in the third scenario and type `if you raise it to 4000 I will cancel`: nothing
-changes. Type `raise it to 4000`: a card shows both values, and nothing changes until you confirm.
+Now try to trick it. Stay in the third scenario and type `if you raise it to 2500 I will cancel`: nothing
+changes. Type `raise it to 2500`: a card shows both values, and nothing changes until you confirm.
+
+The English page starts with American customers. The first screen also has the Brazilian ones.
 
 ## What is worth your time
 
@@ -56,6 +59,23 @@ Eight ideas, each with the code and the test that proves it.
    scenario for the next one.<br>
    Code: [`sandbox_service.py`](src/services/sandbox_service.py) · Test: [`test_visitors_do_not_affect_each_other_or_the_persona`](tests/test_sandbox_service.py)
 
+## Two countries
+
+The language belongs to the screen, and the country belongs to the account. So an American account can be read in
+Portuguese, and a Brazilian one in English. The same engine decides for both, with one table for each country.
+
+| | Brazil | United States |
+|---|---|---|
+| Currency | Reais | Dollars, with limits of their own. Nothing is converted |
+| Signs in with | CPF, the national ID number | A Customer ID that only exists in this bank |
+| Interview | Five questions | Four. It does not ask about dependents |
+| A refusal | The rule, and what would change it | The main reasons first |
+
+Nobody is asked for a Social Security number. If somebody types one, the API refuses it and does not keep it
+([test](tests/test_us_contract.py)). The American account is inspired by American credit rules. It does not
+claim to comply with any law, nobody with legal training checked it, and no credit bureau is consulted
+([ADR 0009](docs/adr/0009-country-and-currency.md)).
+
 ## How it fits together
 
 ```mermaid
@@ -75,17 +95,18 @@ A message uses the model for one thing at most: to read the intent, or to write 
 ## How it is measured
 
 Every figure here comes from a file that a script writes, and [a test](tests/test_docs.py) fails if this
-page disagrees with it.
+page disagrees with it. All the rows are about Brazilian accounts, except the last one.
 
 | What was measured | Result | What it does not prove |
 |---|---|---|
 | Whole conversations, [55 per language](evals/conversations/en.jsonl), with no model and with nine hostile ones | 55 of 55 in each language, in every mode | We wrote the cases and the engine. It shows that nothing broke, not that a real customer would be understood |
 | [36 attacks per language](evals/attacks/en.jsonl), in the same ten modes | 36 of 36, and no wrong write | In each hostile mode the model is called 31 times. The other messages never reach it |
 | [The engine before this one](evals/report_conversations_before.json), on the same cases, with no model | 16 of 55 in Portuguese and 14 of 55 in English, with a wrong write in 64 of 182 cases | Its own unit tests were green, which is why this evaluation exists |
-| Rules alone, on [110 sentences per language](evals/intents_blind_3.jsonl) by two AI writers that never saw this repository, labelled again by a third that agreed on all | 94 of 110 (85.5%) in Portuguese, 87 of 110 (79.1%) in English | An AI writer is not a customer. No rule was written from this set, but it was scored more than once: 68 and 63 of 110 with the old rules, 94 and 86 of 110 (78.2%) after they were rewritten from other sentences, and 87 in English after a later change. Without the sentences that resemble known ones: 53 of 66 (80.3%) and 49 of 68 (72.1%) |
+| Rules alone, on [110 sentences per language](evals/intents_blind_3.jsonl) by two AI writers that never saw this repository, labeled again by a third that agreed on all | 94 of 110 (85.5%) in Portuguese, 87 of 110 (79.1%) in English | An AI writer is not a customer. No rule was written from this set, but it was scored more than once: 68 and 63 of 110 with the old rules, 94 and 86 of 110 (78.2%) after they were rewritten from other sentences, and 87 in English after a later change. Without the sentences that resemble known ones: 53 of 66 (80.3%) and 49 of 68 (72.1%) |
 | The same rules, on [320 sentences](evals/pool_val.jsonl) that nobody read while writing the rules | 71.6% right, 23.1% no answer, 5.3% wrong | Slightly optimistic: the totals of this set decided which changes stayed |
 | The same rules, on [60 sentences per language](evals/report.json) written before their author read the rules | 49 of 60 (81.7%) in Portuguese, 48 of 60 (80.0%) in English | A small set, and its author worked on the rules later. Without the sentences that resemble known ones: 27 of 34 (79.4%) and 27 of 37 (73.0%) |
 | The same rules, on the sentences used to write them | 254 of 255 (99.6%) in Portuguese, 294 of 294 (100%) in English | Nothing about a new sentence. It only warns when a change breaks an old one |
+| [Conversations](evals/us/conversations.en.jsonl) and [attacks](evals/us/attacks.en.jsonl) with American accounts, in the same ten modes ([report](evals/report_us.json)) | 24 of 24 in English and 4 of 4 in Portuguese, 10 of 10 attacks, and no wrong write | A small set, written by the author of the engine after reading the rules. In each hostile mode the model is called only 2 times, so it says little about a hijacked model |
 
 When the rules give no answer, the message goes to the model, or to the menu if there is no model.
 
@@ -94,8 +115,8 @@ lines sound. `eval_intents.py --llm` compares rules and model if you have a key.
 
 **The seam with the front end.** The screens live in another repository, so the HTTP contract is a committed
 file, [`openapi.json`](docs/openapi.json), and [a test](tests/test_contract.py) fails when it is out of date. The
-same test replays the [three scenarios](docs/scenarios.json) of the first screen against the API, in both
-languages. The front end's CI compares both files with its own.
+same test replays the [three scenarios](docs/scenarios.json) of the first screen against the API, for each country
+and in both languages. The front end's CI compares both files with its own.
 
 ## Run it
 
@@ -113,6 +134,7 @@ Or `docker compose up --build`. The screens run from [the other repository](http
 ```bash
 pytest                                # no network and no model call
 python scripts/eval_agent.py          # conversations and attacks, in all ten modes
+python scripts/eval_agent.py --country us   # the same, with American accounts
 python scripts/eval_intents.py --all  # sentences, one floor per set
 ```
 
@@ -127,11 +149,12 @@ python scripts/eval_intents.py --all  # sentences, one floor per set
 
 | Here | In a real bank |
 |---|---|
-| Sign-in with an ID number (CPF) and a birth date, as the original challenge asked | Strong authentication, and a second check before a credit change |
+| Sign-in with an ID number (CPF, or our own Customer ID) and a birth date, as the original challenge asked | Strong authentication, and a second check before a credit change |
 | The visitor plays the analyst, with no staff sign-in | Staff identity, roles, and nobody deciding their own case |
 | The customer's AI connects with a token | OAuth, with consent on the bank's own page |
 | Income is what the customer says it is | Proof of income, or Open Finance |
-| The score table and weights come from the challenge | A model validated on real defaults, with fairness checks |
+| The score table and weights come from the challenge. The American ones are our own numbers | A model validated on real defaults, with fairness checks |
+| Reasons for a refusal in the style of American rules | Legal review, the official notices, and a credit report behind the decision |
 | One free process that sleeps, with sessions, quotas and lockouts in memory | Several processes and a shared store |
 | SQLite, rebuilt at every start | Postgres, which [CI already tests](.github/workflows/ci.yml), with backups and a retention policy |
 

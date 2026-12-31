@@ -12,11 +12,11 @@ O que o visitante escreve não é gravado nem vai para o log.
 from dataclasses import dataclass
 from decimal import Decimal
 
+from src.country import CountryCode, get_country
 from src.i18n import get_locale, t
 from src.llm.guard import GuardVerdict, check_rewrite
-from src.policy.credit_policy import CREDIT_POLICY
 from src.utils.exceptions import ScenarioNotFound
-from src.utils.formatting import format_brl
+from src.utils.formatting import format_money
 
 # Não é de ninguém: "0" e "1" não existem no alfabeto dos protocolos de verdade.
 _SAMPLE_PROTOCOL = "BA-2027-L4B001"
@@ -36,9 +36,9 @@ class Scenario:
         params = {
             "requested": self.requested,
             "limit": self.limit,
-            "ceiling": CREDIT_POLICY.ceiling_for(self.score),
+            "ceiling": get_country().policy.ceiling_for(self.score),
         }
-        money = {name: format_brl(value) for name, value in params.items()}
+        money = {name: format_money(value) for name, value in params.items()}
         return t(f"credit.{self.message}", get_locale(), protocol=_SAMPLE_PROTOCOL, **money)
 
 
@@ -49,11 +49,25 @@ SCENARIOS = (
     Scenario("approved", "approved", 550, Decimal(3000), Decimal(5000)),
     Scenario("review", "pending_review", 720, Decimal(8000), Decimal(20000)),
 )
+# As mesmas três respostas, com valores que a tabela americana responde do mesmo jeito.
+_BY_COUNTRY: dict[CountryCode, tuple[Scenario, ...]] = {
+    "BR": SCENARIOS,
+    "US": (
+        Scenario("denied", "denied", 316, Decimal(500), Decimal(5000)),
+        Scenario("approved", "approved", 552, Decimal(1500), Decimal(2500)),
+        Scenario("review", "pending_review", 722, Decimal(6000), Decimal(12000)),
+    ),
+}
+
+
+def scenarios() -> tuple[Scenario, ...]:
+    """Os cenários do país do turno."""
+    return _BY_COUNTRY[get_country().code]
 
 
 def judge(scenario_id: str, rewrite: str) -> tuple[GuardVerdict, str]:
     """O veredito e o que o cliente receberia: a reescrita, ou o texto do código."""
-    scenario = next((item for item in SCENARIOS if item.id == scenario_id), None)
+    scenario = next((item for item in scenarios() if item.id == scenario_id), None)
     if scenario is None:
         raise ScenarioNotFound()
     technical = scenario.technical

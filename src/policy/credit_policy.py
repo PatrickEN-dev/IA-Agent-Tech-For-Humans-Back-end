@@ -40,6 +40,11 @@ LimitStanding = Literal["below_ceiling", "at_ceiling", "above_ceiling"]
 EmploymentType = Literal[
     "CLT", "FORMAL", "PUBLICO", "APOSENTADO", "AUTONOMO", "MEI", "DESEMPREGADO"
 ]
+AmericanEmploymentType = Literal[
+    "FULL_TIME", "PART_TIME", "SELF_EMPLOYED", "RETIRED", "OTHER_INCOME", "NO_INCOME"
+]
+# O que uma rota aceita. Qual deles vale para o cliente quem diz é a política do país dele.
+EmploymentCode = Literal[EmploymentType, AmericanEmploymentType]
 
 # Regras: qual ramo da política decidiu. Aparecem no recibo e no trace.
 RULE_ALREADY_COVERED = "R0-ALREADY-COVERED"
@@ -78,7 +83,8 @@ class FinancialProfile:
     renda_mensal: Decimal
     tipo_emprego: str
     despesas: Decimal
-    num_dependentes: int
+    # Nulo onde a pergunta não é feita: um zero seria uma resposta que ninguém deu.
+    num_dependentes: int | None
     tem_dividas: bool
 
 
@@ -251,6 +257,11 @@ class CreditPolicy:
             + self.debt_free_points
         )
 
+    @property
+    def asks_dependents(self) -> bool:
+        """Uma tabela só de zeros é a do país em que essa pergunta não existe."""
+        return any(self.dependents_points)
+
     def interview_points(self, profile: FinancialProfile) -> InterviewPoints:
         """Fórmula do desafio, com a contribuição de cada fator separada."""
         # Multiplicar antes de dividir mantém exato o que é exato: 1/3 * 30 daria 9,99.
@@ -258,7 +269,7 @@ class CreditPolicy:
         income = min(ratio, Decimal(self.income_points_max))
         employment = self.employment_points[profile.tipo_emprego.upper()]
         dependents = self.dependents_points[
-            min(profile.num_dependentes, len(self.dependents_points) - 1)
+            min(profile.num_dependentes or 0, len(self.dependents_points) - 1)
         ]
         debts = self.in_debt_points if profile.tem_dividas else self.debt_free_points
         total = int(income + employment + dependents + debts)

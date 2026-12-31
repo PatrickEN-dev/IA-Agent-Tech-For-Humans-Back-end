@@ -17,6 +17,7 @@ from dataclasses import replace
 from datetime import datetime, timedelta
 
 from src.config import Settings, get_settings
+from src.country.document import mask_document, new_document
 from src.db.repositories import (
     SANDBOX_ORIGIN,
     ClientAlreadyExists,
@@ -25,7 +26,6 @@ from src.db.repositories import (
 )
 from src.models.domain import Client
 from src.utils import clock
-from src.utils.cpf import mask_cpf, random_valid_cpf
 from src.utils.exceptions import ConcurrentUpdate, PersonaNotFound, SandboxNotFound
 
 logger = logging.getLogger(__name__)
@@ -58,7 +58,7 @@ class SandboxService:
         for _ in range(_MAX_TRIES):
             clone = replace(
                 persona,
-                cpf=random_valid_cpf(),
+                cpf=new_document(persona.country),
                 origem=SANDBOX_ORIGIN,
                 is_demo_persona=False,
                 persona_cpf=persona.cpf,
@@ -67,10 +67,10 @@ class SandboxService:
             try:
                 created = await self._sandboxes.replace(clone, key=key, expires_at=self._expiry())
             except ClientAlreadyExists:
-                # CPF sorteado repetido, ou dois cliques no mesmo cartão ao mesmo tempo.
+                # Documento sorteado repetido, ou dois cliques no mesmo cartão ao mesmo tempo.
                 continue
             await self._sandboxes.purge(keep_newest=self._settings.sandbox_max_live)
-            logger.info("Copia da persona criada: %s", mask_cpf(created.cpf))
+            logger.info("Copia da persona criada: %s", mask_document(created.cpf))
             return created
         raise ConcurrentUpdate()
 

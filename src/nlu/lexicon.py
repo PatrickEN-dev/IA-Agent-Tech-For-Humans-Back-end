@@ -10,8 +10,12 @@ cartão" -> não), com a acurácia de intenção intacta. Por isso:
 """
 
 import re
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from decimal import Decimal
 
-from src.policy.credit_policy import EmploymentType
+from src.country import CountryCode, get_country
+from src.policy.credit_policy import EmploymentCode, EmploymentType
 
 # ------------------------------------------------------------------ vínculo
 
@@ -100,7 +104,7 @@ ID_LABELS = (
     r"protocolo|protocol|reference|ref|reference number|confirmation number|ticket|chamado|ramal|extension|ext|agencia|branch|codigo|code|pin"
     r"|matricula|cep|zip|zip code|postcode|postal code|telefone|phone|celular|cell|cellphone"
     r"|mobile|whatsapp|whats|zap|fone|tel|rg|passaporte|passport|cnpj|cpf|pis|nis|final|ending"
-    r"|ending in|ending with|last four|last 4|last digits|senha|password|passcode|cvv|cvc|token"
+    r"|ending in|ending with|ends in|ends with|last four|last 4|last digits|senha|password|passcode|cvv|cvc|token"
     r"|codigo de seguranca|security code|opcao|option|item|passo|step|pagina"
     r"|page|conta numero|account number|order number|case number|case|pedido numero"
     r"|apartamento|apto|apt|apartment|bloco|quadra|lote|andar|sala|suite|flat|unit|floor"
@@ -144,17 +148,21 @@ CURRENCY_CODES = tuple(code for code, _ in CURRENCY_NAMES)
 # Símbolos que nomeiam a moeda. O "$" sozinho fica de fora: quem escreve "$10,000" em um
 # app que só opera em reais não disse em que moeda está pensando.
 CURRENCY_SYMBOLS: list[tuple[str, str]] = [
-    ("BRL", r"r\$"),
+    # "RS$" é um "R$" digitado depressa. Lido como "$", seriam dólares em uma conta americana.
+    ("BRL", r"r\$|(?<!\w)rs\$|brl ?\$"),
     ("USD", r"us\$|u\$s|usd ?\$|u\$"),
-    ("CAD", r"c\$|ca\$|cad ?\$"),
+    ("CAD", r"c\$|ca\$|(?<!\w)can\$|cad ?\$"),
     ("AUD", r"a\$|au\$|aud ?\$"),
     ("EUR", r"€"),
     ("GBP", r"£"),
     ("JPY", r"¥"),
+    ("ARS", r"(?<!\w)ar\$|ars ?\$"),
+    ("MXN", r"(?<!\w)me?x\$|mxn ?\$"),
 ]
 
 # Moedas que existem mas não têm cotação aqui. Responder com o dólar americano a quem
 # perguntou do neozelandês seria inventar.
+UNSUPPORTED_CODES = r"inr|zar|ngn|ghs|kes|aed|ils|sek|nok|dkk|pln|krw|hkd|sgd|nzd|thb"
 UNSUPPORTED_CURRENCIES = (
     r"(?:new zealand|hong kong|singapore|taiwan|jamaican|namibian|kiwi|liberian|fijian)"
     r" dollars?"
@@ -166,11 +174,14 @@ UNSUPPORTED_CURRENCIES = (
     r"|coroas? (?:sueca|norueguesa|dinamarquesa)s?|krone[rn]?|krona|kronor"
     # As que quem escreve inglês mais cita. "Won", "try" e "rub" são palavras, e ficam de fora.
     r"|nairas?|cedis?|shillings?|dirhams?|riyals?|shekels?|baht|ringgits?|zloty|zlotys|forints?|roubles?|rubles?|dinars?|taka"
-    r"|inr|zar|ngn|ghs|kes|aed|ils|sek|nok|dkk|pln|krw|hkd|sgd|nzd|thb"
+    rf"|{UNSUPPORTED_CODES}"
     # "peso" sem dizer de onde. O de dois países é atendido e tem nome próprio na lista acima.
     r"|pesos?(?! (?:argentinos?|mexicanos?)(?!\w))"
 )
-UNSUPPORTED_SYMBOLS = r"[₹₿₩₽₺₪฿]"
+# As formas que não dizem de que país é o peso.
+BARE_PESO = frozenset({"peso", "pesos"})
+# Um "$" com o país na frente é outro dólar, ou outro peso: "HK$ 7000" não são 7.000 da conta.
+UNSUPPORTED_SYMBOLS = r"(?:[₹₿₩₽₺₪฿]|(?<!\w)(?:nz|hk|sg?|nt|col|clp)\$)"
 
 # "real" é moeda, adjetivo inglês e adjetivo português. Só conta com um vizinho que o
 # denuncie: "dólar para real", "o real hoje", "1 real". Nunca em "real time", "for real",
@@ -284,6 +295,10 @@ DEPENDENT_ADJECTIVES = r"pequen[oa]s?|menores|lind[oa]s?|small|young|little|grow
 def alternatives(pattern: str) -> re.Pattern[str]:
     """Alternativas do léxico como palavra inteira."""
     return re.compile(rf"(?<!\w)(?:{pattern})(?!\w)")
+
+
+# Um padrão que não casa com nada, para a lista que um país não tem.
+NEVER = r"(?!)"
 
 
 # ------------------------------------------------------------------ verbos de mudança
@@ -460,7 +475,9 @@ HUMAN_REQUEST_PT = (
     r"(?:humano|ser humano|gerente|representante|supervisor|responsavel|pessoa|alguem|gente)"
     # "Alguém que me ajude", "uma pessoa que entenda": o que se pede é gente, não um cargo.
     r"|(?:preciso|quero|queria|tem|cade|existe|algum|gostaria)(?: \w+){0,3} (?:alguem|pessoa|gente|humano|funcionari[oa]) (?:que|para|de verdade|real|do banco)"
-    r"|(?:ligar|falar|telefonar) (?:para|com) (?:voces|a central|o banco|o sac|o suporte|a ouvidoria|a equipe)|ouvidoria|call center|0800"
+    r"|(?:ligar|falar|telefonar) (?:para|com) (?:voces|a central|o banco|o sac|o suporte|a ouvidoria|a equipe)|ouvidoria|call center"
+    # Quatro algarismos ao lado, e só quatro, são a outra metade de um Customer ID: "AG-0800-6405".
+    r"|(?<!\d{4} )0800(?! \d{4}(?!\w))"
     r"|(?:qual|tem|algum|me (?:da|passa|manda)|cade)(?: \w+){0,2} (?:telefone|whatsapp|numero)(?: \w+){0,2} (?:de voces|do banco|do sac|do suporte|para falar|para ligar|contato)"
     r"|(?:suporte|atendimento|atendente) (?:humano|por telefone|presencial|com gente|com pessoa)|(?:humano|pessoa) de verdade"
     r"|(?:telefone|numero) (?:para|de) (?:contato|ligar|falar)|ligar para (?:voces|voce|o banco|a central)"
@@ -681,6 +698,11 @@ HAS_DEBT_ANSWER = (
     r"|(?:tenho )?(?:algum(?:as|a|ns)|muitas?|bastante|um pouco|um pouquinho|poucas)"
     r"|(?:i (?:do )?have )?(?:some|a few|many|several|a lot|a little|a couple)"
 )
+# O nome de uma dívida, sem dizer se ela está em dia.
+DEBT_NAMES = (
+    r"loans?|mortgages?|debts?|car (?:payment|note)s?|credit cards?"
+    r"|dividas?|emprestimos?|financiamentos?|consignados?|hipotecas?|parcelas?"
+)
 
 # ------------------------------------------------------------------ rótulos do perfil
 
@@ -766,3 +788,149 @@ NOT_IN_A_NAME = frozenset(
     cancel stop account limit card help never mind already have customer name you it
     """.split()
 )
+
+# ------------------------------------------------------------------ o que muda com o país da conta
+
+
+@dataclass(frozen=True)
+class Dialect:
+    """O que as mesmas palavras querem dizer em cada país. As listas de cima valem nos dois.
+
+    Os trechos em texto são padrões, na mesma forma das listas. Vazio quer dizer que o país não
+    acrescenta nada, e é por isso que a linha do Brasil lê exatamente o que sempre leu.
+    """
+
+    # O nome do dinheiro da conta, na boca de quem se queixa: "por que só 500 reais?".
+    money_names: str = "reais|conto"
+    # A moeda no fim de uma ordem curta: "aumentar limite para 5 mil dólares". "Reais" já está na lista
+    # comum, e no Brasil um valor em dólares é outra moeda, que o fluxo é quem pergunta.
+    money_in_an_order: frozenset[str] = frozenset()
+    # A moeda de "$" e a de "peso", quando ninguém diz de onde. `None` onde a palavra não basta.
+    bare_dollar: str | None = None
+    bare_peso: str | None = None
+    # Quem pergunta quanto vale a moeda da própria conta. Falta dizer contra qual.
+    asks_own_rate: str = NEVER
+    # "Ganho um salário mínimo" é um valor só onde ele é um só. O americano muda com o estado.
+    one_minimum_wage: bool = True
+    # Quantos pagamentos há em um ano: é o que transforma um período em um valor por mês.
+    payments_a_year: Mapping[str, int] = field(default_factory=lambda: {"year": 1})
+    # Como se diz cada um dos períodos que a lista comum não conhece.
+    pay_periods: tuple[tuple[str, str], ...] = ()
+    # Uma renda sem período, deste valor em diante, é a de um ano. `None` onde se fala por mês.
+    yearly_from: Decimal | None = None
+    # Algarismos que não são dinheiro só aqui, e valores que ninguém consegue somar ("six figures").
+    not_money: str = NEVER
+    no_single_value: str = NEVER
+    income_labels: str = NEVER
+    # Vínculos testados antes da lista comum, os que só respondem à pergunta e os de uma palavra.
+    employment: tuple[tuple[EmploymentCode, str], ...] = ()
+    employment_answers: tuple[tuple[EmploymentCode, str], ...] = ()
+    employment_whole: Mapping[str, EmploymentCode] = field(default_factory=dict)
+    # A pergunta é sobre dívida atrasada? Então ter um financiamento em dia não é um sim.
+    only_late_debts: bool = False
+    has_debt: str = HAS_DEBT
+    no_debt: str = NO_DEBT
+    no_debt_answer: str = NO_DEBT_ANSWER
+
+
+BRAZILIAN = Dialect()
+
+AMERICAN = Dialect(
+    money_names="dollars?|bucks|dolar(?:es)?",
+    money_in_an_order=frozenset({"dollars", "dollar", "bucks", "dolares", "dolar", "us", "usd"}),
+    bare_dollar="USD",
+    bare_peso="MXN",
+    asks_own_rate=r"(?:the|o|do|of the) (?:us |american )?(?:dollar|dolar)(?: americano)?(?! (?:amount|sign|figure|canad|austral|bill))"
+                  r"|(?:dollar|dolar) (?:rate|price|today|now|hoje|agora)",
+    one_minimum_wage=False,
+    payments_a_year={"year": 1, "half_month": 24, "two_weeks": 26, "week": 52},
+    pay_periods=(
+        ("two_weeks",
+         r"every (?:two|2|other|second) weeks?|bi[- ]?weekly|(?:every|a|per) (?:fortnight|14 days|fourteen days)"
+         r"|fortnightly|a cada (?:duas|2) semanas|a cada (?:14|quatorze|catorze) dias"
+         r"|(?:de )?(?:duas|2) em (?:duas|2) semanas|/ ?(?:two|2) (?:weeks|wks)"),
+        ("half_month",
+         r"(?:twice|two times|2 times|2x) (?:a|per|each|every) month|semi[- ]?monthly"
+         r"|(?:duas|2) vezes (?:por|ao|no) mes|2x (?:por|ao) mes"),
+        ("hour",
+         r"(?:an|a|per|each|every) (?:hour|hr)|hourly|/ ?(?:hour|hr|h|hora)|(?:por|a) hora"),
+    ),
+    yearly_from=Decimal(12_000),
+    # O Customer ID são dois números de quatro algarismos: "AG-4827-1936".
+    # E um telefone vem com espaços ou pontos: "555 123 4567" seriam os valores 555.123 e 4.567.
+    not_money=r"ag[ ./_-]{0,3}\d{4}[ ./_-]{0,3}\d{4}|\(?\d{3}\)?[ .]\d{3}[ .]\d{4}(?!\d)|40[13] ?\(?[kb]\)?|w ?-? ?2|(?<!\$)1099(?= (?:contractor|worker|employee|income|job|work|form|basis))"
+              r"|(?<=on )(?:a )?1099",
+    no_single_value=r"(?:five|six|seven|5|6|7) figures?|(?:cinco|seis|sete|5|6|7) digitos",
+    income_labels=r"social security|seguro social|disability(?: benefits)?|ssdi|ssi|(?:va|veterans?) benefits"
+                  r"|gross|before taxes|bruto",
+    employment=(
+        ("RETIRED",
+         r"retired|retiree|retirement|pensioner|on a pension|my pension|aposentad[oa]|aposentadoria|aposentei"),
+        ("PART_TIME", r"part time|half time|meio periodo|meio expediente|tempo parcial|(?:parcial|part) time"),
+        ("FULL_TIME", r"full time|tempo integral|periodo integral|expediente integral|tempo inteiro"),
+        ("SELF_EMPLOYED",
+         r"self employed|freelanc\w+|sole proprietor\w*|(?:own|have|run) an llc|my llc|my own boss|gig work\w*"
+         r"|1099 (?:contractor|worker)|on a 1099|(?:doordash|door dash|instacart) (?:driver|shopper)|dasher"
+         r"|(?:drive|driving|deliver|delivering|dash|shop) for (?:uber|lyft|doordash|door dash|instacart)"),
+        # Vem antes: o "não" de "não trabalho" não nega a renda que vem depois dele.
+        ("OTHER_INCOME",
+         r"(?:not working|do not work|unemployed|no job|nao trabalho|sem (?:trabalho|trabalhar|emprego)|desempregad[oa])"
+         r" (?:(?!no |any |sem |nenhuma |nao |not )\w+ ){0,4}(?:other income|outras? rendas?|outra fonte de renda)"),
+        ("NO_INCOME",
+         r"(?:no|zero|without|without any|do not have(?: any| an)?) income(?! tax)"
+         r"|(?:sem|zero|nao tenho)(?: nenhuma| qualquer)? renda"),
+        ("OTHER_INCOME",
+         r"(?<!no )(?<!any )other income|(?<!sem )outras? rendas?|(?<!sem )outra fonte de renda"
+         r"|(?:on|live on|living on|vivo d[eo]|vivo da) (?:social security|disability|ssdi|ssi|unemployment|my savings"
+         r"|savings|investments|seguro social|investimentos)"
+         r"|(?:live|living) off (?:\w+ )?(?:savings|investments|dividends|rent|rentals?)"),
+        ("FULL_TIME", r"w ?2(?: employee| worker)?|active duty|(?:in|for) the (?:military|army|navy|air force|marines)"),
+    ),
+    # "Recebo social security" conta uma renda. Só na pergunta do trabalho diz do que a pessoa vive.
+    employment_answers=(
+        ("OTHER_INCOME",
+         r"social security|seguro social|disability|disabled|ssdi|ssi|unemployment benefits?|seguro desemprego"
+         r"|(?:va|veterans?) benefits|investments?|dividends?|rental income|savings|alimony|child support"
+         r"|investimentos?|alugueis"),
+        ("SELF_EMPLOYED", r"llc|1099|my own|gigs?|side jobs?"),
+    ),
+    employment_whole={
+        "full": "FULL_TIME", "integral": "FULL_TIME", "w2": "FULL_TIME", "military": "FULL_TIME",
+        "part": "PART_TIME", "parcial": "PART_TIME", "meio": "PART_TIME",
+        "other": "OTHER_INCOME", "outra": "OTHER_INCOME", "pension": "RETIRED",
+        "none": "NO_INCOME", "nothing": "NO_INCOME", "no income": "NO_INCOME", "sem renda": "NO_INCOME",
+    },
+    only_late_debts=True,
+    has_debt=(
+        r"past due|overdue|delinquent|in collections?|(?:with|sent to|went to|at) (?:a )?(?:collections?|debt collectors?|collection agency)"
+        r"|collections? (?:account|agency|agencies|calls?)|charged? off|in arrears|arrears|unpaid (?:bills?|debts?|balances?)"
+        r"|(?:behind|late) (?:on|with)|(?:a few|two|three|\d) months? (?:behind|late)|(?:i am|got|fell|a (?:bit|little)) behind"
+        r"|(?:missed|skipped|late) (?:\w+ ){0,2}payments?|default(?:ed)?(?: on)?"
+        r"|(?:have not|did not|not yet|can not|could not) (?:paid|pay|afford to pay|finished paying)"
+        r"|atrasad[oa]s?|em atraso|vencid[oa]s?|em cobranca|na cobranca|cobradora|inadimplente|negativad[oa]"
+        r"|nome sujo|devendo|(?:ainda )?nao (?:paguei|quitei|consegui pagar)"
+    ),
+    no_debt=(
+        r"(?:no|zero|without|without any|any|never had|not any)(?: \w+){0,2} (?:debts?|loans?|collections?|late payments?|past due|overdue)"
+        r"|debt free|do not (?:have|owe) (?:\w+ ){0,3}(?:debts?|loans?|money|past due|overdue|late|collections?)"
+        r"|do not owe (?:anything|anyone|anybody)"
+        r"|(?:nothing|none)(?: \w+){0,3} (?:past due|overdue|late|behind|in collections?|outstanding|owed)|nothing in collections?"
+        r"|not (?:past due|overdue|late|behind|delinquent|in collections?)|never (?:been )?(?:late|behind|missed)(?: a payment)?"
+        r"|(?:all|everything|it is all|fully)(?: is)? (?:paid|current|up to date|caught up)(?: off)?|paid (?:it |them )?(?:all )?off"
+        r"|(?:pay|paid|paying|pays)(?: \w+){0,4} on time|always on time|up to date|caught up|(?:i am|are|is|stay) current|in good standing"
+        r"|owe (?:nothing|nobody|no one|no money)"
+        r"|sem (?:nenhuma |qualquer |mais )?(?:dividas?|debitos?|pendencias?)|nenhuma divida|zero dividas?|nao devo(?: nada| mais)*"
+        r"|nao (?:tenho|possuo|tem|ha) (?:mais |nenhuma |nenhum |qualquer )*(?:dividas?|debitos?|pendencias?|atrasos?)"
+        r"|(?:nada|nenhuma?|nao (?:esta|estou|estao|tem))(?: \w+){0,2} (?:atrasad[oa]s?|vencid[oa]s?|em atraso|em cobranca)"
+        r"|(?:tudo|contas?|pago|pagas?|parcelas?)(?: \w+){0,3} em dia|tudo (?:pago|quitado)|quitei tud\w+|nome limpo"
+    ),
+    no_debt_answer=rf"{NO_DEBT_ANSWER}|(?:no )?i do not(?: have (?:any|one|that|it|those))?"
+                   r"|(?:(?:ele|ela|esta|ta|estao|tudo|sempre) )*em dia|(?:(?:it|that|they) (?:is|are) )?(?:always )?(?:on time|current)",
+)  # fmt: skip
+
+DIALECTS: Mapping[CountryCode, Dialect] = {"BR": BRAZILIAN, "US": AMERICAN}
+
+
+def dialect() -> Dialect:
+    """O da conta deste turno."""
+    return DIALECTS[get_country().code]

@@ -15,6 +15,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
+from src.country import country_for_version, policy_for_version
 from src.i18n import t
 from src.policy.credit_policy import (
     CLOSED_BY_CUSTOMER,
@@ -28,13 +29,18 @@ from src.policy.credit_policy import (
     best_approvable_amount,
     evaluate_increase,
 )
-from src.utils.clock import to_br_date
-from src.utils.formatting import format_brl, format_date
+from src.utils.clock import date_here
+from src.utils.formatting import format_date, format_money
 
 if TYPE_CHECKING:
     from src.models.domain import Decision
 
 CENT = Decimal("0.01")
+
+# O que tirou menos pontos do que isto não é um motivo principal, e uma lista maior não ajuda ninguém.
+_LEAST_LOSS = Decimal(5)
+_MOST_REASONS = 4
+_WORK_REASONS = {"SELF_EMPLOYED": "self_employed", "NO_INCOME": "no_income"}
 
 
 def _render(key: str, params: Mapping[str, object]) -> str:
@@ -42,9 +48,9 @@ def _render(key: str, params: Mapping[str, object]) -> str:
 
     def display(value: object) -> Any:
         if isinstance(value, Decimal):
-            return format_brl(value)
+            return format_money(value)
         if isinstance(value, datetime):
-            return format_date(to_br_date(value))
+            return format_date(date_here(value))
         return format_date(value) if isinstance(value, date) else value
 
     return t(key, **{name: display(value) for name, value in params.items()})
@@ -58,6 +64,18 @@ class Reason:
     @property
     def text(self) -> str:
         return _render(f"policy.reason.{self.code}", self.params)
+
+
+@dataclass(frozen=True)
+class PrincipalReason:
+    """Um motivo principal de uma recusa: um fator que tirou pontos, e nunca "o score"."""
+
+    code: str
+    params: Mapping[str, object] = field(default_factory=dict)
+
+    @property
+    def label(self) -> str:
+        return _render(f"policy.principal.{self.code}", self.params)
 
 
 @dataclass(frozen=True)
@@ -121,9 +139,16 @@ class Simulation:
     next_band: NextBand | None
     best_case: BestCase
     counterfactuals: tuple[Counterfactual, ...]
+    # A política da conta. Diz também o país e a moeda dos valores daqui.
+    policy_version: str
 
 
 # ------------------------------------------------------------------- fatores
+
+
+def _history_factor(base_score: int, policy: CreditPolicy) -> Factor:
+    weight = Decimal(policy.history_weight) / 10
+    return Factor("history", base_score * weight, 1000 * weight)
 
 
 def score_factors(
@@ -134,26 +159,26 @@ def score_factors(
     """Decompõe o score em parcelas na escala do próprio score.
 
     Sem entrevista não há o que decompor: o score veio pronto do histórico, e qualquer divisão
-    dele seria inventada.
+    dele seria inventada. Um fator que não vale ponto nenhum é uma pergunta que ninguém fez.
     """
     if profile is None:
         return ()
 
     points = policy.interview_points(profile)
-    history = Decimal(policy.history_weight) / 10
     interview = Decimal(policy.interview_weight) / 10
 
     def share(code: str, value: Decimal | int, maximum: int) -> Factor:
         scaled = (Decimal(value) * interview).quantize(Decimal("0.1"))
         return Factor(code, scaled, maximum * interview)
 
-    return (
-        Factor("history", base_score * history, 1000 * history),
+    factors = (
+        _history_factor(base_score, policy),
         share("income", points.income, policy.income_points_max),
         share("employment", points.employment, max(policy.employment_points.values())),
         share("dependents", points.dependents, max(policy.dependents_points)),
         share("debts", points.debts, policy.debt_free_points),
     )
+    return tuple(factor for factor in factors if factor.max_points)
 
 
 def describe_score_change(
@@ -174,18 +199,25 @@ def describe_score_change(
         "dependents": Decimal(points.dependents),
         "debts": Decimal(points.debts),
     }
+    maximum = {
+        "income": policy.income_points_max,
+        "employment": max(policy.employment_points.values()),
+        "dependents": max(policy.dependents_points),
+        "debts": policy.debt_free_points,
+    }
+    lost = {code: maximum[code] - value for code, value in gains.items()}
     if current >= previous:
-        ranked = {code: value for code, value in gains.items() if value > 0}
+        # O que seria motivo de uma recusa não é elogiado: quem passou a trabalhar por conta própria lia
+        # que isso ajudou, e a recusa seguinte dava o mesmo fato como razão.
+        blamed = _names_reasons(policy)
+        ranked = {
+            code: value
+            for code, value in gains.items()
+            if value > 0 and not (blamed and lost[code] > _least_lost(policy))
+        }
         key, side = "policy.moved.up", "gain"
     else:
-        maximum = {
-            "income": policy.income_points_max,
-            "employment": max(policy.employment_points.values()),
-            "dependents": max(policy.dependents_points),
-            "debts": policy.debt_free_points,
-        }
-        lost = {code: maximum[code] - value for code, value in gains.items()}
-        ranked = {code: value for code, value in lost.items() if value > 0}
+        ranked = {code: value for code, value in lost.items() if value > _least_lost(policy)}
         key, side = "policy.moved.down", "loss"
 
     top = sorted(ranked, key=lambda code: ranked[code], reverse=True)[:2]
@@ -193,6 +225,21 @@ def describe_score_change(
         return ""
     phrases = [_factor_phrase(code, side, profile) for code in top]
     return t(key, factors=t("interview.and").join(phrases))
+
+
+def _names_reasons(policy: CreditPolicy) -> bool:
+    return country_for_version(policy.version).names_reasons
+
+
+def _least_lost(policy: CreditPolicy) -> Decimal:
+    """Quantos pontos da entrevista um fator precisa ter perdido para ser a causa de uma queda.
+
+    Onde a recusa diz os motivos, o corte é o dela. Sem ele, uma renda de 2,5 vezes os gastos, que só
+    perde um quarto de ponto, aparecia ao lado da dívida como o que mais pesou.
+    """
+    if not _names_reasons(policy):
+        return Decimal(0)
+    return _LEAST_LOSS * 10 / policy.interview_weight
 
 
 def _factor_phrase(code: str, side: str, profile: FinancialProfile) -> str:
@@ -356,12 +403,13 @@ def _income_that_covers(requested: Decimal, policy: CreditPolicy) -> Decimal:
 # ------------------------------------------------------- explicar e simular
 
 
-def explain(decision: "Decision", policy: CreditPolicy = CREDIT_POLICY) -> Explanation:
+def explain(decision: "Decision") -> Explanation:
     """Motivos, fatores e o que mudaria uma decisão já gravada.
 
     Usa só o que a decisão guardou, nunca o estado atual do cliente: a pergunta é por que
     aquela resposta foi dada, não o que o banco responderia hoje.
     """
+    policy = policy_for_version(decision.policy_version)
     declaration = decision.declaration
     score = decision.score_after if decision.kind == "interview" else decision.score_before
 
@@ -394,6 +442,40 @@ def explain(decision: "Decision", policy: CreditPolicy = CREDIT_POLICY) -> Expla
         policy=policy,
     )
     return Explanation(reasons, factors, _counterfactuals(case))
+
+
+def principal_reasons(decision: "Decision") -> tuple[PrincipalReason, ...]:
+    """Os motivos principais de uma recusa, do maior para o menor.
+
+    São os fatores que mais tiraram pontos, porque "não atingiu o score" não diz a ninguém o que
+    aconteceu. Vazio onde o país não os pede (`Country.names_reasons`), como no Brasil, e na recusa de
+    uma pessoa: quem decidiu foi ela, e não os pontos.
+    """
+    country = country_for_version(decision.policy_version)
+    if not (country.names_reasons and decision.can_request_review):
+        return ()
+    policy = country.policy
+    profile = decision.declaration.profile if decision.declaration else None
+    # Quem nunca fez a entrevista tem um fator só, o histórico.
+    factors = score_factors(decision.base_score, profile, policy) or (
+        _history_factor(decision.base_score, policy),
+    )
+    lost = [(factor.max_points - factor.points, factor.code) for factor in factors]
+    ranked = sorted((item for item in lost if item[0] >= _LEAST_LOSS), key=lambda item: -item[0])
+    reasons = [PrincipalReason(_principal_code(code, profile)) for _, code in ranked]
+    top = policy.bands[-1].limit
+    if decision.requested is not None and decision.requested > top:
+        reasons.insert(0, PrincipalReason("above_highest_limit", {"limit": top}))
+    # Sem renda, a comparação com os gastos e o trabalho dizem a mesma coisa.
+    return tuple({reason.code: reason for reason in reasons}.values())[:_MOST_REASONS]
+
+
+def _principal_code(factor: str, profile: FinancialProfile | None) -> str:
+    if profile is None:
+        return factor
+    if factor == "employment":
+        return _WORK_REASONS[profile.tipo_emprego.upper()]
+    return "no_income" if factor == "income" and profile.renda_mensal == 0 else factor
 
 
 def _next_interview(
@@ -463,4 +545,5 @@ def simulate(
         ),
         best_case=BestCase(best, policy.ceiling_for(best)),
         counterfactuals=counterfactuals,
+        policy_version=policy.version,
     )

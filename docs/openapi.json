@@ -1,8 +1,8 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Agente Bancário Inteligente",
-    "description": "Intelligent Banking Agent API",
+    "title": "Banco Ágil",
+    "description": "Credit assistant of a fictional bank, in Portuguese and English: code decides, the customer confirms, a person can review.",
     "version": "0.3.0"
   },
   "paths": {
@@ -1035,7 +1035,24 @@
     "/api/demo/personas": {
       "get": {
         "summary": "List Demo Personas",
+        "description": "As personas de um país. Sem `country`, as brasileiras, que são as que o front antigo conhece.",
         "operationId": "list_demo_personas_api_demo_personas_get",
+        "parameters": [
+          {
+            "name": "country",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "BR",
+                "US"
+              ],
+              "type": "string",
+              "default": "BR",
+              "title": "Country"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1043,6 +1060,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DemoPersonasResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -1054,6 +1081,22 @@
       "get": {
         "summary": "List Guard Scenarios",
         "operationId": "list_guard_scenarios_api_demo_guard_lab_get",
+        "parameters": [
+          {
+            "name": "country",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "BR",
+                "US"
+              ],
+              "type": "string",
+              "default": "BR",
+              "title": "Country"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1061,6 +1104,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/GuardLabScenarios"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -1072,14 +1125,14 @@
         "description": "O visitante escreve no lugar de um modelo comprometido. Nenhum modelo é chamado.",
         "operationId": "try_to_fool_the_guard_api_demo_guard_lab_post",
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/GuardLabRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -1439,6 +1492,21 @@
               }
             ],
             "title": "Locale"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "BR",
+                  "US"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
           }
         },
         "type": "object",
@@ -1497,6 +1565,22 @@
           "url": {
             "type": "string",
             "title": "Url"
+          },
+          "country": {
+            "type": "string",
+            "enum": [
+              "BR",
+              "US"
+            ],
+            "title": "Country"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "BRL",
+              "USD"
+            ],
+            "title": "Currency"
           },
           "scopes": {
             "items": {
@@ -1563,6 +1647,8 @@
         "type": "object",
         "required": [
           "url",
+          "country",
+          "currency",
           "token"
         ],
         "title": "AgentAccessCreated"
@@ -1607,6 +1693,22 @@
           "url": {
             "type": "string",
             "title": "Url"
+          },
+          "country": {
+            "type": "string",
+            "enum": [
+              "BR",
+              "US"
+            ],
+            "title": "Country"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "BRL",
+              "USD"
+            ],
+            "title": "Currency"
           },
           "scopes": {
             "items": {
@@ -1668,7 +1770,9 @@
         },
         "type": "object",
         "required": [
-          "url"
+          "url",
+          "country",
+          "currency"
         ],
         "title": "AgentAccessView",
         "description": "Sem acesso ativo, `max_amount` e `expires_at` são nulos."
@@ -1792,7 +1896,7 @@
           "cpf": {
             "type": "string",
             "maxLength": 14,
-            "minLength": 11,
+            "minLength": 10,
             "title": "Cpf"
           },
           "birthdate": {
@@ -1912,6 +2016,21 @@
             ],
             "title": "Locale"
           },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "BR",
+                  "US"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
           "client_message_id": {
             "anyOf": [
               {
@@ -1956,6 +2075,30 @@
               "en"
             ],
             "title": "Locale"
+          },
+          "country": {
+            "type": "string",
+            "enum": [
+              "BR",
+              "US"
+            ],
+            "title": "Country"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "BRL",
+              "USD"
+            ],
+            "title": "Currency"
+          },
+          "date_order": {
+            "type": "string",
+            "enum": [
+              "dmy",
+              "mdy"
+            ],
+            "title": "Date Order"
           },
           "user_name": {
             "anyOf": [
@@ -2008,7 +2151,9 @@
                   "currency",
                   "employment",
                   "integer",
-                  "free_text"
+                  "free_text",
+                  "customer_id",
+                  "state"
                 ]
               },
               {
@@ -2104,6 +2249,9 @@
           "state",
           "authenticated",
           "locale",
+          "country",
+          "currency",
+          "date_order",
           "current_agent",
           "message",
           "message_id"
@@ -2197,6 +2345,22 @@
           "protocol": {
             "type": "string",
             "title": "Protocol"
+          },
+          "country": {
+            "type": "string",
+            "enum": [
+              "BR",
+              "US"
+            ],
+            "title": "Country"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "BRL",
+              "USD"
+            ],
+            "title": "Currency"
           },
           "kind": {
             "type": "string",
@@ -2309,6 +2473,13 @@
             "type": "array",
             "title": "Reasons"
           },
+          "principal_reasons": {
+            "items": {
+              "$ref": "#/components/schemas/PrincipalReasonView"
+            },
+            "type": "array",
+            "title": "Principal Reasons"
+          },
           "factors": {
             "items": {
               "$ref": "#/components/schemas/FactorView"
@@ -2331,6 +2502,8 @@
         "type": "object",
         "required": [
           "protocol",
+          "country",
+          "currency",
           "kind",
           "outcome",
           "requested",
@@ -2347,6 +2520,7 @@
           "origin",
           "created_at",
           "reasons",
+          "principal_reasons",
           "factors",
           "counterfactuals",
           "can_request_review"
@@ -2387,6 +2561,21 @@
               }
             ],
             "title": "Locale"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "BR",
+                  "US"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
           }
         },
         "type": "object",
@@ -2408,6 +2597,30 @@
           "primeiro_nome": {
             "type": "string",
             "title": "Primeiro Nome"
+          },
+          "country": {
+            "type": "string",
+            "enum": [
+              "BR",
+              "US"
+            ],
+            "title": "Country"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "BRL",
+              "USD"
+            ],
+            "title": "Currency"
+          },
+          "document": {
+            "type": "string",
+            "title": "Document"
+          },
+          "document_formatted": {
+            "type": "string",
+            "title": "Document Formatted"
           },
           "cpf": {
             "type": "string",
@@ -2453,6 +2666,10 @@
           "id",
           "nome",
           "primeiro_nome",
+          "country",
+          "currency",
+          "document",
+          "document_formatted",
           "cpf",
           "cpf_formatado",
           "data_nascimento",
@@ -2622,6 +2839,22 @@
             "type": "string",
             "title": "Protocol"
           },
+          "country": {
+            "type": "string",
+            "enum": [
+              "BR",
+              "US"
+            ],
+            "title": "Country"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "BRL",
+              "USD"
+            ],
+            "title": "Currency"
+          },
           "kind": {
             "type": "string",
             "enum": [
@@ -2733,6 +2966,13 @@
             "type": "array",
             "title": "Reasons"
           },
+          "principal_reasons": {
+            "items": {
+              "$ref": "#/components/schemas/PrincipalReasonView"
+            },
+            "type": "array",
+            "title": "Principal Reasons"
+          },
           "factors": {
             "items": {
               "$ref": "#/components/schemas/FactorView"
@@ -2778,6 +3018,8 @@
         "type": "object",
         "required": [
           "protocol",
+          "country",
+          "currency",
           "kind",
           "outcome",
           "requested",
@@ -2794,6 +3036,7 @@
           "origin",
           "created_at",
           "reasons",
+          "principal_reasons",
           "factors",
           "counterfactuals",
           "can_request_review",
@@ -2874,6 +3117,21 @@
             "type": "string",
             "maxLength": 500,
             "title": "Rewrite"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "BR",
+                  "US"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
           }
         },
         "type": "object",
@@ -3043,6 +3301,21 @@
               }
             ],
             "title": "Locale"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "BR",
+                  "US"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
           }
         },
         "type": "object",
@@ -3103,7 +3376,13 @@
               "APOSENTADO",
               "AUTONOMO",
               "MEI",
-              "DESEMPREGADO"
+              "DESEMPREGADO",
+              "FULL_TIME",
+              "PART_TIME",
+              "SELF_EMPLOYED",
+              "RETIRED",
+              "OTHER_INCOME",
+              "NO_INCOME"
             ],
             "title": "Tipo Emprego"
           },
@@ -3122,9 +3401,16 @@
             "title": "Despesas"
           },
           "num_dependentes": {
-            "type": "integer",
-            "maximum": 20.0,
-            "minimum": 0.0,
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 20.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Num Dependentes"
           },
           "tem_dividas": {
@@ -3137,7 +3423,6 @@
           "renda_mensal",
           "tipo_emprego",
           "despesas",
-          "num_dependentes",
           "tem_dividas"
         ],
         "title": "InterviewRequest"
@@ -3255,7 +3540,13 @@
               "APOSENTADO",
               "AUTONOMO",
               "MEI",
-              "DESEMPREGADO"
+              "DESEMPREGADO",
+              "FULL_TIME",
+              "PART_TIME",
+              "SELF_EMPLOYED",
+              "RETIRED",
+              "OTHER_INCOME",
+              "NO_INCOME"
             ],
             "title": "Tipo Emprego"
           },
@@ -3274,9 +3565,16 @@
             "title": "Despesas"
           },
           "num_dependentes": {
-            "type": "integer",
-            "maximum": 20.0,
-            "minimum": 0.0,
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 20.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Num Dependentes"
           },
           "tem_dividas": {
@@ -3295,7 +3593,6 @@
           "renda_mensal",
           "tipo_emprego",
           "despesas",
-          "num_dependentes",
           "tem_dividas"
         ],
         "title": "InterviewSubmission",
@@ -3330,7 +3627,14 @@
             "title": "Employment"
           },
           "dependents": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Dependents"
           },
           "has_debts": {
@@ -3813,11 +4117,45 @@
         ],
         "title": "OfferView"
       },
+      "PrincipalReasonView": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "label"
+        ],
+        "title": "PrincipalReasonView"
+      },
       "ProfileView": {
         "properties": {
           "kind": {
             "type": "string",
             "title": "Kind"
+          },
+          "country": {
+            "type": "string",
+            "enum": [
+              "BR",
+              "US"
+            ],
+            "title": "Country"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "BRL",
+              "USD"
+            ],
+            "title": "Currency"
           },
           "cpf": {
             "type": "string",
@@ -3910,6 +4248,8 @@
         "type": "object",
         "required": [
           "kind",
+          "country",
+          "currency",
           "cpf",
           "name",
           "birth_date",
@@ -3990,6 +4330,22 @@
               "external_agent"
             ],
             "title": "Origin"
+          },
+          "country": {
+            "type": "string",
+            "enum": [
+              "BR",
+              "US"
+            ],
+            "title": "Country"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "BRL",
+              "USD"
+            ],
+            "title": "Currency"
           }
         },
         "type": "object",
@@ -4000,7 +4356,9 @@
           "proposed",
           "expected_outcome",
           "expires_at",
-          "origin"
+          "origin",
+          "country",
+          "currency"
         ],
         "title": "ProposedActionView"
       },
@@ -4175,6 +4533,22 @@
             "type": "string",
             "title": "Protocol"
           },
+          "country": {
+            "type": "string",
+            "enum": [
+              "BR",
+              "US"
+            ],
+            "title": "Country"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "BRL",
+              "USD"
+            ],
+            "title": "Currency"
+          },
           "kind": {
             "type": "string",
             "enum": [
@@ -4286,6 +4660,13 @@
             "type": "array",
             "title": "Reasons"
           },
+          "principal_reasons": {
+            "items": {
+              "$ref": "#/components/schemas/PrincipalReasonView"
+            },
+            "type": "array",
+            "title": "Principal Reasons"
+          },
           "factors": {
             "items": {
               "$ref": "#/components/schemas/FactorView"
@@ -4323,6 +4704,8 @@
         "type": "object",
         "required": [
           "protocol",
+          "country",
+          "currency",
           "kind",
           "outcome",
           "requested",
@@ -4339,6 +4722,7 @@
           "origin",
           "created_at",
           "reasons",
+          "principal_reasons",
           "factors",
           "counterfactuals",
           "can_request_review",
@@ -4445,6 +4829,30 @@
             ],
             "title": "Locale"
           },
+          "country": {
+            "type": "string",
+            "enum": [
+              "BR",
+              "US"
+            ],
+            "title": "Country"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "BRL",
+              "USD"
+            ],
+            "title": "Currency"
+          },
+          "date_order": {
+            "type": "string",
+            "enum": [
+              "dmy",
+              "mdy"
+            ],
+            "title": "Date Order"
+          },
           "user_name": {
             "anyOf": [
               {
@@ -4496,7 +4904,9 @@
                   "currency",
                   "employment",
                   "integer",
-                  "free_text"
+                  "free_text",
+                  "customer_id",
+                  "state"
                 ]
               },
               {
@@ -4541,6 +4951,9 @@
           "state",
           "authenticated",
           "locale",
+          "country",
+          "currency",
+          "date_order",
           "current_agent"
         ],
         "title": "SessionSnapshot"
@@ -4755,6 +5168,22 @@
       },
       "SimulationView": {
         "properties": {
+          "country": {
+            "type": "string",
+            "enum": [
+              "BR",
+              "US"
+            ],
+            "title": "Country"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "BRL",
+              "USD"
+            ],
+            "title": "Currency"
+          },
           "score_now": {
             "type": "integer",
             "title": "Score Now"
@@ -4831,6 +5260,8 @@
         },
         "type": "object",
         "required": [
+          "country",
+          "currency",
           "score_now",
           "score_after",
           "ceiling_now",

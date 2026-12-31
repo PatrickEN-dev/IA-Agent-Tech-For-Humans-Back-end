@@ -9,15 +9,21 @@ from src.db.session import session_scope
 
 
 class Chat:
-    def __init__(self, client: AsyncClient, locale: str = "pt-BR") -> None:
+    def __init__(
+        self, client: AsyncClient, locale: str = "pt-BR", country: str | None = None
+    ) -> None:
         self._client = client
         self.locale = locale
+        # Sem ele, como a interface antiga: ela nunca informa o país.
+        self.country = country
         self.session_id: str | None = None
 
     async def say(self, *messages: str) -> dict:
         """Manda as mensagens em ordem e devolve a última resposta."""
         for message in messages:
             payload = {"session_id": self.session_id, "message": message, "locale": self.locale}
+            if self.country:
+                payload["country"] = self.country
             response = await self._client.post("/unified/chat", json=payload)
             assert response.status_code == 200, response.text
             data = response.json()

@@ -16,12 +16,13 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
+from src.country import policy_for, policy_for_version
+from src.country.document import document_key, mask_document
 from src.db.repositories import DecisionRepository
 from src.db.unit_of_work import CreditUnit, run_credit_unit
 from src.models.domain import Client, Decision, DecisionKind, Origin, ScoreEvent
 from src.models.money import MAX_MONEY, as_money
 from src.policy.credit_policy import (
-    CREDIT_POLICY,
     DECLARATION_FLAGS,
     FLAG_LATEST_LOWER,
     MAX_DEPENDENTS,
@@ -38,7 +39,6 @@ from src.policy.credit_policy import (
 )
 from src.policy.explanation import Simulation, simulate
 from src.utils import clock
-from src.utils.cpf import mask_cpf, strip_cpf
 from src.utils.exceptions import (
     ClientNotFoundError,
     DecisionNotFound,
@@ -68,7 +68,7 @@ def new_protocol(moment: datetime | None = None, *, prefix: str = "BA") -> str:
 
     Sorteado com `secrets`: em sequência, o protocolo de um cliente entregaria o dos outros.
     """
-    year = clock.to_br_date(moment or clock.now_utc()).year
+    year = clock.date_here(moment or clock.now_utc()).year
     code = "".join(secrets.choice(_PROTOCOL_ALPHABET) for _ in range(_PROTOCOL_LENGTH))
     return f"{prefix}-{year}-{code}"
 
@@ -101,10 +101,17 @@ def _checked_profile(profile: FinancialProfile, policy: CreditPolicy) -> Financi
         not 0 <= income <= MAX_MONEY
         or not 0 <= expenses <= MAX_MONEY
         or employment not in policy.employment_points
-        or not 0 <= profile.num_dependentes <= MAX_DEPENDENTS
+        or not _dependents_fit(profile.num_dependentes, policy)
     ):
         raise InvalidProfile()
     return replace(profile, renda_mensal=income, despesas=expenses, tipo_emprego=employment)
+
+
+def _dependents_fit(told: int | None, policy: CreditPolicy) -> bool:
+    """Um número da faixa, onde a pergunta é feita. Onde não é, informá-lo é que é o erro."""
+    if not policy.asks_dependents:
+        return told is None
+    return told is not None and 0 <= told <= MAX_DEPENDENTS
 
 
 def requested_amount(decision: Decision) -> Decimal:
@@ -207,13 +214,8 @@ def _in_force(events: list[ScoreEvent]) -> _InForce | None:
 
 
 class DecisionService:
-    def __init__(
-        self,
-        decision_repository: DecisionRepository | None = None,
-        policy: CreditPolicy = CREDIT_POLICY,
-    ) -> None:
+    def __init__(self, decision_repository: DecisionRepository | None = None) -> None:
         self._decisions = decision_repository or DecisionRepository()
-        self._policy = policy
 
     # --------------------------------------------------------------- consulta
 
@@ -235,25 +237,26 @@ class DecisionService:
     async def standing(self, cpf: str) -> CreditStanding:
         async def read(unit: CreditUnit) -> CreditStanding:
             client = await self._require_client(unit, cpf, for_update=False)
+            policy = policy_for(client.country)
             events = await unit.score_events(cpf)
             current = _in_force(events)
             declaration = current.declaration if current else None
-            available_from = self._next_interview(current)
-            helps = self._policy.interview_can_raise(
+            available_from = self._next_interview(current, policy)
+            helps = policy.interview_can_raise(
                 score=client.score,
                 base_score=base_score_of(client),
                 current_limit=client.limite_atual,
             )
             return CreditStanding(
                 client=client,
-                ceiling=self._policy.ceiling_for(client.score),
-                standing=self._policy.standing(client.score, client.limite_atual),
+                ceiling=policy.ceiling_for(client.score),
+                standing=policy.standing(client.score, client.limite_atual),
                 best_offer=best_approvable_amount(
                     client.score,
                     client.limite_atual,
                     base_score=client.base_score,
                     declaration=declaration,
-                    policy=self._policy,
+                    policy=policy,
                 ),
                 interview_can_help=helps and available_from is None,
                 next_interview_at=available_from,
@@ -278,11 +281,11 @@ class DecisionService:
 
     async def preview_interview(self, cpf: str, profile: FinancialProfile) -> InterviewPreview:
         """O score que a confirmação daria, sem gravar."""
-        profile = _checked_profile(profile, self._policy)
 
         async def read(unit: CreditUnit) -> InterviewPreview:
             client = await self._require_client(unit, cpf, for_update=False)
-            return self._assess(client, _in_force(await unit.score_events(cpf)), profile)
+            declared = _checked_profile(profile, policy_for(client.country))
+            return self._assess(client, _in_force(await unit.score_events(cpf)), declared)
 
         return await run_credit_unit(read)
 
@@ -295,10 +298,10 @@ class DecisionService:
         """E se? A mesma política da decisão real, com os dados de hoje e sem gravar."""
         if requested is not None:
             requested = _checked_amount(requested)
-        if profile is not None:
-            profile = _checked_profile(profile, self._policy)
         standing = await self.standing(cpf)
-        client = standing.client
+        client, policy = standing.client, policy_for(standing.client.country)
+        if profile is not None:
+            profile = _checked_profile(profile, policy)
         return simulate(
             client.score,
             base_score_of(client),
@@ -307,7 +310,7 @@ class DecisionService:
             profile,
             declaration=standing.declaration,
             interview_available_from=standing.next_interview_at,
-            policy=self._policy,
+            policy=policy,
         )
 
     # ---------------------------------------------------------------- decisão
@@ -392,7 +395,7 @@ class DecisionService:
             client = await self._require_client(unit, cpf)
             self._require_limit(client, expected_limit)
             evaluation = evaluate_decrease(
-                client.score, client.limite_atual, requested, policy=self._policy
+                client.score, client.limite_atual, requested, policy=policy_for(client.country)
             )
             lowered = evaluation.outcome == "approved"
             new_limit = requested if lowered else client.limite_atual
@@ -427,16 +430,16 @@ class DecisionService:
         Uma entrevista conta a cada 30 dias. As outras ficam registradas, com os alertas que
         levantarem, e voltam explicadas em vez de recusadas.
         """
-        profile = _checked_profile(profile, self._policy)
 
         async def work(unit: CreditUnit) -> InterviewResult:
+            client = await self._require_client(unit, cpf)
+            declared = _checked_profile(profile, policy_for(client.country))
             replayed = await self._replay(unit, cpf, idempotency_key, "interview", None)
             if replayed is not None:
                 return self._interview_result(replayed, "replayed")
 
-            client = await self._require_client(unit, cpf)
             current = _in_force(await unit.score_events(cpf))
-            assessed = self._assess(client, current, profile)
+            assessed = self._assess(client, current, declared)
             scored, new_score, flags = assessed.scored, assessed.new_score, assessed.flags
 
             await unit.save_client(client, score=new_score)
@@ -447,7 +450,7 @@ class DecisionService:
                     score_novo=new_score,
                     origem="entrevista",
                     criado_em=clock.now_utc(),
-                    profile=profile,
+                    profile=declared,
                     interview_score=assessed.interview_score,
                     scored=scored,
                     flags=flags,
@@ -465,7 +468,7 @@ class DecisionService:
                 evaluation,
                 requested=None,
                 limit_after=client.limite_atual,
-                current=_InForce(event, Declaration(profile, flags, event.criado_em))
+                current=_InForce(event, Declaration(declared, flags, event.criado_em))
                 if scored
                 else current,
                 origin=origin,
@@ -517,23 +520,22 @@ class DecisionService:
             requested,
             base_score=client.base_score,
             declaration=declaration,
-            policy=self._policy,
+            policy=policy_for(client.country),
         )
 
     def _assess(
         self, client: Client, current: _InForce | None, profile: FinancialProfile
     ) -> InterviewPreview:
         """O que uma entrevista vale agora. A prévia mostra, e `apply_interview` grava."""
-        waits_until = self._next_interview(current)
+        policy = policy_for(client.country)
+        waits_until = self._next_interview(current, policy)
         scored = waits_until is None
 
-        points, base = self._policy.interview_points(profile), base_score_of(client)
-        new_score = self._policy.blend(base, points.total) if scored else client.score
+        points, base = policy.interview_points(profile), base_score_of(client)
+        new_score = policy.blend(base, points.total) if scored else client.score
         previous_income = current.event.profile.renda_mensal if current else None
-        flags = self._policy.declaration_flags(profile, previous_income)
-        if not scored and self._policy.undercuts(
-            score=client.score, base_score=base, profile=profile
-        ):
+        flags = policy.declaration_flags(profile, previous_income)
+        if not scored and policy.undercuts(score=client.score, base_score=base, profile=profile):
             flags = (*flags, FLAG_LATEST_LOWER)
         return InterviewPreview(
             client=client,
@@ -541,26 +543,28 @@ class DecisionService:
             scored=scored,
             interview_score=points.total,
             new_score=new_score,
-            ceiling=self._policy.ceiling_for(new_score),
+            ceiling=policy.ceiling_for(new_score),
             flags=flags,
-            next_interview_at=waits_until or clock.now_utc() + self._policy.interview_cooldown,
+            next_interview_at=waits_until or clock.now_utc() + policy.interview_cooldown,
         )
 
-    def _next_interview(self, current: _InForce | None) -> datetime | None:
+    @staticmethod
+    def _next_interview(current: _InForce | None, policy: CreditPolicy) -> datetime | None:
         """Quando a próxima entrevista volta a contar, ou `None` se já conta hoje."""
         if current is None:
             return None
-        available = current.event.criado_em + self._policy.interview_cooldown
+        available = current.event.criado_em + policy.interview_cooldown
         return available if available > clock.now_utc() else None
 
     def _interview_result(
         self, decision: Decision, status: ResultStatus = "created"
     ) -> InterviewResult:
         assert decision.declaration is not None and decision.declaration.declared_at is not None
+        cooldown = policy_for_version(decision.policy_version).interview_cooldown
         return InterviewResult(
             decision=decision,
             scored=decision.rule_id == RULE_INTERVIEW_SCORED,
-            next_interview_at=decision.declaration.declared_at + self._policy.interview_cooldown,
+            next_interview_at=decision.declaration.declared_at + cooldown,
             status=status,
         )
 
@@ -579,7 +583,7 @@ class DecisionService:
         now = clock.now_utc()
         return Decision(
             protocol=new_protocol(now),
-            cpf=strip_cpf(client.cpf),
+            cpf=document_key(client.cpf),
             kind=kind,
             outcome=evaluation.outcome,
             requested=requested,
@@ -589,7 +593,7 @@ class DecisionService:
             score_after=client.score,
             base_score=base_score_of(client),
             ceiling=evaluation.ceiling,
-            policy_version=self._policy.version,
+            policy_version=policy_for(client.country).version,
             rule_id=evaluation.rule_id,
             reason_codes=evaluation.reason_codes,
             origin=origin,
@@ -606,7 +610,7 @@ class DecisionService:
         logger.info(
             "Decisao %s para %s: %s %s (%s, %s)",
             decision.protocol,
-            mask_cpf(decision.cpf),
+            mask_document(decision.cpf),
             decision.kind,
             decision.outcome,
             decision.rule_id,

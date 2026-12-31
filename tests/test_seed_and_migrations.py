@@ -126,8 +126,45 @@ def test_upgrade_and_downgrade(connection) -> None:
 
 def test_recreated_database_accepts_the_next_migration(connection) -> None:
     recreate(connection)
-    assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0004"
+    assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0005"
     upgrade(connection)
+
+
+def test_the_country_arrives_without_losing_what_was_decided(connection) -> None:
+    """Recriar a tabela das entrevistas soltaria cada decisão da entrevista que a explica."""
+    connection.execute(text("PRAGMA foreign_keys=ON"))
+    config = alembic_config(connection)
+    command.upgrade(config, "0004")
+    now = "'2026-12-01 12:00:00'"
+    connection.execute(text(
+        "INSERT INTO clients (cpf, nome, data_nascimento, score, base_score, limite_atual, version,"
+        " origem, is_demo_persona, criado_em, atualizado_em) VALUES"
+        f" ('12345678909', 'Maria', '1990-05-15', 700, 650, 500000, 1, 'seed', 0, {now}, {now})"
+    ))  # fmt: skip
+    connection.execute(text(
+        "INSERT INTO score_events (id, cpf_cliente, score_anterior, score_novo, origem, criado_em,"
+        " declared_income, declared_expenses, employment_type, dependents, has_debts,"
+        " interview_score, scored, flags) VALUES"
+        f" (7, '12345678909', 650, 700, 'entrevista', {now}, 1, 1, 'CLT', 2, 0, 800, 1, '[]')"
+    ))  # fmt: skip
+    connection.execute(text(
+        "INSERT INTO limit_requests (protocol, cpf_cliente, kind, data_hora_solicitacao, limite_atual,"
+        " limit_after, status_pedido, policy_version, rule_id, reason_codes, ceiling, score_before,"
+        " score_after, base_score, score_event_id, declaration_flags, origin, decided_by) VALUES"
+        f" ('BA-1', '12345678909', 'interview', {now}, 1, 1, 'approved', '2027.1', 'R', '[]', 1, 650,"
+        " 700, 650, 7, '[]', 'chat', 'policy')"
+    ))  # fmt: skip
+
+    command.upgrade(config, "head")
+    stored = "SELECT c.country, e.dependents, r.score_event_id FROM clients c, score_events e, limit_requests r"
+    assert connection.execute(text(stored)).all() == [("BR", 2, 7)]
+    connection.execute(text("UPDATE score_events SET dependents = NULL"))
+
+    # Voltar tira o país e a entrevista que a versão anterior não sabe ler. A conta brasileira fica.
+    command.downgrade(config, "0004")
+    columns = {column["name"] for column in inspect(connection).get_columns("clients")}
+    assert "country" not in columns
+    assert connection.execute(text("SELECT cpf FROM clients")).all() == [("12345678909",)]
 
 
 def test_database_older_than_the_migrations_is_not_guessed(connection) -> None:
@@ -169,6 +206,6 @@ def test_money_conversions() -> None:
 def test_today_in_brasilia_is_not_the_server_day(monkeypatch) -> None:
     """Depois das 21h em Brasília o servidor já está no dia seguinte."""
     monkeypatch.setattr(clock, "now_utc", lambda: datetime(2027, 1, 1, 0, 30, tzinfo=UTC))
-    assert clock.today_br() == date(2026, 12, 31)
+    assert clock.today_here() == date(2026, 12, 31)
     monkeypatch.setattr(clock, "now_utc", lambda: datetime(2027, 1, 1, 3, 0, tzinfo=UTC))
-    assert clock.today_br() == date(2027, 1, 1)
+    assert clock.today_here() == date(2027, 1, 1)

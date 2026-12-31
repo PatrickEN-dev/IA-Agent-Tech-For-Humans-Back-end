@@ -9,6 +9,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
+from src.country import CountryCode
 from src.policy.credit_policy import (
     CLOSED_BY_CUSTOMER,
     Declaration,
@@ -44,6 +45,8 @@ class Client:
     version: int = 0
     # Preenchido só na cópia privada de um cliente do seed.
     persona_cpf: str | None = None
+    # Decide a moeda, a política e o documento. Não muda enquanto a conta existe.
+    country: CountryCode = "BR"
     # Quem preenche é o banco.
     created_at: datetime | None = None
 

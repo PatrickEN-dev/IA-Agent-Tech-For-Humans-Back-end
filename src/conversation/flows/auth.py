@@ -1,8 +1,11 @@
-"""O login pelo chat: CPF e data de nascimento, juntos ou separados, na ordem em que vierem.
+"""O login pelo chat: documento e data de nascimento, juntos ou separados, na ordem em que vierem.
+
+O documento é o CPF ou o Customer ID, e o nome `cpf` aqui vale para os dois, como na coluna do banco.
+Um que existe abre a conta dele, seja qual for o país da conversa.
 
 Quatro regras que este arquivo existe para cumprir:
 
-- só conta como tentativa um CPF completo recusado ou uma data comparada com o cadastro. Não
+- só conta como tentativa um documento completo recusado ou uma data comparada com o cadastro. Não
   entender o formato é problema nosso, e trancar o cliente por isso era punir quem acertou;
 - o pedido que veio junto ("quero 12 mil de limite, meu cpf é...") é atendido depois do login;
 - quem errou o CPF volta e corrige, e quem não tem conta é levado ao cadastro;
@@ -19,6 +22,8 @@ from src.config import get_settings
 from src.conversation.flow import Flow, Reply, Turn
 from src.conversation.session import PendingRequest, Session, State
 from src.conversation.sign_in import SignIn
+from src.country import get_country
+from src.country.document import country_of_document, document_length, find_typed_id
 from src.db.repositories import ClientRepository
 from src.i18n import plural, t
 from src.nlu.control import goes_back
@@ -27,9 +32,8 @@ from src.nlu.fields import CpfMatch, extract_cpf, without_identity
 from src.nlu.signup import field_to_correct, is_existing_customer, wants_login, wants_signup
 from src.nlu.text import clean, count_digits
 from src.observability.trace import add_step
-from src.services.auth_service import AuthService
+from src.services.auth_service import AuthService, opens_by_typing
 from src.utils import clock
-from src.utils.cpf import CPF_LENGTH
 from src.utils.formatting import format_date
 
 _MAX_AGE_YEARS = 120
@@ -56,6 +60,30 @@ def remember_request(turn: Turn) -> str | None:
         return None
     turn.session.pending_request = PendingRequest(intent, without_identity(turn.text))
     return intent
+
+
+def _read_document(turn: Turn) -> tuple[CpfMatch | None, Turn]:
+    """O documento da mensagem, e a mensagem sem o que só o login sabe que é um documento.
+
+    `extract_cpf` lê o que é documento em qualquer lugar. O resto é ambíguo fora daqui: deixados no
+    texto, os oito dígitos virariam uma data ou um valor. Uma tela que nunca informou o país não abre
+    conta americana, então para ela um Customer ID segue sem ser lido.
+    """
+    session = turn.session
+    found = extract_cpf(turn.text)
+    if found is not None or not session.sends_country:
+        return found, turn
+    typed = find_typed_id(turn.text, session.country, asked=session.is_asking_customer_id)
+    if typed is None:
+        return None, turn
+    rest = f"{turn.text[: typed.start]} {turn.text[typed.end :]}".strip()
+    return CpfMatch(typed.value, typed.valid), Turn(rest, session, sent_unaware=turn.sent_unaware)
+
+
+def _may_choose(document: CpfMatch) -> bool:
+    """Quem abre a conta escolhe este documento? Só um CPF, no Brasil: o Customer ID é o banco que dá."""
+    country = get_country()
+    return country.document_kind == "cpf" and country_of_document(document.value) == country.code
 
 
 def _label(intent: str) -> str:
@@ -91,11 +119,12 @@ class AuthFlow(Flow):
         """
         session = turn.session
         data = session.flow_data(self.name)
+        cpf, turn = _read_document(turn)
         request = remember_request(turn)
 
-        cpf = extract_cpf(turn.text)
         if cpf is not None and await self._is_for_a_new_account(turn, cpf):
-            session.flow_data("signup")["cpf"] = cpf.value
+            if _may_choose(cpf):
+                session.flow_data("signup")["cpf"] = cpf.value
             return Reply.ask(t("signup.start"), State.SIGNUP_NAME)
         if cpf is not None:
             if refusal := await self._take_cpf(session, cpf):
@@ -133,7 +162,10 @@ class AuthFlow(Flow):
     async def _is_for_a_new_account(self, turn: Turn, cpf: CpfMatch) -> bool:
         """ "Quero criar conta com o cpf ...": o número é do cadastro, não uma tentativa de login."""
         asks = _can_sign_up() and cpf.valid and wants_signup(without_identity(turn.text))
-        return asks and not await self._clients.exists(cpf.value)
+        return asks and not await self._is_known(cpf.value)
+
+    async def _is_known(self, document: str) -> bool:
+        return opens_by_typing(await self._clients.get_by_cpf(document))
 
     async def _take_cpf(self, session: Session, cpf: CpfMatch) -> Reply | None:
         """Guarda o CPF, no lugar do anterior se havia um. Devolve a recusa, se for o caso."""
@@ -143,7 +175,7 @@ class AuthFlow(Flow):
             return self._refuse(session, t("auth.cpf_check_digits"))
         if self._auth.is_locked(cpf.value):
             return Reply.ask(t("auth.cpf_locked"), State.COLLECTING_CPF)
-        if get_settings().demo_mode and not await self._clients.exists(cpf.value):
+        if get_settings().demo_mode and not await self._is_known(cpf.value):
             unknown = "auth.cpf_not_found_demo" if _can_sign_up() else "auth.cpf_not_found"
             return self._refuse(session, t(unknown))
         data["cpf"] = cpf.value
@@ -164,11 +196,13 @@ class AuthFlow(Flow):
 
     def _take_birthdate(self, turn: Turn) -> Reply | None:
         """Guarda a data, se há uma que possa ser de nascimento. Nada aqui gasta tentativa."""
-        born = extract_date(turn.text)
+        # A ordem é a da pergunta: o idioma pode ter trocado junto com a resposta.
+        order = turn.session.date_order
+        born = extract_date(turn.text, order)
         if born is None:
-            impossible = bool(find_dates(turn.text))
+            impossible = bool(find_dates(turn.text, order))
             return self._still_missing(turn, t("signup.birthdate_nonexistent")) if impossible else None
-        today = clock.today_br()
+        today = clock.today_here()
         if born.value > today or today.year - born.value.year > _MAX_AGE_YEARS:
             # Quase sempre é o ano digitado errado: dizer qual data lemos ajuda mais que "incorreta".
             text = t("auth.birthdate_implausible", date=format_date(born.value))
@@ -191,14 +225,19 @@ class AuthFlow(Flow):
         # Sem a data: os números de "01/01/1990" não são um CPF pela metade.
         rest = without_identity(text)
         digits = count_digits(rest)
+        country = get_country()
+        expected = document_length(country.code)
         if request:
             return t("auth.ask_cpf_for_intent", intent=_label(request))
         # "Sou cliente há 20 anos" tem dois dígitos e nenhuma tentativa de dizer o CPF.
         tried = digits >= _DIGITS_OF_AN_ATTEMPT or clean(rest).replace(" ", "").isdigit()
-        if tried and digits < CPF_LENGTH:
-            return plural("auth.cpf_incomplete", digits, expected=CPF_LENGTH)
-        if digits > CPF_LENGTH:
-            return t("auth.cpf_too_long", count=digits, expected=CPF_LENGTH)
+        if tried and digits < expected:
+            return plural("auth.cpf_incomplete", digits, expected=expected)
+        if digits > expected:
+            return t("auth.cpf_too_long", count=digits, expected=expected)
+        if digits == expected and country.document_kind == "customer_id":
+            # Sem as letras não dá para saber que era um ID, então isto não gasta tentativa.
+            return t("auth.cpf_check_digits")
         if "birthdate" in turn.session.flow_data(self.name):
             return t("auth.birthdate_noted")
         if is_existing_customer(text) or wants_login(text):
@@ -252,9 +291,9 @@ class AuthFlow(Flow):
             return Reply.ask(t("auth.cpf_locked"), State.COLLECTING_CPF)
 
         add_step("tool", t("trace.identity"), t("trace.identity_refused"), status="rejected")
-        # Quem escreve mês/dia vê aqui que lemos dia/mês. Aceitar as duas ordens daria dois
-        # palpites por tentativa a quem está adivinhando.
-        swapped = born.ambiguous and turn.locale == "en"
+        # Quem escreve em uma ordem vê aqui que lemos na outra. Aceitar as duas daria dois palpites
+        # por tentativa a quem está adivinhando.
+        swapped = born.ambiguous and session.may_swap_day_and_month
         wrong = (
             t("auth.birthdate_wrong_read_back", date=format_date(born.value))
             if swapped

@@ -26,7 +26,8 @@ from typing import Literal, Protocol
 import httpx
 
 from src.config import get_settings
-from src.utils.cpf import is_valid_cpf, mask_cpf, strip_cpf
+from src.country.document import document_key, is_valid_document, mask_document
+from src.utils.cpf import is_valid_cpf
 
 logger = logging.getLogger(__name__)
 
@@ -69,7 +70,7 @@ class CpfVerificationProvider(Protocol):
 
 
 class MockCpfProvider:
-    """Adaptador offline: só o que a aritmética garante.
+    """Adaptador offline: só o que a aritmética garante, a do CPF ou a do Customer ID.
 
     Determinístico e sem rede, então a suíte de testes e a demo funcionam em qualquer
     máquina, inclusive sem internet.
@@ -78,8 +79,8 @@ class MockCpfProvider:
     name = "mock"
 
     async def verify(self, cpf: str) -> CpfVerification:
-        normalized = strip_cpf(cpf)
-        valid = is_valid_cpf(normalized)
+        normalized = document_key(cpf)
+        valid = is_valid_document(normalized)
         return CpfVerification(
             cpf=normalized,
             is_valid=valid,
@@ -124,9 +125,10 @@ class SerproCpfProvider:
         return self._client
 
     async def verify(self, cpf: str) -> CpfVerification:
-        normalized = strip_cpf(cpf)
+        normalized = document_key(cpf)
 
-        # Aritmética primeiro: não gasta uma chamada paga com um CPF que já sabemos inválido.
+        # Aritmética primeiro: não gasta uma chamada paga com um CPF que já sabemos inválido. Um
+        # Customer ID também para aqui: ele só existe neste banco, e a Receita não o conhece.
         if not is_valid_cpf(normalized):
             return await self._fallback.verify(normalized)
 
@@ -143,7 +145,7 @@ class SerproCpfProvider:
         except (httpx.HTTPError, ValueError) as exc:
             logger.warning(
                 "Consulta Serpro falhou para %s (%s); usando fallback local",
-                mask_cpf(normalized),
+                mask_document(normalized),
                 exc.__class__.__name__,
             )
             return await self._fallback.verify(normalized)

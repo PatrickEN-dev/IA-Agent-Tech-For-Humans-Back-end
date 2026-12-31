@@ -11,16 +11,28 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from src.country import CountryCode, Currency, country_for_version
 from src.models.domain import DecidedBy, Decision, DecisionKind, Origin, ReviewCase
 from src.models.money import Money, MoneyOut
 from src.models.schemas import MAX_MESSAGE_PAYLOAD, InterviewRequest, LocalizedRequest
-from src.policy.credit_policy import CREDIT_POLICY, Outcome
-from src.policy.explanation import Counterfactual, Factor, Simulation, explain
+from src.policy.credit_policy import Outcome
+from src.policy.explanation import (
+    Counterfactual,
+    Factor,
+    Simulation,
+    explain,
+    principal_reasons,
+)
 
 
 class ReasonView(BaseModel):
     code: str
     text: str
+
+
+class PrincipalReasonView(BaseModel):
+    code: str
+    label: str
 
 
 class FactorView(BaseModel):
@@ -38,6 +50,9 @@ class CounterfactualView(BaseModel):
 
 class DecisionView(BaseModel):
     protocol: str
+    # O país e a moeda da conta. Todo valor daqui está nela.
+    country: CountryCode
+    currency: Currency
     kind: DecisionKind
     outcome: Outcome
     requested: MoneyOut | None
@@ -55,6 +70,8 @@ class DecisionView(BaseModel):
     origin: Origin
     created_at: datetime
     reasons: list[ReasonView]
+    # Os motivos principais de uma recusa do sistema. Só vêm em uma conta americana.
+    principal_reasons: list[PrincipalReasonView]
     factors: list[FactorView]
     counterfactuals: list[CounterfactualView]
     can_request_review: bool
@@ -122,6 +139,8 @@ class BestCaseView(BaseModel):
 
 
 class SimulationView(BaseModel):
+    country: CountryCode
+    currency: Currency
     score_now: int
     score_after: int
     ceiling_now: MoneyOut
@@ -137,12 +156,15 @@ class SimulationView(BaseModel):
     @classmethod
     def of(cls, simulation: Simulation) -> "SimulationView":
         band, best = simulation.next_band, simulation.best_case
+        country = country_for_version(simulation.policy_version)
         return cls(
+            country=country.code,
+            currency=country.currency,
             score_now=simulation.score_now,
             score_after=simulation.score_after,
             ceiling_now=simulation.ceiling_now,
             ceiling_after=simulation.ceiling_after,
-            review_limit=CREDIT_POLICY.review_limit(simulation.score_after),
+            review_limit=country.policy.review_limit(simulation.score_after),
             outcome=simulation.outcome,
             factors=_factors(simulation.factors),
             next_band=(
@@ -178,8 +200,11 @@ def _counterfactuals(items: Iterable[Counterfactual]) -> list[CounterfactualView
 
 def _decision_fields(decision: Decision) -> dict:
     explanation = explain(decision)
+    country = country_for_version(decision.policy_version)
     return {
         "protocol": decision.protocol,
+        "country": country.code,
+        "currency": country.currency,
         "kind": decision.kind,
         "outcome": decision.outcome,
         "requested": decision.requested,
@@ -188,7 +213,7 @@ def _decision_fields(decision: Decision) -> dict:
         "score_before": decision.score_before,
         "score_after": decision.score_after,
         "ceiling": decision.ceiling,
-        "review_limit": CREDIT_POLICY.review_limit(decision.score_after),
+        "review_limit": country.policy.review_limit(decision.score_after),
         "policy_version": decision.policy_version,
         "rule_id": decision.rule_id,
         "decided_by": decision.decided_by,
@@ -196,6 +221,9 @@ def _decision_fields(decision: Decision) -> dict:
         "origin": decision.origin,
         "created_at": decision.created_at,
         "reasons": [ReasonView(code=r.code, text=r.text) for r in explanation.reasons],
+        "principal_reasons": [
+            PrincipalReasonView(code=r.code, label=r.label) for r in principal_reasons(decision)
+        ],
         "factors": _factors(explanation.factors),
         "counterfactuals": _counterfactuals(explanation.counterfactuals),
         "can_request_review": decision.can_request_review,

@@ -1,4 +1,7 @@
-"""O cadastro pelo chat: nome, data de nascimento, CPF e CEP.
+"""O cadastro pelo chat: nome, data de nascimento, documento e lugar.
+
+O brasileiro escolhe um CPF e pode dar o CEP. Ao americano o banco dá o ID, então ele não é perguntado,
+e no lugar do CEP vem o estado. Os passos têm o mesmo nome nos dois países.
 
 O fluxo não é uma fila de telas. Cada mensagem pode trazer mais de um campo ("sou a Ana Lima, nasci
 em 25/03/1992") ou corrigir um já dado ("errei minha data, é 11/10/1990"), e a próxima pergunta é
@@ -16,6 +19,8 @@ from src.conversation.flow import Flow, Reply, Turn
 from src.conversation.flows.auth import AuthFlow, remember_request
 from src.conversation.session import Session, State
 from src.conversation.sign_in import SignIn
+from src.country import get_country
+from src.country.document import format_document
 from src.i18n import t
 from src.nlu import lexicon
 from src.nlu.control import goes_back
@@ -32,10 +37,10 @@ from src.nlu.signup import (
     wants_signup,
     wants_to_skip,
 )
+from src.nlu.states import StateMatch, extract_state, gives_a_zip
 from src.nlu.text import clean, fold
 from src.services.signup_service import SignupError, SignupResult, SignupService
-from src.utils.cpf import format_cpf
-from src.utils.formatting import format_brl, format_date
+from src.utils.formatting import format_date, format_money
 from src.utils.person_name import strip_lead_in
 
 # Na ordem em que são perguntados.
@@ -45,11 +50,12 @@ _STATES: dict[SignupField, State] = {
     "cpf": State.SIGNUP_CPF,
     "cep": State.SIGNUP_CEP,
 }
-_FIELDS = tuple(_STATES)
+_ALL_FIELDS = tuple(_STATES)
 _ASKED = {state: field for field, state in _STATES.items()}
 
-# A data que ainda espera o "é isso mesmo?", e o CPF que o cliente deu e já tem conta.
+# A data e o estado que ainda esperam o "é isso mesmo?", e o CPF que o cliente deu e já tem conta.
 _UNCONFIRMED = "unconfirmed_birthdate"
+_UNCONFIRMED_STATE = "unconfirmed_state"
 _TAKEN = "taken_cpf"
 _DRAWN = "cpf_was_drawn"
 
@@ -78,6 +84,17 @@ _AFTER_THE_NAME = re.compile(
     r"[,;!?\n]|\s(?:e|and)\s+(?=(?:quero|queria|preciso|gostaria|nasci|meu|minha|i|my)\b)",
     re.IGNORECASE,
 )
+
+
+def _bank_gives_the_id() -> bool:
+    return get_country().document_kind == "customer_id"
+
+
+def _fields() -> tuple[SignupField, ...]:
+    """O que se pergunta neste país, na ordem."""
+    if _bank_gives_the_id():
+        return tuple(field for field in _ALL_FIELDS if field != "cpf")
+    return _ALL_FIELDS
 
 
 class _Refused(Exception):
@@ -110,6 +127,7 @@ class SignupFlow(Flow):
             return await self._login.handle(turn)
         request = remember_request(turn)
         fixing = field_to_correct(turn.text)
+        fixing = fixing if fixing in _fields() else None
 
         try:
             told = await self._take(turn, asked, fixing)
@@ -135,8 +153,11 @@ class SignupFlow(Flow):
         asked = _ASKED[session.state]
         if _UNCONFIRMED in session.flow_data(self.name):
             return self._fix(session, "birthdate")
-        position = _FIELDS.index(asked)
-        return self._fix(session, _FIELDS[position - 1]) if position else None
+        if _UNCONFIRMED_STATE in session.flow_data(self.name):
+            return self._fix(session, "cep")
+        fields = _fields()
+        position = fields.index(asked)
+        return self._fix(session, fields[position - 1]) if position else None
 
     def cancel(self, session: Session) -> Reply:
         return Reply.ask(t("signup.cancelled"), State.COLLECTING_CPF)
@@ -146,6 +167,12 @@ class SignupFlow(Flow):
     def _has_account(self, turn: Turn) -> bool:
         """Já é cliente? Se acabou de dar um CPF que tem conta, o login começa com ele."""
         session, text = turn.session, turn.text
+        if _bank_gives_the_id():
+            # Este cadastro não pede documento: quem digita um está tentando entrar, a não ser que
+            # repita o ID que acabou de receber, e ainda não é de conta nenhuma.
+            typed = extract_cpf(text)
+            if typed is not None:
+                return typed.value != session.flow_data(self.name).get("cpf")
         says_so = is_existing_customer(text) or wants_login(text)
         taken = session.flow_data(self.name).get(_TAKEN)
         if taken is None:
@@ -164,7 +191,8 @@ class SignupFlow(Flow):
     ) -> dict[SignupField, str]:
         """Guarda os campos que a mensagem trouxe e devolve cada um como o cliente o lê."""
         told: dict[SignupField, str] = {}
-        cep = extract_cep(turn.text)
+        by_state = get_country().postal == "state"
+        cep = None if by_state else extract_cep(turn.text)
         # Oito dígitos seguidos são um CEP quando foi ele que perguntamos, e uma data no resto.
         cep_told = cep is not None and fixing != "birthdate" and (
             asked == "cep" or "cep" in clean(turn.text).split()
@@ -172,7 +200,10 @@ class SignupFlow(Flow):
         self._take_name(turn, asked, fixing, told)
         if not cep_told:
             self._take_birthdate(turn, asked, told)
-        await self._take_cpf(turn, asked, fixing, told)
+        if not _bank_gives_the_id():
+            await self._take_cpf(turn, asked, fixing, told)
+        if by_state and asked == "cep" and not told and not fixing:
+            self._take_state(turn, told)
 
         data = turn.session.flow_data(self.name)
         if cep_told and cep is not None:
@@ -221,9 +252,10 @@ class SignupFlow(Flow):
 
     def _take_birthdate(self, turn: Turn, asked: SignupField, told: dict) -> None:
         data = turn.session.flow_data(self.name)
-        found = extract_date(turn.text)
+        order = turn.session.date_order
+        found = extract_date(turn.text, order)
         if found is None:
-            if find_dates(turn.text):
+            if find_dates(turn.text, order):
                 raise _Refused("birthdate", t("signup.birthdate_nonexistent"))
             if asked == "birthdate" and _UNCONFIRMED in data and turn.control in ("yes", "no"):
                 read_back: date = data.pop(_UNCONFIRMED)
@@ -238,7 +270,7 @@ class SignupFlow(Flow):
         except SignupError as exc:
             raise _Refused("birthdate", exc.message) from exc
         told["birthdate"] = format_date(born)
-        if found.ambiguous and turn.locale == "en":
+        if found.ambiguous and turn.session.may_swap_day_and_month:
             # A data é a senha do login. Quem quis dizer 6 de maio não veria nada de errado em
             # "05/06/1990", e só descobriria a troca ao não conseguir entrar.
             data.pop("birthdate", None)
@@ -267,7 +299,28 @@ class SignupFlow(Flow):
             raise _Refused("cpf", exc.message) from exc
         data.pop(_TAKEN, None)
         data["cpf"], data[_DRAWN] = cpf, found is None
-        told["cpf"] = format_cpf(cpf)
+        told["cpf"] = format_document(cpf)
+
+    def _take_state(self, turn: Turn, told: dict) -> None:
+        """O estado, que nos Estados Unidos entra no lugar do CEP. "Ok" pode ser Oklahoma: pergunta."""
+        data = turn.session.flow_data(self.name)
+        waiting: StateMatch | None = data.get(_UNCONFIRMED_STATE)
+        found = extract_state(turn.text)
+        if waiting is not None and turn.control == "yes":
+            found = StateMatch(waiting.code)
+        elif waiting is not None and turn.control == "no" and found is None:
+            data.pop(_UNCONFIRMED_STATE)
+            raise _Refused("cep", t("signup.state_not_confirmed"))
+        if found is None:
+            if gives_a_zip(turn.text):
+                raise _Refused("cep", t("signup.state_only"))
+            return
+        data.pop(_UNCONFIRMED_STATE, None)
+        told["cep"] = found.name
+        if found.sure:
+            data["cep"] = found.code
+        else:
+            data[_UNCONFIRMED_STATE] = found
 
     # ---------------------------------------------------------------- a próxima pergunta
 
@@ -278,7 +331,9 @@ class SignupFlow(Flow):
         data = session.flow_data(self.name)
         if _UNCONFIRMED in data:
             return self._ask(session, "birthdate")
-        missing = next((field for field in _FIELDS if field not in data), None)
+        if _UNCONFIRMED_STATE in data:
+            return self._ask(session, "cep")
+        missing = next((field for field in _fields() if field not in data), None)
         if missing is None:
             return await self._open_account(session)
         only = next(iter(told)) if len(told) == 1 else None
@@ -287,22 +342,39 @@ class SignupFlow(Flow):
         elif only == "cpf" and missing == "cep":
             text = t("signup.ask_cep", cpf=told["cpf"])
         else:
-            text = self._ask(session, missing).text
+            text = await self._give_id(session, missing) or self._ask(session, missing).text
             if only != asked:
                 # Veio mais, ou outra coisa, do que foi perguntado: mostra como cada campo foi lido.
                 text = f"{t('signup.noted', value=', '.join(told.values()))}\n\n{text}"
         return Reply.ask(text, _STATES[missing])
 
+    async def _give_id(self, session: Session, missing: SignupField) -> str | None:
+        """Onde o banco dá o ID, a última pergunta é a que o mostra pela primeira vez."""
+        data = session.flow_data(self.name)
+        if not _bank_gives_the_id() or missing != "cep" or "cpf" in data:
+            return None
+        try:
+            data["cpf"], data[_DRAWN] = await self._signup.suggest_cpf(session.country), True
+        except SignupError:
+            # Sem um ID livre agora a pergunta segue, e `_register` sorteia de novo.
+            return None
+        return t("signup.ask_state", document=format_document(data["cpf"]))
+
     def _ask(self, session: Session, field: SignupField) -> Reply:
-        waiting: date | None = session.flow_data(self.name).get(_UNCONFIRMED)
+        data = session.flow_data(self.name)
+        waiting: date | None = data.get(_UNCONFIRMED)
         if field == "birthdate" and waiting is not None:
             text = t("signup.confirm_birthdate", date=format_date(waiting))
+            return Reply(text, state=_STATES[field], expects="yes_no")
+        state: StateMatch | None = data.get(_UNCONFIRMED_STATE)
+        if field == "cep" and state is not None:
+            text = t("signup.confirm_state", state=state.name)
             return Reply(text, state=_STATES[field], expects="yes_no")
         key = {
             "name": "signup.ask_name",
             "birthdate": "signup.ask_birthdate_again",
             "cpf": "signup.ask_cpf",
-            "cep": "signup.ask_cep_again",
+            "cep": f"signup.ask_{get_country().postal}_again",
         }[field]
         return Reply.ask(t(key), _STATES[field])
 
@@ -312,6 +384,8 @@ class SignupFlow(Flow):
         data.pop(field, None)
         if field == "birthdate":
             data.pop(_UNCONFIRMED, None)
+        if field == "cep":
+            data.pop(_UNCONFIRMED_STATE, None)
         question = self._ask(session, field)
         return Reply.ask(t("signup.fix_field", question=question.text), _STATES[field])
 
@@ -331,7 +405,7 @@ class SignupFlow(Flow):
         elif asked == "cpf":
             text = t("signup.cpf_not_found_in_text")
         else:
-            text = t("signup.cep_unreadable")
+            text = t(f"signup.{get_country().postal}_unreadable")
         return Reply(text, state=_STATES[asked], expects=question.expects, understood=False)
 
     # ---------------------------------------------------------------- a conta
@@ -339,7 +413,7 @@ class SignupFlow(Flow):
     async def _open_account(self, session: Session) -> Reply:
         data = session.flow_data(self.name)
         try:
-            result = await self._register(data)
+            result = await self._register(session)
         except SignupError as exc:
             field = _FIELD_OF_ERROR.get(exc.code)
             if field is None:
@@ -347,6 +421,10 @@ class SignupFlow(Flow):
             if exc.code == "cpf_taken":
                 data[_TAKEN] = data["cpf"]
             data.pop(field, None)
+            if field not in _fields():
+                # O ID que o banco deu não valeu: a última resposta de novo é a nova tentativa.
+                field = _fields()[-1]
+                data.pop(field, None)
             return Reply.ask(exc.message, _STATES[field])
 
         client = result.client
@@ -354,24 +432,27 @@ class SignupFlow(Flow):
             "signup.created_with_place" if result.address_label else "signup.created",
             name=client.first_name,
             place=result.address_label,
-            cpf=format_cpf(client.cpf),
+            cpf=format_document(client.cpf),
             birthdate=format_date(date.fromisoformat(client.data_nascimento)),
             score=client.score,
-            limit=format_brl(client.limite_atual),
-            ceiling=format_brl(result.max_limit_for_score),
+            limit=format_money(client.limite_atual),
+            ceiling=format_money(result.max_limit_for_score),
         )
         await self._sign_in(session, client)
         return Reply(greeting)
 
-    async def _register(self, data: dict) -> SignupResult:
+    async def _register(self, session: Session) -> SignupResult:
         """Grava a conta. Entre a pergunta do CPF e este ponto, outra pessoa pode tê-lo usado."""
+        data = session.flow_data(self.name)
         fields = {
             "nome": data["name"],
             "data_nascimento": data["birthdate"],
-            "cep": data["cep"],
+            # `cep` ou `state`, e `register` tem um parâmetro para cada um.
+            get_country().postal: data["cep"],
+            "country": session.country,
         }
         try:
-            return await self._signup.register(cpf=data["cpf"], **fields)
+            return await self._signup.register(cpf=data.get("cpf"), **fields)
         except SignupError as exc:
             if exc.code != "cpf_taken" or not data.get(_DRAWN):
                 raise

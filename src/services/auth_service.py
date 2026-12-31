@@ -4,7 +4,7 @@ import hmac
 import logging
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
-from typing import Literal
+from typing import Literal, TypeGuard
 
 import jwt
 from fastapi import Depends, HTTPException, status
@@ -12,10 +12,11 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from src.config import Settings, get_settings
 from src.conversation.session import session_store
+from src.country import country_of
+from src.country.document import is_valid_document, mask_document
 from src.db.repositories import ClientRepository
 from src.models.domain import Client
 from src.services.auth_attempts import AuthAttemptTracker, auth_attempt_tracker
-from src.utils.cpf import is_valid_cpf, mask_cpf
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +27,19 @@ CredentialStatus = Literal["ok", "locked", "invalid_cpf", "unknown_cpf", "wrong_
 
 # Comparada no lugar da data de um CPF que não existe: os dois casos fazem o mesmo trabalho.
 _NO_BIRTHDATE = "0000-00-00"
+
+
+def opens_by_typing(client: Client | None) -> TypeGuard[Client]:
+    """Quem digita um documento chega a este cliente?
+
+    A cópia particular de um cliente americano de demonstração não abre assim, nem é admitida: o
+    documento dela recebe a resposta de um que ninguém tem. São só dez milhões de IDs, então dá para
+    testar todos, e a data de nascimento da cópia é a mesma do cliente público.
+    """
+    if client is None:
+        return False
+    typed_ids_are_few = country_of(client.country).document_kind == "customer_id"
+    return not (typed_ids_are_few and client.visitor_account == "sandbox")
 
 
 @dataclass(frozen=True)
@@ -64,7 +78,7 @@ class AuthService:
     async def verify_credentials(
         self, cpf: str, birthdate: date, *, visitor: str | None = None
     ) -> CredentialCheck:
-        """A única conferência de CPF e data de nascimento do sistema.
+        """A única conferência de documento e data de nascimento do sistema.
 
         O chat e o endpoint tinham cada um a sua, e a do chat esquecia de olhar o bloqueio: um
         CPF trancado entrava com a data certa, e a data podia ser chutada até acertar. A ordem
@@ -74,13 +88,14 @@ class AuthService:
         que são públicos: errar três vezes a data da Maria tranca a Maria para quem errou.
         """
         if self._attempts.is_locked(cpf):
-            logger.warning("CPF %s bloqueado: credencial nem foi conferida", mask_cpf(cpf))
+            logger.warning("CPF %s bloqueado: credencial nem foi conferida", mask_document(cpf))
             return CredentialCheck("locked", 0, retry_after=self._attempts.seconds_locked(cpf))
 
-        if not is_valid_cpf(cpf):
+        if not is_valid_document(cpf):
             return CredentialCheck("invalid_cpf", self._attempts.register_failure(cpf))
 
-        client = await self._clients.get_by_cpf(cpf)
+        found = await self._clients.get_by_cpf(cpf)
+        client = found if opens_by_typing(found) else None
         # Fora do modo de demonstração eles são clientes como os outros.
         public = client is not None and client.is_from_seed and self._settings.demo_mode
         owner = (visitor or "") if public else None
@@ -98,7 +113,7 @@ class AuthService:
             return CredentialCheck("ok", self._settings.max_auth_attempts, client)
 
         remaining = self._attempts.remaining(cpf, owner)
-        logger.info("Credencial recusada para %s (restam %s)", mask_cpf(cpf), remaining)
+        logger.info("Credencial recusada para %s (restam %s)", mask_document(cpf), remaining)
         return CredentialCheck("wrong_birthdate" if client else "unknown_cpf", remaining)
 
     def create_token(self, cpf: str, *, token_id: str | None = None) -> str:

@@ -302,7 +302,8 @@ async def test_the_postal_code_fills_in_the_city(chat: Chat, monkeypatch) -> Non
 
     monkeypatch.setattr(address_service, "lookup", found)
     data = await chat.say(*ANSWERS, "meu cep é 01310-100")
-    assert data["authenticated"] and "São Paulo - SP" in data["message"]
+    # Era "Bem-vindo em Bela Vista": a preposição errada, e um cumprimento a quem já mora lá.
+    assert data["authenticated"] and "Endereço: Bela Vista, São Paulo - SP." in data["message"]
     account = await the_account()
     assert (account.cep, account.cidade, account.uf) == ("01310100", "São Paulo", "SP")
 
@@ -345,10 +346,10 @@ async def test_a_cpf_taken_meanwhile_asks_only_for_another(raw_client) -> None:
 
 async def test_a_drawn_cpf_taken_meanwhile_is_drawn_again(raw_client, monkeypatch) -> None:
     """O número foi sugestão nossa: a colisão não é problema do cliente."""
-    monkeypatch.setattr(signup_module, "random_valid_cpf", lambda: FREE_CPF)
+    monkeypatch.setattr(signup_module, "new_document", lambda _: FREE_CPF)
     slow = Chat(raw_client)
     await slow.say("criar conta", "Ana Lima", "25/03/1992", "gera um")
-    monkeypatch.setattr(signup_module, "random_valid_cpf", lambda: OTHER_CPF)
+    monkeypatch.setattr(signup_module, "new_document", lambda _: OTHER_CPF)
     await Chat(raw_client).say("criar conta", "Rui Paz", "01/02/1980", FREE_CPF, "pular")
     data = await slow.say("pular")
     assert data["authenticated"] and "111.444.777-35" in data["message"]

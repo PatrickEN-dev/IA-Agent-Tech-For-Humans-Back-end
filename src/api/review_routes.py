@@ -18,7 +18,7 @@ from src.models.credit_schemas import (
     ReviewDecisionRequest,
 )
 from src.models.domain import Decision
-from src.utils.formatting import format_brl
+from src.utils.formatting import format_money
 
 router = APIRouter(prefix="/review", dependencies=[Depends(require_demo_mode), Depends(never_cache)])
 
@@ -59,9 +59,9 @@ def _add_answer(session: Session, decision: Decision) -> None:
     with use_locale(session.locale):
         text = t(
             f"review.answer.{'approved' if decision.outcome == 'approved' else 'rejected'}",
-            requested=format_brl(decision.requested),
-            limit_before=format_brl(decision.limit_before),
-            limit_after=format_brl(decision.limit_after),
+            requested=format_money(decision.requested),
+            limit_before=format_money(decision.limit_before),
+            limit_after=format_money(decision.limit_after),
             reason=decision.analyst_reason,
             protocol=decision.protocol,
         )

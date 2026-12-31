@@ -15,16 +15,25 @@ from datetime import date
 from decimal import Decimal
 
 from src.config import get_settings
+from src.country import CountryCode, get_country, policy_for
+from src.country.document import (
+    country_of_document,
+    document_key,
+    is_valid_document,
+    looks_like_ssn,
+    mask_document,
+    new_document,
+)
 from src.db.repositories import ClientAlreadyExists, ClientRepository
 from src.i18n import get_locale, t
 from src.models.domain import Client
 from src.models.money import round_money
-from src.policy.credit_policy import CREDIT_POLICY
-from src.services.address_service import AddressService
+from src.nlu.states import STATES
+from src.services.address_service import AddressService, is_valid_cep, strip_cep
 from src.services.closed_accounts import closed_accounts
 from src.services.cpf_provider import CpfVerificationProvider, MockCpfProvider
 from src.utils import clock
-from src.utils.cpf import is_valid_cpf, mask_cpf, random_valid_cpf, strip_cpf
+from src.utils.exceptions import SsnNotAccepted
 from src.utils.person_name import parse_person_name, strip_lead_in
 
 logger = logging.getLogger(__name__)
@@ -64,10 +73,10 @@ class SignupService:
         self._addresses = address_service or AddressService()
         self._cpf_provider = cpf_provider or MockCpfProvider()
 
-    async def suggest_cpf(self) -> str:
-        """Sorteia um CPF válido e livre, para quem não quer digitar o próprio."""
+    async def suggest_cpf(self, country: CountryCode = "BR") -> str:
+        """Sorteia um documento válido e livre, para quem não quer digitar o próprio."""
         for _ in range(MAX_CPF_GENERATION_TRIES):
-            candidate = random_valid_cpf()
+            candidate = new_document(country)
             if candidate not in closed_accounts and not await self._clients.exists(candidate):
                 return candidate
         raise SignupError("cpf_generation_failed")
@@ -77,7 +86,7 @@ class SignupService:
 
     def validate_birthdate(self, birthdate: date) -> date:
         """Confere a idade pela data de hoje em Brasília, não pela do servidor."""
-        today = clock.today_br()
+        today = clock.today_here()
         if birthdate > today:
             raise SignupError("birthdate_future")
 
@@ -94,6 +103,8 @@ class SignupService:
     @staticmethod
     def validate_name(nome: str) -> str:
         """O nome da pessoa, sem a introdução da frase e só com letras."""
+        if looks_like_ssn(nome, get_country().code):
+            raise SsnNotAccepted()
         candidate = strip_lead_in(nome)
         if len(candidate) < 3:
             raise SignupError("name_too_short")
@@ -106,9 +117,10 @@ class SignupService:
             raise SignupError("name_incomplete")
         return " ".join(words)
 
-    async def ensure_cpf_available(self, cpf: str) -> str:
-        normalized = strip_cpf(cpf)
-        if not is_valid_cpf(normalized):
+    async def ensure_cpf_available(self, cpf: str, country: CountryCode = "BR") -> str:
+        """O documento, já limpo, se é do tipo que este país usa, está certo e não tem dono."""
+        normalized = document_key(cpf)
+        if country_of_document(normalized) != country or not is_valid_document(normalized):
             raise SignupError("cpf_invalid")
         if await self._clients.exists(normalized):
             raise SignupError("cpf_taken")
@@ -124,7 +136,11 @@ class SignupService:
         data_nascimento: date,
         email: str | None = None,
         cep: str | None = None,
+        state: str | None = None,
+        country: CountryCode = "BR",
     ) -> SignupResult:
+        """`cep` é de uma conta brasileira, e dele saem a cidade e o estado. `state` é a sigla que o
+        americano escolheu na lista."""
         if not self._settings.signup_enabled:
             raise SignupError("disabled")
 
@@ -134,17 +150,19 @@ class SignupService:
         # CPF em branco significa "escolhe um pra mim": é o caminho de menor atrito
         # para quem só quer ver o produto funcionando.
         chosen_by_us = not cpf
-        normalized_cpf = strip_cpf(cpf) if cpf else await self.suggest_cpf()
+        normalized_cpf = document_key(cpf) if cpf else await self.suggest_cpf(country)
 
-        await self.ensure_cpf_available(normalized_cpf)
+        await self.ensure_cpf_available(normalized_cpf, country)
         verification = await self._cpf_provider.verify(normalized_cpf)
         if not verification.can_register:
             raise SignupError("cpf_rejected", verification.message)
 
         address = await self._addresses.lookup(cep) if cep else None
+        # Sem a consulta, só o que tem forma de CEP é guardado: nove dígitos podem ser um Social Security.
+        typed_cep = strip_cep(cep) if cep and is_valid_cep(cep) else None
 
         score = self._settings.signup_initial_score
-        ceiling = CREDIT_POLICY.ceiling_for(score)
+        ceiling = policy_for(country).ceiling_for(score)
         # Conta nova não nasce no teto: um banco concede uma parte e deixa o resto para
         # o relacionamento. Aqui isso também é o que torna o produto demonstrável —
         # quem acabou de se cadastrar consegue pedir um aumento e vê-lo ser aprovado.
@@ -160,9 +178,10 @@ class SignupService:
                 limite_atual=initial_limit,
                 email=(email or "").strip() or None,
                 cidade=address.cidade if address else None,
-                uf=address.uf if address else None,
-                cep=address.cep if address else (strip_cpf(cep) if cep else None),
+                uf=address.uf if address else state,
+                cep=address.cep if address else typed_cep,
                 origem="signup",
+                country=country,
                 is_demo_persona=False,
             ),
             retry_with_new_cpf=chosen_by_us,
@@ -170,7 +189,7 @@ class SignupService:
 
         logger.info(
             "Auto-cadastro concluido: %s (score inicial %s, provider=%s)",
-            mask_cpf(client.cpf),
+            mask_document(client.cpf),
             score,
             verification.provider,
         )
@@ -178,7 +197,7 @@ class SignupService:
         return SignupResult(
             client=client,
             max_limit_for_score=ceiling,
-            address_label=address.short() if address else None,
+            address_label=address.short() if address else STATES.get(state or ""),
             cpf_provider=verification.provider,
             cpf_verified_externally=verification.verified_externally,
         )
@@ -195,7 +214,7 @@ class SignupService:
             except ClientAlreadyExists as exc:
                 if not retry_with_new_cpf:
                     raise SignupError("cpf_taken") from exc
-                client.cpf = random_valid_cpf()
+                client.cpf = new_document(client.country)
         raise SignupError("cpf_generation_failed")
 
     async def aclose(self) -> None:

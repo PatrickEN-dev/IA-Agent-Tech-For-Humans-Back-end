@@ -7,13 +7,13 @@ quando saíam de lugares diferentes a mensagem oferecia uma coisa e o "sim" come
 from decimal import Decimal
 
 from src.conversation.session import Offer
+from src.country import policy_for
 from src.i18n import t
 from src.models.domain import Decision
-from src.policy.credit_policy import CREDIT_POLICY
 from src.services.decision_service import CreditStanding, requested_amount
 from src.services.insights import is_stretched
 from src.utils import clock
-from src.utils.formatting import format_brl, format_date
+from src.utils.formatting import format_date, format_money
 
 
 def counter_offer(standing: CreditStanding) -> Offer | None:
@@ -24,7 +24,7 @@ def counter_offer(standing: CreditStanding) -> Offer | None:
     """
     if standing.best_offer is None or is_stretched(standing.latest_profile):
         return None
-    question = t("credit.offer_amount", amount=format_brl(standing.best_offer))
+    question = t("credit.offer_amount", amount=format_money(standing.best_offer))
     return Offer("request_increase", question=question, params={"amount": standing.best_offer})
 
 
@@ -47,7 +47,7 @@ def review_offer(decision: Decision, standing: CreditStanding) -> Offer | None:
         or standing.open_review is not None
         or not client.limite_atual
         < requested_amount(decision)
-        <= CREDIT_POLICY.analyst_authority(client.score)
+        <= policy_for(client.country).analyst_authority(client.score)
     ):
         return None
     return Offer(
@@ -59,7 +59,7 @@ def review_offer(decision: Decision, standing: CreditStanding) -> Offer | None:
 
 def withdraw_offer(waiting: Decision) -> Offer:
     """Desistir de um pedido em análise. Encerra o caso, então pergunta antes."""
-    question = t("decision.offer_withdraw", requested=format_brl(requested_amount(waiting)))
+    question = t("decision.offer_withdraw", requested=format_money(requested_amount(waiting)))
     return Offer("withdraw_request", question=question, params={"protocol": waiting.protocol})
 
 
@@ -71,8 +71,8 @@ def describe_waiting(waiting: Decision, limit: Decimal) -> str:
     """
     return t(
         "decision.waiting",
-        requested=format_brl(requested_amount(waiting)),
-        date=format_date(clock.to_br_date(waiting.created_at)),
+        requested=format_money(requested_amount(waiting)),
+        date=format_date(clock.date_here(waiting.created_at)),
         protocol=waiting.protocol,
-        limit=format_brl(limit),
+        limit=format_money(limit),
     )

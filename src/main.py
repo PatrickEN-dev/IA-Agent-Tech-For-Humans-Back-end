@@ -84,8 +84,11 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
 
 app = FastAPI(
-    title="Agente Bancário Inteligente",
-    description="Intelligent Banking Agent API",
+    title="Banco Ágil",
+    description=(
+        "Credit assistant of a fictional bank, in Portuguese and English: code decides, the customer "
+        "confirms, a person can review."
+    ),
     version=APP_VERSION,
     lifespan=lifespan,
     # Uma barra a mais no fim virava um desvio montado com o `Host` do pedido e, atrás do proxy da

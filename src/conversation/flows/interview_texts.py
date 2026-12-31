@@ -10,13 +10,14 @@ from src.nlu.profile import MAX_DEPENDENTS, MAX_INCOME, FieldName, ProfileDraft
 from src.nlu.text import clean
 from src.services.decision_service import CreditStanding
 from src.utils import clock
-from src.utils.formatting import format_brl, format_date
+from src.utils.formatting import format_date, format_money
 
 # Por que um valor citado não serviu, e o que perguntar no lugar.
 _PROBLEMS = {
     "too_low": "parser.value_too_low",
     "currency": "parser.value_in_reais",
     "period": "parser.value_monthly",
+    "hourly": "parser.income_hourly",
     "relative": "parser.value_total",
     "ambiguous": "parser.value_single",
 }
@@ -27,13 +28,18 @@ def paragraphs(parts: Sequence[str | None]) -> str:
     return "\n\n".join(part for part in parts if part)
 
 
-def ask_for(name: FieldName) -> str:
+def ask_for(name: FieldName, data: dict) -> str:
+    if name == "renda_mensal" and data.get("tipo_emprego") == "NO_INCOME":
+        # "Não trabalho" não quer dizer "não tenho renda". Só o cliente sabe.
+        return t("interview.ask_income_not_working")
     return t(f"interview.ask_{TOPIC[name]}")
 
 
 def check_guess(guess: Guess) -> str:
-    key = "guess_yearly" if guess.yearly else "guess_thousands"
-    return t(f"interview.{key}", said=format_brl(guess.said), value=format_brl(guess.value))
+    said, value = format_money(guess.shown or guess.said), format_money(guess.value)
+    if guess.otherwise is not None:
+        return t("interview.guess_period", said=said, value=value)
+    return t(f"interview.guess_{'yearly' if guess.yearly else 'thousands'}", said=said, value=value)
 
 
 def explain_problem(name: FieldName, heard: ProfileDraft) -> str:
@@ -41,7 +47,7 @@ def explain_problem(name: FieldName, heard: ProfileDraft) -> str:
     if problem == "too_high":
         if name == "num_dependentes":
             return t("interview.too_many_dependents", maximum=MAX_DEPENDENTS)
-        return t("interview.too_high", maximum=format_brl(MAX_INCOME))
+        return t("interview.too_high", maximum=format_money(MAX_INCOME))
     return t(_PROBLEMS.get(problem, f"parser.{TOPIC[name]}_{problem}"))
 
 
@@ -77,17 +83,17 @@ def _fact(name: str, value: object) -> str:
     if name == "num_dependentes":
         assert isinstance(value, int)
         return plural("interview.fact_dependents", value) if value else t("interview.fact_no_dependents")
-    return t(f"interview.fact_{TOPIC[name]}", value=format_brl(value))  # type: ignore[index, arg-type]
+    return t(f"interview.fact_{TOPIC[name]}", value=format_money(value))  # type: ignore[index, arg-type]
 
 
 def intro(standing: CreditStanding, session: Session, *, complete: bool) -> str:
     """O que a entrevista pode fazer por este cliente hoje, dito antes das perguntas."""
     if standing.next_interview_at:
-        date = format_date(clock.to_br_date(standing.next_interview_at))
+        date = format_date(clock.date_here(standing.next_interview_at))
         return paragraphs([t("interview.intro_cooldown", date=date), reset_hint(session)])
     if not standing.interview_can_help:
         top = max(standing.ceiling, standing.client.limite_atual)
-        return t("interview.intro_no_gain", top=format_brl(top))
+        return t("interview.intro_no_gain", top=format_money(top))
     return t("interview.intro_complete" if complete else "interview.intro")
 
 

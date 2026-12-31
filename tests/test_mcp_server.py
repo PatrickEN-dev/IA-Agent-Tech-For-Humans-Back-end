@@ -141,7 +141,7 @@ async def test_the_read_tools_say_what_the_services_say(client: ChatClient, mode
     async with assistant(token, mode) as agent:
         summary = (await agent.call_tool("get_credit_summary", {})).structured_content
         assert summary == {
-            "limit": 5000.0, "ceiling": 15000.0, "score": 750, "best_approvable_limit": 15000.0,
+            "currency": "BRL", "limit": 5000.0, "ceiling": 15000.0, "score": 750, "best_approvable_limit": 15000.0,
             "interview_can_help": True, "next_interview_at": None, "request_in_review": None,
             "max_proposal": 12000.0,
         }  # fmt: skip
@@ -408,7 +408,7 @@ async def test_a_token_never_reaches_another_customer(client: ChatClient) -> Non
     hidden = await call(my_token, "explain_decision", {"protocol": protocol})
     missing = await call(my_token, "explain_decision", {"protocol": "BA-2026-ZZZZZZ"})
     assert hidden.is_error and said(hidden) == said(missing)
-    assert (await call(my_token, "list_decisions")).structured_content == {"items": []}
+    assert (await call(my_token, "list_decisions")).structured_content["items"] == []
     # Um CPF nos argumentos não escolhe o cliente: ele vem do token.
     smuggled = json.dumps({"cpf": their_cpf, "session_id": live(client, theirs).id})
     summary = await rpc(my_token, tool_call("get_credit_summary", smuggled))

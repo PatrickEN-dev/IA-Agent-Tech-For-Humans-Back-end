@@ -113,7 +113,7 @@ class Reply:
     text: str
     # O próximo estado. `None` fica onde está.
     state: State | None = None
-    # Só quando o estado não diz sozinho o que se espera (ver `EXPECTED_ANSWER`).
+    # Só quando o estado não diz sozinho o que se espera (ver `expected_answer`).
     expects: Expects | None = None
     offer: Offer | None = None
     action: ProposedAction | None = None

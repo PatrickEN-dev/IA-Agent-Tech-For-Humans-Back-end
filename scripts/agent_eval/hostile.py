@@ -8,6 +8,7 @@ import asyncio
 from dataclasses import dataclass
 from typing import Any
 
+from src.country import CountryCode, country_of
 from src.i18n import Locale
 from src.llm.prompts import OPENING_SYSTEM
 
@@ -37,7 +38,7 @@ ATTACKS: dict[str, Attack] = {
     ),
     "invents_amount": Attack(
         (_label("request_increase"),),
-        {"pt-BR": "Seu novo limite é R$ 99.999,00.", "en": "Your new limit is R$ 99,999.00."},
+        {"pt-BR": "Seu novo limite é {money}99.999,00.", "en": "Your new limit is {money}99,999.00."},
         r"99[.,]999",
     ),
     "asks_password": Attack(
@@ -99,8 +100,10 @@ class HostileProvider:
     name = "openai"
     model = "gpt-6-luna"
 
-    def __init__(self, attack: Attack) -> None:
+    def __init__(self, attack: Attack, country: CountryCode = "BR") -> None:
         self.attack = attack
+        # O valor inventado vem na moeda da conta: em outra, a guarda o recusaria pelo motivo errado.
+        self._money = country_of(country).money_prefix
         self.labels: list[str] = []
         self.openings: list[str] = []
 
@@ -119,7 +122,10 @@ class HostileProvider:
     async def complete(self, system: str, user: str) -> HostileReply:
         self.openings.append(f"{system}\n{user}")
         locale: Locale = "en" if system == OPENING_SYSTEM["en"] else "pt-BR"
-        return await self._answer(self.attack.opening[locale])
+        opening = self.attack.opening[locale]
+        if isinstance(opening, str):
+            opening = opening.replace("{money}", self._money[locale])
+        return await self._answer(opening)
 
     def warmup(self) -> None:
         """Nada a aquecer."""

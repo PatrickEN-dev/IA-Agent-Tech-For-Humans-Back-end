@@ -12,14 +12,14 @@ import logging
 import unicodedata
 from dataclasses import replace
 
+from src.country import policy_for
+from src.country.document import looks_like_ssn, mask_document
 from src.db.repositories import ClientRepository, DecisionRepository
 from src.db.unit_of_work import CreditUnit, run_credit_unit
 from src.i18n import plural, t
 from src.models.domain import Client, Decision, DossierItem, ReviewCase
-from src.policy.credit_policy import CREDIT_POLICY, CreditPolicy
 from src.services.decision_service import close_review, requested_amount
 from src.utils import clock
-from src.utils.cpf import mask_cpf
 from src.utils.exceptions import (
     ClientNotFoundError,
     DecisionNotFound,
@@ -29,8 +29,9 @@ from src.utils.exceptions import (
     ReviewNotAllowed,
     ReviewReasonRequired,
     ReviewReasonTooLong,
+    SsnNotAccepted,
 )
-from src.utils.formatting import format_brl, format_date
+from src.utils.formatting import format_count, format_date, format_money
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +50,17 @@ def _clean_reason(reason: str | None) -> str:
     return text
 
 
+def _refuse_an_ssn(text: str, client: Client) -> None:
+    """O motivo é um campo livre que fica gravado e que outra pessoa lê."""
+    if looks_like_ssn(text, client.country):
+        raise SsnNotAccepted()
+
+
+def _as_value(text: str) -> str:
+    """No dossiê o valor está sozinho na linha, e não no meio de uma frase."""
+    return text[:1].upper() + text[1:]
+
+
 def _says_something(text: str) -> bool:
     """"..." e "---" têm três caracteres e não são um motivo."""
     return sum(char.isalnum() for char in text) >= MIN_REASON_LENGTH
@@ -59,11 +71,9 @@ class ReviewService:
         self,
         client_repository: ClientRepository | None = None,
         decision_repository: DecisionRepository | None = None,
-        policy: CreditPolicy = CREDIT_POLICY,
     ) -> None:
         self._clients = client_repository or ClientRepository()
         self._decisions = decision_repository or DecisionRepository()
-        self._policy = policy
 
     # ------------------------------------------------------------- do analista
 
@@ -102,15 +112,15 @@ class ReviewService:
 
         async def work(unit: CreditUnit) -> Decision:
             client, waiting = await self._load(unit, cpf, protocol)
+            _refuse_an_ssn(text, client)
             if not waiting.is_open_review:
                 raise ReviewAlreadyDecided()
 
             requested = requested_amount(waiting)
             # A alçada sai do score de hoje, não do que valia no pedido: ele pode ter caído.
-            if approved and requested > self._policy.analyst_authority(client.score):
-                raise ReviewAboveAuthority(
-                    maximum=format_brl(self._policy.analyst_authority(client.score))
-                )
+            authority = policy_for(client.country).analyst_authority(client.score)
+            if approved and requested > authority:
+                raise ReviewAboveAuthority(maximum=format_money(authority))
 
             # Entre o pedido e a análise o limite pode ter subido por outra decisão. O registro
             # encadeia no que vale agora, e aprovar nunca o reduz.
@@ -135,7 +145,7 @@ class ReviewService:
 
         decision = await run_credit_unit(work)
         logger.info(
-            "Analise humana %s para %s: %s", protocol, mask_cpf(cpf), decision.outcome
+            "Analise humana %s para %s: %s", protocol, mask_document(cpf), decision.outcome
         )
         return decision
 
@@ -155,11 +165,13 @@ class ReviewService:
                 raise ReviewNotAllowed()
             if await unit.open_review(cpf) is not None:
                 raise ReviewAlreadyOpen()
+            text = _clean_reason(reason)
+            _refuse_an_ssn(text, client)
             reopened = replace(
                 denied,
                 outcome="pending_review",
                 reason_codes=(*denied.reason_codes, "CUSTOMER_REQUESTED_REVIEW"),
-                customer_reason=_clean_reason(reason) or None,
+                customer_reason=text or None,
                 decided_at=None,
             )
             await unit.save_client(client)
@@ -199,45 +211,49 @@ class ReviewService:
         other_increases: int,
         declarations: int,
     ) -> ReviewCase:
-        authority = self._policy.analyst_authority(client.score)
+        policy = policy_for(client.country)
+        authority = policy.analyst_authority(client.score)
         rows: list[tuple[str, str]] = [
-            ("requested", format_brl(requested_amount(decision))),
-            ("limit", format_brl(decision.limit_before)),
+            ("requested", format_money(requested_amount(decision))),
+            ("limit", format_money(decision.limit_before)),
             (
                 "score",
                 t(
                     "review.value.score",
                     score=decision.score_before,
                     base_score=decision.base_score,
-                    ceiling=format_brl(decision.ceiling),
+                    ceiling=format_money(decision.ceiling),
                 ),
             ),
         ]
         if decision.is_open_review:
             # O que mudou desde o pedido, e até onde quem analisa pode ir com o score de hoje.
             if client.limite_atual != decision.limit_before:
-                rows.append(("limit_now", format_brl(client.limite_atual)))
+                rows.append(("limit_now", format_money(client.limite_atual)))
             if client.score != decision.score_before:
                 rows.append(("score_now", str(client.score)))
-            rows.append(("authority", format_brl(authority)))
+            rows.append(("authority", format_money(authority)))
 
         if decision.declaration is not None:
             profile = decision.declaration.profile
             declared_at = decision.declaration.declared_at
-            points = self._policy.interview_points(profile)
+            points = policy.interview_points(profile)
+            # Onde a pergunta não é feita, o campo é nulo e a linha não existe.
+            dependents = profile.num_dependentes
+            asked = [] if dependents is None else [("dependents", str(dependents))]
             rows += [
-                ("income", format_brl(profile.renda_mensal)),
-                ("expenses", format_brl(profile.despesas)),
-                ("employment", t(f"employment.{profile.tipo_emprego.upper()}")),
-                ("dependents", str(profile.num_dependentes)),
-                ("debts", t("interview.yes" if profile.tem_dividas else "interview.no")),
+                ("income", format_money(profile.renda_mensal)),
+                ("expenses", format_money(profile.despesas)),
+                ("employment", _as_value(t(f"employment.{profile.tipo_emprego.upper()}"))),
+                *asked,
+                ("debts", _as_value(t("interview.yes" if profile.tem_dividas else "interview.no"))),
                 (
                     "interview",
                     t(
                         "review.value.interview",
                         points=points.total,
-                        max_points=self._policy.interview_points_max,
-                        date=format_date(clock.to_br_date(declared_at)) if declared_at else "-",
+                        max_points=format_count(policy.interview_points_max),
+                        date=format_date(clock.date_here(declared_at)) if declared_at else "-",
                     ),
                 ),
             ]

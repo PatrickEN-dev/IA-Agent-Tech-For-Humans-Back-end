@@ -11,12 +11,12 @@ from dataclasses import dataclass
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
+from src.country.document import document_key, mask_document
 from src.db.models import SupportCaseModel
 from src.db.session import session_scope
 from src.models.domain import CaseKind, SupportCase
 from src.services.decision_service import new_protocol
 from src.utils import clock
-from src.utils.cpf import mask_cpf, strip_cpf
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +44,7 @@ class SupportService:
                 session.add(
                     SupportCaseModel(
                         protocol=case.protocol,
-                        cpf_cliente=strip_cpf(cpf),
+                        cpf_cliente=document_key(cpf),
                         kind=kind,
                         related_protocol=related_protocol,
                         created_at=case.created_at,
@@ -58,7 +58,7 @@ class SupportService:
             if known is None:
                 raise
             return OpenedCase(known, created=False)
-        logger.info("Caso %s (%s) aberto para %s", case.protocol, kind, mask_cpf(cpf))
+        logger.info("Caso %s (%s) aberto para %s", case.protocol, kind, mask_document(cpf))
         return OpenedCase(case, created=True)
 
     async def close_case(self, cpf: str, protocol: str) -> None:
@@ -67,20 +67,20 @@ class SupportService:
             await session.execute(
                 update(SupportCaseModel)
                 .where(
-                    SupportCaseModel.cpf_cliente == strip_cpf(cpf),
+                    SupportCaseModel.cpf_cliente == document_key(cpf),
                     SupportCaseModel.protocol == protocol,
                     SupportCaseModel.closed_at.is_(None),
                 )
                 .values(closed_at=clock.now_utc())
             )
-        logger.info("Caso %s encerrado por %s", protocol, mask_cpf(cpf))
+        logger.info("Caso %s encerrado por %s", protocol, mask_document(cpf))
 
     async def list_cases(self, cpf: str) -> list[SupportCase]:
         """Os casos deste cliente, abertos e encerrados, do mais novo para o mais antigo."""
         async with session_scope() as session:
             rows = await session.scalars(
                 select(SupportCaseModel)
-                .where(SupportCaseModel.cpf_cliente == strip_cpf(cpf))
+                .where(SupportCaseModel.cpf_cliente == document_key(cpf))
                 .order_by(SupportCaseModel.id.desc())
             )
             return [

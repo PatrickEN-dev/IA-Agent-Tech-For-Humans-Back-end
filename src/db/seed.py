@@ -10,28 +10,38 @@ regra de negócio recusaria. O seed grava o menor entre o valor do CSV e o teto 
 Tudo é lido e conferido antes de tocar no banco, e esquema e dados mudam em uma transação só.
 Um CSV ausente ou inválido impede o boot com o banco antigo intacto; antes, ele deixava o banco
 sem nenhum cliente e o `/health` respondendo que estava tudo bem.
+
+Os americanos ficam em `clientes_us.csv`, com a entrevista que cada um já fez: uma recusa americana diz
+os motivos, e eles saem dela. É o único arquivo que pode faltar, porque uma pasta de dados de antes dele
+tem de continuar subindo. A coluna se chama `cpf` nos dois, como no banco: é a chave da conta.
 """
 
 import csv
 import logging
+from datetime import timedelta
 from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import Settings, get_settings
-from src.db.models import ClientModel, ScoreLimitModel
+from src.country import BRAZIL, UNITED_STATES, Country
+from src.country.document import EXAMPLE_CUSTOMER_ID, document_key, is_valid_document
+from src.db.models import ClientModel, ScoreEventModel, ScoreLimitModel
+from src.db.repositories import score_event_row
 from src.db.schema import recreate, upgrade
 from src.db.session import get_engine
+from src.models.domain import ScoreEvent
 from src.models.money import as_money
-from src.policy.credit_policy import CREDIT_POLICY, ScoreBand
-from src.utils.cpf import is_valid_cpf, strip_cpf
+from src.policy.credit_policy import FinancialProfile, ScoreBand
+from src.utils import clock
+from src.utils.cpf import is_valid_cpf
 
 logger = logging.getLogger(__name__)
 
-# Personas escolhidas por faixa de score, não por nome: cobrem os quatro desfechos
-# que a demo precisa mostrar (negado, limítrofe, aprovado, premium).
-PERSONA_SCORE_TARGETS = [315, 550, 720, 920]
+US_CLIENTS_CSV = "clientes_us.csv"
+# Mais que os 30 dias de intervalo da política: a entrevista de um visitante já conta.
+_INTERVIEW_AGE = timedelta(days=45)
 
 
 class SeedError(RuntimeError):
@@ -58,9 +68,9 @@ def _read_bands(path: Path) -> tuple[ScoreBand, ...]:
         ScoreBand(int(row["score_min"]), int(row["score_max"]), as_money(row["limite"]))
         for row in _read_csv(path)
     )
-    if bands != CREDIT_POLICY.bands:
+    if bands != BRAZIL.policy.bands:
         raise SeedError(
-            f"{path.name} diverge da politica {CREDIT_POLICY.version}: "
+            f"{path.name} diverge da politica {BRAZIL.policy.version}: "
             "mudar a tabela de teto exige uma versao nova em src/policy/credit_policy.py"
         )
     return bands
@@ -75,10 +85,55 @@ def _read_clients(path: Path) -> list[dict[str, str]]:
     return rows
 
 
-def _pick_persona_cpfs(clients: list[dict[str, str]], count: int) -> set[str]:
-    """Escolhe as personas cujo score é o mais próximo de cada faixa alvo."""
+def _read_us_clients(path: Path) -> list[dict[str, str]]:
+    """Os americanos. O score de cada um tem de ser o que a política dá com as respostas da linha.
+
+    Sem isto, a tela mostraria motivos que não explicam o score que aparece ao lado deles.
+    """
+    if not path.exists():
+        logger.info("Sem %s: a demonstracao sobe so com clientes brasileiros", path.name)
+        return []
+    rows = _read_csv(path)
+    invalid = [row["nome"] for row in rows if not _is_us_document(row["cpf"])]
+    if invalid:
+        raise SeedError(f"Customer ID invalido no seed para: {', '.join(invalid)}")
+    unexplained = [row["nome"] for row in rows if not _score_is_explained(row)]
+    if unexplained:
+        raise SeedError(
+            f"{path.name}: o score nao e o que a politica {UNITED_STATES.policy.version} da com as "
+            f"respostas de {', '.join(unexplained)}"
+        )
+    return rows
+
+
+def _is_us_document(document: str) -> bool:
+    """Um ID certo e que não é o exemplo das perguntas, que muita gente vai digitar."""
+    return (
+        document.startswith("AG") and is_valid_document(document) and document != EXAMPLE_CUSTOMER_ID
+    )
+
+
+def _score_is_explained(row: dict[str, str]) -> bool:
+    profile, policy = _declared(row), UNITED_STATES.policy
+    return profile.tipo_emprego in policy.employment_points and int(row["score"]) == (
+        policy.score_after(int(row["base_score"]), profile)
+    )
+
+
+def _declared(row: dict[str, str]) -> FinancialProfile:
+    return FinancialProfile(
+        renda_mensal=as_money(row["renda_mensal"]),
+        tipo_emprego=row["tipo_emprego"],
+        despesas=as_money(row["despesas"]),
+        num_dependentes=None,
+        tem_dividas=row["tem_dividas"] == "true",
+    )
+
+
+def _pick_persona_cpfs(clients: list[dict[str, str]], targets: tuple[int, ...]) -> set[str]:
+    """Escolhe as personas por faixa de score, e não por nome: cada uma mostra um desfecho."""
     chosen: set[str] = set()
-    for target in PERSONA_SCORE_TARGETS[:count]:
+    for target in targets:
         candidates = [c for c in clients if c["cpf"] not in chosen]
         if not candidates:
             break
@@ -87,19 +142,38 @@ def _pick_persona_cpfs(clients: list[dict[str, str]], count: int) -> set[str]:
     return chosen
 
 
-def _seed_client(row: dict[str, str], *, is_persona: bool) -> ClientModel:
+def _seed_client(row: dict[str, str], country: Country, *, is_persona: bool) -> ClientModel:
     score = int(row["score"])
-    ceiling = CREDIT_POLICY.ceiling_for(score)
+    ceiling = country.policy.ceiling_for(score)
     csv_limit = as_money(row.get("limite_atual") or 0)
     return ClientModel(
-        cpf=strip_cpf(row["cpf"]),
+        cpf=document_key(row["cpf"]),
+        country=country.code,
         nome=row["nome"],
         data_nascimento=row["data_nascimento"],
         score=score,
-        base_score=score,
+        base_score=int(row.get("base_score") or score),
         limite_atual=min(csv_limit, ceiling) if csv_limit else ceiling,
         origem="seed",
         is_demo_persona=is_persona,
+    )
+
+
+def _seed_interview(row: dict[str, str]) -> ScoreEventModel:
+    """A entrevista que levou o cliente do score de base ao de hoje."""
+    profile, policy = _declared(row), UNITED_STATES.policy
+    return score_event_row(
+        ScoreEvent(
+            cpf_cliente=document_key(row["cpf"]),
+            score_anterior=int(row["base_score"]),
+            score_novo=int(row["score"]),
+            origem="seed",
+            criado_em=clock.now_utc() - _INTERVIEW_AGE,
+            profile=profile,
+            interview_score=policy.interview_points(profile).total,
+            scored=True,
+            flags=policy.declaration_flags(profile),
+        )
     )
 
 
@@ -124,7 +198,7 @@ async def seed_database(*, reset: bool = False) -> dict[str, int]:
 
     bands = _read_bands(settings.score_limits_csv_path)
     client_rows = _read_clients(settings.clients_csv_path)
-    persona_cpfs = _pick_persona_cpfs(client_rows, settings.demo_persona_count)
+    us_rows = _read_us_clients(settings.data_dir / US_CLIENTS_CSV)
 
     inserted_limits = 0
     inserted_clients = 0
@@ -150,11 +224,19 @@ async def seed_database(*, reset: bool = False) -> dict[str, int]:
                 inserted_limits += 1
 
             known = set((await session.execute(select(ClientModel.cpf))).scalars())
-            for row in client_rows:
-                if strip_cpf(row["cpf"]) in known:
-                    continue
-                session.add(_seed_client(row, is_persona=row["cpf"] in persona_cpfs))
-                inserted_clients += 1
+            for country, rows in ((BRAZIL, client_rows), (UNITED_STATES, us_rows)):
+                targets = country.score_targets[: settings.demo_persona_count]
+                personas = _pick_persona_cpfs(rows, targets)
+                for row in rows:
+                    if document_key(row["cpf"]) in known:
+                        continue
+                    session.add(_seed_client(row, country, is_persona=row["cpf"] in personas))
+                    inserted_clients += 1
+            await session.flush()
+            # Depois dos clientes: a entrevista aponta para a linha do dono.
+            session.add_all(
+                _seed_interview(row) for row in us_rows if document_key(row["cpf"]) not in known
+            )
             await session.flush()
 
     logger.info(

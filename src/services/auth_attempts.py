@@ -18,7 +18,7 @@ import time
 from dataclasses import dataclass, field
 
 from src.config import get_settings
-from src.utils.cpf import mask_cpf, strip_cpf
+from src.country.document import document_key, mask_document
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 def _key(cpf: str, visitor: str | None) -> str:
     # Um texto sem dígito nenhum é a própria chave. Com a chave vazia, três pedidos com lixo
     # trancavam qualquer outro pedido com lixo.
-    digits = strip_cpf(cpf) or cpf
+    digits = document_key(cpf) or cpf
     return digits if visitor is None else f"{digits}@{visitor}"
 
 
@@ -95,7 +95,7 @@ class AuthAttemptTracker:
         self.try_reserve(cpf)
         remaining = self.remaining(cpf)
         if remaining == 0:
-            logger.warning("CPF %s bloqueado por excesso de tentativas", mask_cpf(cpf))
+            logger.warning("CPF %s bloqueado por excesso de tentativas", mask_document(cpf))
         return remaining
 
     def reset(self, cpf: str, visitor: str | None = None) -> None:

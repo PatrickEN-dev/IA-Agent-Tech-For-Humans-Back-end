@@ -25,6 +25,10 @@ aiosqlite==0.22.1
 asyncpg==0.32.0
 alembic==1.20.0
 
+# Os fusos horários, que o Windows e as imagens pequenas de container não trazem. São só dados. O
+# Brasil não depende deles: a hora dos Estados Unidos é que tem horário de verão.
+tzdata==2026.6
+
 # Só os adaptadores dos dois provedores. O pacote `langchain` não era importado em lugar nenhum e
 # trazia o langgraph inteiro junto. A partir do langchain-openai 1.6 entra o openai 3.x.
 langchain-openai==1.1.16

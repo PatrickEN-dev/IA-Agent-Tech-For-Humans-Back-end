@@ -20,6 +20,9 @@ boot stops (`test_bad_csv_stops_the_boot` in
 [`tests/test_seed_and_migrations.py`](../../tests/test_seed_and_migrations.py)). Otherwise one version
 number could mean two sets of rules.
 
+Since [ADR 0009](0009-country-and-currency.md) there are two such objects, one for each country. The American one is in
+[`us_policy.py`](../../src/policy/us_policy.py), has versions of its own, and its score table is not in a CSV.
+
 ## Rejected
 
 - **Rules in a table that an operator edits.** Flexible, but a change would have no review, no test and

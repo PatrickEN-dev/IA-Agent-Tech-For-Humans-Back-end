@@ -29,6 +29,20 @@ async def test_two_questions_get_two_answers(client: AsyncClient, text, limit, r
 
 
 @pytest.mark.parametrize(
+    ("text", "rate", "limit"),
+    [
+        ("Quanto é US$ 5.000 em reais e qual é o meu limite?", "5.000,00 USD =", "R$ 8.000,00"),
+        ("How much is US$ 5,000 in reais? And what's my limit?", "5,000.00 USD =", "R$ 8,000.00"),
+        ("quanto é 1.250,50 euros em reais, e meu limite?", "1.250,50 EUR =", "R$ 8.000,00"),
+    ],
+)
+async def test_the_dot_inside_an_amount_does_not_cut_it(client, text, rate, limit) -> None:
+    """O "5.000" era partido no ponto, e a cotação saía de US$ 5."""
+    data = await (await talk_as(client)).say(text)
+    assert rate in data["message"] and limit in data["message"]
+
+
+@pytest.mark.parametrize(
     ("text", "rate"),
     [
         ("cotação do euro e aumentar meu limite para 9 mil", "1 EUR ="),

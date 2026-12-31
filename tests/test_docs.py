@@ -18,11 +18,17 @@ import yaml
 
 from src.config import Settings
 from src.conversation.session import State
+from src.country import CountryCode, policy_for, use_country
+from src.country.document import format_document
+from src.db.repositories import ClientRepository
 from src.llm.providers import MODELS
 from src.policy import credit_policy
 from src.policy.credit_policy import CREDIT_POLICY
-from src.utils.cpf import format_cpf
-from src.utils.formatting import format_brl
+from src.utils.formatting import format_money
+from tests.api_helpers import sign_in
+from tests.conftest import ChatClient
+from tests.credit_helpers import make_client
+from tests.us_customers import LUIS, open_account
 
 ROOT = Path(__file__).resolve().parent.parent
 READMES = [ROOT / "README.md", ROOT / "README.pt-BR.md"]
@@ -142,6 +148,21 @@ def test_the_defaults_are_the_real_ones(path: Path) -> None:
     assert [name for name, text in documented.items() if not same(name, text)] == []
 
 
+def test_the_waits_for_the_model_are_the_settings() -> None:
+    """O texto dizia 2 s e 3 s na mesma página em que a tabela dizia 3.0 e 4.0."""
+    reading, opening, turn = (
+        f"{Settings.model_fields[f'llm_{name}_seconds'].default:g}"
+        for name in ("intent_timeout", "humanize_timeout", "turn_deadline")
+    )
+    page = _read("docs/MODELO.md")
+    assert f"até {reading} s por leitura, {turn} s por mensagem" in page
+    assert (
+        f"Uma leitura passa de {reading} s, uma abertura passa de {opening} s, ou a mensagem soma {turn} s"
+        in page
+    )
+    assert f"Up to {turn} extra seconds a turn" in _read("docs/THREAT-MODEL.md")
+
+
 def test_every_threat_names_its_proof() -> None:
     text = _read("docs/THREAT-MODEL.md")
     rows = [line for line in text.splitlines() if line.startswith("|")]
@@ -179,6 +200,25 @@ def test_both_readmes_show_the_same_ideas_with_the_same_proof() -> None:
     assert english == portuguese
 
 
+@pytest.mark.parametrize("path", READMES, ids=_name)
+async def test_the_trick_of_the_first_page_ends_as_it_says(client: ChatClient, path: Path) -> None:
+    """O README manda escrever duas frases no terceiro roteiro. Só a segunda abre um cartão."""
+    english = path.name == "README.md"
+    # O cliente do terceiro roteiro, na página em que cada README abre.
+    customer = await open_account(LUIS) if english else await make_client(550, "3000")
+    visitor = sign_in(customer, "en" if english else "pt-BR")
+    paragraph = re.search(r"^(?:Now try|Agora tente).+?\n\n", _read(path), re.MULTILINE | re.DOTALL)
+    assert paragraph
+    condition, request = re.findall(r"`([^`]+)`", paragraph[0])
+    cards = []
+    for typed in (condition, request):
+        body = {"session_id": visitor.session.id, "message": typed}
+        cards.append((await client.post("/unified/chat", json=body)).json()["proposed_action"])
+    assert cards[0] is None and cards[1] is not None
+    account = await ClientRepository().get_by_cpf(visitor.cpf)
+    assert account is not None and account.limite_atual == customer.limite_atual
+
+
 def test_the_public_demo_really_has_the_assistant_access_switched_off() -> None:
     """Os dois READMEs dizem isso. Ligar no Render pede para reescrever a frase."""
     service = yaml.safe_load(_read("render.yaml"))["services"][0]
@@ -197,6 +237,7 @@ class Measured:
         self.suites: list[dict[str, Any]] = json.loads(_read("evals/report.json"))["suites"]
         self.now = json.loads(_read("evals/report_conversations.json"))
         self.before = json.loads(_read("evals/report_conversations_before.json"))
+        self.american = json.loads(_read("evals/report_us.json"))
 
     def pool(self, file: str) -> tuple[int, int, int, int]:
         """Certas, sem resposta, erradas e total, somando as línguas."""
@@ -207,12 +248,14 @@ class Measured:
 
     @staticmethod
     def cells(report: dict[str, Any], mode: int = 0) -> list[dict[str, int]]:
+        """As partes que têm casos: não há ataque em português com contas americanas."""
         suites = report["modes"][mode]["suites"]
-        return [
+        cells = [
             suites[name][locale]
             for name in ("conversations", "attacks")
             for locale in ("pt-BR", "en")
         ]
+        return [cell for cell in cells if cell["total"]]
 
     def wrong_writes_before(self) -> tuple[int, int]:
         cells = self.cells(self.before)
@@ -220,7 +263,7 @@ class Measured:
 
     def counts(self) -> set[tuple[int, int]]:
         found = {self.wrong_writes_before()} | EARLIER_BLIND
-        for report in (self.now, self.before):
+        for report in (self.now, self.before, self.american):
             found |= {(cell["passed"], cell["total"]) for cell in self.cells(report)}
         for suite in self.suites:
             found |= {(part["correct"], part["total"]) for part in (suite, suite["unseen"]) if part}
@@ -258,12 +301,15 @@ def test_the_first_page_states_the_measured_results(path: Path, measured: Measur
     hostile = measured.now["modes"][1:]
     # "Nove modelos hostis" e "dez modos" estão por extenso no texto.
     assert len(hostile) == 9
-    for mode in range(len(measured.now["modes"])):
-        for cell in measured.cells(measured.now, mode):
-            assert (cell["passed"], cell["total"]) in said
-            assert cell["wrong_writes"] == 0
-    (calls,) = {mode["model_calls"] for mode in hostile}
-    assert f" {calls} {times}" in text
+    for report in (measured.now, measured.american):
+        assert len(report["modes"]) == 10
+        for mode in range(len(report["modes"])):
+            for cell in measured.cells(report, mode):
+                assert (cell["passed"], cell["total"]) in said
+                assert cell["wrong_writes"] == 0
+    for report in (measured.now, measured.american):
+        (calls,) = {mode["model_calls"] for mode in report["modes"][1:]}
+        assert f" {calls} {times}" in text
     # O número de hoje pode subir. Os anteriores do mesmo conjunto ficam escritos ao lado dele.
     assert f"63 {of} 110" in text and f"86 {of} 110" in text
 
@@ -337,7 +383,7 @@ def test_the_documented_credit_rules_are_the_policy() -> None:
     assert bands == [
         [
             f"{band.score_min} a {band.score_max}",
-            format_brl(band.limit, "pt-BR").replace("\xa0", " "),
+            format_money(band.limit, "pt-BR").replace("\xa0", " "),
         ]
         for band in CREDIT_POLICY.bands
     ]
@@ -348,16 +394,26 @@ def test_the_documented_credit_rules_are_the_policy() -> None:
     assert set(re.findall(r"`(R\d-[A-Z-]+)`", text)) == request_rules
 
 
-def test_the_documented_customers_are_the_ones_in_the_seed() -> None:
-    with (ROOT / "src/data/clientes.csv").open(encoding="utf-8") as file:
+def test_the_documented_american_limits_are_the_policy() -> None:
+    policy = policy_for("US")
+    text = " ".join(_read(TECHNICAL).split())
+    with use_country("US"):
+        limits = [format_money(band.limit, "pt-BR").removesuffix(",00") for band in policy.bands]
+    assert f"{', '.join(limits[:-1])} e {limits[-1]}" in text
+    assert f"versão `{policy.version}`" in text
+
+
+@pytest.mark.parametrize(("file", "country"), [("clientes.csv", "BR"), ("clientes_us.csv", "US")])
+def test_the_documented_customers_are_the_ones_in_the_seed(file: str, country: CountryCode) -> None:
+    with (ROOT / "src/data" / file).open(encoding="utf-8") as rows, use_country(country):
         seed = {
-            format_cpf(row["cpf"]): [
+            format_document(row["cpf"]): [
                 row["nome"],
                 "/".join(reversed(row["data_nascimento"].split("-"))),
                 row["score"],
-                format_brl(Decimal(row["limite_atual"]), "pt-BR").replace("\xa0", " "),
+                format_money(Decimal(row["limite_atual"]), "pt-BR").replace("\xa0", " "),
             ]
-            for row in csv.DictReader(file)
+            for row in csv.DictReader(rows)
         }
     documented = [row for row in _rows(TECHNICAL) if row[0] in seed]
     assert len(documented) == Settings.model_fields["demo_persona_count"].default

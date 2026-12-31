@@ -18,7 +18,8 @@
     "goodbye": "Obrigado por usar o Banco Ágil! Até logo.",
     "goodbye_named": "Obrigado por usar o Banco Ágil, {name}! Até logo.",
     "hello_named": "Olá, {name}! Como posso ajudar?\n{menu}",
-    "language_switched": "Claro, seguimos em português."
+    "language_switched": "Claro, seguimos em português.",
+    "number_removed": "[número removido]"
   },
   "intent_label": {
     "credit_limit": "consultar seu limite",
@@ -88,7 +89,7 @@
     "cpf_check_digits": "Esse número não passa na validação de dígitos verificadores. Envie outro ou diga \"gera um pra mim\".",
     "ask_cep": "Anotado: {cpf}.\n\nPor último, qual é o seu CEP? Uso só para preencher cidade e estado. Se preferir, diga \"pular\".",
     "created": "Conta criada, {name}!\n\nCPF: {cpf}\nNascimento: {birthdate}\nScore inicial: {score}\nLimite: {limit} (teto do seu score: {ceiling})\n\nAnote o CPF e a data agora: é com eles que você entra de novo. Por segurança, eles somem daqui quando a página é recarregada.",
-    "created_with_place": "Conta criada, {name}! Bem-vindo em {place}.\n\nCPF: {cpf}\nNascimento: {birthdate}\nScore inicial: {score}\nLimite: {limit} (teto do seu score: {ceiling})\n\nAnote o CPF e a data agora: é com eles que você entra de novo. Por segurança, eles somem daqui quando a página é recarregada.",
+    "created_with_place": "Conta criada, {name}! Endereço: {place}.\n\nCPF: {cpf}\nNascimento: {birthdate}\nScore inicial: {score}\nLimite: {limit} (teto do seu score: {ceiling})\n\nAnote o CPF e a data agora: é com eles que você entra de novo. Por segurança, eles somem daqui quando a página é recarregada.",
     "created_api": "Conta criada para {name}. Entre com o CPF {cpf} e a data de nascimento informada.",
     "suggested_cpf_notice": "CPF fictício gerado para testes: passa na validação de dígitos verificadores e não pertence a ninguém.",
     "ask_name": "Como você quer ser chamado? Me diga um nome e um sobrenome.",
@@ -100,7 +101,13 @@
     "hello": "Olá! {question}",
     "noted": "Anotado: {value}.",
     "fix_field": "Sem problema, vamos corrigir. {question}",
-    "request_noted": "Anotado, cuido disso assim que a sua conta estiver pronta."
+    "request_noted": "Anotado, cuido disso assim que a sua conta estiver pronta.",
+    "ask_state": "Seu ID do cliente será {document}.\n\nPor último: em que estado dos EUA você mora? Por exemplo, Oregon ou OR. Pode pular.",
+    "ask_state_again": "Em que estado dos EUA você mora? Por exemplo, Oregon ou OR. Pode pular.",
+    "state_unreadable": "Não encontrei um estado dos EUA aí. Envie o nome ou as duas letras, como Oregon ou OR, ou diga \"pular\".",
+    "state_only": "Só preciso do estado, como Oregon ou OR. Se preferir, diga \"pular\".",
+    "confirm_state": "Só para confirmar: você mora em {state}?",
+    "state_not_confirmed": "Certo. Envie o nome completo do estado, ou diga \"pular\"."
   },
   "signup_error": {
     "cpf_generation_failed": "Não consegui gerar um CPF livre agora. Tente novamente em instantes.",
@@ -257,7 +264,13 @@
     "AUTONOMO": "autônomo",
     "MEI": "MEI",
     "DESEMPREGADO": "sem vínculo no momento",
-    "APOSENTADO": "aposentadoria"
+    "APOSENTADO": "aposentadoria",
+    "FULL_TIME": "tempo integral",
+    "PART_TIME": "meio período",
+    "SELF_EMPLOYED": "autônomo",
+    "RETIRED": "aposentadoria",
+    "OTHER_INCOME": "sem trabalho, com outra renda",
+    "NO_INCOME": "sem renda no momento"
   },
   "exchange": {
     "unknown_currency": "Não reconheci essa moeda. Pode ser USD, EUR, GBP, JPY, CNY, CHF, CAD, AUD, ARS ou MXN.",
@@ -298,12 +311,13 @@
     "value_in_reais": "Aqui eu trabalho com valores em reais. Quanto isso dá em R$?",
     "value_monthly": "Preciso do valor por mês. Quanto dá, mais ou menos, em um mês?",
     "value_total": "Preciso do valor total, não da diferença. Quanto ficaria no total?",
-    "value_single": "Não consegui ler um valor só na sua mensagem. Qual valor eu devo usar?"
+    "value_single": "Não consegui ler um valor só na sua mensagem. Qual valor eu devo usar?",
+    "income_hourly": "Não sei quantas horas você trabalha. Quanto dá, mais ou menos, por mês ou por ano?"
   },
   "demo": {
     "notice": "Ambiente de demonstração com dados fictícios. Não use seu CPF real: escolha um cliente de demonstração ou crie uma conta de teste.",
-    "greeting": "Você entrou como {name} (cliente de demonstração).\nScore {score} · limite {limit}",
-    "profile": "Score {score} · limite {limit} · teto {ceiling}: {outcome}",
+    "greeting": "Você entrou como {name} (cliente de demonstração).\nScore {score}, limite {limit}",
+    "profile": "Score {score}, limite {limit}, teto {ceiling}: {outcome}",
     "outcome_room_denial": "pedidos até {ceiling} são aprovados na hora; acima disso, negados e explicados",
     "outcome_room_review": "pedidos até {ceiling} são aprovados na hora; até {review_limit}, uma pessoa analisa",
     "outcome_full_denial": "o limite já está no teto, então qualquer aumento é negado e explicado",
@@ -449,7 +463,8 @@
     "sign_in_required": "Entre na sua conta para continuar.",
     "action_already_done": "Você já tinha confirmado esta proposta e ela foi executada, então recusar agora não desfaz nada. Se quiser mudar de novo, é só me dizer.",
     "rate_limited": "Muitas requisições em pouco tempo. Tente de novo em {seconds} s.",
-    "body_too_large": "Essa mensagem é grande demais para eu receber. Mande um texto menor."
+    "body_too_large": "Essa mensagem é grande demais para eu receber. Mande um texto menor.",
+    "ssn_not_accepted": "Isso parecia um número de Social Security. Removi e não guardei. Esta demonstração nunca precisa dele."
   },
   "policy": {
     "reason": {
@@ -527,8 +542,22 @@
         "APOSENTADO": "sua aposentadoria",
         "AUTONOMO": "seu trabalho autônomo",
         "MEI": "seu trabalho como MEI",
-        "DESEMPREGADO": "estar sem trabalho no momento"
+        "DESEMPREGADO": "estar sem trabalho no momento",
+        "FULL_TIME": "seu trabalho em tempo integral",
+        "PART_TIME": "seu trabalho de meio período",
+        "SELF_EMPLOYED": "seu trabalho autônomo",
+        "RETIRED": "sua aposentadoria",
+        "OTHER_INCOME": "sua outra renda",
+        "NO_INCOME": "estar sem renda no momento"
       }
+    },
+    "principal": {
+      "history": "Tempo de histórico com este banco",
+      "debts": "Dívida vencida ou em cobrança",
+      "income": "Despesas altas para a renda informada",
+      "self_employed": "Renda de trabalho autônomo, que varia mais",
+      "no_income": "Sem renda no momento",
+      "above_highest_limit": "O valor passa do máximo que este banco aprova sem uma pessoa, {limit}"
     }
   },
   "review": {
@@ -649,7 +678,9 @@
     "closed": "encerrado",
     "no_deadline": "Não tenho um prazo para te passar. Quando houver resposta, ela aparece aqui na conversa.",
     "already_reviewed": "Uma pessoa do time de crédito já analisou o pedido de {requested} (protocolo {protocol}) e não aprovou. Ele não volta para análise, mas você pode fazer outro quando quiser.",
-    "offer_go_back": "Quer voltar o seu limite para {before}?"
+    "offer_go_back": "Quer voltar o seu limite para {before}?",
+    "main_reasons": "Os motivos principais:",
+    "demo_notice": "Decisão de demonstração, no estilo das regras de crédito dos EUA. Não é um aviso legal. Nenhum relatório de crédito foi consultado."
   },
   "support": {
     "urgent": "Sinto muito. Vamos cuidar disso primeiro. Faça agora:\n- Bloqueie o cartão no aplicativo do seu banco.\n- Ligue para o número oficial do banco e conteste o que você não reconhece.\n- Não passe senha nem código a ninguém, nem a quem disser que é do banco.",
@@ -665,7 +696,7 @@
     "summary_decision": "- Última decisão: protocolo {protocol}, {outcome}",
     "demo_handoff": "Como esta é uma demonstração, não há atendente de plantão para responder agora.",
     "offer_human": "Quer que eu registre um pedido para você falar com uma pessoa?",
-    "score": "Seu score é {score}, em uma escala de 0 a 1000. Com ele, o teto do seu limite é de {ceiling}.",
+    "score": "Seu score é {score}, em uma escala de 0 a 1.000. Com ele, o teto do seu limite é de {ceiling}.",
     "score_made_of": "O histórico com o banco vale {history}% do score. A entrevista financeira vale {interview}%: renda comparada às despesas, tipo de trabalho, dependentes e dívidas em aberto.",
     "score_factors": "De onde vêm os seus pontos:",
     "score_factor": "- {label}: {points} de {max_points}",
@@ -715,7 +746,8 @@
       "customer_is_deciding": "O cliente ainda não respondeu a um pedido que ele mesmo fez na conversa com o banco. Tente de novo depois da resposta dele.",
       "review_in_progress": "Já existe um pedido em análise, com o protocolo {protocol}. Espere a resposta dele para propor outro.",
       "nothing_to_raise": "O limite de hoje já é {current}, então não há aumento a pedir.",
-      "would_be_denied": "Um pedido de {requested} seria recusado hoje: com o score atual, o teto é {ceiling}. Nada foi enviado ao cliente."
+      "would_be_denied": "Um pedido de {requested} seria recusado hoje: com o score atual, o teto é {ceiling}. Nada foi enviado ao cliente.",
+      "dependents_not_asked": "O banco não pergunta a este cliente sobre dependentes. Tente de novo sem esse campo."
     }
   },
   "about": {

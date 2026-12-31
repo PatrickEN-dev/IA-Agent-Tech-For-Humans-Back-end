@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from itertools import pairwise
 
-from src.agents.credito import describe_increase, what_happens
+from src.agents.credito import describe_denial_with_card, describe_increase, what_happens
 from src.conversation.actions import (
     ActionDesk,
     ProposedAction,
@@ -31,6 +31,7 @@ from src.conversation.flows.credit_offers import (
 )
 from src.conversation.flows.support import asks_if_the_score_moves
 from src.conversation.session import AgentType, Offer, Session, State
+from src.country import get_country
 from src.i18n import t
 from src.models.money import CENT, MAX_MONEY
 from src.nlu import lexicon
@@ -46,9 +47,9 @@ from src.services.decision_service import (
     requested_amount,
 )
 from src.services.insights import is_stretched
-from src.utils.formatting import format_brl
+from src.utils.formatting import format_money
 
-# "Quero 5" costuma ser "5 mil". Abaixo disto, sem dizer "reais", perguntamos em vez de supor.
+# "Quero 5" costuma ser "5 mil". Abaixo disto, sem dizer a moeda, perguntamos em vez de supor.
 _LEAST_PLAUSIBLE = Decimal("100")
 # A última pergunta já trouxe um valor, então um "sim" tem o que aceitar.
 _SUGGESTED = "suggested"
@@ -266,7 +267,7 @@ def read_wanted(text: str, current: Decimal, *, in_thousands: bool = False) -> W
         return _part_of(text, current) or _ask_which(text)
     if said.period is not None:
         return Wanted()
-    if said.currency not in (None, "BRL"):
+    if said.currency not in (None, get_country().currency):
         return Wanted(ask=t("parser.value_in_reais"))
     amount = _new_limit(said, current)
     if amount <= 0:
@@ -276,7 +277,7 @@ def read_wanted(text: str, current: Decimal, *, in_thousands: bool = False) -> W
     if said.kind == "absolute" and said.currency is None and amount < _LEAST_PLAUSIBLE:
         if in_thousands:
             return Wanted(amount * 1000)
-        return Wanted(ask=t("credit.too_small", amount=format_brl(amount)))
+        return Wanted(ask=t("credit.too_small", amount=format_money(amount)))
     return Wanted(amount)
 
 
@@ -311,7 +312,7 @@ def _is_only_an_amount(text: str) -> bool:
     return (
         amount.kind == "absolute"
         and amount.period is None
-        and amount.currency in (None, "BRL")
+        and amount.currency in (None, get_country().currency)
         and amount.value >= _LEAST_PLAUSIBLE
         and (_ASKS.search(said) is not None or len(said.split()) <= _BARE_AMOUNT_WORDS)
     )
@@ -332,7 +333,7 @@ def _ask_which(text: str) -> Wanted:
     found = scan(text)
     amounts = [item.amount for item in found.found]
     if len(amounts) == 2 and all(item.kind == "absolute" for item in amounts):
-        first, second = (format_brl(item.value) for item in amounts)
+        first, second = (format_money(item.value) for item in amounts)
         return Wanted(ask=t("credit.which_amount", first=first, second=second))
     if amounts or found.unclear:
         return Wanted(ask=t("parser.value_single"))
@@ -507,8 +508,8 @@ class CreditFlow(Flow):
         if decision.outcome == "approved":
             text = t(
                 "credit.lowered",
-                before=format_brl(decision.limit_before),
-                after=format_brl(decision.limit_after),
+                before=format_money(decision.limit_before),
+                after=format_money(decision.limit_after),
             )
         closing = t("menu.anything_else")
         return Reply.done(f"{text}\n\n{closing}", decision=decision, amount=decision.limit_after)
@@ -531,9 +532,9 @@ class CreditFlow(Flow):
         # até três palavras, para não transformar frases inteiras em linha de tabela.
         return t(
             "credit.limit",
-            limit=format_brl(standing.client.limite_atual),
+            limit=format_money(standing.client.limite_atual),
             score=standing.client.score,
-            ceiling=format_brl(standing.ceiling),
+            ceiling=format_money(standing.ceiling),
         )
 
     @staticmethod
@@ -545,13 +546,13 @@ class CreditFlow(Flow):
         perder com uma entrevista.
         """
         if (waiting := standing.open_review) is not None:
-            requested = format_brl(requested_amount(waiting))
+            requested = format_money(requested_amount(waiting))
             return t("credit.hint_review", requested=requested, protocol=waiting.protocol), None
         if standing.standing == "below_ceiling" and is_stretched(standing.latest_profile):
             # Tem espaço e está apertado: mostra os números e não convida a pedir mais.
             return t("menu.anything_else"), None
         if standing.best_offer is not None:
-            hint = t("credit.hint_room", offer=format_brl(standing.best_offer))
+            hint = t("credit.hint_room", offer=format_money(standing.best_offer))
             return hint, Offer("request_increase", question=t("credit.offer_increase"))
         if standing.standing == "below_ceiling":
             return "", Offer("request_increase", question=t("credit.offer_increase"))
@@ -568,12 +569,12 @@ class CreditFlow(Flow):
         if wanted.amount is None:
             text = wanted.ask or self._opening(standing, lowering=False)
             return self._ask(text, lowering=False)
-        amount, requested = wanted.amount, format_brl(wanted.amount)
+        amount, requested = wanted.amount, format_money(wanted.amount)
         self._drop_old_proposal(turn.session)
         # Quem só disse o valor ouve de quê ele é, porque podia ser um empréstimo.
         lead = [t("credit.meant_limit", amount=requested)] if turn.intent == "amount_only" else []
         if amount <= client.limite_atual:
-            covered = t("credit.already_covered", requested=requested, limit=format_brl(client.limite_atual))
+            covered = t("credit.already_covered", requested=requested, limit=format_money(client.limite_atual))
             # "Pra 2 mil", com um limite de 8 mil, pode ser um pedido para reduzir.
             return Reply.done(" ".join([*lead, covered, t("credit.covered_next")]))
         evaluation = (await self._decisions.preview_increase(client.cpf, amount)).evaluation
@@ -586,7 +587,7 @@ class CreditFlow(Flow):
         )
         if evaluation.outcome == "denied":
             offer = counter_offer(standing) or interview_offer(standing)
-        ceiling = format_brl(evaluation.ceiling)
+        ceiling = format_money(evaluation.ceiling)
         answer = t(f"credit.what_if.{evaluation.outcome}", requested=requested, ceiling=ceiling)
         if lead and evaluation.outcome == "approved":
             # Sem obstáculo, a pergunta do fim já diz tudo.
@@ -610,12 +611,12 @@ class CreditFlow(Flow):
 
     @staticmethod
     def _opening(standing: CreditStanding, *, lowering: bool) -> str:
-        limit = format_brl(standing.client.limite_atual)
+        limit = format_money(standing.client.limite_atual)
         if lowering:
             return t("credit.ask_lower", limit=limit)
         if standing.best_offer is None:
             return t("credit.ask_value_intro")
-        return t("credit.ask_value_up_to", limit=limit, offer=format_brl(standing.best_offer))
+        return t("credit.ask_value_up_to", limit=limit, offer=format_money(standing.best_offer))
 
     @staticmethod
     def _asks_how_much(turn: Turn) -> bool:
@@ -634,7 +635,7 @@ class CreditFlow(Flow):
     async def _raise_to_the_most(self, turn: Turn, standing: CreditStanding) -> Reply:
         if standing.best_offer is not None:
             return await self._raise(turn, standing.best_offer, standing)
-        text = t("credit.no_room", limit=format_brl(standing.client.limite_atual))
+        text = t("credit.no_room", limit=format_money(standing.client.limite_atual))
         return self._with_offer(text, interview_offer(standing))
 
     async def _raise(self, turn: Turn, amount: Decimal, standing: CreditStanding) -> Reply:
@@ -689,6 +690,7 @@ class CreditFlow(Flow):
             now = decision.limit_after if decision.outcome == "approved" else None
             return self._done(text, decision=decision, amount=now)
 
+        text = describe_denial_with_card(decision)
         standing = await self._decisions.standing(turn.session.customer)
         counter, interview = counter_offer(standing), interview_offer(standing)
         review = review_offer(decision, standing)
@@ -712,7 +714,7 @@ class CreditFlow(Flow):
         current = standing.client.limite_atual
         if amount >= current:
             text = t(
-                "credit.nothing_to_lower", requested=format_brl(amount), limit=format_brl(current)
+                "credit.nothing_to_lower", requested=format_money(amount), limit=format_money(current)
             )
             return self._ask(text, lowering=True)
         action = self._actions.propose(
@@ -724,7 +726,7 @@ class CreditFlow(Flow):
         )
         notes = [t("credit.lower_note")]
         if (waiting := standing.open_review) is not None:
-            requested = format_brl(requested_amount(waiting))
+            requested = format_money(requested_amount(waiting))
             notes.append(t("credit.lower_closes_review", requested=requested))
         return self._propose(action, " ".join(notes))
 
@@ -747,7 +749,7 @@ class CreditFlow(Flow):
             text = describe_waiting(waiting, standing.client.limite_atual)
             return Reply.done(text, offer=withdraw_offer(waiting))
         if last is None or last.limit_before <= 0:
-            limit = format_brl(standing.client.limite_atual)
+            limit = format_money(standing.client.limite_atual)
             return self._ask(t("credit.nothing_to_undo", limit=limit), lowering=True)
         # Voltar ao limite antigo pode ser subir: depois de uma redução, passa pela análise.
         change = self._lower if last.limit_before < last.limit_after else self._raise

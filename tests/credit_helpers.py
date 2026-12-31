@@ -52,7 +52,7 @@ def answers(
     renda: str = "8000",
     emprego: str = "CLT",
     despesas: str = "3000",
-    dependentes: int = 0,
+    dependentes: int | None = 0,
     dividas: bool = False,
 ) -> FinancialProfile:
     return FinancialProfile(Decimal(renda), emprego, Decimal(despesas), dependentes, dividas)

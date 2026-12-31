@@ -15,17 +15,17 @@ from src.agents.cambio import ExchangeAgent
 from src.conversation.actions import ActionDesk, describe_action
 from src.conversation.flow import Flow, Reply, Turn
 from src.conversation.session import AgentType, Offer, Session, State
+from src.country import get_country
 from src.i18n import t
 from src.nlu.amounts import extract_amount, find_amounts
 from src.nlu.fields import CurrencyRequest, extract_currencies
+from src.nlu.lexicon import BARE_PESO, dialect
 from src.nlu.text import clean
 from src.observability.trace import add_step
 from src.services.decision_service import DecisionService
 from src.utils import clock
 from src.utils.exceptions import RateUnavailable
-from src.utils.formatting import format_brl, format_datetime_brt
-
-HOME = "BRL"
+from src.utils.formatting import format_datetime_here, format_money
 
 # A resposta a "peso de qual país?" costuma vir sem a palavra "peso".
 _PESOS = ((re.compile(r"(?<!\w)argentin"), "ARS"), (re.compile(r"(?<!\w)(?:mexic|mejic)"), "MXN"))
@@ -36,6 +36,7 @@ _COUNTRY = (
     ("CAD", r"canadian|canadenses?"), ("AUD", r"aussies?|australian|australianos?"), ("CHF", r"swiss|suicos?"),
     ("USD", r"american|americanos?"), ("GBP", r"british|english"), ("JPY", r"japanese|japones"),
     ("CNY", r"chinese|chines"), ("ARS", r"argentin(?:e|ian|a|o)s?"), ("MXN", r"mexican|mexicanos?"),
+    ("BRL", r"brazilian|brasileir[oa]s?"),
 )  # fmt: skip
 _JUST_THE_COUNTRY = tuple(
     (code, re.compile(rf"(?:(?:and|e|what about|how about|in|em|to|the|o) )*(?:[\d.,]+ ?(?:k|mil)? )?(?:{name})(?: (?:ones?|please|por favor))?"))
@@ -75,6 +76,22 @@ _FORECAST = re.compile(
 )
 
 
+_JUST_PESOS = re.compile(r"(?<!mexican )(?<!\w)pesos?(?!\w)(?! mexican)")
+
+
+def _says_which_peso(text: str) -> str:
+    """ "Pesos" foi lido como os mexicanos. Quem pensava em outro precisa saber."""
+    read_as = dialect().bare_peso
+    if read_as is None or read_as not in extract_currencies(text).codes:
+        return ""
+    return t("exchange.which_peso_read") if _JUST_PESOS.search(clean(text)) else ""
+
+
+def _home() -> str:
+    """A moeda da conta: a do outro lado de toda cotação em que o cliente só disse uma."""
+    return get_country().currency
+
+
 @dataclass(frozen=True)
 class Pair:
     source: str
@@ -94,9 +111,14 @@ def _follow_up(text: str, asked: CurrencyRequest, last: Pair) -> Pair | None:
     amount = asked.amount if asked.amount is not None else last.amount
     if asked.amount is None and _NEW_TARGET.search(said) and code != last.source:
         return replace(last, target=code)
-    if last.source == HOME:
-        return replace(last, amount=amount) if code == HOME else Pair(HOME, code, amount)
-    return None if code == HOME else Pair(code, HOME, amount)
+    home = _home()
+    if last.source == home:
+        return replace(last, amount=amount) if code == home else Pair(home, code, amount)
+    if code != home:
+        return Pair(code, home, amount)
+    # "What about $300?", depois do euro: o cifrão já disse que são dólares, e falta só a conta.
+    turns_around = dialect().bare_dollar == home and asked.amount is not None
+    return Pair(home, last.source, amount) if turns_around else None
 
 
 def _bare_amount(text: str) -> Decimal | None:
@@ -110,18 +132,19 @@ def _read_pairs(text: str, asked: CurrencyRequest, last: Pair | None = None) -> 
     """O que cotar. Vazio quando falta uma moeda.
 
     Duas moedas só são origem e destino quando a frase tem direção ("dólar para euro"). Juntas por
-    "e" são duas perguntas, cada uma em reais.
+    "e" são duas perguntas, cada uma na moeda da conta.
     """
+    home = _home()
     if asked.is_pair:
         source, target = asked.codes
         return [Pair(source, target, asked.amount)]
-    foreign = [code for code in asked.codes if code != HOME]
+    foreign = [code for code in asked.codes if code != home]
     if len(foreign) > 1:
         amounts = {item.currency: item.value for item in find_amounts(text) if item.currency}
-        return [Pair(code, HOME, amounts.get(code)) for code in foreign]
+        return [Pair(code, home, amounts.get(code)) for code in foreign]
     if last and (pair := _follow_up(text, asked, last)):
         return [pair]
-    return [Pair(foreign[0], HOME, asked.amount)] if foreign else []
+    return [Pair(foreign[0], home, asked.amount)] if foreign else []
 
 
 class ExchangeFlow(Flow):
@@ -142,13 +165,13 @@ class ExchangeFlow(Flow):
             return await self._quote([that], turn.session, note=t("exchange.estimate"))
         last = turn.offer.params.get("last") if turn.offer else None
         if pairs := _read_pairs(turn.text, asked, last):
-            quote = await self._quote(pairs, turn.session)
+            quote = await self._quote(pairs, turn.session, note=_says_which_peso(turn.text))
             note = self._what_we_do_not_do(turn.text)
             return replace(quote, text=f"{note}\n\n{quote.text}") if note else quote
 
         data = turn.session.flow_data(self.name)
         data["amount"] = asked.amount or _bare_amount(turn.text)
-        state = State.EXCHANGE_TO if HOME in asked.codes else State.EXCHANGE_FROM
+        state = State.EXCHANGE_TO if _home() in asked.codes else State.EXCHANGE_FROM
         return Reply.ask(self._question(state, data["amount"]), state)
 
     async def _what_we_just_said(self, turn: Turn, asked: CurrencyRequest) -> Pair | None:
@@ -156,8 +179,8 @@ class ExchangeFlow(Flow):
 
         Um número na frase é outra conta, e duas moedas também.
         """
-        said, session = clean(turn.text), turn.session
-        foreign = [code for code in asked.codes if code != HOME]
+        said, session, home = clean(turn.text), turn.session, _home()
+        foreign = [code for code in asked.codes if code != home]
         if len(foreign) != 1 or asked.is_pair or find_amounts(turn.text):
             return None
         if _THAT_AMOUNT.fullmatch(said) is None:
@@ -165,7 +188,7 @@ class ExchangeFlow(Flow):
         amount = session.amount
         if session.cpf is not None and _MY_LIMIT.search(said):
             amount = (await self._decisions.standing(session.cpf)).client.limite_atual
-        return Pair(HOME, foreign[0], amount) if amount else None
+        return Pair(home, foreign[0], amount) if amount else None
 
     @staticmethod
     def _what_we_do_not_do(text: str) -> str | None:
@@ -189,8 +212,9 @@ class ExchangeFlow(Flow):
         if asked.unsupported:
             return self._not_served(turn, asked.unsupported)
 
+        home = _home()
         if session.state is State.EXCHANGE_TO and asked.amount is None and not asked.is_pair:
-            pairs = [Pair(HOME, code) for code in asked.codes if code != HOME]
+            pairs = [Pair(home, code) for code in asked.codes if code != home]
         else:
             pairs = _read_pairs(turn.text, asked)
         if pairs:
@@ -198,9 +222,10 @@ class ExchangeFlow(Flow):
             return await self._quote(
                 [pair if pair.amount is not None else replace(pair, amount=waiting) for pair in pairs],
                 session,
+                note=_says_which_peso(turn.text),
             )
 
-        if HOME in asked.codes and session.state is not State.EXCHANGE_TO:
+        if home in asked.codes and session.state is not State.EXCHANGE_TO:
             data["amount"] = asked.amount or data.get("amount")
             return Reply.ask(self._question(State.EXCHANGE_TO, data["amount"]), State.EXCHANGE_TO)
         if (amount := _bare_amount(turn.text)) is not None:
@@ -228,14 +253,15 @@ class ExchangeFlow(Flow):
             return t("exchange.ask_currency")
         if amount is None:
             return t("exchange.ask_target")
-        return t("exchange.ask_target_amount", amount=format_brl(amount))
+        return t("exchange.ask_target_amount", amount=format_money(amount))
 
     @staticmethod
     def _read(text: str, *, which_peso: bool = False, by_country: bool = False) -> CurrencyRequest:
         asked = extract_currencies(text)
         if by_country and not (asked.codes or asked.unsupported or which_peso):
             said = clean(text)
-            named = [code for code, pattern in _JUST_THE_COUNTRY if pattern.fullmatch(said)]
+            foreign = [each for each in _JUST_THE_COUNTRY if each[0] != _home()]
+            named = [code for code, pattern in foreign if pattern.fullmatch(said)]
             if named:
                 return replace(asked, codes=(named[0],), amount=_bare_amount(text))
         if which_peso and not asked.codes:
@@ -245,7 +271,7 @@ class ExchangeFlow(Flow):
         return asked
 
     def _not_served(self, turn: Turn, name: str) -> Reply:
-        if name not in ("peso", "pesos"):
+        if name not in BARE_PESO:
             return Reply.ask(t("exchange.not_served"), State.EXCHANGE_FROM)
         data = turn.session.flow_data(self.name)
         data["which_peso"] = None
@@ -259,7 +285,7 @@ class ExchangeFlow(Flow):
         if found and note:
             text = f"{text}\n\n{note}"
         only = pairs[0] if len(pairs) == 1 else None
-        amount = only.amount if only is not None and only.source == HOME else None
+        amount = only.amount if only is not None and only.source == _home() else None
         card = ActionDesk.open_action(session)
         if card is not None:
             # Há uma confirmação esperando. "Quer ver outra moeda?" por cima dela roubaria o "sim".
@@ -300,7 +326,7 @@ class ExchangeFlow(Flow):
         """As cotações com a data de quem as publicou, dita uma vez quando é a mesma."""
 
         def stamp(moment: datetime) -> str:
-            return t("exchange.published", timestamp=format_datetime_brt(moment))
+            return t("exchange.published", timestamp=format_datetime_here(moment))
 
         moments = {moment for _, moment in quotes}
         if len(moments) == 1:

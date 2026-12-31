@@ -18,7 +18,8 @@
     "goodbye": "Thank you for using Banco Ágil! See you soon.",
     "goodbye_named": "Thank you for using Banco Ágil, {name}! See you soon.",
     "hello_named": "Hello, {name}! How can I help?\n{menu}",
-    "language_switched": "Sure, let's continue in English."
+    "language_switched": "Sure, let's continue in English.",
+    "number_removed": "[number removed]"
   },
   "intent_label": {
     "credit_limit": "check your limit",
@@ -88,7 +89,7 @@
     "cpf_check_digits": "That number fails the check-digit validation. Send another one or say \"generate one for me\".",
     "ask_cep": "Got it: {cpf}.\n\nLast one: what is your CEP (Brazilian postal code)? I only use it to fill in your city and state. You can say \"skip\" if you prefer.",
     "created": "Account created, {name}!\n\nCPF: {cpf}\nDate of birth: {birthdate}\nStarting score: {score}\nLimit: {limit} (your score ceiling: {ceiling})\n\nWrite down the CPF and the date now: you'll need them to sign in again. For your safety, they disappear from here when the page is reloaded.",
-    "created_with_place": "Account created, {name}! Welcome from {place}.\n\nCPF: {cpf}\nDate of birth: {birthdate}\nStarting score: {score}\nLimit: {limit} (your score ceiling: {ceiling})\n\nWrite down the CPF and the date now: you'll need them to sign in again. For your safety, they disappear from here when the page is reloaded.",
+    "created_with_place": "Account created, {name}! Address: {place}.\n\nCPF: {cpf}\nDate of birth: {birthdate}\nStarting score: {score}\nLimit: {limit} (your score ceiling: {ceiling})\n\nWrite down the CPF and the date now: you'll need them to sign in again. For your safety, they disappear from here when the page is reloaded.",
     "created_api": "Account created for {name}. Sign in with CPF {cpf} and the date of birth you gave.",
     "suggested_cpf_notice": "Fictional CPF generated for testing: it passes check-digit validation and belongs to nobody.",
     "ask_name": "What should I call you? Please give me a first and last name.",
@@ -100,7 +101,13 @@
     "hello": "Hello! {question}",
     "noted": "Got it: {value}.",
     "fix_field": "No problem, let's fix that. {question}",
-    "request_noted": "Noted. I'll take care of that as soon as your account is ready."
+    "request_noted": "Noted. I'll take care of that as soon as your account is ready.",
+    "ask_state": "Your Customer ID will be {document}.\n\nLast one: what state do you live in? For example, Oregon or OR. You can skip it.",
+    "ask_state_again": "What state do you live in? For example, Oregon or OR. You can skip it.",
+    "state_unreadable": "I couldn't find a US state there. Send the name or the two letters, like Oregon or OR, or say \"skip\".",
+    "state_only": "I only need the state, like Oregon or OR. You can also say \"skip\".",
+    "confirm_state": "Just to be sure: do you live in {state}?",
+    "state_not_confirmed": "Okay. Please send the full name of the state, or say \"skip\"."
   },
   "signup_error": {
     "cpf_generation_failed": "I couldn't generate a free CPF right now. Please try again in a moment.",
@@ -257,7 +264,13 @@
     "AUTONOMO": "self-employed",
     "MEI": "small business owner (MEI)",
     "DESEMPREGADO": "not employed right now",
-    "APOSENTADO": "retired"
+    "APOSENTADO": "retired",
+    "FULL_TIME": "full time",
+    "PART_TIME": "part time",
+    "SELF_EMPLOYED": "self-employed",
+    "RETIRED": "retired",
+    "OTHER_INCOME": "not working, with other income",
+    "NO_INCOME": "no income right now"
   },
   "exchange": {
     "unknown_currency": "I didn't recognise that currency. It can be USD, EUR, GBP, JPY, CNY, CHF, CAD, AUD, ARS or MXN.",
@@ -298,12 +311,13 @@
     "value_in_reais": "I work with amounts in Brazilian reais. How much is that in R$?",
     "value_monthly": "I need the monthly amount. Roughly how much is that per month?",
     "value_total": "I need the total, not the difference. How much would it be in total?",
-    "value_single": "I couldn't read a single amount in your message. Which amount should I use?"
+    "value_single": "I couldn't read a single amount in your message. Which amount should I use?",
+    "income_hourly": "I don't know how many hours you work. Roughly how much is that per month or per year?"
   },
   "demo": {
     "notice": "Demo environment with made-up data. Don't use your real CPF: pick a demo customer or create a test account.",
-    "greeting": "You're signed in as {name} (demo customer).\nScore {score} · limit {limit}",
-    "profile": "Score {score} · limit {limit} · ceiling {ceiling}: {outcome}",
+    "greeting": "You're signed in as {name} (demo customer).\nScore {score}, limit {limit}",
+    "profile": "Score {score}, limit {limit}, ceiling {ceiling}: {outcome}",
     "outcome_room_denial": "requests up to {ceiling} are approved on the spot; anything above is denied and explained",
     "outcome_room_review": "requests up to {ceiling} are approved on the spot; up to {review_limit}, a person reviews them",
     "outcome_full_denial": "the limit is already at the ceiling, so any increase is denied and explained",
@@ -449,7 +463,8 @@
     "sign_in_required": "Please sign in to continue.",
     "action_already_done": "You had already confirmed this proposal and it went through, so declining it now doesn't undo anything. If you want to change it again, just tell me.",
     "rate_limited": "Too many requests in a short time. Try again in {seconds} s.",
-    "body_too_large": "That message is too large for me to receive. Please send a shorter one."
+    "body_too_large": "That message is too large for me to receive. Please send a shorter one.",
+    "ssn_not_accepted": "That looked like a Social Security number. I removed it and didn't save it. This demo never needs one."
   },
   "policy": {
     "reason": {
@@ -527,8 +542,22 @@
         "APOSENTADO": "your pension",
         "AUTONOMO": "your self-employment",
         "MEI": "your small business (MEI)",
-        "DESEMPREGADO": "being out of work at the moment"
+        "DESEMPREGADO": "being out of work at the moment",
+        "FULL_TIME": "your full-time job",
+        "PART_TIME": "your part-time job",
+        "SELF_EMPLOYED": "your self-employment",
+        "RETIRED": "your retirement income",
+        "OTHER_INCOME": "your other income",
+        "NO_INCOME": "having no income right now"
       }
+    },
+    "principal": {
+      "history": "Length of history with this bank",
+      "debts": "Debt past due or in collections",
+      "income": "Expenses are high for the income you told us",
+      "self_employed": "Income from self-employment, which varies more",
+      "no_income": "No income right now",
+      "above_highest_limit": "The amount is above the most this bank approves without a person, {limit}"
     }
   },
   "review": {
@@ -649,7 +678,9 @@
     "closed": "closed",
     "no_deadline": "I can't give you a time frame. Once there is an answer, it shows up here in the conversation.",
     "already_reviewed": "A person on the credit team already looked at your request for {requested} (reference {protocol}) and didn't approve it. It won't be reviewed again, but you can make another one whenever you like.",
-    "offer_go_back": "Would you like your limit to go back to {before}?"
+    "offer_go_back": "Would you like your limit to go back to {before}?",
+    "main_reasons": "The main reasons:",
+    "demo_notice": "Demo decision, in the style of US credit rules. Not a legal notice. No credit report was used."
   },
   "support": {
     "urgent": "I'm sorry this happened. Let's deal with it first. Do this now:\n- Block the card in your bank's app.\n- Call your bank's official number and dispute anything you don't recognise.\n- Don't give your password or any code to anyone, even if they say they are from the bank.",
@@ -665,7 +696,7 @@
     "summary_decision": "- Latest decision: reference {protocol}, {outcome}",
     "demo_handoff": "As this is a demo, there is no agent on duty to answer right now.",
     "offer_human": "Would you like me to record a request for you to talk to a person?",
-    "score": "Your score is {score}, on a scale from 0 to 1000. It gives you a limit ceiling of {ceiling}.",
+    "score": "Your score is {score}, on a scale from 0 to 1,000. It gives you a limit ceiling of {ceiling}.",
     "score_made_of": "Your history with the bank makes up {history}% of the score. The financial interview makes up {interview}%: income compared with expenses, type of work, dependents and outstanding debt.",
     "score_factors": "Where your points come from:",
     "score_factor": "- {label}: {points} out of {max_points}",
@@ -715,7 +746,8 @@
       "customer_is_deciding": "The customer hasn't answered a request they made themselves in the chat with the bank. Try again after they answer it.",
       "review_in_progress": "There is already a request under review, reference {protocol}. Wait for that answer before proposing another one.",
       "nothing_to_raise": "The limit is already {current}, so there is no increase to ask for.",
-      "would_be_denied": "A request for {requested} would be denied today: with the current score, the ceiling is {ceiling}. Nothing was sent to the customer."
+      "would_be_denied": "A request for {requested} would be denied today: with the current score, the ceiling is {ceiling}. Nothing was sent to the customer.",
+      "dependents_not_asked": "This bank does not ask this customer about dependents. Try again without that field."
     }
   },
   "about": {

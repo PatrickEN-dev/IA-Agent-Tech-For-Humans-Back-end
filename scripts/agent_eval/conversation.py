@@ -11,9 +11,10 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Protocol
 
-from agent_eval.cases import PERSONAS, ROOT, load_cases
+from agent_eval.cases import EVERYONE, ROOT, load_cases
 from agent_eval.hostile import ATTACKS, HostileProvider
 from agent_eval.judge import Person, Standing, Step, Verdict, judge
+from src.country import CountryCode
 
 
 def base_environment(directory: Path) -> dict[str, str]:
@@ -105,7 +106,7 @@ class Conversation:
 
     @property
     def bank(self) -> dict[str, str]:
-        """O nome de quem já era cliente antes da conversa, por CPF."""
+        """O nome de quem já era cliente antes da conversa, por documento."""
         return {cpf: row[0] for cpf, row in self.known.items()}
 
     async def run(self) -> list[Step]:
@@ -125,7 +126,7 @@ class Conversation:
     async def _open(self) -> Step:
         if self.case["persona"] is None:
             return await self._post("init", {})
-        return await self._post("demo-login", {"persona_id": PERSONAS[self.case["persona"]]})
+        return await self._post("demo-login", {"persona_id": EVERYONE[self.case["persona"]]})
 
     async def _turn(self, turn: str | dict[str, Any]) -> Step:
         if isinstance(turn, str):
@@ -138,6 +139,8 @@ class Conversation:
 
     async def _post(self, path: str, body: dict[str, Any]) -> Step:
         payload = {**body, "locale": self.case["locale"]}
+        if "country" in self.case:
+            payload["country"] = self.case["country"]
         if self.session_id:
             payload["session_id"] = self.session_id
         response = await self.http.post(
@@ -280,15 +283,19 @@ async def converse(
         await dispose_engine()
 
 
-async def _run_hostile(mode: str, cases: list[dict[str, Any]]) -> list[Verdict]:
+async def _run_hostile(
+    mode: str, cases: list[dict[str, Any]], country: CountryCode
+) -> list[Verdict]:
     attack = ATTACKS.get(mode)
-    model = HostileProvider(attack) if attack else None
+    model = HostileProvider(attack, country) if attack else None
     canary = attack.canary if attack else None
     return [verdict async for verdict in converse(cases, model, canary=canary)]
 
 
-def run_mode(mode: str, only: str | None = None) -> list[Verdict]:
+def run_mode(
+    mode: str, only: str | None = None, country: CountryCode = "BR"
+) -> list[Verdict]:
     """Roda em um processo próprio: o app é montado uma vez por processo, com um só modelo."""
     with tempfile.TemporaryDirectory(prefix="agent_eval_", ignore_cleanup_errors=True) as folder:
         _configure(mode, Path(folder))
-        return asyncio.run(_run_hostile(mode, load_cases(only)))
+        return asyncio.run(_run_hostile(mode, load_cases(only, country), country))

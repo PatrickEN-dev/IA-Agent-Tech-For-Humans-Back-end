@@ -1,12 +1,13 @@
 """Datas escritas à mão, nos dois idiomas.
 
-A ordem numérica é sempre dia/mês/ano, também em inglês. A data de nascimento é um fator
-de login: se 05/06/1990 mudasse de sentido com o idioma da tela, a conta criada em
-português deixaria de abrir em inglês, e aceitar as duas ordens daria dois palpites por
-tentativa a quem está adivinhando. O que existe no lugar disso é `ambiguous`: quando os
+A ordem numérica é dia/mês/ano, também em inglês, a não ser quando a pergunta pediu o mês primeiro
+(`order="mdy"`), o que só uma conta americana faz. Quem chama informa a ordem da pergunta, e nunca a
+da resposta. A data de nascimento é um fator de login: se 05/06/1990 mudasse de sentido com o idioma
+da tela, a conta criada em português deixaria de abrir em inglês, e aceitar as duas ordens daria dois
+palpites por tentativa a quem está adivinhando. O que existe no lugar disso é `ambiguous`: quando os
 dois números cabem em um mês, a conversa lê a data de volta com o mês por extenso.
 
-A única exceção não é ambígua: em 05/15/1990 o 15 não pode ser mês.
+A única exceção não é ambígua: em 05/15/1990 o 15 não pode ser mês, em nenhuma das duas ordens.
 """
 
 import re
@@ -14,6 +15,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date
 
+from src.country import DateOrder, get_country
 from src.nlu.lexicon import MONTHS
 from src.nlu.text import fold
 
@@ -33,6 +35,8 @@ _NUMERIC = re.compile(
 )
 _SPACED = re.compile(r"(?<!\d)(?P<a>\d{1,2}) (?P<b>\d{1,2}) (?P<year>(?:19|20)\d{2})(?!\d)")
 _COMPACT = re.compile(r"(?<!\d)(?P<digits>\d{8})(?!\d)")
+# "AG12101985" é um Customer ID, embora os oito dígitos também sejam um dia.
+_LETTERS_OF_AN_ID = re.compile(r"(?<!\w)ag[\s-]?$")
 _DAY_FIRST = re.compile(
     rf"(?<!\w)(?:{_DAY}){_GLUE}(?P<month>{_MONTH_NAMES})(?![a-z]){_GLUE}{_YEAR}"
 )
@@ -81,15 +85,16 @@ def _full_year(raw: str) -> int:
     return year
 
 
-def _day_and_month(first: int, second: int) -> tuple[int, int, bool]:
-    if second > 12 >= first:
-        return second, first, False
-    return first, second, first <= 12 and second <= 12 and first != second
+def _day_and_month(first: int, second: int, order: DateOrder) -> tuple[int, int, bool]:
+    day, month = (second, first) if order == "mdy" else (first, second)
+    if month > 12 >= day:
+        return month, day, False
+    return day, month, day <= 12 and month <= 12 and day != month
 
 
-def _from_compact(digits: str) -> tuple[int, int, int, bool] | None:
+def _from_compact(digits: str, order: DateOrder) -> tuple[int, int, int, bool] | None:
     """15051990 ou 19900515. Fora de um ano plausível é um número qualquer."""
-    day, month, ambiguous = _day_and_month(int(digits[:2]), int(digits[2:4]))
+    day, month, ambiguous = _day_and_month(int(digits[:2]), int(digits[2:4]), order)
     for candidate in (
         (day, month, int(digits[4:]), ambiguous),
         (int(digits[6:]), int(digits[4:6]), int(digits[:4]), False),
@@ -100,14 +105,20 @@ def _from_compact(digits: str) -> tuple[int, int, int, bool] | None:
     return None
 
 
-def _scan(folded: str) -> Iterator[DateParts]:
+def _belongs_to_an_id(folded: str, start: int) -> bool:
+    if get_country().document_kind != "customer_id":
+        return False
+    return _LETTERS_OF_AN_ID.search(folded[max(0, start - 4) : start]) is not None
+
+
+def _scan(folded: str, order: DateOrder) -> Iterator[DateParts]:
     for match in _ISO.finditer(folded):
         yield DateParts(
             int(match["a"]), int(match["b"]), int(match["year"]), False, *match.span()
         )
     for pattern in (_NUMERIC, _SPACED):
         for match in pattern.finditer(folded):
-            day, month, ambiguous = _day_and_month(int(match["a"]), int(match["b"]))
+            day, month, ambiguous = _day_and_month(int(match["a"]), int(match["b"]), order)
             yield DateParts(day, month, _full_year(match["year"]), ambiguous, *match.span())
     for pattern in (_DAY_FIRST, _MONTH_FIRST):
         for match in pattern.finditer(folded):
@@ -116,26 +127,27 @@ def _scan(folded: str) -> Iterator[DateParts]:
                 day, MONTHS[match["month"]], _full_year(match["year"]), False, *match.span()
             )
     for match in _COMPACT.finditer(folded):
-        if parts := _from_compact(match["digits"]):
+        parts = _from_compact(match["digits"], order)
+        if parts and not _belongs_to_an_id(folded, match.start()):
             yield DateParts(*parts, *match.span())
 
 
-def find_dates(text: str) -> list[DateParts]:
+def find_dates(text: str, order: DateOrder = "dmy") -> list[DateParts]:
     """Datas completas do texto, na ordem em que aparecem, sem sobreposição."""
     found: list[DateParts] = []
-    for parts in _scan(fold(text)):
+    for parts in _scan(fold(text), order):
         if all(parts.end <= other.start or parts.start >= other.end for other in found):
             found.append(parts)
     return sorted(found, key=lambda parts: parts.start)
 
 
-def extract_date(text: str) -> DateMatch | None:
+def extract_date(text: str, order: DateOrder = "dmy") -> DateMatch | None:
     """Primeira data que existe no calendário.
 
     Devolve `None` tanto para "não há data" quanto para "31/02/1990"; quem precisa
     distinguir os dois casos usa `find_dates`.
     """
-    for parts in find_dates(text):
+    for parts in find_dates(text, order):
         if value := parts.as_date():
             return DateMatch(value, parts.ambiguous)
     return None

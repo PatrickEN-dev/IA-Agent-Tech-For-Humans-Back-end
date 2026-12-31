@@ -1,4 +1,4 @@
-"""Entrevista financeira: cinco respostas, um resumo e uma confirmação.
+"""Entrevista financeira: as respostas que o país da conta pede, um resumo e uma confirmação.
 
 O que o cliente diz vale mais do que a pergunta que está aberta. Um valor com rótulo vai para o campo
 do rótulo ("na verdade ganho 7 mil" corrige a renda na pergunta sobre filhos), e só o que sobra
@@ -10,12 +10,12 @@ para cima ou para baixo, e nunca o limite. Se abrir espaço, o aumento é uma se
 
 from collections.abc import Sequence
 from dataclasses import replace
+from typing import Any
 
 from src.agents.entrevista import describe_interview
 from src.conversation.actions import ActionDesk, ProposedAction, Settled, describe_profile
 from src.conversation.flow import Flow, Reply, Turn
 from src.conversation.flows.interview_reading import (
-    FIELDS,
     MONEY_FIELDS,
     Guess,
     approves,
@@ -25,10 +25,14 @@ from src.conversation.flows.interview_reading import (
     missing,
     question_about,
     question_about_offer,
+    questions,
     read_fix,
     reads_dollars_as_reais,
     refuses_to_save,
+    settle_guess,
+    settle_work,
     statements,
+    summed_up,
     to_fix,
     wants_to_fix,
 )
@@ -52,7 +56,7 @@ from src.observability.trace import add_step
 from src.policy.credit_policy import FinancialProfile
 from src.services.decision_service import DecisionService, InterviewResult
 from src.services.insights import is_stretched
-from src.utils.formatting import format_brl
+from src.utils.formatting import format_money
 
 ASKED_IN: dict[State, FieldName] = {
     State.INTERVIEW_INCOME: "renda_mensal",
@@ -109,7 +113,7 @@ class InterviewFlow(Flow):
         guess = data.get("guess")
         if guess and not guess.refused and turn.control == "no":
             data["guess"] = replace(guess, refused=True)
-            return Reply.ask(ask_for(guess.field), STATE_OF[guess.field])
+            return Reply.ask(ask_for(guess.field, data), STATE_OF[guess.field])
         if asked is None:
             action = self._propose(session)
             text = t("interview.confirm_retry", summary=describe_profile(action.answers))
@@ -131,7 +135,8 @@ class InterviewFlow(Flow):
         """Esquece a resposta anterior e pergunta de novo. Na primeira pergunta, não há para onde."""
         data = session.flow_data(self.name)
         asked = ASKED_IN.get(session.state)
-        before = FIELDS[: FIELDS.index(asked)] if asked else FIELDS
+        fields = questions()
+        before = fields[: fields.index(asked)] if asked else fields
         if not before:
             return None
         data.update({before[-1]: None, "guess": None, "fixing": None, "last": None})
@@ -144,7 +149,7 @@ class InterviewFlow(Flow):
     async def declined(self, turn: Turn) -> Reply:
         """O "não" ao resumo quase sempre quer dizer que algo está errado, não que a pessoa desistiu.
 
-        Apagar as cinco respostas obrigava a ditar tudo de novo por causa de uma.
+        Apagar as respostas obrigava a ditar tudo de novo por causa de uma.
         """
         session = turn.session
         if session.state is not State.INTERVIEW_CONFIRM:
@@ -176,7 +181,7 @@ class InterviewFlow(Flow):
             parts.append(t("menu.anything_else"))
             return Reply.done(paragraphs(parts), decision=decision)
         key = "offer_review" if increase.expected_outcome == "pending_review" else "offer_increase"
-        limit, proposed = (format_brl(value) for value in increase.limits)
+        limit, proposed = (format_money(value) for value in increase.limits)
         parts.append(t(f"interview.{key}", limit=limit, proposed=proposed))
         return Reply.done(paragraphs(parts), action=increase, decision=decision)
 
@@ -187,9 +192,9 @@ class InterviewFlow(Flow):
         said = statements(turn.text)
         stated = extract_profile(said)
         guess = data.get("guess")
-        if guess and not guess.refused and turn.control == "yes":
+        if guess and (confirmed := settle_guess(guess, turn)) is not None:
             if getattr(stated, guess.field) is None:
-                setattr(stated, guess.field, guess.value)
+                setattr(stated, guess.field, confirmed)
             return stated
         if asked is None:
             return stated if stated.filled() or stated.problems else read_fix(said)
@@ -220,6 +225,8 @@ class InterviewFlow(Flow):
             lead.append(t("interview.corrected", facts=facts(data, changed)))
         if extra and missing(data):
             lead.append(t("interview.already_noted", facts=facts(data, extra)))
+        if asked == "renda_mensal" and not changed and (income := summed_up(heard, turn.text)):
+            lead.append(t("interview.income_per_month", value=format_money(income)))
         if asked and data.get(asked) is not None:
             data["last"] = asked
         return self._next(turn.session, heard, doubt, lead)
@@ -229,6 +236,7 @@ class InterviewFlow(Flow):
         pending: Guess | None = data.get("guess")
         doubt = find_doubt(heard, text, pending)
         heard.overwrite(data)
+        settle_work(data)
         settled = pending is not None and data.get(pending.field) is not None
         data["guess"] = doubt or (None if settled else pending)
         data["fixing"] = None
@@ -255,9 +263,10 @@ class InterviewFlow(Flow):
         return self._ask_missing(session, lead)
 
     def _ask_missing(self, session: Session, lead: Sequence[str]) -> Reply:
-        if left := missing(session.flow_data(self.name)):
+        data = session.flow_data(self.name)
+        if left := missing(data):
             _drop_card(session)
-            return Reply.ask(paragraphs([*lead, ask_for(left[0])]), STATE_OF[left[0]])
+            return Reply.ask(paragraphs([*lead, ask_for(left[0], data)]), STATE_OF[left[0]])
         action = self._propose(session)
         summary = t("interview.confirm", summary=describe_profile(action.answers))
         return Reply(
@@ -272,7 +281,7 @@ class InterviewFlow(Flow):
             return Reply(paragraphs([*lead, check_guess(guess)]), expects="yes_no")
         asked = ASKED_IN.get(session.state)
         if asked:
-            return Reply(paragraphs([*lead, ask_for(asked)]))
+            return Reply(paragraphs([*lead, ask_for(asked, data)]))
         return self._ask_missing(session, lead)
 
     # ---------------------------------------------------------------- resumo e propostas
@@ -302,7 +311,9 @@ class InterviewFlow(Flow):
         """
         data = session.flow_data(self.name)
         data["fixing"] = None
-        profile = FinancialProfile(**{name: data[name] for name in ProfileDraft.FIELDS})
+        # O que não foi perguntado vai nulo, e não com uma resposta que ninguém deu.
+        unasked: dict[str, Any] = dict.fromkeys(ProfileDraft.FIELDS)
+        profile = FinancialProfile(**unasked | {name: data[name] for name in questions()})
         action = self._actions.open_action(session)
         if action and action.type == "profile_update" and action.profile == profile:
             return action

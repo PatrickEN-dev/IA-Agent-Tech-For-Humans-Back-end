@@ -17,6 +17,19 @@ PATTERNS = {
     for name, value in vars(lexicon).items()
     if name.isupper() and isinstance(value, str)
 }
+# O que cada país acrescenta segue a mesma forma.
+PATTERNS |= {
+    f"{country}.{name}": value
+    for country, words in lexicon.DIALECTS.items()
+    for name, value in vars(words).items()
+    if isinstance(value, str) and name not in ("bare_dollar", "bare_peso")
+}
+PATTERNS |= {
+    f"{country}.{name}.{index}": pattern
+    for country, words in lexicon.DIALECTS.items()
+    for name in ("pay_periods", "employment", "employment_answers")
+    for index, (_, pattern) in enumerate(getattr(words, name))
+}
 
 # Um nome precisa manter a grafia ("O'Brien"), então estes rodam sobre o texto só dobrado,
 # em que "my name's" ainda tem o apóstrofo.
@@ -42,6 +55,18 @@ def test_every_employment_type_can_be_recognised() -> None:
     known = {kind for kind, _ in lexicon.EMPLOYMENT_PATTERNS}
     known |= set(lexicon.EMPLOYMENT_WHOLE_ANSWER.values())
     assert set(get_args(lexicon.EmploymentType)) <= known
+
+
+def test_brazil_adds_nothing_to_the_shared_lists() -> None:
+    """É o que garante que uma conta brasileira lê o mesmo de sempre."""
+    assert lexicon.DIALECTS["BR"] == lexicon.Dialect()
+
+
+def test_every_american_period_has_its_payments_a_year() -> None:
+    american = lexicon.DIALECTS["US"]
+    periods = {period for period, _ in american.pay_periods}
+    # Por hora não há conta: ninguém disse quantas horas trabalha.
+    assert periods - set(american.payments_a_year) == {"hour"}
 
 
 @pytest.mark.parametrize("word", sorted(lexicon.HOMOGRAPHS - {"sim"}))

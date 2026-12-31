@@ -41,7 +41,7 @@ async def test_drawn_cpf_that_lost_the_race_is_drawn_again(monkeypatch) -> None:
     """A checagem diz que o CPF está livre e a gravação discorda: o cliente nem fica sabendo."""
     free = random_valid_cpf()
     draws = iter([TEST_CPF, free])
-    monkeypatch.setattr(signup_service, "random_valid_cpf", lambda: next(draws))
+    monkeypatch.setattr(signup_service, "new_document", lambda _: next(draws))
 
     class SeesNobody(ClientRepository):
         async def exists(self, cpf: str) -> bool:

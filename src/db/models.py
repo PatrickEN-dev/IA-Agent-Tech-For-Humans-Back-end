@@ -24,6 +24,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+from src.country import CountryCode
 from src.db.types import Money, UtcDateTime
 from src.models.domain import AgentCallOutcome, CaseKind, DecidedBy, DecisionKind, Origin
 from src.policy.credit_policy import Outcome
@@ -41,7 +42,12 @@ class Base(DeclarativeBase):
 class ClientModel(Base):
     __tablename__ = "clients"
 
+    # A chave da conta: um CPF, ou o Customer ID de um americano ("AG48271936").
     cpf: Mapped[str] = mapped_column(String(11), primary_key=True)
+    # De onde vêm a moeda, a política e os textos desta conta.
+    country: Mapped[CountryCode] = mapped_column(
+        String(2), nullable=False, default="BR", server_default="BR"
+    )
     nome: Mapped[str] = mapped_column(String(120), nullable=False)
     data_nascimento: Mapped[str] = mapped_column(String(10), nullable=False)
     score: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -121,7 +127,8 @@ class ScoreEventModel(Base):
     declared_income: Mapped[Decimal] = mapped_column(Money, nullable=False)
     declared_expenses: Mapped[Decimal] = mapped_column(Money, nullable=False)
     employment_type: Mapped[str] = mapped_column(String(20), nullable=False)
-    dependents: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Nulo onde a pergunta não é feita: um zero seria uma resposta inventada.
+    dependents: Mapped[int | None] = mapped_column(Integer, nullable=True)
     has_debts: Mapped[bool] = mapped_column(Boolean, nullable=False)
     interview_score: Mapped[int] = mapped_column(Integer, nullable=False)
     scored: Mapped[bool] = mapped_column(Boolean, nullable=False)

@@ -8,6 +8,7 @@ import re
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 
+from src.agents.credito import main_reasons
 from src.conversation import about
 from src.conversation.actions import ActionDesk, ProposedAction, describe_action
 from src.conversation.flow import OneTurnFlow, Reply, Turn
@@ -26,6 +27,7 @@ from src.conversation.flows.situation import (
 )
 from src.conversation.questions import asks_if_final, asks_what_now, asks_why_not_more
 from src.conversation.session import AgentType, Offer, State
+from src.country import country_for_version, policy_for_version
 from src.i18n import t
 from src.models.domain import Decision
 from src.nlu.amounts import scan
@@ -33,7 +35,7 @@ from src.nlu.rules import is_negated, is_question
 from src.nlu.text import clauses, clean
 from src.observability.trace import add_step
 from src.policy.credit_policy import CLOSED_BY_CUSTOMER
-from src.policy.explanation import describe_score_change, explain
+from src.policy.explanation import Reason, describe_score_change, explain
 from src.services.decision_service import (
     CreditStanding,
     DecisionService,
@@ -42,7 +44,7 @@ from src.services.decision_service import (
 )
 from src.services.review_service import MAX_REASON_LENGTH, ReviewService
 from src.utils import clock
-from src.utils.formatting import format_brl, format_date
+from src.utils.formatting import format_date, format_money
 
 # Só o "por quê?", sem dizer do quê. O assunto é a última resposta.
 _JUST_WHY = re.compile(
@@ -282,9 +284,9 @@ class DecisionFlow(OneTurnFlow):
         """Sem decisão gravada não há o que explicar. Dizemos isso e o que vale hoje."""
         text = t(
             "decision.none",
-            limit=format_brl(standing.client.limite_atual),
+            limit=format_money(standing.client.limite_atual),
             score=standing.client.score,
-            ceiling=format_brl(standing.ceiling),
+            ceiling=format_money(standing.ceiling),
         )
         return _closing(text, interview_offer(standing))
 
@@ -365,9 +367,9 @@ class DecisionFlow(OneTurnFlow):
         closed = await self._reviews.withdraw(turn.session.customer, turn.offer.params["protocol"])
         text = t(
             "decision.withdrawn",
-            requested=format_brl(requested_amount(closed)),
+            requested=format_money(requested_amount(closed)),
             protocol=closed.protocol,
-            limit=format_brl(limit),
+            limit=format_money(limit),
         )
         # A tela só para de esperar uma pessoa quando recebe este protocolo encerrado. O motivo que
         # vai junto diz que foi o cliente quem desistiu.
@@ -401,7 +403,7 @@ class DecisionFlow(OneTurnFlow):
             decisions = await self._decisions.list_decisions(cpf)
             protocol = find_protocol(turn.text) or self._last_denied(decisions, standing)
             if protocol is None and (reviewed := _last_kept_by_a_person(decisions)):
-                requested = format_brl(requested_amount(reviewed))
+                requested = format_money(requested_amount(reviewed))
                 text = t("decision.already_reviewed", requested=requested, protocol=reviewed.protocol)
                 return _closing(text, counter_offer(standing))
             if protocol is not None and (is_question(turn.text) or _disagrees(turn.text)):
@@ -417,9 +419,9 @@ class DecisionFlow(OneTurnFlow):
         opened = await self._reviews.request_review(cpf, protocol, reason)
         text = t(
             "decision.review_opened",
-            requested=format_brl(requested_amount(opened)),
+            requested=format_money(requested_amount(opened)),
             protocol=opened.protocol,
-            limit=format_brl(standing.client.limite_atual),
+            limit=format_money(standing.client.limite_atual),
         )
         return _closing(text, None, decision=opened)
 
@@ -440,7 +442,7 @@ class DecisionFlow(OneTurnFlow):
 
 
 def _go_back_offer(raised: Decision) -> Offer:
-    question = t("decision.offer_go_back", before=format_brl(raised.limit_before))
+    question = t("decision.offer_go_back", before=format_money(raised.limit_before))
     return Offer("decrease_limit", question, {"amount": raised.limit_before})
 
 
@@ -477,21 +479,45 @@ def _asked_about(said: str, decisions: Sequence[Decision]) -> Decision | None:
 # ----------------------------------------------------------------------- escrever
 
 
+def _why(decision: Decision, reasons: Sequence[Reason]) -> list[str]:
+    """Os motivos: os principais, onde a recusa precisa dizê-los, e a regra que os aplicou.
+
+    Com eles na tela o score e o teto só explicam a conta. Nunca são o motivo.
+    """
+    if main := main_reasons(decision):
+        return [main, " ".join(reason.text for reason in reasons)]
+    return ["\n".join(f"- {reason.text}" for reason in reasons)]
+
+
+def _is_the_word_of_a_person(decision: Decision) -> bool:
+    """Uma pessoa recusou, em um país em que a recusa diz os motivos: o motivo é o texto dela."""
+    names_reasons = country_for_version(decision.policy_version).names_reasons
+    by_a_person = decision.outcome == "denied" and decision.decided_by == "analyst"
+    return names_reasons and by_a_person
+
+
 def _describe(decision: Decision, *, only_changes: bool = False) -> str:
     explanation = explain(decision)
     parts = [_headline(decision)]
     changes = [f"- {item.text}" for item in explanation.counterfactuals]
+    if _is_the_word_of_a_person(decision) and not only_changes:
+        return f"{parts[0]}\n\n{t('decision.analyst_reason', reason=decision.analyst_reason)}"
     if not (only_changes and changes):
-        parts.append("\n".join(f"- {reason.text}" for reason in explanation.reasons))
+        parts += _why(decision, explanation.reasons)
         if decision.kind == "interview" and decision.declaration is not None:
             moved = describe_score_change(
-                decision.score_before, decision.score_after, decision.declaration.profile
+                decision.score_before,
+                decision.score_after,
+                decision.declaration.profile,
+                policy_for_version(decision.policy_version),
             )
             parts.append(moved if decision.outcome == "scored" else "")
         if decision.analyst_reason:
             parts.append(t("decision.analyst_reason", reason=decision.analyst_reason))
     if changes:
         parts.append("\n".join([t("decision.what_changes"), *changes]))
+    if main_reasons(decision):
+        parts.append(t("decision.demo_notice"))
     return "\n\n".join(part for part in parts if part)
 
 
@@ -499,10 +525,10 @@ def _headline(decision: Decision) -> str:
     closed = not CLOSED_BY_CUSTOMER.isdisjoint(decision.reason_codes)
     return t(
         f"decision.headline.{decision.kind}",
-        requested=format_brl(decision.requested or 0),
-        before=format_brl(decision.limit_before),
-        after=format_brl(decision.limit_after),
-        date=format_date(clock.to_br_date(decision.created_at)),
+        requested=format_money(decision.requested or 0),
+        before=format_money(decision.limit_before),
+        after=format_money(decision.limit_after),
+        date=format_date(clock.date_here(decision.created_at)),
         protocol=decision.protocol,
         outcome=t("decision.closed" if closed else f"trace.outcome.{decision.outcome}"),
         score_before=decision.score_before,
@@ -518,6 +544,8 @@ def _describe_last(decision: Decision) -> str:
         return f"{text} {t(f'policy.reason.{closed}')}"
     if decision.analyst_reason:
         return f"{text} {t('decision.analyst_reason', reason=decision.analyst_reason)}"
+    if main := main_reasons(decision):
+        return f"{text}\n\n{main}"
     if decision.outcome == "denied":
         return f"{text} {explain(decision).reasons[0].text}"
     return text

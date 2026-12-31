@@ -2,17 +2,19 @@ import logging
 import secrets
 
 from src.config import get_settings
+from src.country import get_country, set_country
+from src.country.document import country_of_document, looks_like_ssn, mask_document
 from src.db.repositories import ClientRepository
 from src.models.schemas import AuthRequest, AuthResponse
 from src.nlu.rules import classify
 from src.services.auth_attempts import AuthAttemptTracker, auth_attempt_tracker
 from src.services.auth_service import AuthService
 from src.services.sandbox_service import SandboxService
-from src.utils.cpf import mask_cpf
 from src.utils.exceptions import (
     AuthenticationError,
     InvalidCPFError,
     MaxAttemptsExceededError,
+    SsnNotAccepted,
 )
 
 logger = logging.getLogger(__name__)
@@ -41,6 +43,12 @@ class TriageAgent:
     async def authenticate(
         self, request: AuthRequest, *, visitor: str | None = None
     ) -> AuthResponse:
+        # Aqui ninguém escolheu um país: quem o diz é o documento, e as recusas saem com os textos dele.
+        set_country(country_of_document(request.cpf))
+        written = (request.cpf, request.user_message or "")
+        if any(looks_like_ssn(text, get_country().code) for text in written):
+            raise SsnNotAccepted()
+
         check = await self._auth_service.verify_credentials(
             request.cpf, request.birthdate, visitor=visitor
         )
@@ -64,7 +72,7 @@ class TriageAgent:
         # ao modelo, nem com a mensagem mascarada.
         intent = classify(request.user_message or "").intent
 
-        logger.info("Authentication successful for CPF: %s, intent: %s", mask_cpf(cpf), intent)
+        logger.info("Authentication successful for CPF: %s, intent: %s", mask_document(cpf), intent)
 
         return AuthResponse(
             authenticated=True,

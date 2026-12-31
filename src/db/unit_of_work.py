@@ -22,17 +22,18 @@ from sqlalchemy import ColumnElement, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.db.models import ClientModel, LimitRequestModel, ScoreEventModel
+from src.country.document import document_key, mask_document
+from src.db.models import ClientModel, LimitRequestModel
 from src.db.repositories import (
     fetch_decisions,
     fetch_score_events,
     rows_changed,
+    score_event_row,
     to_client,
     to_score_event,
 )
 from src.db.session import session_scope
 from src.models.domain import Client, Decision, ScoreEvent
-from src.utils.cpf import mask_cpf, strip_cpf
 from src.utils.exceptions import ConcurrentUpdate
 
 logger = logging.getLogger(__name__)
@@ -58,7 +59,7 @@ class CreditUnit:
     # --------------------------------------------------------------- leitura
 
     async def client(self, cpf: str, *, for_update: bool = True) -> Client | None:
-        stmt = select(ClientModel).where(ClientModel.cpf == strip_cpf(cpf))
+        stmt = select(ClientModel).where(ClientModel.cpf == document_key(cpf))
         if for_update:
             stmt = stmt.with_for_update()
         row = (await self._session.scalars(stmt)).first()
@@ -77,7 +78,7 @@ class CreditUnit:
         return await self._one(cpf, LimitRequestModel.status_pedido == "pending_review")
 
     async def _one(self, cpf: str, *where: ColumnElement[bool]) -> Decision | None:
-        owner = LimitRequestModel.cpf_cliente == strip_cpf(cpf)
+        owner = LimitRequestModel.cpf_cliente == document_key(cpf)
         found = await fetch_decisions(self._session, owner, *where, limit=1)
         return found[0] if found else None
 
@@ -108,25 +109,11 @@ class CreditUnit:
             .execution_options(synchronize_session=False)
         )
         if rows_changed(result) != 1:
-            raise StaleClient(mask_cpf(client.cpf))
+            raise StaleClient(mask_document(client.cpf))
         return changed
 
     async def add_score_event(self, event: ScoreEvent) -> ScoreEvent:
-        row = ScoreEventModel(
-            cpf_cliente=event.cpf_cliente,
-            score_anterior=event.score_anterior,
-            score_novo=event.score_novo,
-            origem=event.origem,
-            criado_em=event.criado_em,
-            declared_income=event.profile.renda_mensal,
-            declared_expenses=event.profile.despesas,
-            employment_type=event.profile.tipo_emprego,
-            dependents=event.profile.num_dependentes,
-            has_debts=event.profile.tem_dividas,
-            interview_score=event.interview_score,
-            scored=event.scored,
-            flags=list(event.flags),
-        )
+        row = score_event_row(event)
         self._session.add(row)
         await self._session.flush()
         return to_score_event(row)
@@ -190,7 +177,7 @@ class CreditUnit:
             .execution_options(synchronize_session=False)
         )
         if rows_changed(result) != 1:
-            raise StaleClient(mask_cpf(before.cpf))
+            raise StaleClient(mask_document(before.cpf))
 
 
 async def run_credit_unit(work: Callable[[CreditUnit], Awaitable[T]]) -> T:

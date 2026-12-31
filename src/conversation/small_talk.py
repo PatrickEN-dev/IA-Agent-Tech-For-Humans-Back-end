@@ -9,7 +9,7 @@ from decimal import Decimal
 
 from src.i18n import t
 from src.nlu.text import clauses, clean, fold
-from src.utils.formatting import format_brl
+from src.utils.formatting import format_number
 
 _SO_MUCH = r"(?: (?:muito|demais|tanto|voce|voces|so much|too|guys|all|a lot|robo|bot|robot))*"
 _AFFECTION = re.compile(
@@ -79,7 +79,7 @@ def _sum(text: str) -> str | None:
         result = first * second if sign == "x" else first / second
     whole = result == result.to_integral_value()
     # Só os separadores do idioma: uma continha não é dinheiro.
-    shown = f"{result:.0f}" if whole else format_brl(result).removeprefix("R$ ")
+    shown = f"{result:.0f}" if whole else format_number(result)
     return t("small_talk.sum", sum=f"{first} {sign} {second}", result=shown)
 
 

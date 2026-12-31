@@ -19,14 +19,16 @@ Convenção para quem consome: em `delta` e `percent` o sinal já vem no valor. 
 import re
 from dataclasses import dataclass, replace
 from decimal import Decimal
-from typing import Literal, NamedTuple
+from typing import Literal, NamedTuple, cast
 
 from src.config import get_settings
+from src.country import get_country
 from src.nlu import lexicon
 from src.nlu.dates import date_spans
 from src.nlu.text import compose, fold
 
-Period = Literal["month", "year", "week", "day"]
+# "two_weeks", "half_month" e "hour" só saem de uma conta em que `lexicon.Dialect` os conhece.
+Period = Literal["month", "year", "week", "day", "two_weeks", "half_month", "hour"]
 Kind = Literal["absolute", "delta", "percent"]
 
 
@@ -34,7 +36,8 @@ Kind = Literal["absolute", "delta", "percent"]
 class Amount:
     value: Decimal
     # Código da moeda citada, "BRL" para R$/reais, `None` quando o cliente não disse.
-    # "$" sozinho fica `None`: num app que só opera em reais, ele não nomeia moeda.
+    # "$" sozinho fica `None` em uma conta em reais, onde ele não nomeia moeda. Em uma em dólares
+    # é "USD".
     currency: str | None
     period: Period | None
     kind: Kind
@@ -142,9 +145,18 @@ _NOT_MONEY = [
 ]
 
 
+_NOT_MONEY_HERE = {
+    code: lexicon.alternatives(words.not_money) for code, words in lexicon.DIALECTS.items()
+}
+_NO_SINGLE_VALUE = {
+    code: lexicon.alternatives(words.no_single_value) for code, words in lexicon.DIALECTS.items()
+}
+
+
 def _blocked_spans(text: str, folded: str) -> list[tuple[int, int]]:
+    country = get_country().code
     spans = date_spans(text)
-    for pattern in _NOT_MONEY:
+    for pattern in (*_NOT_MONEY, _NOT_MONEY_HERE[country], _NO_SINGLE_VALUE[country]):
         spans.extend(match.span() for match in pattern.finditer(folded))
     return spans
 
@@ -392,13 +404,14 @@ _ANY_NAME = "|".join(names for _, names in lexicon.CURRENCY_NAMES)
 _BEFORE = re.compile(
     r"(?P<minus>(?<![\w.,)])-(?!\s)|^\s*-\s)?"
     rf"(?:(?P<symbol>{_SYMBOL_ALTERNATIVES}|{lexicon.UNSUPPORTED_SYMBOLS}|(?<!\w)rs"
-    rf"|(?<!\w)(?:{_CODES})|\$)\s?(?P<minus2>-)?)?\s?$"
+    rf"|(?<!\w)(?:{_CODES}|{lexicon.UNSUPPORTED_CODES})|\$)\s?(?P<minus2>-)?)?\s?$"
 )
 _NEGATIVE_WORD = re.compile(r"(?:^\s*|(?<!\w)(?:negative|negativo|negativa)\s+)(?:menos\s+|minus\s+)?$")
 
 _CURRENCY_AFTER = re.compile(
     rf"\s?(?:de\s+)?(?:{_ANY_NAME}|real(?!\s\w)|{lexicon.UNSUPPORTED_CURRENCIES})(?!\w)"
-    rf"|\s?(?:[€£¥]|{lexicon.UNSUPPORTED_SYMBOLS})"
+    # "9000 US$": o símbolo também vem depois, e sem lê-lo seriam 9.000 na moeda da conta.
+    rf"|\s?(?:{_SYMBOL_ALTERNATIVES}|{lexicon.UNSUPPORTED_SYMBOLS})"
 )
 _CURRENCY_IN = re.compile(rf"\s(?:em|in)\s+(?:{_ANY_NAME})(?!\w)")
 _CONVERSION = lexicon.alternatives(
@@ -440,6 +453,15 @@ _PERIODS: list[tuple[Period, re.Pattern[str]]] = [
     (period, re.compile(rf"(?<!\w)(?:{pattern})(?!\w)|/\s?(?:{slash})(?!\w)"))
     for period, pattern, slash in _PERIOD_WORDS
 ]
+# Os que só um país conhece, na ordem em que são testados.
+_PAY_PERIODS: dict[str, list[tuple[Period, re.Pattern[str]]]] = {
+    code: [
+        # A barra vem colada ao número: "$25/hour".
+        (cast(Period, period), re.compile(rf"(?:(?<!\w)|(?=/))(?:{pattern})(?!\w)"))
+        for period, pattern in words.pay_periods
+    ]
+    for code, words in lexicon.DIALECTS.items()
+}
 # Fora da tabela porque o ponto de "p.a." também termina oração.
 _PER_ANNUM = re.compile(r"\s?[pa]\.\s?a(?:\.|(?!\w))")
 # Hora, quinzena e trimestre não cabem em `Period`, e tratar como mês erraria por muito.
@@ -604,22 +626,26 @@ def _currency_code(name: str) -> str:
     name = re.sub(r"^\s?(?:(?:de|em|in)\s+)?", "", name)
     if name == "real":
         return "BRL"
-    if symbol := {"€": "EUR", "£": "GBP", "¥": "JPY"}.get(name):
-        return symbol
+    if name in lexicon.BARE_PESO and (peso := lexicon.dialect().bare_peso):
+        return peso
+    if not name[-1].isalpha():
+        return _symbol_code(name) or UNSERVED_CURRENCY
     return next(
         (code for code, pattern in _NAMES.items() if pattern.fullmatch(name)), UNSERVED_CURRENCY
     )
 
 
 def _symbol_code(symbol: str | None) -> str | None:
-    if not symbol or symbol == "$":
+    if not symbol:
         return None
+    if symbol == "$":
+        return lexicon.dialect().bare_dollar
     if symbol == "rs":
         return "BRL"
     for code, pattern in lexicon.CURRENCY_SYMBOLS:
         if re.fullmatch(pattern, symbol):
             return code
-    return symbol.upper() if symbol.isalpha() else UNSERVED_CURRENCY
+    return symbol.upper() if symbol.upper() in lexicon.CURRENCY_CODES else UNSERVED_CURRENCY
 
 
 def _direction(before: str, after: str, clause: str) -> int:
@@ -674,7 +700,11 @@ def scan(text: str) -> Scan:
             start = prefix.start() + len(prefix.group()) - len(prefix.group().lstrip())
 
         wages = _MINIMUM_WAGES.match(following)
-        if wages and (wages["full"] or wages["half"] or not raw.bare_one):
+        one_wage = lexicon.dialect().one_minimum_wage
+        if wages and wages["full"] and not one_wage:
+            unclear = True
+            continue
+        if wages and one_wage and (wages["full"] or wages["half"] or not raw.bare_one):
             count = raw.value + (Decimal("0.5") if wages["half"] else 0)
             located = Amount(
                 count * get_settings().minimum_wage,
@@ -694,8 +724,9 @@ def scan(text: str) -> Scan:
             glued_period = _PERIOD_NOUN.get(counted["noun"]) if raw.multiplier or currency else None
             if glued_period is None:
                 continue
+        paid = _pay_period(folded, raw, stop, limit, alone=not found)
         # Até o fim da oração, não até o próximo número: "every two weeks" tem um "two".
-        if _UNSUPPORTED_PERIOD.match(folded[raw.end : stop]):
+        if paid is None and _UNSUPPORTED_PERIOD.match(folded[raw.end : stop]):
             unclear = True
             continue
 
@@ -736,7 +767,7 @@ def scan(text: str) -> Scan:
         elif negative or (_NEGATIVE_WORD.search(before) and re.search(r"menos|negativ", before)):
             value = -value
 
-        period = glued_period or ("year" if _PER_ANNUM.match(folded, end) else None)
+        period = paid or glued_period or ("year" if _PER_ANNUM.match(folded, end) else None)
         if period is None and (hit := _find_period(after)):
             period = hit[0]
             period_used = end + hit[1]
@@ -748,7 +779,28 @@ def scan(text: str) -> Scan:
 
     found.extend(_implicit_amounts(original, folded))
     found.sort(key=lambda item: item.start)
-    return Scan(tuple(found), unclear)
+    return Scan(tuple(found), unclear or _names_no_single_value(folded))
+
+
+def _pay_period(
+    folded: str, raw: _Raw, stop: int, limit: int, *, alone: bool
+) -> Period | None:
+    """O período de um pagamento que não é por mês, onde o país sabe somá-lo ("every two weeks").
+
+    Vale o mais perto depois do valor, antes do valor seguinte. Dito antes, e em outra oração ("I'm
+    paid biweekly, about 1900"), só é dele se ele é o primeiro da mensagem.
+    """
+    periods = _PAY_PERIODS[get_country().code]
+    after = [
+        (match.start(), period)
+        for period, pattern in periods
+        if (match := pattern.search(folded, raw.end, stop)) and match.start() <= limit
+    ]
+    if after:
+        return min(after)[1]
+    if not alone or _find_period(folded[raw.end : limit]):
+        return None
+    return next((period for period, pattern in periods if pattern.search(folded, 0, raw.start)), None)
 
 
 def _names_currency(currency: str | None, following: str) -> bool:
@@ -756,8 +808,16 @@ def _names_currency(currency: str | None, following: str) -> bool:
     return currency is not None or _CURRENCY_AFTER.match(following) is not None
 
 
+def _names_no_single_value(folded: str) -> bool:
+    """ "Six figures", e o salário mínimo onde ele não é um só: há dinheiro na frase, e não o valor."""
+    if _NO_SINGLE_VALUE[get_country().code].search(folded):
+        return True
+    return not lexicon.dialect().one_minimum_wage and _ONE_MINIMUM_WAGE.search(folded) is not None
+
+
 def _implicit_amounts(original: str, folded: str) -> list[LocatedAmount]:
     """Valores ditos sem número: "ganho salário mínimo", "dobrar meu limite"."""
+    wages = _ONE_MINIMUM_WAGE.finditer(folded) if lexicon.dialect().one_minimum_wage else ()
     implicit = [
         LocatedAmount(
             Amount(
@@ -769,7 +829,7 @@ def _implicit_amounts(original: str, folded: str) -> list[LocatedAmount]:
             ),
             *match.span("wage"),
         )
-        for match in _ONE_MINIMUM_WAGE.finditer(folded)
+        for match in wages
     ]
     for percent, pattern in _TIMES:
         implicit.extend(

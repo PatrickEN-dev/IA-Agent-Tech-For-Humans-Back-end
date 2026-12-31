@@ -79,7 +79,7 @@ async def test_export_has_every_field(client: AsyncClient) -> None:
         "kind": "signup", "cpf": mask_cpf(visitor.cpf), "name": "Fernanda Teste",
         "birth_date": "1988-04-18", "email": "a@example.com", "city": "Recife", "state": "PE",
         "postal_code": "50030230", "score": current.score, "base_score": 700,
-        "current_limit": 6000.0,
+        "current_limit": 6000.0, "country": "BR", "currency": "BRL",
     }  # fmt: skip
 
     [event] = await client_repository.list_score_events(visitor.cpf)
@@ -98,7 +98,7 @@ def test_new_column_is_exported_or_declared_internal() -> None:
     """Uma coluna nova com dado do cliente não pode ficar fora da cópia por esquecimento."""
     exported = {
         ClientModel: "cpf nome data_nascimento score base_score limite_atual email cidade uf cep "
-        "origem criado_em",
+        "origem criado_em country",
         ScoreEventModel: "score_anterior score_novo criado_em declared_income declared_expenses "
         "employment_type dependents has_debts interview_score scored flags",
         LimitRequestModel: "protocol kind data_hora_solicitacao limite_atual limit_after "

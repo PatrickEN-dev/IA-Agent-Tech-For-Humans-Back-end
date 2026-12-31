@@ -1,0 +1,18 @@
+{
+  "demo": {
+    "notice": "Demo with made-up data. Never type your Social Security number here. Pick a demo customer or create a test account."
+  },
+  "error": {
+    "invalid_credentials": "The Customer ID and date of birth don't match any account.",
+    "invalid_profile": "One of the answers doesn't make sense to me. Please check the income, the expenses and the type of work.",
+    "unsupported_currency": "I don't work with the currency {code} yet. I can quote USD, EUR, GBP, MXN, CAD, JPY, BRL, ARS, AUD, CHF and CNY."
+  },
+  "agent_access": {
+    "refused": {
+      "would_be_denied": "A request for {requested} would be denied today. The ceiling for this customer is {ceiling} right now. Nothing was sent to the customer."
+    }
+  },
+  "about": {
+    "built": "Patrick Almeida built me as a portfolio project, and the code is open. Rules written in code read your message first. A language model is only asked when they don't recognize it, or to write a polite opening line, and it never decides anything."
+  }
+}

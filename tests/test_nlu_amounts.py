@@ -19,7 +19,7 @@ from src.nlu.amounts import (
     scan,
 )
 from src.nlu.text import compose
-from src.utils.formatting import format_brl
+from src.utils.formatting import format_money
 from tests.spoken_numbers import english, portuguese
 
 
@@ -245,6 +245,21 @@ def test_shared_multiplier_is_visible_to_who_wants_the_range() -> None:
         ("quanto dá 500 reais em euro", "BRL"),
         ("900", None),
         ("$10,000", None),  # um app em reais: "$" sozinho não nomeia moeda
+        # O país na frente do "$", ou o símbolo depois do número: em outra moeda, nunca na da conta.
+        ("MX$ 900", "MXN"),
+        ("Mex$900", "MXN"),
+        ("AR$ 900", "ARS"),
+        ("CAN$ 900", "CAD"),
+        ("NZ$ 900", UNSERVED_CURRENCY),
+        ("HK$900", UNSERVED_CURRENCY),
+        ("S$ 900", UNSERVED_CURRENCY),
+        ("NZD 900", UNSERVED_CURRENCY),
+        ("RS$ 900", "BRL"),
+        ("900 R$", "BRL"),
+        ("900 US$", "USD"),
+        ("9 mil US$", "USD"),
+        ("900$", None),
+        ("limits$900", None),
     ],
 )
 def test_currency(text: str, currency: str | None) -> None:
@@ -372,7 +387,7 @@ def test_spelled_out_in_english(n: int) -> None:
 def test_what_the_bot_prints_is_what_the_bot_reads(cents: int, locale: str) -> None:
     """Copiar da tela e colar no chat nunca pode mudar o valor, em nenhum dos dois idiomas."""
     value = Decimal(cents) / 100
-    amount = extract_amount(f"quero {format_brl(value, locale)} de limite")
+    amount = extract_amount(f"quero {format_money(value, locale)} de limite")
     assert amount is not None
     assert (amount.value, amount.currency) == (value, "BRL")
 

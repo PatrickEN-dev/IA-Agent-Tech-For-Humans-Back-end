@@ -5,6 +5,8 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from src.api.conversation_routes import CurrentCustomer, CurrentSession
 from src.api.services import agent_access_service
 from src.config import get_settings
+from src.conversation.session import Session
+from src.country import country_of
 from src.models.agent_schemas import (
     AgentAccessCreated,
     AgentAccessRequest,
@@ -24,9 +26,11 @@ router = APIRouter(prefix="/agent-access")
 _ONLY_WHEN_ON = [Depends(require_mcp_enabled)]
 
 
-async def _fields(cpf: str, found: AccessStatus | None) -> dict:
+async def _fields(session: Session, cpf: str, found: AccessStatus | None) -> dict:
     fields = {
         "url": get_settings().mcp_url(),
+        "country": session.country,
+        "currency": country_of(session.country).currency,
         "suggested_max": await agent_access_service.suggested_maximum(cpf),
     }
     if found is None:
@@ -45,7 +49,7 @@ async def create_agent_access(
 ) -> AgentAccessCreated:
     """Um acesso por conversa: criar outro revoga o anterior."""
     token, created = await agent_access_service.grant(session, cpf, payload.max_amount)
-    return AgentAccessCreated(token=token, **await _fields(cpf, created))
+    return AgentAccessCreated(token=token, **await _fields(session, cpf, created))
 
 
 @router.get(
@@ -59,7 +63,7 @@ async def read_agent_access(
     """A tela pergunta isto em toda conversa. Um 404 apareceria como erro no console do navegador."""
     if not get_settings().mcp_enabled:
         return Response(status_code=status.HTTP_204_NO_CONTENT)
-    return AgentAccessView(**await _fields(cpf, await agent_access_service.status(session)))
+    return AgentAccessView(**await _fields(session, cpf, await agent_access_service.status(session)))
 
 
 @router.delete("", status_code=status.HTTP_204_NO_CONTENT, dependencies=_ONLY_WHEN_ON)

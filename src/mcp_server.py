@@ -31,19 +31,25 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from src.config import Settings
 from src.conversation.actions import ProposedAction
+from src.country import get_country, use_country
 from src.i18n import t, use_locale
 from src.models.agent_schemas import (
+    Amount,
     CreditSummary,
     DecisionBrief,
     DecisionHistory,
     DeclaredProfile,
     ProposalView,
-    Reais,
     RequestStatus,
 )
 from src.models.credit_schemas import DecisionView, SimulationView
 from src.models.domain import AgentCallOutcome
-from src.services.agent_access_service import AgentAccessService, Caller, InvalidAccess
+from src.services.agent_access_service import (
+    AgentAccessService,
+    Caller,
+    DependentsNotAsked,
+    InvalidAccess,
+)
 from src.services.decision_service import DecisionService
 from src.utils.exceptions import DomainError
 
@@ -58,7 +64,7 @@ _INSTRUCTIONS = (
     "access. You can read their credit data, simulate limits and propose a limit increase. You "
     "cannot approve, confirm or change anything: a proposal waits in the customer's chat on the "
     "bank's page until the customer confirms it there. Never say that a limit changed because you "
-    "proposed it. All amounts are in Brazilian reais (BRL)."
+    "proposed it. Amounts are in the currency of the account, given in each answer."
 )
 _READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 _PROPOSE = ToolAnnotations(
@@ -87,6 +93,7 @@ class CustomerTools:
         standing = await self._decisions.standing(caller.cpf)
         waiting = standing.open_review
         return CreditSummary(
+            currency=get_country().currency,
             limit=standing.client.limite_atual,
             ceiling=standing.ceiling,
             score=standing.client.score,
@@ -100,9 +107,12 @@ class CustomerTools:
     async def simulate_limit(
         self,
         ctx: Context,
-        requested_limit: Reais | None = None,
+        requested_limit: Amount | None = None,
         profile: DeclaredProfile | None = None,
     ) -> SimulationView:
+        if profile and profile.dependents is not None and not get_country().policy.asks_dependents:
+            # O serviço também recusa, mas "alguma resposta não faz sentido" não diz ao modelo qual.
+            raise DependentsNotAsked()
         simulation = await self._decisions.simulate(
             _caller(ctx).cpf,
             None if requested_limit is None else _exact(requested_limit),
@@ -113,7 +123,8 @@ class CustomerTools:
     async def list_decisions(self, ctx: Context) -> DecisionHistory:
         decisions = await self._decisions.list_decisions(_caller(ctx).cpf)
         return DecisionHistory(
-            items=[DecisionBrief.of(decision) for decision in decisions[:_DECISIONS_LISTED]]
+            currency=get_country().currency,
+            items=[DecisionBrief.of(decision) for decision in decisions[:_DECISIONS_LISTED]],
         )
 
     async def explain_decision(self, ctx: Context, protocol: str) -> DecisionView:
@@ -125,12 +136,13 @@ class CustomerTools:
         waiting = (await self._decisions.standing(caller.cpf)).open_review
         latest = await self._decisions.list_decisions(caller.cpf)
         return RequestStatus(
+            currency=get_country().currency,
             waiting_for_customer=_proposal_view(proposal) if proposal else None,
             in_review=DecisionBrief.of(waiting) if waiting else None,
             last_decision=DecisionBrief.of(latest[0]) if latest else None,
         )
 
-    async def propose_limit_increase(self, ctx: Context, new_limit: Reais) -> ProposalView:
+    async def propose_limit_increase(self, ctx: Context, new_limit: Amount) -> ProposalView:
         return _proposal_view(
             await self._access.propose_increase(_caller(ctx), _exact(new_limit))
         )
@@ -169,17 +181,17 @@ _TOOLS = (
     ),
     (
         "propose_limit_increase",
-        "Propose a new total credit limit, in reais. This does NOT change the limit. It puts a "
-        "request in the customer's chat on the bank's page, where only the customer can confirm or "
-        "refuse it. A new proposal replaces your previous one. After calling it, ask the customer "
-        "to open the bank's page.",
+        "Propose a new total credit limit, in the currency of the account. This does NOT change the "
+        "limit. It puts a request in the customer's chat on the bank's page, where only the customer "
+        "can confirm or refuse it. A new proposal replaces your previous one. After calling it, ask "
+        "the customer to open the bank's page.",
         _PROPOSE,
     ),
 )
 
 
 class BankServer(MCPServer):
-    """O que vale para toda chamada: o idioma do cliente, o limite por minuto e o registro."""
+    """O que vale para toda chamada: o idioma e o país do cliente, o limite por minuto e o registro."""
 
     def __init__(self, access: AgentAccessService, decisions: DecisionService) -> None:
         super().__init__(
@@ -200,7 +212,7 @@ class BankServer(MCPServer):
         self, name: str, arguments: dict[str, Any], context: Context[Any, Any] | None = None
     ) -> CallToolResult | InputRequiredResult:
         caller = _caller(context)
-        with use_locale(caller.session.locale):
+        with use_locale(caller.session.locale), use_country(caller.session.country):
             try:
                 self._access.spend_call(caller)
             except DomainError as exc:
@@ -239,6 +251,7 @@ def _proposal_view(action: ProposedAction) -> ProposalView:
     ):
         raise RuntimeError("Proposta sem valor ou ja recusada")
     return ProposalView(
+        currency=get_country().currency,
         current_limit=action.current,
         proposed_limit=action.proposed,
         expected_outcome=action.expected_outcome,

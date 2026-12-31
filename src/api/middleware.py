@@ -17,6 +17,7 @@ from starlette.requests import HTTPConnection
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from src.config import Settings
+from src.country import BRAZIL, use_country
 from src.i18n import negotiate_locale, t, use_locale
 from src.services.rate_limit import SESSION_HEADER, RateLimited, enforce
 from src.services.visitor import visitor_key
@@ -104,7 +105,12 @@ class RequestContextMiddleware:
 
         token = request_id_var.set(request_id)
         try:
-            with use_locale(negotiate_locale(headers.get("Accept-Language"))):
+            # O país também recomeça aqui. Um pedido em fila na mesma conexão nasce dentro do anterior,
+            # com as variáveis de contexto dele, e quem não informa o país está no Brasil.
+            with (
+                use_locale(negotiate_locale(headers.get("Accept-Language"))),
+                use_country(BRAZIL.code),
+            ):
                 try:
                     await self.app(scope, receive, send_with_headers)
                 except Exception:

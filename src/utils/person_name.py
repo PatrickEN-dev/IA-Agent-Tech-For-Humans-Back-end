@@ -8,6 +8,8 @@ gravá-lo faria o banco chamar o cliente de "quero" em toda saudação.
 import re
 import unicodedata
 
+from src.country import get_country
+
 MAX_WORD_LENGTH = 30
 
 # Tiradas do começo da frase, na ordem: as longas antes das que são pedaço delas.
@@ -65,6 +67,10 @@ _NOT_AN_ANSWER = frozenset(
     }
 )  # fmt: skip
 
+# "John Smith III". Só em uma conta americana: no Brasil quem diz a geração é Neto ou Filho, e as
+# letras soltas são um engano.
+_GENERATION = re.compile(r"(?:ii|iii|iv)\.?", re.IGNORECASE)
+
 # Continuam minúsculas no meio do nome: "Maria da Silva", "Ana e Souza".
 _PARTICLES = frozenset("da de do das dos e di du del della van von der den la le y".split())
 
@@ -95,6 +101,14 @@ def _capitalize(word: str, position: int) -> str:
     return re.sub(r"(^|['’-])(\w)", lambda m: m.group(1) + m.group(2).upper(), lowered)
 
 
+def split_generation(words: list[str]) -> tuple[list[str], list[str]]:
+    """As palavras do nome e o numeral do fim, já em maiúsculas, se há um."""
+    american = get_country().document_kind == "customer_id"
+    if not american or len(words) < 2 or not _GENERATION.fullmatch(words[-1]):
+        return words, []
+    return words[:-1], [words[-1].rstrip(".").upper()]
+
+
 def strip_lead_in(text: str) -> str:
     """Tira a introdução: de "Meu nome é João Silva" sobra "João Silva"."""
     cleaned = " ".join(unicodedata.normalize("NFC", text or "").split())
@@ -104,7 +118,7 @@ def strip_lead_in(text: str) -> str:
 
 def parse_person_name(text: str) -> list[str] | None:
     """As palavras do nome, já com maiúsculas, ou `None` se aquilo não é um nome."""
-    words = strip_lead_in(text).split()
+    words, generation = split_generation(strip_lead_in(text).split())
     if len(words) > 1 and words[-1].endswith(".") and len(words[-1]) > 4:
         # Ponto final da frase, não abreviação ("Jr.", "S.").
         words[-1] = words[-1][:-1]
@@ -113,4 +127,4 @@ def parse_person_name(text: str) -> list[str] | None:
     folded = [_fold(word).removesuffix(".").replace("’", "'") for word in words]
     if " ".join(folded) in _NOT_AN_ANSWER or any(word in _NOT_A_NAME for word in folded):
         return None
-    return [_capitalize(word, position) for position, word in enumerate(words)]
+    return [*(_capitalize(word, position) for position, word in enumerate(words)), *generation]

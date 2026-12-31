@@ -14,3 +14,4 @@ file or a named test disappears.
 | [0006](0006-no-token-streaming.md) | Answers arrive whole | Streaming tokens |
 | [0007](0007-policy-versions.md) | The credit policy is versioned code | Rules in the database or in a prompt |
 | [0008](0008-bring-your-own-ai.md) | The customer's own assistant can read and propose over MCP, never confirm | A tool that confirms, protected only by a prompt |
+| [0009](0009-country-and-currency.md) | The account has a country, the screen has a language | Deciding the country by the language |

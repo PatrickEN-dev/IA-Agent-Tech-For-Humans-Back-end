@@ -6,7 +6,7 @@ O id da sessão é a credencial do visitante: quem o tem fala como o cliente. Po
   sessão nova, nunca é adotado;
 - o id troca no login. Quem conhecia o de antes, por ter plantado ou visto, fica com um id que
   não abre nada;
-- a conversa guardada não tem CPF nem data de nascimento. A tela é redesenhada a partir dela
+- a conversa guardada não tem o documento nem a data de nascimento. A tela é redesenhada a partir dela
   depois de um F5, e os dois juntos são a senha do cliente.
 
 Tudo vive em memória, em um processo só, com prazo e tamanho máximo.
@@ -26,12 +26,13 @@ from enum import Enum
 from typing import TYPE_CHECKING, Any, Literal
 
 from src.config import Settings, get_settings
+from src.country import BRAZIL, CountryCode, DateOrder, country_of, get_country
+from src.country.document import EXAMPLE_CUSTOMER_ID, format_document
 from src.i18n import Locale, detect_language, get_locale, requested_language
 from src.llm.redaction import mask_identity
 from src.models.credit_schemas import DecisionView
 from src.models.domain import VisitorAccount
 from src.utils import clock
-from src.utils.cpf import format_cpf
 
 if TYPE_CHECKING:
     from src.conversation.actions import ProposedAction
@@ -67,7 +68,8 @@ class State(str, Enum):
 
 
 Expects = Literal[
-    "cpf", "date", "cep", "name", "yes_no", "amount", "currency", "employment", "integer", "free_text"
+    "cpf", "date", "cep", "name", "yes_no", "amount", "currency", "employment", "integer", "free_text",
+    "customer_id", "state",
 ]  # fmt: skip
 
 # O que cada estado pergunta. O front escolhe o teclado e os botões por aqui, nunca pelo texto.
@@ -90,6 +92,15 @@ EXPECTED_ANSWER: dict[State, Expects] = {
     State.EXCHANGE_TO: "currency",
 }
 
+
+def expected_answer(state: State) -> Expects | None:
+    """O mesmo passo pede um CPF a um brasileiro e um Customer ID a um americano."""
+    asked, country = EXPECTED_ANSWER.get(state), get_country()
+    if asked == "cpf":
+        return country.document_kind
+    return country.postal if asked == "cep" else asked
+
+
 # Um lugar em cada tantos fica para quem ainda vai se identificar, mesmo com o armazém cheio.
 _ARRIVALS_SHARE = 5
 # Quantas respostas ficam guardadas para devolver a um reenvio.
@@ -97,9 +108,22 @@ _ANSWERS_KEPT = 20
 # O id do envio, que o cliente escolhe, ou a ação e a escolha de um botão. São tipos diferentes para
 # uma mensagem não ocupar o lugar da resposta de um botão que ainda não foi clicado.
 AnswerKey = str | tuple[str, bool]
-_CPF_IN_TEXT = re.compile(r"(?<!\d)\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?!\d)")
+_DOCUMENT_IN_TEXT = re.compile(
+    r"(?<!\d)\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?!\d)|(?<!\w)AG-?\d{4}-?\d{4}(?!\d)"
+)
 _MASK_TAG = re.compile(r"\[[A-Z]+_\d+\]")
 _HIDDEN = "•••"
+# Os exemplos das perguntas de cada país, que não são de ninguém. Escondidos, a pergunta relida depois de
+# um F5 dizia "it starts with AG, like •••" ou "for example •••". O de um país pode ser a data de alguém
+# do outro, então cada conta só poupa os seus.
+_EXAMPLES = {
+    "cpf": re.compile(r"(25 March 1992|25 de março de 1992)"),
+    "customer_id": re.compile(rf"({format_document(EXAMPLE_CUSTOMER_ID)}|05/15/1990|15/05/1990)"),
+}
+
+
+def _hide_identity(content: str) -> str:
+    return _MASK_TAG.sub(_HIDDEN, mask_identity(content))
 
 
 @dataclass(frozen=True)
@@ -156,6 +180,13 @@ class Session:
     # O último idioma que a interface informou. Só a MUDANÇA dele conta: quem escreve em
     # português com a tela em inglês não pode ser puxado de volta a cada "ok".
     ui_locale: Locale | None = None
+    # O da conta, depois do login. Antes dele, o da tela que abriu a sessão.
+    country: CountryCode = BRAZIL.code
+    # O cliente já mandou um país alguma vez? Quem nunca mandou escreve "R$" na frente de tudo, e
+    # nenhuma conta pode virar americana na tela dele.
+    sends_country: bool = False
+    # A ordem que a última pergunta pediu. A resposta é lida por ela, mesmo que o idioma troque no meio.
+    date_order: DateOrder = "dmy"
     # Quem está tentando entrar, para o bloqueio das personas. Sobrevive a login e recomeço.
     visitor: str = field(default_factory=lambda: secrets.token_urlsafe(16))
     # Um turno por vez. Três "sim" ao mesmo tempo gravavam três entrevistas.
@@ -206,6 +237,17 @@ class Session:
     @property
     def signed_in(self) -> bool:
         return self.cpf is not None
+
+    @property
+    def is_asking_customer_id(self) -> bool:
+        """A pergunta em aberto é "qual é o seu ID?", a única em que só números podem ser um."""
+        american = country_of(self.country).document_kind == "customer_id"
+        return american and self.state is State.COLLECTING_CPF
+
+    @property
+    def may_swap_day_and_month(self) -> bool:
+        """A pergunta ou a resposta é em inglês: quem escreveu 05/06 pode ter lido na outra ordem."""
+        return self.locale == "en" or self.date_order == "mdy"
 
     @property
     def customer(self) -> str:
@@ -265,13 +307,20 @@ class Session:
         return message
 
     def _without_identity(self, role: str, content: str) -> str:
-        if role == "user" or not self.signed_in:
-            return _MASK_TAG.sub(_HIDDEN, mask_identity(content))
+        if role == "user":
+            # Um pedaço de número, sozinho, não tem forma que a máscara reconheça.
+            only_digits = not any(char.isalpha() for char in content) and re.search(r"\d", content)
+            hidden = self.is_asking_customer_id and only_digits
+            return _HIDDEN if hidden else _hide_identity(content)
+        if not self.signed_in:
+            examples = _EXAMPLES[country_of(self.country).document_kind]
+            parts = examples.split(content)
+            return "".join(p if examples.fullmatch(p) else _hide_identity(p) for p in parts)
         # A resposta de um cliente identificado tem datas que ele precisa reler (a da cotação, a
         # da próxima entrevista). Só some o que é credencial.
         for private in self.private_texts:
             content = content.replace(private, _HIDDEN)
-        return _CPF_IN_TEXT.sub(_HIDDEN, content)
+        return _DOCUMENT_IN_TEXT.sub(_HIDDEN, content)
 
     def remember_answer(self, key: AnswerKey | None, response: "ChatResponse") -> None:
         """Guarda a resposta pela chave do envio, para um reenvio receber a mesma."""
@@ -290,7 +339,7 @@ class Session:
         account: VisitorAccount | None = None,
     ) -> None:
         self.cpf, self.user_name, self.account = cpf, name, account
-        self.private_texts = (cpf, format_cpf(cpf), *private_texts)
+        self.private_texts = (cpf, format_document(cpf), *private_texts)
         self.state, self.agent, self.expects = State.AUTHENTICATED, AgentType.TRIAGE, None
         self.locked, self.auth_attempts = False, 0
         # O CPF digitado e o rascunho do cadastro já cumpriram o papel deles.
@@ -309,6 +358,9 @@ class Session:
             id=self.id,
             locale=self.locale,
             ui_locale=self.ui_locale,
+            country=self.country,
+            sends_country=self.sends_country,
+            date_order=self.date_order,
             visitor=self.visitor,
             lock=self.lock,
             revision=self.revision + 1,
@@ -321,14 +373,20 @@ class Session:
 class _Retired:
     """O que sobra de um id que deixou de valer. Não abre a sessão.
 
-    O idioma, para o aviso de expiração sair na língua do cliente, e a sessão que seguiu com outro
-    id: o reenvio da mensagem que fez o login ainda chega com o antigo. A referência é fraca porque
-    as respostas dela acabam com ela. Guardadas aqui, devolviam o nome, o token e o id novo do
-    cliente a um reenvio feito depois de a sessão vencer.
+    O idioma e o país, para o aviso de expiração sair na língua do cliente e pedir o documento certo,
+    e a sessão que seguiu com outro id: o reenvio da mensagem que fez o login ainda chega com o
+    antigo. A referência é fraca porque as respostas dela acabam com ela. Guardadas aqui, devolviam o
+    nome, o token e o id novo do cliente a um reenvio feito depois de a sessão vencer.
     """
 
     locale: Locale
+    country: CountryCode
+    sends_country: bool
     became: "weakref.ref[Session] | None" = None
+
+    @classmethod
+    def of(cls, session: Session, became: "weakref.ref[Session] | None" = None) -> "_Retired":
+        return cls(session.locale, session.country, session.sends_country, became)
 
 
 class SessionStore:
@@ -343,10 +401,26 @@ class SessionStore:
     def __len__(self) -> int:
         return len(self._sessions)
 
-    def create(self, locale: Locale, *, ui_locale: Locale | None = None) -> Session:
+    def create(
+        self,
+        locale: Locale,
+        *,
+        ui_locale: Locale | None = None,
+        country: CountryCode | None = None,
+    ) -> Session:
+        """Uma sessão nova. `country` é o que o cliente mandou: sem ele, ela é brasileira."""
         while len(self._sessions) >= self._settings.max_live_sessions:
             self._evict_one()
-        session = Session(id=secrets.token_urlsafe(32), locale=locale, ui_locale=ui_locale)
+        account_country = country or BRAZIL.code
+        session = Session(
+            id=secrets.token_urlsafe(32),
+            locale=locale,
+            ui_locale=ui_locale,
+            country=account_country,
+            sends_country=country is not None,
+            # A primeira mensagem pode trazer a data antes de qualquer pergunta.
+            date_order=country_of(account_country).date_order(locale),
+        )
         self._sessions[session.id] = session
         self.touch(session)
         return session
@@ -374,13 +448,13 @@ class SessionStore:
     def rotate(self, session: Session) -> None:
         """Troca o id da sessão. O antigo deixa de valer na hora."""
         self._sessions.pop(session.id, None)
-        self._retire(session.id, _Retired(session.locale, weakref.ref(session)))
+        self._retire(session.id, _Retired.of(session, weakref.ref(session)))
         session.id = secrets.token_urlsafe(32)
         self._sessions[session.id] = session
 
     def remove(self, session: Session) -> None:
         if self._sessions.pop(session.id, None) is not None:
-            self._retire(session.id, _Retired(session.locale))
+            self._retire(session.id, _Retired.of(session))
 
     def pop_expired(self) -> list[Session]:
         """Remove as vencidas e as devolve, para quem chama apagar o que elas tinham no banco."""
@@ -405,6 +479,13 @@ class SessionStore:
             return None
         known = self._sessions.get(session_id) or self._retired.get(session_id)
         return known.locale if known else None
+
+    def last_country(self, session_id: str | None) -> CountryCode | None:
+        """O país da sessão que este id abria, se o cliente dela informava um."""
+        if session_id is None:
+            return None
+        known = self._sessions.get(session_id) or self._retired.get(session_id)
+        return known.country if known and known.sends_country else None
 
     def _successor(self, session_id: str) -> Session | None:
         """A sessão, ainda viva, que tinha este id antes do login."""

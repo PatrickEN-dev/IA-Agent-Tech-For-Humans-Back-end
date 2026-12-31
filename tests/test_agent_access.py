@@ -93,7 +93,7 @@ async def test_without_an_access_the_screen_can_still_offer_one(client: ChatClie
     session_id = await authenticate(client)
     assert await access(client, session_id) == {
         "url": "http://localhost:8000/mcp", "scopes": ["read", "propose"],
-        "max_amount": None, "suggested_max": 15000.0, "expires_at": None, "calls": [],
+        "country": "BR", "currency": "BRL", "max_amount": None, "suggested_max": 15000.0, "expires_at": None, "calls": [],
     }  # fmt: skip
 
 

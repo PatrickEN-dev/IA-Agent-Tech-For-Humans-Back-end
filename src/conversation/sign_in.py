@@ -8,9 +8,11 @@ import secrets
 from datetime import date
 
 from src.conversation.session import Session, SessionStore
+from src.country import set_country
 from src.models.domain import Client
 from src.services.auth_service import AuthService
 from src.services.sandbox_service import SandboxService
+from src.utils.exceptions import PersonaNotFound
 from src.utils.formatting import format_date
 
 
@@ -27,7 +29,12 @@ class SignIn:
 
         Quem chama já conferiu a credencial. Use o cliente devolvido: o CPF da cópia de uma
         persona é outro. O motor completa a resposta com o pedido que ficou esperando ou o menu.
+
+        Uma tela que nunca informou o país escreve "R$" na frente de qualquer valor. Para ela a conta
+        de outro país não existe, por nenhum dos três caminhos.
         """
+        if client.country != session.country and not session.sends_country:
+            raise PersonaNotFound()
         if session.signed_in:
             await self.sign_out(session)
         self._store.rotate(session)
@@ -61,6 +68,9 @@ class SignIn:
             other.answers.clear()
 
     def _adopt(self, session: Session, client: Client) -> None:
+        # Daqui em diante vale o país da conta, inclusive no resto deste turno.
+        session.country = client.country
+        set_country(client.country)
         born = date.fromisoformat(client.data_nascimento)
         written = (client.data_nascimento, *(format_date(born, code) for code in ("pt-BR", "en")))
         session.identify(client.cpf, client.nome, written, account=client.visitor_account)

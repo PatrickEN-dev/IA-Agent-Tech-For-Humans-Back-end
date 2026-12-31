@@ -14,6 +14,8 @@ from src.conversation.flow import Reply, Turn
 from src.conversation.responses import Responder
 from src.conversation.session import Session, SessionStore, State
 from src.conversation.sign_in import SignIn
+from src.country import CountryCode, use_country
+from src.country.document import looks_like_ssn, only_nine_digits
 from src.i18n import Locale, get_locale, t, use_locale
 from src.models.chat_schemas import ChatResponse, SessionSnapshot
 from src.models.domain import Client
@@ -23,7 +25,7 @@ from src.observability.trace import decided_by, identify
 from src.services.sandbox_service import SandboxService
 from src.utils import clock
 from src.utils.exceptions import SandboxNotFound
-from src.utils.formatting import format_brl
+from src.utils.formatting import format_money
 from src.utils.logging_config import request_id_var
 
 logger = logging.getLogger(__name__)
@@ -36,6 +38,13 @@ def _as_meant(text: str, session: Session) -> str:
     if session.locale == "en":
         text = british(text)
     return as_oneself(text, session.user_name or "")
+
+
+def _brings_ssn(text: str, session: Session) -> bool:
+    """Há um Social Security na mensagem? No lugar do ID, bastam nove dígitos em qualquer agrupamento."""
+    if session.is_asking_customer_id and only_nine_digits(text):
+        return True
+    return looks_like_ssn(text, session.country)
 
 
 class ConversationEngine:
@@ -57,10 +66,14 @@ class ConversationEngine:
 
     # ---------------------------------------------------------------- entradas
 
-    async def start(self, ui_locale: Locale | None = None) -> ChatResponse:
+    async def start(
+        self, ui_locale: Locale | None = None, *, country: CountryCode | None = None
+    ) -> ChatResponse:
         await self._sweep()
-        session = self._store.create(ui_locale or get_locale(), ui_locale=ui_locale)
-        with use_locale(session.locale):
+        session = self._store.create(
+            ui_locale or get_locale(), ui_locale=ui_locale, country=country
+        )
+        with use_locale(session.locale), use_country(session.country):
             welcome = Reply(t("session.welcome", menu=t("menu.list")))
             return await self._responder.respond(session, welcome)
 
@@ -70,6 +83,7 @@ class ConversationEngine:
         text: str,
         *,
         ui_locale: Locale | None = None,
+        country: CountryCode | None = None,
         client_message_id: str | None = None,
     ) -> ChatResponse:
         received_at = clock.now_utc()
@@ -78,44 +92,63 @@ class ConversationEngine:
             # antigo, porque o login troca o id e o reenvio da data de nascimento chega com ele.
             if replayed := self._store.replay(session_id, client_message_id):
                 return replayed
-            session = known or self._new_session(session_id, ui_locale)
+            session = self._opened(known, session_id, ui_locale, country)
             if session.state is State.GOODBYE and not session.locked:
                 session.start_over()
             text = text.strip()
+            # Antes de tudo: de uma mensagem com um Social Security nada é lido nem guardado.
+            refused = _brings_ssn(text, session)
+            text = "" if refused else text
             locale = session.choose_locale(text, ui_locale)
             with (
                 use_locale(locale),
+                use_country(session.country),
                 measure_turn(request_id=request_id_var.get(), locale=locale),
             ):
                 identify(session.user_name)
                 last = session.messages[-1] if session.messages else None
                 unaware = last is not None and received_at < last.created_at
                 turn = Turn(_as_meant(text, session), session, sent_unaware=unaware)
-                too_long = len(text) > get_settings().max_message_length
-                if text:
-                    kept = f"{text[:200]}..." if too_long else text
-                    session.add_message("user", kept, message_id=client_message_id)
-                reply = (
-                    Reply(t("session.message_too_long"))
-                    if too_long
-                    else await self._dispatcher.safely(session, self._dispatcher.answer(turn))
-                )
+                if refused:
+                    removed = t("session.number_removed")
+                    session.add_message("user", removed, message_id=client_message_id)
+                    reply = self._dispatcher.refuse_ssn(session)
+                else:
+                    reply = await self._read(turn, text, client_message_id)
                 response = await self._responder.respond(session, reply, turn)
             session.remember_answer(client_message_id, response)
             return response
 
+    async def _read(self, turn: Turn, text: str, message_id: str | None) -> Reply:
+        """Guarda o que a pessoa escreveu e entrega a mensagem ao `Dispatcher`."""
+        session = turn.session
+        too_long = len(text) > get_settings().max_message_length
+        if text:
+            kept = f"{text[:200]}..." if too_long else text
+            session.add_message("user", kept, message_id=message_id)
+        if too_long:
+            return Reply(t("session.message_too_long"))
+        return await self._dispatcher.safely(session, self._dispatcher.answer(turn))
+
     async def act(
-        self, session_id: str | None, action_id: str, *, confirm: bool, ui_locale: Locale | None = None
+        self,
+        session_id: str | None,
+        action_id: str,
+        *,
+        confirm: bool,
+        ui_locale: Locale | None = None,
+        country: CountryCode | None = None,
     ) -> ChatResponse:
         """O botão do cartão. O mesmo clique repetido recebe a mesma resposta."""
         key = (action_id, confirm)
         async with self._locked(session_id) as known:
-            session = known or self._new_session(session_id, ui_locale)
+            session = self._opened(known, session_id, ui_locale, country)
             if key in session.answers:
                 return session.answers[key]
             locale = session.choose_locale("", ui_locale)
             with (
                 use_locale(locale),
+                use_country(session.country),
                 measure_turn(request_id=request_id_var.get(), locale=locale),
             ):
                 decided_by("button")
@@ -129,10 +162,15 @@ class ConversationEngine:
             return response
 
     async def demo_login(
-        self, session_id: str | None, persona: Client, *, ui_locale: Locale | None = None
+        self,
+        session_id: str | None,
+        persona: Client,
+        *,
+        ui_locale: Locale | None = None,
+        country: CountryCode | None = None,
     ) -> ChatResponse:
         async with self._locked(session_id) as known:
-            session = known or self._new_session(None, ui_locale)
+            session = self._opened(known, None, ui_locale, country)
             return await self._enter_demo(session, ui_locale, self._sign_in(session, persona))
 
     async def demo_reset(
@@ -179,10 +217,24 @@ class ConversationEngine:
                 await self._sandboxes.touch(session.id)
             yield session
 
-    def _new_session(self, lost_id: str | None, ui_locale: Locale | None) -> Session:
-        """Uma sessão nova. Se veio no lugar de outra, a primeira resposta diz que aquela acabou."""
+    def _opened(
+        self,
+        known: Session | None,
+        lost_id: str | None,
+        ui_locale: Locale | None,
+        country: CountryCode | None,
+    ) -> Session:
+        """A sessão do turno: a que já existe, que não muda de país, ou uma nova.
+
+        Se a nova veio no lugar de outra, a primeira resposta diz que aquela acabou.
+        """
+        if known is not None:
+            known.sends_country = known.sends_country or country is not None
+            return known
         locale = self._store.last_locale(lost_id) or ui_locale or get_locale()
-        session = self._store.create(locale, ui_locale=ui_locale)
+        session = self._store.create(
+            locale, ui_locale=ui_locale, country=country or self._store.last_country(lost_id)
+        )
         if lost_id:
             session.notice = "session.expired"
         return session
@@ -204,7 +256,11 @@ class ConversationEngine:
         self, session: Session, ui_locale: Locale | None, entering: Awaitable[Client]
     ) -> ChatResponse:
         locale = session.choose_locale("", ui_locale)
-        with use_locale(locale), measure_turn(request_id=request_id_var.get(), locale=locale):
+        with (
+            use_locale(locale),
+            use_country(session.country),
+            measure_turn(request_id=request_id_var.get(), locale=locale),
+        ):
             decided_by("persona")
             turn = Turn("", session)
             client = await entering
@@ -214,7 +270,7 @@ class ConversationEngine:
                     "demo.greeting",
                     name=client.nome,
                     score=client.score,
-                    limit=format_brl(client.limite_atual),
+                    limit=format_money(client.limite_atual),
                 )
             )
             following = self._dispatcher.after_sign_in(turn, greeting)
