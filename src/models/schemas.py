@@ -3,11 +3,12 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StrictBool
 
+from src.country import CountryCode, Currency
 from src.i18n import Locale
 from src.models.money import Money, MoneyOrZero, MoneyOut
 from src.policy.credit_policy import (
     MAX_DEPENDENTS,
-    EmploymentType,
+    EmploymentCode,
     LimitStanding,
     RequestOutcome,
 )
@@ -24,7 +25,8 @@ class LocalizedRequest(BaseModel):
 
 
 class AuthRequest(BaseModel):
-    cpf: str = Field(..., min_length=11, max_length=14)
+    # Um CPF, ou o ID de um cliente americano: AG31607427 tem 10 caracteres.
+    cpf: str = Field(..., min_length=10, max_length=14)
     birthdate: date
     user_message: str | None = Field(default=None, max_length=MAX_MESSAGE_PAYLOAD)
 
@@ -101,9 +103,11 @@ class LimitIncreaseResponse(BaseModel):
 
 class InterviewRequest(BaseModel):
     renda_mensal: MoneyOrZero
-    tipo_emprego: EmploymentType
+    # Qual destes vale para o cliente depende do país da conta, e quem confere é o serviço.
+    tipo_emprego: EmploymentCode
     despesas: MoneyOrZero
-    num_dependentes: int = Field(..., ge=0, le=MAX_DEPENDENTS)
+    # Obrigatório em uma conta brasileira. Em uma americana ninguém pergunta, e informá-lo é um erro.
+    num_dependentes: int | None = Field(default=None, ge=0, le=MAX_DEPENDENTS)
     tem_dividas: bool
 
 
@@ -177,6 +181,11 @@ class DemoPersona(BaseModel):
     id: str
     nome: str
     primeiro_nome: str
+    country: CountryCode
+    currency: Currency
+    document: str
+    document_formatted: str
+    # Os nomes antigos do documento, para o front que já está no ar.
     cpf: str
     cpf_formatado: str
     data_nascimento: str

@@ -53,7 +53,7 @@ async def test_a_proposal_writes_nothing_and_is_in_the_snapshot(client: ChatClie
     assert shown.pop("expires_at")
     assert shown == {
         "id": action.id, "type": "limit_increase", "current": 5000.0, "proposed": 12000.0,
-        "expected_outcome": "approved", "origin": "chat",
+        "expected_outcome": "approved", "origin": "chat", "country": "BR", "currency": "BRL",
     }  # fmt: skip
     assert snapshot["expects"] == "yes_no"
 

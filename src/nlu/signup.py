@@ -8,13 +8,21 @@ um cadastro novo e "quero cancelar" virava o nome da pessoa.
 import re
 from typing import Literal
 
+from src.country import get_country
 from src.nlu import lexicon
 from src.nlu.control import control
 from src.nlu.fields import extract_cpf
 from src.nlu.text import clauses, clean, count_digits, fold
+from src.utils.person_name import split_generation
 
 _REQUEST = lexicon.alternatives(lexicon.SIGNUP_REQUEST)
 _ALREADY = lexicon.alternatives(lexicon.ALREADY_CUSTOMER)
+# Nos Estados Unidos quem dá o documento é o banco: não ter um, ou pedir um, é querer uma conta.
+_WANTS_AN_ID = lexicon.alternatives(
+    r"(?:do not have|(?<!not )(?:need|want|get|give me|create|make|send me)) (?:an |a |any )?"
+    r"(?:new |test )?(?:customer )?id(?: number)?"
+    r"|(?:nao tenho|(?<!nao )(?:preciso de|quero|me da|criar|gerar)) (?:um |nenhum )?(?:novo )?id"
+)
 # "Cadastro" sozinho é o pedido inteiro de quem chega. No meio de uma frase é só um assunto.
 _BARE_REQUEST = re.compile(r"(?:(?:quero )?(?:(?:um|o|meu) )?cadastro|cadastrar|cadastre me|registrar)(?: por favor)?")
 _LOGIN = re.compile(
@@ -67,6 +75,8 @@ def wants_signup(text: str) -> bool:
     if extract_cpf(text) or is_existing_customer(text):
         return False
     parts = clauses(text)
+    if get_country().document_kind == "customer_id" and any(map(_WANTS_AN_ID.search, parts)):
+        return True
     return any(_BARE_REQUEST.fullmatch(clause) for clause in parts) or any(
         _REQUEST.search(clause) and not _REFUSED.search(clause) for clause in parts
     )
@@ -133,9 +143,12 @@ def extract_name(text: str) -> str | None:
     words = _NAME.findall(name)
     if not words or re.sub(r"\s+", " ", name).strip(" .") != " ".join(words).strip(" ."):
         return None
+    # Antes das palavras que não são nome: `clean` lê "III" como um "i" esticado.
+    words, generation = split_generation(words)
     if any(clean(word) in lexicon.NOT_IN_A_NAME for word in words):
         return None
     # O ponto fica nas iniciais ("J. R. Tolkien") e sai do fim da frase ("Maria Silva.").
     if len(words[-1]) > _LONGEST_ABBREVIATION:
         words[-1] = words[-1].rstrip(".")
-    return " ".join(_capitalised(word, first=i == 0) for i, word in enumerate(words))
+    named = [_capitalised(word, first=i == 0) for i, word in enumerate(words)]
+    return " ".join([*named, *generation])

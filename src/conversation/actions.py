@@ -17,6 +17,7 @@ from typing import Literal
 
 from src.config import get_settings
 from src.conversation.session import Session
+from src.country import BRAZIL, CountryCode, Currency, country_of
 from src.i18n import t
 from src.models.domain import Decision, Origin
 from src.nlu import lexicon
@@ -24,7 +25,7 @@ from src.policy.credit_policy import FinancialProfile
 from src.services.decision_service import DecisionResult, DecisionService, InterviewResult
 from src.utils import clock
 from src.utils.exceptions import DomainError
-from src.utils.formatting import format_brl
+from src.utils.formatting import format_money
 
 ActionType = Literal["limit_increase", "limit_decrease", "profile_update"]
 ExpectedOutcome = Literal["approved", "pending_review", "denied"]
@@ -68,6 +69,11 @@ class ProposedAction:
     origin: Origin = "chat"
     # Só em `profile_update`: as respostas da entrevista.
     profile: FinancialProfile | None = None
+    country: CountryCode = BRAZIL.code
+
+    @property
+    def currency(self) -> Currency:
+        return country_of(self.country).currency
 
     @property
     def limits(self) -> tuple[Decimal, Decimal]:
@@ -150,6 +156,7 @@ class ActionDesk:
             expected_outcome=expected_outcome,
             profile=profile,
             origin=origin,
+            country=session.country,
             expires_at=clock.now_utc() + timedelta(minutes=get_settings().action_ttl_minutes),
         )
         return session.action
@@ -248,9 +255,9 @@ def describe_profile(profile: FinancialProfile) -> str:
     """As respostas da entrevista, uma por linha, como serão gravadas."""
     return t(
         "interview.summary",
-        income=format_brl(profile.renda_mensal),
+        income=format_money(profile.renda_mensal),
         employment=t(f"employment.{profile.tipo_emprego}"),
-        expenses=format_brl(profile.despesas),
+        expenses=format_money(profile.despesas),
         dependents=profile.num_dependentes,
         debts=t("interview.yes" if profile.tem_dividas else "interview.no"),
     )
@@ -265,8 +272,8 @@ def describe_action(action: ProposedAction) -> str:
     current, proposed = action.limits
     return t(
         "action.summary.limit_increase_review" if review else f"action.summary.{action.type}",
-        current=format_brl(current),
-        proposed=format_brl(proposed),
+        current=format_money(current),
+        proposed=format_money(proposed),
     )
 
 
@@ -274,8 +281,8 @@ def describe_decision(decision: Decision) -> str:
     """O resultado de uma ação confirmada, para o fluxo que não tem um texto melhor."""
     return t(
         f"action.result.{decision.outcome}",
-        before=format_brl(decision.limit_before),
-        after=format_brl(decision.limit_after),
+        before=format_money(decision.limit_before),
+        after=format_money(decision.limit_after),
         score_before=decision.score_before,
         score_after=decision.score_after,
         protocol=decision.protocol,

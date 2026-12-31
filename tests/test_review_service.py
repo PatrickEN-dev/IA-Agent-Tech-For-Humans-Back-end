@@ -289,7 +289,7 @@ async def test_dossier_shows_declared_data_and_alerts_in_english() -> None:
         case = (await reviews.list_cases(client.cpf))[0]
     dossier = {item.label: item.value for item in case.dossier}
     assert dossier["Declared income"] == "R$ 8,000.00"
-    assert dossier["Type of work"] == "retired"
+    assert dossier["Type of work"] == "Retired"
     assert dossier["Declarations on record"] == "1 interview"
     assert dossier["Interview"].endswith("declared and not verified")
     assert dossier["Alert"].startswith("The expenses you declared are very low")

@@ -22,16 +22,17 @@ from src.conversation.questions import (
     asks_who_my_manager_is,
 )
 from src.conversation.session import Offer, PendingRequest, State
+from src.country import get_country, policy_for
 from src.i18n import t
 from src.nlu.amounts import extract_amount
 from src.nlu.rules import is_question
 from src.nlu.text import clauses, clean, has_digits
-from src.policy.credit_policy import CREDIT_POLICY, MAX_SCORE
+from src.policy.credit_policy import MAX_SCORE
 from src.services.decision_service import CreditStanding, DecisionService, find_protocol
 from src.services.insights import Insight
 from src.services.support_service import PROTOCOL_PREFIX, SupportCase, SupportService
 from src.utils import clock
-from src.utils.formatting import format_brl, format_date
+from src.utils.formatting import format_date, format_money
 
 # O nome do serviço na resposta. A ordem decide quando a frase cita dois ("fatura do cartão").
 _SERVICES: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
@@ -147,11 +148,12 @@ def asks_if_the_score_moves(text: str) -> bool:
 
 
 def _amount_named(text: str) -> Decimal | None:
-    """Um limite em reais citado na pergunta. O próprio score ("tenho 550") não é um."""
+    """Um limite citado na pergunta. O próprio score ("tenho 550") não é um."""
     amount = extract_amount(text)
     if amount is None or amount.kind != "absolute" or amount.period:
         return None
-    money = amount.currency == "BRL" or (amount.currency is None and amount.value > MAX_SCORE)
+    named = amount.currency == get_country().currency
+    money = named or (amount.currency is None and amount.value > MAX_SCORE)
     return amount.value if money else None
 
 
@@ -327,7 +329,7 @@ class SupportFlow(OneTurnFlow):
             summary = [
                 t(
                     "support.summary_standing",
-                    limit=format_brl(standing.client.limite_atual),
+                    limit=format_money(standing.client.limite_atual),
                     score=standing.client.score,
                 )
             ]
@@ -360,7 +362,7 @@ class SupportFlow(OneTurnFlow):
 
     @staticmethod
     def _describe_handoff(case: SupportCase) -> str:
-        since = format_date(clock.to_br_date(case.created_at))
+        since = format_date(clock.date_here(case.created_at))
         return t("support.handoff_again", protocol=case.protocol, date=since)
 
     async def _status(self, turn: Turn) -> Reply:
@@ -380,7 +382,7 @@ class SupportFlow(OneTurnFlow):
 
     def _describe(self, case: SupportCase) -> str:
         if case.closed_at is not None:
-            closed = format_date(clock.to_br_date(case.closed_at))
+            closed = format_date(clock.date_here(case.closed_at))
             return t("support.case_closed_on", protocol=case.protocol, date=closed)
         if case.kind == "security":
             return t("support.urgent_case_again", protocol=case.protocol)
@@ -440,12 +442,13 @@ class SupportFlow(OneTurnFlow):
         moves = [item.text for item in simulation.counterfactuals]
         if moves and _HOW_TO_IMPROVE.fullmatch(clean(turn.text)):
             return self._closing("\n\n".join(moves), interview_offer(standing))
+        policy = policy_for(standing.client.country)
         parts = [
-            t("support.score", score=standing.client.score, ceiling=format_brl(standing.ceiling)),
+            t("support.score", score=standing.client.score, ceiling=format_money(standing.ceiling)),
             t(
                 "support.score_made_of",
-                history=CREDIT_POLICY.history_weight * 10,
-                interview=CREDIT_POLICY.interview_weight * 10,
+                history=policy.history_weight * 10,
+                interview=policy.interview_weight * 10,
             ),
         ]
         if simulation.factors:
@@ -466,7 +469,7 @@ class SupportFlow(OneTurnFlow):
     async def _score_needed(self, cpf: str, standing: CreditStanding, wanted: Decimal) -> Reply:
         """ "Quanto de score preciso para ter 5 mil?": a conta é deste valor, e não a do próximo teto."""
         if wanted <= standing.ceiling:
-            requested, ceiling = format_brl(wanted), format_brl(standing.ceiling)
+            requested, ceiling = format_money(wanted), format_money(standing.ceiling)
             return self._closing(t("support.score_needed", requested=requested, ceiling=ceiling), None)
         ways = (await self._decisions.simulate(cpf, requested=wanted)).counterfactuals
         # "Peça menos" não responde a quem perguntou como chegar a este valor.

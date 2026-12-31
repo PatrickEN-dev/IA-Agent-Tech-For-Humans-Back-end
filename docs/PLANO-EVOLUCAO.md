@@ -32,8 +32,8 @@ Cada linha aqui bloqueia as seguintes. Nenhuma faz sentido com dados inventados.
 2. **Funcionários.** Login, papéis, fila de todos os clientes e a regra de ninguém decidir o próprio caso.
 3. **Consentimento para assistentes externos.** OAuth na página do banco, no lugar do token.
 4. **Renda.** Comprovada, e não declarada. As proteções da entrevista existem porque ela não é.
-5. **Política de crédito.** A tabela e os pesos são do desafio. Precisariam de validação com inadimplência real, de
-   checagem de viés e de acompanhamento depois de entrar em uso.
+5. **Política de crédito.** A tabela e os pesos brasileiros são do desafio, e os americanos foram inventados aqui.
+   Precisariam de validação com inadimplência real, de checagem de viés e de acompanhamento depois de entrar em uso.
 6. **Guarda de dados.** Por quanto tempo cada decisão fica, quem lê, e o que apagar quando o cliente pede.
 7. **Operação.** Métricas e registros fora do processo, com alerta. Hoje eles somem quando ele reinicia.
 

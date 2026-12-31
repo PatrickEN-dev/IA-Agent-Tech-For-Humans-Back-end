@@ -28,7 +28,7 @@ the trace.
 - With the model off, the assistant keeps working. `/health/ready` then reports `rules_only`, and
   that is a normal mode, not a fault (`test_ready_describes_what_is_running` in
   [`tests/test_probes.py`](../../tests/test_probes.py)).
-- Rules generalise badly. They get 92.8% (297 of 320) on the half of a pool that was read to write them,
+- Rules generalize badly. They get 92.8% (297 of 320) on the half of a pool that was read to write them,
   and 71.6% (229 of 320) on the half that nobody read ([`evals/report.json`](../../evals/report.json)).
   The second number is the one to trust.
 - They would rather abstain than guess: on the unread half they give no answer to 23.1% of the sentences

@@ -6,6 +6,7 @@ aqui: precisa gravar várias coisas juntas ou nenhuma, e vive em `unit_of_work.p
 
 import logging
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import datetime
 from typing import Any
 
@@ -13,6 +14,8 @@ from sqlalchemy import ColumnElement, CursorResult, Result, delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.country import CountryCode
+from src.country.document import document_key, mask_document
 from src.db.models import (
     ClientModel,
     LimitRequestModel,
@@ -25,7 +28,7 @@ from src.policy.credit_policy import (
     FinancialProfile,
 )
 from src.utils import clock
-from src.utils.cpf import mask_cpf, strip_cpf
+from src.utils.cpf import strip_cpf
 
 logger = logging.getLogger(__name__)
 
@@ -61,13 +64,14 @@ def to_client(row: ClientModel) -> Client:
         base_score=row.base_score,
         version=row.version,
         persona_cpf=row.persona_cpf,
+        country=row.country,
         created_at=row.criado_em,
     )
 
 
 def _client_row(client: Client) -> ClientModel:
     return ClientModel(
-        cpf=strip_cpf(client.cpf),
+        cpf=document_key(client.cpf),
         nome=client.nome,
         data_nascimento=client.data_nascimento,
         score=client.score,
@@ -80,6 +84,7 @@ def _client_row(client: Client) -> ClientModel:
         origem=client.origem,
         is_demo_persona=client.is_demo_persona,
         persona_cpf=client.persona_cpf,
+        country=client.country,
     )
 
 
@@ -101,6 +106,24 @@ def to_score_event(row: ScoreEventModel) -> ScoreEvent:
         interview_score=row.interview_score,
         scored=row.scored,
         flags=tuple(row.flags),
+    )
+
+
+def score_event_row(event: ScoreEvent) -> ScoreEventModel:
+    return ScoreEventModel(
+        cpf_cliente=event.cpf_cliente,
+        score_anterior=event.score_anterior,
+        score_novo=event.score_novo,
+        origem=event.origem,
+        criado_em=event.criado_em,
+        declared_income=event.profile.renda_mensal,
+        declared_expenses=event.profile.despesas,
+        employment_type=event.profile.tipo_emprego,
+        dependents=event.profile.num_dependentes,
+        has_debts=event.profile.tem_dividas,
+        interview_score=event.interview_score,
+        scored=event.scored,
+        flags=list(event.flags),
     )
 
 
@@ -159,7 +182,7 @@ async def fetch_score_events(
 ) -> list[ScoreEvent]:
     stmt = (
         select(ScoreEventModel)
-        .where(ScoreEventModel.cpf_cliente == strip_cpf(cpf))
+        .where(ScoreEventModel.cpf_cliente == document_key(cpf))
         .order_by(ScoreEventModel.id.desc())
         .limit(limit)
     )
@@ -172,18 +195,18 @@ async def fetch_score_events(
 class ClientRepository:
     async def get_by_cpf(self, cpf: str) -> Client | None:
         async with session_scope() as session:
-            row = await session.get(ClientModel, strip_cpf(cpf))
+            row = await session.get(ClientModel, document_key(cpf))
             return to_client(row) if row else None
 
     async def exists(self, cpf: str) -> bool:
         return await self.get_by_cpf(cpf) is not None
 
-    async def list_demo_personas(self) -> list[Client]:
+    async def list_demo_personas(self, country: CountryCode = "BR") -> list[Client]:
         """Só os clientes marcados como persona: contas criadas por visitantes ficam de fora."""
         async with session_scope() as session:
             stmt = (
                 select(ClientModel)
-                .where(ClientModel.is_demo_persona.is_(True))
+                .where(ClientModel.is_demo_persona.is_(True), ClientModel.country == country)
                 .order_by(ClientModel.score)
             )
             return [to_client(row) for row in (await session.scalars(stmt)).all()]
@@ -202,7 +225,7 @@ class ClientRepository:
                 created = to_client(row)
         except IntegrityError as exc:
             raise ClientAlreadyExists from exc
-        logger.info("Cliente criado: %s (origem=%s)", mask_cpf(created.cpf), created.origem)
+        logger.info("Cliente criado: %s (origem=%s)", mask_document(created.cpf), created.origem)
         return created
 
     async def delete_visitor(self, cpf: str) -> bool:
@@ -210,7 +233,7 @@ class ClientRepository:
         async with session_scope() as session:
             result = await session.execute(
                 delete(ClientModel).where(
-                    ClientModel.cpf == strip_cpf(cpf), ClientModel.origem != "seed"
+                    ClientModel.cpf == document_key(cpf), ClientModel.origem != "seed"
                 )
             )
             return rows_changed(result) > 0
@@ -221,7 +244,7 @@ class ClientRepository:
 
     async def count_score_events(self, cpf: str) -> int:
         async with session_scope() as session:
-            stmt = select(func.count()).where(ScoreEventModel.cpf_cliente == strip_cpf(cpf))
+            stmt = select(func.count()).where(ScoreEventModel.cpf_cliente == document_key(cpf))
             return int(await session.scalar(stmt) or 0)
 
 
@@ -230,7 +253,7 @@ class DecisionRepository:
 
     async def list_by_cpf(self, cpf: str, limit: int | None = 50) -> list[Decision]:
         async with session_scope() as session:
-            where = LimitRequestModel.cpf_cliente == strip_cpf(cpf)
+            where = LimitRequestModel.cpf_cliente == document_key(cpf)
             return await fetch_decisions(session, where, limit=limit)
 
     async def list_reviews(self, cpf: str, *, include_decided: bool = False) -> list[Decision]:
@@ -243,13 +266,13 @@ class DecisionRepository:
         if include_decided:
             reviewed |= LimitRequestModel.decided_by == "analyst"
         async with session_scope() as session:
-            owner = LimitRequestModel.cpf_cliente == strip_cpf(cpf)
+            owner = LimitRequestModel.cpf_cliente == document_key(cpf)
             return await fetch_decisions(session, owner, reviewed)
 
     async def count_increases(self, cpf: str) -> int:
         async with session_scope() as session:
             stmt = select(func.count()).where(
-                LimitRequestModel.cpf_cliente == strip_cpf(cpf),
+                LimitRequestModel.cpf_cliente == document_key(cpf),
                 LimitRequestModel.kind == "limit_increase",
             )
             return int(await session.scalar(stmt) or 0)
@@ -258,7 +281,7 @@ class DecisionRepository:
         async with session_scope() as session:
             found = await fetch_decisions(
                 session,
-                LimitRequestModel.cpf_cliente == strip_cpf(cpf),
+                LimitRequestModel.cpf_cliente == document_key(cpf),
                 LimitRequestModel.protocol == protocol.strip().upper(),
             )
             return found[0] if found else None
@@ -270,7 +293,8 @@ class SandboxRepository:
     async def replace(self, client: Client, *, key: str, expires_at: datetime) -> Client:
         """Troca a cópia da sessão por uma nova, na mesma transação.
 
-        As decisões e entrevistas da cópia antiga saem junto, por cascata.
+        As decisões e entrevistas da cópia antiga saem junto, por cascata. As entrevistas da persona
+        vêm com a nova: sem elas, uma recusa americana não teria motivo nenhum para dizer.
         """
         try:
             async with session_scope() as session:
@@ -280,6 +304,12 @@ class SandboxRepository:
                 row.sandbox_expires_at = expires_at
                 session.add(row)
                 await session.flush()
+                if client.persona_cpf is not None:
+                    declared = await fetch_score_events(session, client.persona_cpf)
+                    session.add_all(
+                        score_event_row(replace(event, cpf_cliente=row.cpf))
+                        for event in reversed(declared)
+                    )
                 return to_client(row)
         except IntegrityError as exc:
             raise ClientAlreadyExists from exc

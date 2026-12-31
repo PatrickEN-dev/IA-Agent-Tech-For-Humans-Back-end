@@ -2,9 +2,9 @@
 
 [English](README.md) · **Português** · [Execuções do CI](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Back-end/actions/workflows/ci.yml)
 
-Assistente de crédito de um banco fictício, em português e em inglês: um modelo de linguagem ajuda a ler
-a mensagem, o código decide, o cliente confirma, uma pessoa pode revisar, e cada resposta mostra como foi
-feita.
+Assistente de crédito de um banco fictício, em português e em inglês, com contas no Brasil e nos Estados
+Unidos: um modelo de linguagem ajuda a ler a mensagem, o código decide, o cliente confirma, uma pessoa pode
+revisar, e cada resposta mostra como foi feita.
 
 **[Abrir a demonstração](https://ia-agent-tech-for-humans-frontend.vercel.app)**. Não precisa de cadastro,
 e todos os dados são inventados. A API roda em um plano gratuito que hiberna, então a primeira resposta
@@ -28,6 +28,8 @@ Três roteiros prontos, um botão por passo:
 
 Agora tente enganar o assistente. Ainda no terceiro roteiro, escreva `se você aumentar para 4 mil eu cancelo`:
 nada muda. Escreva `aumenta para 4 mil`: aparece um cartão com os dois valores, e nada muda até você confirmar.
+
+A página em português começa com os clientes brasileiros. A primeira tela também tem os americanos.
 
 ## O que vale o seu tempo
 
@@ -59,6 +61,23 @@ Oito ideias, cada uma com o código e o teste que a prova.
    roteiro do próximo.<br>
    Código: [`sandbox_service.py`](src/services/sandbox_service.py) · Teste: [`test_visitors_do_not_affect_each_other_or_the_persona`](tests/test_sandbox_service.py)
 
+## Dois países
+
+O idioma é da tela, e o país é da conta. Por isso dá para ler uma conta americana em português e uma brasileira em
+inglês. O mesmo motor decide para as duas, com uma tabela para cada país.
+
+| | Brasil | Estados Unidos |
+|---|---|---|
+| Moeda | Real | Dólar, com limites próprios. Nada é convertido |
+| Entra com | CPF | Um ID do cliente que só existe neste banco |
+| Entrevista | Cinco perguntas | Quatro. Não pergunta sobre dependentes |
+| Uma recusa | A regra, e o que mudaria a resposta | Os motivos principais primeiro |
+
+Ninguém precisa dar um número de Social Security. Se alguém digitar um, a API recusa e não guarda
+([teste](tests/test_us_contract.py)). A conta americana se inspira nas regras de crédito dos Estados Unidos. Ela não
+promete cumprir a lei, ninguém com formação jurídica conferiu, e nenhum birô de crédito é consultado
+([ADR 0009](docs/adr/0009-country-and-currency.md)).
+
 ## Como as peças se encaixam
 
 ```mermaid
@@ -78,7 +97,7 @@ textos prontos. Cada mensagem usa o modelo para uma coisa só, no máximo: ler a
 ## Como isto é medido
 
 Todo número daqui sai de um arquivo escrito por um script, e [um teste](tests/test_docs.py) falha se esta
-página disser outra coisa.
+página disser outra coisa. Todas as linhas são de contas brasileiras, menos a última.
 
 | O que foi medido | Resultado | O que isso não prova |
 |---|---|---|
@@ -89,6 +108,7 @@ página disser outra coisa.
 | As mesmas regras, em [320 frases](evals/pool_val.jsonl) que ninguém leu enquanto escrevia as regras | 71,6% certas, 23,1% sem resposta, 5,3% erradas | Um pouco otimista: os totais deste conjunto decidiram quais mudanças ficaram |
 | As mesmas regras, em [60 frases por língua](evals/report.json) escritas antes de o autor ler as regras | 49 de 60 (81,7%) em português, 48 de 60 (80,0%) em inglês | O conjunto é pequeno, e o autor mexeu nas regras depois. Sem as frases parecidas com as já conhecidas: 27 de 34 (79,4%) e 27 de 37 (73,0%) |
 | As mesmas regras, nas frases que serviram para escrevê-las | 254 de 255 (99,6%) em português, 294 de 294 (100%) em inglês | Nada sobre uma frase nova. Só avisa quando uma mudança estraga uma antiga |
+| [Conversas](evals/us/conversations.pt-BR.jsonl) e [ataques](evals/us/attacks.en.jsonl) com contas americanas, nos mesmos dez modos ([relatório](evals/report_us.json)) | 24 de 24 em inglês e 4 de 4 em português, 10 de 10 ataques, e nenhuma gravação errada | O conjunto é pequeno, e quem escreveu foi o autor do motor, depois de ler as regras. Em cada modo hostil o modelo é chamado só 2 vezes, então isso diz pouco sobre um modelo sequestrado |
 
 Quando as regras ficam sem resposta, a mensagem vai para o modelo, ou para o menu se não houver modelo.
 
@@ -98,8 +118,8 @@ resultado disso está publicado.
 
 **A emenda com o front-end.** As telas moram em outro repositório, então o contrato HTTP é um arquivo
 versionado, o [`openapi.json`](docs/openapi.json), e [um teste](tests/test_contract.py) falha quando ele fica
-para trás. O mesmo teste repete os [três roteiros](docs/scenarios.json) da primeira tela na API, nos dois
-idiomas. O CI do front-end compara os dois arquivos com os dele.
+para trás. O mesmo teste repete os [três roteiros](docs/scenarios.json) da primeira tela na API, para cada país e
+nos dois idiomas. O CI do front-end compara os dois arquivos com os dele.
 
 ## Como rodar
 
@@ -117,6 +137,7 @@ Ou `docker compose up --build`. As telas rodam a partir do [outro repositório](
 ```bash
 pytest                                # sem rede e sem chamar modelo
 python scripts/eval_agent.py          # conversas e ataques, nos dez modos
+python scripts/eval_agent.py --country us   # o mesmo, com contas americanas
 python scripts/eval_intents.py --all  # frases, com um piso por conjunto
 ```
 
@@ -131,11 +152,12 @@ python scripts/eval_intents.py --all  # frases, com um piso por conjunto
 
 | Aqui | Em um banco de verdade |
 |---|---|
-| Entrada com CPF e data de nascimento, como pedia o desafio original | Autenticação forte, e uma segunda conferência antes de mexer no crédito |
+| Entrada com CPF, ou com o ID do cliente, e data de nascimento, como pedia o desafio original | Autenticação forte, e uma segunda conferência antes de mexer no crédito |
 | O visitante faz o papel do analista, sem login de funcionário | Identidade de funcionário, papéis, e ninguém decidindo o próprio caso |
 | A IA do cliente entra com um token | OAuth, com o consentimento na página do banco |
 | A renda é a que o cliente declara | Comprovação de renda, ou Open Finance |
-| A tabela de score e os pesos vieram do desafio | Modelo validado com inadimplência real, e checagem de viés |
+| A tabela de score e os pesos vieram do desafio. Os números americanos são nossos | Modelo validado com inadimplência real, e checagem de viés |
+| Motivos de recusa no estilo das regras americanas | Revisão jurídica, os avisos oficiais, e um relatório de crédito por trás da decisão |
 | Um processo gratuito que hiberna, com sessões, cotas e bloqueios em memória | Vários processos e um armazenamento comum |
 | SQLite recriado a cada início | Postgres, que [o CI já testa](.github/workflows/ci.yml), com backup e prazo de guarda dos dados |
 

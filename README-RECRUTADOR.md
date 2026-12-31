@@ -1,7 +1,7 @@
 # Guia para quem recruta
 
-O Banco Ágil é um banco fictício com um assistente de crédito no chat, em português e em inglês. Você não
-precisa instalar nada nem entender de código para avaliar.
+O Banco Ágil é um banco fictício com um assistente de crédito no chat, em português e em inglês, e com clientes
+no Brasil e nos Estados Unidos. Você não precisa instalar nada nem entender de código para avaliar.
 
 **[Abrir a demonstração](https://ia-agent-tech-for-humans-frontend.vercel.app)**
 
@@ -57,7 +57,7 @@ As decisões estão em inglês. O resto está em português.
 
 - Entrar só com CPF e data de nascimento não é seguro. Era o que o desafio original pedia.
 - A tela do analista não pede login de funcionário, para você poder testá-la.
-- As regras de crédito vieram do desafio, e não de um banco.
+- As regras de crédito não vieram de um banco: as brasileiras são do desafio, e as americanas foram inventadas aqui.
 - Quando o servidor hiberna, as conversas abertas acabam.
 
 Para ver a parte técnica: [README em português](README.pt-BR.md) ou [em inglês](README.md).

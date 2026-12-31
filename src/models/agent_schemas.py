@@ -11,11 +11,12 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
+from src.country import CountryCode, Currency
 from src.models.domain import AgentCallOutcome, Decision, DecisionKind, Origin
 from src.models.money import MAX_MONEY, Money, MoneyOut
 from src.policy.credit_policy import (
     MAX_DEPENDENTS,
-    EmploymentType,
+    EmploymentCode,
     FinancialProfile,
     Outcome,
 )
@@ -40,6 +41,8 @@ class AgentAccessView(BaseModel):
     """Sem acesso ativo, `max_amount` e `expires_at` são nulos."""
 
     url: str
+    country: CountryCode
+    currency: Currency
     scopes: list[AgentScope] = ["read", "propose"]
     max_amount: MoneyOut | None = None
     # O que a tela sugere como máximo. Nulo se nenhum aumento seria aprovado ou analisado hoje.
@@ -55,20 +58,28 @@ class AgentAccessCreated(AgentAccessView):
 
 # ------------------------------------------------------------------ entradas das ferramentas
 
-# `strict`: um `true` não vira R$ 1,00, e "9000" entre aspas volta como erro que o modelo corrige.
+# Na moeda da conta, que cada resposta informa em `currency`.
+# `strict`: um `true` não vira 1,00, e "9000" entre aspas volta como erro que o modelo corrige.
 _TOP = float(MAX_MONEY)
-Reais = Annotated[float, Field(gt=0, le=_TOP, allow_inf_nan=False, strict=True)]
-ReaisOrZero = Annotated[float, Field(ge=0, le=_TOP, allow_inf_nan=False, strict=True)]
+Amount = Annotated[float, Field(gt=0, le=_TOP, allow_inf_nan=False, strict=True)]
+AmountOrZero = Annotated[float, Field(ge=0, le=_TOP, allow_inf_nan=False, strict=True)]
 
 
 class DeclaredProfile(BaseModel):
     # A docstring vai no esquema da ferramenta, e quem a lê é o modelo.
-    """The customer's finances, as the interview would ask them. All fields are required."""
+    """The customer's finances, as the interview would ask them, in the currency of the account."""
 
-    monthly_income: ReaisOrZero
-    monthly_expenses: ReaisOrZero
-    employment: EmploymentType
-    dependents: Annotated[int, Field(ge=0, le=MAX_DEPENDENTS, strict=True)]
+    monthly_income: AmountOrZero
+    monthly_expenses: AmountOrZero
+    employment: EmploymentCode = Field(
+        description="Accounts in BRL use CLT, FORMAL, PUBLICO, APOSENTADO, AUTONOMO, MEI or "
+        "DESEMPREGADO. Accounts in USD use the other codes."
+    )
+    dependents: Annotated[int, Field(ge=0, le=MAX_DEPENDENTS, strict=True)] | None = Field(
+        default=None,
+        description="Required for an account in BRL. An account in USD is never asked about "
+        "dependents, and sending them there is refused.",
+    )
     has_debts: Annotated[bool, Field(strict=True)]
 
     def to_domain(self) -> FinancialProfile:
@@ -85,9 +96,11 @@ class DeclaredProfile(BaseModel):
 
 
 class CreditSummary(BaseModel):
-    # Sem nome, CPF ou data de nascimento: nada aqui identifica o cliente para o modelo. É comentário
-    # porque a docstring iria no esquema da ferramenta, que é em inglês.
+    # Sem nome, documento ou data de nascimento: nada aqui identifica o cliente para o modelo. É
+    # comentário porque a docstring iria no esquema da ferramenta, que é em inglês.
 
+    # O servidor é um só para todos os clientes, então cada resposta diz em que moeda está.
+    currency: Currency
     limit: MoneyOut
     ceiling: MoneyOut
     score: int
@@ -114,11 +127,13 @@ class DecisionBrief(BaseModel):
 
 
 class DecisionHistory(BaseModel):
+    currency: Currency
     items: list[DecisionBrief]
 
 
 class ProposalView(BaseModel):
     status: Literal["waiting_for_customer"] = "waiting_for_customer"
+    currency: Currency
     current_limit: MoneyOut
     proposed_limit: MoneyOut
     expected_outcome: Literal["approved", "pending_review"]
@@ -127,6 +142,7 @@ class ProposalView(BaseModel):
 
 
 class RequestStatus(BaseModel):
+    currency: Currency
     waiting_for_customer: ProposalView | None
     in_review: DecisionBrief | None
     last_decision: DecisionBrief | None

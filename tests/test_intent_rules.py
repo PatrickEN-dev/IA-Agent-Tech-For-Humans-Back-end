@@ -7,7 +7,7 @@ import pytest
 from src.nlu.fields import extract_dependents, extract_employment
 from src.nlu.rules import classify
 from src.nlu.text import contains_word
-from src.utils.formatting import format_brl, format_datetime_brt, format_rate
+from src.utils.formatting import format_datetime_here, format_money, format_rate
 from tests.nlu_helpers import currencies_in, money_in, yes_or_no
 
 
@@ -92,10 +92,10 @@ class TestWordBoundaryFixes:
         assert currencies_in("cotação") == []
 
 
-def test_format_brl() -> None:
-    assert format_brl(15000) == "R$ 15.000,00"
-    assert format_brl(1234567.891) == "R$ 1.234.567,89"
-    assert format_brl(0.5) == "R$ 0,50"
+def test_format_money() -> None:
+    assert format_money(15000) == "R$ 15.000,00"
+    assert format_money(1234567.891) == "R$ 1.234.567,89"
+    assert format_money(0.5) == "R$ 0,50"
 
 
 def test_format_rate_uses_brazilian_separators() -> None:
@@ -106,6 +106,6 @@ def test_format_rate_uses_brazilian_separators() -> None:
 
 def test_format_datetime_in_brasilia_time() -> None:
     utc_moment = datetime(2026, 9, 17, 15, 12, tzinfo=UTC)
-    assert format_datetime_brt(utc_moment) == "17/09/2026 12:12"
+    assert format_datetime_here(utc_moment) == "17/09/2026 12:12"
     naive_moment = datetime(2026, 9, 17, 15, 12)
-    assert format_datetime_brt(naive_moment) == "17/09/2026 12:12"
+    assert format_datetime_here(naive_moment) == "17/09/2026 12:12"

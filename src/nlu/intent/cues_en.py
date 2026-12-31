@@ -175,3 +175,11 @@ CUES_EN = [
     cue("unsupported_service", 2, r"pay", r"(?:a |my |the )bills?", gap=1),
     cue("unsupported_service", 2, r"(?:to|can i|could i|do i) pay (?:a |my |the )?\w+ bills?"),
 ]  # fmt: skip
+
+# Só na conta americana: com o valor em dólares, estas frases são um pedido. Na brasileira a mesma
+# palavra cita outra moeda, e é o fluxo quem pergunta.
+_DOLLARS = r"(?:dollars|bucks|dolares)"
+CUES_IN_DOLLARS = [
+    cue("request_increase", 2, r"can we (?:go|move|get) (?:up )?to", rf"(?:{VALUE}) {_DOLLARS}", gap=0, strict=True),
+    cue("decrease_limit", 3, rf"(?:set|put|keep|cap) (?:my |the )?(?:{LIMIT}) (?:at|to) (?:{VALUE}) {_DOLLARS}", r"only|max|maximum|tops", gap=0, strict=True),
+]

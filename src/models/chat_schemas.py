@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from src.conversation.session import AgentType, Expects, State
+from src.country import CountryCode, Currency, DateOrder
 from src.i18n import Locale
 from src.models.credit_schemas import DecisionView
 from src.models.domain import Origin, VisitorAccount
@@ -18,12 +19,15 @@ SessionId = Field(default=None, max_length=64)
 
 class InitRequest(BaseModel):
     locale: Locale | None = None
+    # O da tela. Só vale quando este pedido abre a sessão, e sem ele a sessão é brasileira.
+    country: CountryCode | None = None
 
 
 class ChatRequest(BaseModel):
     session_id: str | None = SessionId
     message: str = Field(..., max_length=MAX_MESSAGE_PAYLOAD)
     locale: Locale | None = None
+    country: CountryCode | None = None
     # Sorteado no cliente e repetido no reenvio: o mesmo id recebe a mesma resposta.
     client_message_id: str | None = Field(default=None, min_length=8, max_length=64)
 
@@ -32,12 +36,14 @@ class ActionRequest(BaseModel):
     session_id: str | None = SessionId
     decision: Literal["confirm", "reject"]
     locale: Locale | None = None
+    country: CountryCode | None = None
 
 
 class DemoLoginRequest(BaseModel):
     session_id: str | None = SessionId
     persona_id: str = Field(..., min_length=1, max_length=32)
     locale: Locale | None = None
+    country: CountryCode | None = None
 
 
 class DemoResetRequest(BaseModel):
@@ -57,6 +63,8 @@ class ProposedActionView(BaseModel):
     expected_outcome: Literal["approved", "pending_review", "denied"] | None
     expires_at: datetime
     origin: Origin
+    country: CountryCode
+    currency: Currency
 
 
 class InsightView(BaseModel):
@@ -102,6 +110,11 @@ class SessionSignals(BaseModel):
     state: State
     authenticated: bool
     locale: Locale
+    # O país da conta, e antes do login o da tela. Os valores da conversa estão em `currency`.
+    country: CountryCode
+    currency: Currency
+    # A ordem que a última pergunta pediu para uma data: `mdy` é mês, dia e ano.
+    date_order: DateOrder
     # Primeiro nome do cliente identificado.
     user_name: str | None = None
     # Sem ela, a tela não mostra "Seus dados", "Reiniciar minha demo" nem "Conectar sua IA".

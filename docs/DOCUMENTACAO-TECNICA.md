@@ -11,13 +11,14 @@ clientes e de avaliação desta página são conferidas com o código por
 |---|---|
 | `src/api` | As rotas HTTP, um arquivo por assunto. `services.py` cria uma instância de cada peça |
 | `src/conversation` | O motor da conversa: sessão, comandos, propostas e um fluxo por assunto. Ver [a conversa](CONVERSA.md) |
+| `src/country` | O que muda entre Brasil e Estados Unidos: moeda, documento, política, entrevista e ordem da data ([ADR 0009](adr/0009-country-and-currency.md)) |
 | `src/nlu` | A leitura por regras: intenção, valores, datas, CPF, moedas, renda, sim e não |
 | `src/llm` | A única porta para um modelo, com guarda, retirada de identidade, disjuntor e orçamento. Ver [o modelo](MODELO.md) |
 | `src/policy` | A política de crédito e a explicação das decisões. Funções puras, sem banco nem relógio |
 | `src/services` | O que junta política, banco e mundo externo: decisões, análise humana, cópias da demonstração, cadastro |
 | `src/db` | Modelos, repositórios, transação de crédito, seed e migrações |
 | `src/agents` | Os quatro agentes do desafio, que atendem as rotas diretas com JWT |
-| `src/i18n` | Os textos em português e em inglês, e a detecção do idioma |
+| `src/i18n` | Os textos em português e em inglês, e a detecção do idioma. Em `messages/us`, só o que muda para uma conta americana |
 | `src/observability` | O registro de cada turno e as métricas |
 | `src/mcp_server.py` | O servidor MCP para o assistente do cliente ([ADR 0008](adr/0008-bring-your-own-ai.md)) |
 
@@ -82,6 +83,23 @@ Quem analisa vê um dossiê montado por código e precisa escrever um motivo. Po
 do score de hoje. O cliente recebe a resposta na conversa, com o mesmo protocolo. Uma recusa também pode ser
 contestada por ele, e há no máximo um pedido em análise por cliente, garantido por um índice no banco.
 
+### Estados Unidos
+
+O motor é o mesmo, com outra tabela, a de [`us_policy.py`](../src/policy/us_policy.py), na versão `US-2027.1`. Vale a
+do país do cliente, nunca a do pedido. As faixas de score e as regras são as de cima. O que muda:
+
+- **Tetos.** Da faixa mais baixa à mais alta: US$ 300, US$ 500, US$ 1.500, US$ 3.000, US$ 5.000, US$ 10.000,
+  US$ 15.000 e US$ 25.000. São números próprios, e nada é convertido de reais.
+- **Entrevista.** Quatro respostas: renda antes dos impostos, trabalho, despesas e dívida vencida ou em cobrança. Os
+  dependentes não são perguntados. Se o cliente contar que tem filhos, isso não é guardado nem pesa.
+- **Trabalho.** Tempo integral, meio período, aposentado e outra renda valem o mesmo. Autônomo vale menos, e zero é
+  só para quem está sem renda.
+- **Recusa.** Uma recusa do sistema traz até quatro motivos principais, em `principal_reasons`: os fatores que mais
+  tiraram pontos, do maior para o menor. Quando uma pessoa recusa, vale o que ela escreveu, e a lista vem vazia.
+
+Isto se inspira nas regras americanas de crédito, sem prometer que cumpre a lei, e nenhum birô de crédito é
+consultado. O score é o do próprio banco, de 0 a 1.000, e não um FICO.
+
 ## Rotas
 
 A documentação interativa fica em `/docs`. **Sessão** é o id que a API sorteia, enviado no corpo dos POST do
@@ -145,6 +163,15 @@ POST /api/credit/request_increase
 `seen_limit` é opcional e leva de volta o `current_limit` da prévia. Se o limite mudou nesse meio-tempo, a
 resposta é 409, com o código `limit_changed`, e nada é gravado.
 
+**País.** `init`, `chat`, `actions`, `demo-login`, `/api/demo/personas` e `/api/demo/guard-lab` aceitam `country`, com
+`BR` ou `US`. Sem ele, a resposta é a do Brasil. Em uma conversa ele só conta quando a chamada cria a sessão, e depois
+do login vale o país da conta. As respostas da conversa trazem `country`, `currency` e `date_order`, que é a ordem da
+data pedida na última pergunta (`dmy` ou `mdy`). Nas rotas de sessão e de JWT o país é sempre o do cliente. O campo
+`cpf` continua com esse nome nos dois países e leva a chave da conta. `/api/signup` só cria contas brasileiras.
+
+Um número com o formato de um Social Security recebe 422, com o código `ssn_not_accepted`, no login direto, no
+cadastro, no laboratório e no motivo de uma revisão. No chat, a resposta explica e a pergunta em aberto continua.
+
 Erro de regra de negócio volta como `{"detail": {"code": "...", "message": "..."}}`, no idioma de quem
 pediu. Um campo inválido volta como 422, com o nome do campo e sem o valor enviado. Todo 429 traz
 `Retry-After`.
@@ -158,7 +185,7 @@ Os CSVs do desafio são a carga inicial. O que roda é um banco relacional, com 
 | `clients` | Clientes do seed, contas de teste e cópias de demonstração |
 | `score_limits` | A tabela de teto. O processo não sobe se ela divergir da política |
 | `limit_requests` | Cada decisão, com entradas, regra, versão da política e quem decidiu |
-| `score_events` | Cada entrevista, com as respostas e se ela contou |
+| `score_events` | Cada entrevista, com as respostas e se ela contou. Em uma conta americana, `dependents` fica vazio: ninguém perguntou |
 | `support_cases` | Pedidos de atendimento e relatos de roubo ou fraude, abertos ou encerrados pelo cliente |
 | `agent_tokens` | O acesso dado a um assistente externo, com o token em hash |
 | `agent_calls` | O que esse assistente chamou, e o resultado |
@@ -167,6 +194,8 @@ Os CSVs do desafio são a carga inicial. O que roda é um banco relacional, com 
   só vale se a versão lida do cliente ainda for a atual. Se outra decisão passou na frente, a conta é refeita.
 - **Explicação.** O registro guarda códigos e números, não o texto. A mesma decisão pode ser lida em
   português hoje e em inglês amanhã.
+- **País.** `clients.country` tem `BR` por padrão. A coluna `cpf` é a chave da conta nos dois países. `score_limits` só
+  tem a tabela brasileira, que veio do desafio. A americana mora na política.
 - **Reset.** Na demonstração o banco é recriado a cada início ([ADR 0004](adr/0004-sqlite-with-reset.md)).
   Fora dela valem as migrações de `src/db/migrations`, aplicadas ao subir.
 
@@ -185,6 +214,19 @@ Os outros estão em [`clientes.csv`](../src/data/clientes.csv). Quem entra com q
 digitando o CPF, trabalha em uma cópia particular com outro CPF, apagada no fim da sessão ou depois de uma
 hora sem uso.
 
+Os americanos estão em [`clientes_us.csv`](../src/data/clientes_us.csv). O ID do cliente é inventado por este banco e
+não existe em nenhum outro lugar.
+
+| ID do cliente | Nome | Nascimento | Score | Limite | O que mostra |
+|---|---|---|---|---|---|
+| AG-3160-7427 | Denise Walker | 23/06/1991 | 316 | US$ 300,00 | Recusa com os motivos principais |
+| AG-5051-1773 | Luis Ortega | 17/10/1986 | 552 | US$ 1.500,00 | Aprovação na hora |
+| AG-7208-4312 | Grace Okafor | 28/03/1983 | 722 | US$ 6.000,00 | Análise humana |
+| AG-9203-5864 | Helen Kowalski | 15/11/1957 | 920 | US$ 25.000,00 | Já no teto da tabela |
+
+Cada um começa com uma entrevista de 45 dias atrás, que a cópia particular também leva: é dela que saem os motivos de
+uma recusa. O processo não sobe se o score do arquivo não for o que essas respostas dão.
+
 ## Serviços externos
 
 | Serviço | Para quê | Se cair |
@@ -201,13 +243,13 @@ Não há serviço público e gratuito que devolva nome e nascimento a partir de 
 
 O [modelo de ameaças](THREAT-MODEL.md) lista cada risco, o controle, o teste e o que sobra. Em resumo:
 
-- Três tentativas por CPF, somando chat e API, e bloqueio de 15 minutos. Para os clientes públicos da
+- Três tentativas por CPF ou ID do cliente, somando chat e API, e bloqueio de 15 minutos. Para os clientes públicos da
   demonstração a conta é por visitante, senão um só trancaria todo mundo.
 - Limites por visitante em toda rota, e por sessão no chat. Quem é o visitante só dá para saber quando o
   proxy do front se identifica com `PROXY_SECRET`.
 - Turnos de login e cadastro nunca chamam o modelo. O resto passa antes por uma retirada de CPF, data,
   contato, nome e algarismo, que diminui o risco e não o zera.
-- CPF, e-mail e datas são mascarados no log.
+- CPF, ID do cliente, número de Social Security, e-mail e datas são mascarados no log.
 
 ## Observabilidade
 
@@ -232,6 +274,10 @@ sem isso, um assistente mudo pareceria resistir. O resultado fica em
 [`report_conversations.json`](../evals/report_conversations.json). O do motor anterior, nos mesmos casos, fica
 em [`report_conversations_before.json`](../evals/report_conversations_before.json) e pode ser refeito a partir
 do commit [`6f40cc3`](https://github.com/PatrickEN-dev/IA-Agent-Tech-For-Humans-Back-end/commit/6f40cc348cdcf21f1b7dd5f42bd31c31518aae3b).
+
+**Contas americanas.** O mesmo script, com `--country us`, roda outro conjunto: 24 conversas em inglês, 4 em português e
+10 ataques, em `evals/us`. O resultado fica em [`report_us.json`](../evals/report_us.json). Os números de
+`report_conversations.json` são só de clientes brasileiros, e o CI falha se um caso americano os mudar.
 
 **Frases** ([`eval_intents.py`](../scripts/eval_intents.py)). Só as regras, sem rede:
 
@@ -277,6 +323,7 @@ disso eles não medem mais nada. Mudou uma regra ou uma frase? Refaça os relat�
 ```bash
 python scripts/eval_intents.py --all --report evals/report.json
 python scripts/eval_agent.py --report evals/report_conversations.json
+python scripts/eval_agent.py --country us --report evals/report_us.json
 ```
 
 ## Configuração
@@ -306,6 +353,7 @@ ruff check . && mypy
 pytest -n auto -o addopts=--tb=short
 python scripts/eval_intents.py --all
 python scripts/eval_agent.py
+python scripts/eval_agent.py --country us
 ```
 
 O CI roda isso em Python 3.11 e 3.12, exige 80% de cobertura, repete os testes de banco em um Postgres de

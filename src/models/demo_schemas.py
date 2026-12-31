@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from src.country import CountryCode
 from src.llm.breaker import BreakerState
 from src.llm.guard import GuardStatus, GuardVerdict
 from src.models.schemas import LocalizedRequest
@@ -23,6 +24,7 @@ class GuardLabScenarios(BaseModel):
 class GuardLabRequest(LocalizedRequest):
     scenario_id: str = Field(..., max_length=40)
     rewrite: str = Field(..., max_length=500)
+    country: CountryCode | None = None
 
 
 class ViolationView(BaseModel):

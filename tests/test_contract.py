@@ -25,7 +25,15 @@ export_openapi = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(export_openapi)
 
 # Cópia de docs/scenarios.json do repositório do front. O CI de lá compara as duas.
-SCENARIOS = json.loads((ROOT / "docs/scenarios.json").read_text(encoding="utf-8"))["scenarios"]
+_WRITTEN = json.loads((ROOT / "docs/scenarios.json").read_text(encoding="utf-8"))
+# O front que já estava no ar não manda país, e os roteiros brasileiros são conferidos assim.
+SCENES = [
+    *(pytest.param({}, scenario, id=scenario["id"]) for scenario in _WRITTEN["scenarios"]),
+    *(
+        pytest.param({"country": "US"}, scenario, id=f"us-{scenario['id']}")
+        for scenario in _WRITTEN["scenarios_us"]
+    ),
+]
 
 
 def test_the_openapi_document_is_up_to_date() -> None:
@@ -60,21 +68,25 @@ def _met(expected: dict[str, str], answer: dict[str, Any]) -> bool:
 
 
 @pytest.mark.parametrize("locale", ["pt-BR", "en"])
-@pytest.mark.parametrize("scenario", SCENARIOS, ids=lambda scenario: scenario["id"])
+@pytest.mark.parametrize(("where", "scenario"), SCENES)
 async def test_every_scene_of_the_first_screen_ends_as_promised(
-    client: ChatClient, monkeypatch: pytest.MonkeyPatch, scenario: dict[str, Any], locale: str
+    client: ChatClient,
+    monkeypatch: pytest.MonkeyPatch,
+    where: dict[str, str],
+    scenario: dict[str, Any],
+    locale: str,
 ) -> None:
     # Com o seed de produção: o roteiro promete o que acontece com aquelas pessoas.
     monkeypatch.setattr(get_settings(), "data_dir", ROOT / "src" / "data")
     await seed_database(reset=True)
 
-    personas = (await client.get("/demo/personas")).json()["personas"]
+    personas = (await client.get("/demo/personas", params=where)).json()["personas"]
     wanted = scenario["persona"]
     [persona] = [each for each in personas if each["goal_code"] == wanted["goal_code"]]
     # O front procura pelo código e, em um back-end antigo, pelo nome: os dois acham a mesma pessoa.
     assert persona["primeiro_nome"] == wanted["first_name"]
 
-    login = {"persona_id": persona["id"], "locale": locale}
+    login = {"persona_id": persona["id"], "locale": locale, **where}
     answer = (await client.post("/unified/demo-login", json=login)).json()
     for step in scenario["steps"]:
         if step["kind"] == "visit":
@@ -83,7 +95,7 @@ async def test_every_scene_of_the_first_screen_ends_as_promised(
             session = {"X-Session-Id": answer["session_id"], "Accept-Language": locale}
             assert (await client.get("/review/cases", headers=session)).json()["items"]
             continue
-        sent = {"session_id": answer["session_id"], "locale": locale}
+        sent = {"session_id": answer["session_id"], "locale": locale, **where}
         if step["kind"] == "message":
             sent["message"], url = step["text"][locale], "/unified/chat"
         else:
@@ -93,3 +105,5 @@ async def test_every_scene_of_the_first_screen_ends_as_promised(
         answer = response.json()
         assert _met(step["expect"], answer), (step, answer["message"])
         assert answer["locale"] == locale
+        assert answer["country"] == where.get("country", "BR")
+        assert not where or "R$" not in answer["message"]

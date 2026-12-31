@@ -10,30 +10,30 @@ import logging
 from decimal import Decimal
 
 from src.config import get_settings
+from src.country import CountryCode, country_of, policy_for
+from src.country.document import format_document
 from src.db.repositories import ClientRepository
 from src.i18n import t
 from src.models.domain import Client
 from src.models.schemas import DemoPersona, GoalCode
-from src.policy.credit_policy import CREDIT_POLICY, evaluate_increase
-from src.utils.cpf import format_cpf
-from src.utils.formatting import format_brl
+from src.policy.credit_policy import evaluate_increase
+from src.utils.formatting import format_money
 
 logger = logging.getLogger(__name__)
-
-
-# O tamanho de um pedido comum. É ele que separa quem vai ver uma recusa de quem vai ver uma
-# aprovação: um valor simbólico quase sempre cabe no teto e não mostraria diferença nenhuma.
-_TYPICAL_RAISE = Decimal("2000")
 
 
 def _goal_code(client: Client, ceiling: Decimal) -> GoalCode:
     """O que este cliente veio mostrar, perguntado à política e não anotado à mão no seed."""
     if client.limite_atual >= ceiling:
         return "at_ceiling"
-    if client.score >= CREDIT_POLICY.review_min_score:
+    country = country_of(client.country)
+    if client.score >= country.policy.review_min_score:
         return "review"
-    asked = client.limite_atual + _TYPICAL_RAISE
-    outcome = evaluate_increase(client.score, client.limite_atual, asked).outcome
+    # Um valor simbólico quase sempre cabe no teto, e não mostraria diferença nenhuma.
+    asked = client.limite_atual + country.typical_raise
+    outcome = evaluate_increase(
+        client.score, client.limite_atual, asked, policy=country.policy
+    ).outcome
     return "approved" if outcome == "approved" else "denied"
 
 
@@ -44,16 +44,17 @@ def _profile_line(client: Client, ceiling: Decimal) -> str:
     está no teto, e prometer que "quase tudo é aprovado na hora" era falso justamente para ela.
     """
     room = "room" if client.limite_atual < ceiling else "full"
-    reviewed = client.score >= CREDIT_POLICY.review_min_score
+    policy = policy_for(client.country)
+    reviewed = client.score >= policy.review_min_score
     return t(
         "demo.profile",
         score=client.score,
-        limit=format_brl(client.limite_atual),
-        ceiling=format_brl(ceiling),
+        limit=format_money(client.limite_atual),
+        ceiling=format_money(ceiling),
         outcome=t(
             f"demo.outcome_{room}_{'review' if reviewed else 'denial'}",
-            ceiling=format_brl(ceiling),
-            review_limit=format_brl(ceiling * CREDIT_POLICY.review_multiplier),
+            ceiling=format_money(ceiling),
+            review_limit=format_money(ceiling * policy.review_multiplier),
         ),
     )
 
@@ -66,12 +67,13 @@ class DemoService:
         self._settings = get_settings()
         self._clients = client_repository or ClientRepository()
 
-    async def list_personas(self) -> list[DemoPersona]:
-        clients = await self._clients.list_demo_personas()
+    async def list_personas(self, country_code: CountryCode = "BR") -> list[DemoPersona]:
+        clients = await self._clients.list_demo_personas(country_code)
         personas: list[DemoPersona] = []
 
         for client in clients:
-            ceiling = CREDIT_POLICY.ceiling_for(client.score)
+            country = country_of(client.country)
+            ceiling = country.policy.ceiling_for(client.score)
             personas.append(
                 DemoPersona(
                     # O CPF é o id: são dados fictícios e públicos na própria listagem,
@@ -79,8 +81,12 @@ class DemoService:
                     id=client.cpf,
                     nome=client.nome,
                     primeiro_nome=client.first_name,
+                    country=country.code,
+                    currency=country.currency,
+                    document=client.cpf,
+                    document_formatted=format_document(client.cpf),
                     cpf=client.cpf,
-                    cpf_formatado=format_cpf(client.cpf),
+                    cpf_formatado=format_document(client.cpf),
                     data_nascimento=client.data_nascimento,
                     score=client.score,
                     limite_atual=client.limite_atual,

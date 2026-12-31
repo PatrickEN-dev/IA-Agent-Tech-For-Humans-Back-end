@@ -1,0 +1,68 @@
+{
+  "session": {
+    "welcome": "Olá! Bem-vindo ao Banco Ágil!\n\nSou seu assistente virtual e posso ajudar com:\n{menu}\n\nPara começar, preciso validar sua identidade.\nQual é o seu ID do cliente? Ele começa com AG, como AG-4827-1936."
+  },
+  "auth": {
+    "ask_cpf": "Qual é o seu ID do cliente? Ele começa com AG, como AG-4827-1936.",
+    "ask_cpf_for_intent": "Claro! Para {intent}, primeiro preciso confirmar sua identidade. Qual é o seu ID do cliente? Ele começa com AG, como AG-4827-1936.",
+    "ask_cpf_greeting": "Olá! Qual é o seu ID do cliente? Ele começa com AG, como AG-4827-1936.",
+    "cpf_incomplete": {
+      "one": "Encontrei só {count} dígito, mas o ID do cliente tem {expected} dígitos. Pode conferir e enviar de novo?",
+      "other": "Encontrei só {count} dígitos, mas o ID do cliente tem {expected} dígitos. Pode conferir e enviar de novo?"
+    },
+    "cpf_missing_friendly": "Não encontrei um ID do cliente aí. Ele começa com AG, como AG-4827-1936. Pode me passar?",
+    "cpf_check_digits": "Esse ID do cliente tem um erro de digitação: o último dígito não bate com os outros. Pode conferir e enviar de novo?",
+    "cpf_not_found": "Não encontrei esse ID. Verifique os números e tente novamente.",
+    "cpf_not_found_demo": "Não encontrei esse ID. Isto é uma demonstração, então dados reais não estariam aqui. Escolha um cliente de demonstração ou diga \"criar conta\".",
+    "cpf_ok": "Anotado! Agora, qual é a sua data de nascimento? Dia primeiro, como 15/05/1990.",
+    "ask_birthdate": "Qual é a sua data de nascimento? Dia primeiro, como 15/05/1990.",
+    "ask_birthdate_for_intent": "Anotado! Para {intent}, só falta confirmar sua data de nascimento. Dia primeiro, como 15/05/1990.",
+    "ask_birthdate_greeting": "Olá! Para continuar, qual é a sua data de nascimento? Dia primeiro, como 15/05/1990.",
+    "birthdate_format_friendly": "Hmm, não consegui entender a data. Pode enviar de novo? Dia primeiro, como 15/05/1990.",
+    "birthdate_implausible": "A data {date} não parece uma data de nascimento. Pode conferir o ano e enviar de novo? Dia primeiro, como 15/05/1990.",
+    "birthdate_wrong_read_back": "Li a data como {date}, e ela não bate com os nossos registros. Quer tentar de novo?",
+    "birthdate_noted": "Anotei a sua data de nascimento. Agora, qual é o seu ID do cliente? Ele começa com AG, como AG-4827-1936.",
+    "cpf_locked": "Por segurança, o acesso com esse ID está bloqueado por alguns minutos, depois de várias tentativas sem sucesso. Tente de novo mais tarde ou entre com outro ID.",
+    "welcome_back": "Que bom ter você de volta! Qual é o seu ID do cliente? Ele começa com AG, como AG-4827-1936.",
+    "cancelled": "Tudo bem. Quando quiser entrar, é só me informar o seu ID do cliente.",
+    "back_to_cpf": "Sem problema, vamos corrigir. Qual é o ID certo?",
+    "cpf_missing_demo": "Não encontrei um ID do cliente na sua mensagem. Ele começa com AG, como AG-4827-1936. Se ainda não tem um, diga \"criar conta\".",
+    "cpf_too_long": "Encontrei {count} dígitos, mas o ID do cliente tem {expected}. Pode conferir e enviar de novo?"
+  },
+  "signup": {
+    "cancelled": "Sem problema, cancelei o cadastro. Se quiser entrar com uma conta existente, me informe o ID do cliente.",
+    "ask_birthdate": "Prazer, {name}! Qual é a sua data de nascimento? Dia primeiro, como 15/05/1990.",
+    "ask_birthdate_again": "Qual é a sua data de nascimento? Dia primeiro, como 15/05/1990.",
+    "birthdate_unreadable": "Não consegui ler a data. Dia primeiro, como 15/05/1990.",
+    "confirm_birthdate": "Só para eu não trocar o dia pelo mês: você nasceu em {date}?",
+    "birthdate_not_confirmed": "Certo. Me envie de novo com o nome do mês.",
+    "created": "Conta criada, {name}!\n\nID do cliente: {cpf}\nNascimento: {birthdate}\nScore inicial: {score}\nLimite: {limit} (teto do seu score: {ceiling})\n\nAnote o ID e a data agora: é com eles que você entra de novo. Por segurança, eles somem daqui quando a página é recarregada.",
+    "created_with_place": "Conta criada, {name}! Estado: {place}.\n\nID do cliente: {cpf}\nNascimento: {birthdate}\nScore inicial: {score}\nLimite: {limit} (teto do seu score: {ceiling})\n\nAnote o ID e a data agora: é com eles que você entra de novo. Por segurança, eles somem daqui quando a página é recarregada."
+  },
+  "signup_error": {
+    "cpf_generation_failed": "Não consegui criar um ID livre agora. Tente novamente em instantes.",
+    "cpf_invalid": "Esse não é um ID deste banco: o último dígito não bate com os outros.",
+    "cpf_rejected": "Não foi possível usar esse ID para abrir conta agora.",
+    "cpf_taken": "Já existe uma conta com esse ID. Se for sua, é só entrar com o ID e a data de nascimento."
+  },
+  "my_data": {
+    "privacy": "Este é um ambiente de demonstração, com dados fictícios. Uso o ID do cliente e a data de nascimento só para confirmar quem é você, e o estado só para completar o seu cadastro. Retiro ID, data, e-mail e nome do texto antes de qualquer chamada ao modelo de IA, e um número de Social Security nunca fica guardado. As decisões de crédito são do código, não do modelo.",
+    "line_cpf": "ID do cliente: {cpf}",
+    "line_place": "Estado: {place}",
+    "kept_signup": "Esta conta fica guardada para você entrar de novo com o ID do cliente e a data de nascimento."
+  },
+  "about": {
+    "cpf": "O ID do cliente é o número que este banco dá a cada cliente, e eu uso só para encontrar a conta certa. Não é um Social Security, e eu nunca preciso do seu.",
+    "cpf_demo": "Isto é uma demonstração: escolha um cliente de demonstração ou diga \"criar conta\", que eu dou um ID de teste.",
+    "birthdate": "A data de nascimento confirma que a conta é sua: é com ela e com o ID do cliente que você entra.",
+    "cep": "Uso o estado só para completar o seu cadastro, e ele é opcional.",
+    "reais": "Todos os valores aqui estão em dólares americanos. Se quiser comparar com outra moeda, é só me pedir a cotação.",
+    "work": "É de onde vem a sua renda: trabalho em tempo integral ou meio período, trabalho autônomo, aposentadoria, outra renda, ou nenhuma no momento. Escolha o mais próximo."
+  },
+  "trace": {
+    "identity_ok": "ID do cliente e data conferem",
+    "identity_private_copy": "ID do cliente e data conferem, e a conversa trabalha em uma cópia só dela",
+    "identity_locked": "ID do cliente bloqueado: a data nem foi comparada",
+    "identity_refused": "ID do cliente e data não conferem"
+  }
+}

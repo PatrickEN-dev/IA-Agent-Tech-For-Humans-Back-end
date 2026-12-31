@@ -9,7 +9,8 @@ from collections.abc import Iterable, Mapping
 from src.config import get_settings
 from src.conversation.actions import ActionDesk
 from src.conversation.flow import Flow, Reply, Turn
-from src.conversation.session import EXPECTED_ANSWER, Offer, Session, State
+from src.conversation.session import Offer, Session, State, expected_answer
+from src.country import country_of, get_country
 from src.i18n import t
 from src.models.chat_schemas import (
     ChatResponse,
@@ -23,7 +24,6 @@ from src.models.chat_schemas import (
 from src.models.credit_schemas import DecisionView
 from src.models.schemas import RedirectAction
 from src.observability.trace import TurnTrace, add_step, current_trace, decided_by
-from src.policy.credit_policy import CREDIT_POLICY
 from src.services.insights import InsightService
 from src.services.llm_service import LLMService
 
@@ -135,8 +135,9 @@ class Responder:
         session.action_in_focus = reply.action is not None
         session.amount = reply.amount
         session.expects = reply.expects or (
-            "yes_no" if offer or reply.action else EXPECTED_ANSWER.get(session.state)
+            "yes_no" if offer or reply.action else expected_answer(session.state)
         )
+        session.date_order = get_country().date_order(session.locale)
         return f"{text}\n\n{offer.question}" if offer and offer.question else text
 
     def _resume_offer(self, session: Session, reply: Reply) -> Offer | None:
@@ -178,6 +179,9 @@ class Responder:
             "state": session.state.value,
             "authenticated": session.signed_in,
             "locale": session.locale,
+            "country": session.country,
+            "currency": country_of(session.country).currency,
+            "date_order": session.date_order,
             "user_name": session.first_name,
             "account": session.account,
             "current_agent": session.agent.value,
@@ -211,7 +215,7 @@ class Responder:
             return None
         if any(step.kind == "policy" for step in trace.steps):
             # A prévia que abriu a proposta também foi conta da política.
-            trace.policy_version = CREDIT_POLICY.version
+            trace.policy_version = get_country().policy.version
         if decision is not None:
             trace.policy_version = decision.policy_version
             outcome = t(f"trace.outcome.{decision.outcome}")

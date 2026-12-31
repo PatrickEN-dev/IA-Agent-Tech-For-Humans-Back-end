@@ -2,8 +2,9 @@
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
-from src.api.dependencies import require_signup_enabled
+from src.api.dependencies import refuse_ssn, require_signup_enabled
 from src.api.services import address_service, signup_service, triage_agent
+from src.country.document import format_document
 from src.i18n import t
 from src.models.schemas import (
     AddressResponse,
@@ -16,7 +17,6 @@ from src.models.schemas import (
 from src.services.rate_limit import limit
 from src.services.signup_service import SignupError
 from src.services.visitor import visitor_key
-from src.utils.cpf import format_cpf
 from src.utils.exceptions import CepNotFound
 
 router = APIRouter()
@@ -29,6 +29,8 @@ def _refusal(error: SignupError, status_code: int) -> HTTPException:
 @router.post("/triage/authenticate", response_model=AuthResponse)
 @limit("auth")
 async def authenticate(request: Request, payload: AuthRequest) -> AuthResponse:
+    # Antes de conferir a credencial: um número destes não gasta uma tentativa.
+    refuse_ssn(payload.cpf, payload.user_message)
     return await triage_agent.authenticate(payload, visitor=visitor_key(request))
 
 
@@ -45,7 +47,7 @@ async def suggested_cpf(request: Request) -> SuggestedCpfResponse:
         raise _refusal(exc, status.HTTP_409_CONFLICT) from exc
     return SuggestedCpfResponse(
         cpf=cpf,
-        cpf_formatado=format_cpf(cpf),
+        cpf_formatado=format_document(cpf),
         aviso=t("signup.suggested_cpf_notice"),
     )
 
@@ -74,6 +76,7 @@ async def lookup_address(request: Request, cep: str) -> AddressResponse:
 )
 @limit("signup")
 async def signup(request: Request, payload: SignupRequest) -> SignupResponse:
+    refuse_ssn(payload.nome, payload.cpf, payload.email)
     try:
         result = await signup_service.register(
             nome=payload.nome,
@@ -89,7 +92,7 @@ async def signup(request: Request, payload: SignupRequest) -> SignupResponse:
     client = result.client
     return SignupResponse(
         cpf=client.cpf,
-        cpf_formatado=format_cpf(client.cpf),
+        cpf_formatado=format_document(client.cpf),
         nome=client.nome,
         data_nascimento=client.data_nascimento,
         score=client.score,
@@ -100,5 +103,5 @@ async def signup(request: Request, payload: SignupRequest) -> SignupResponse:
         endereco=result.address_label,
         cpf_provider=result.cpf_provider,
         cpf_verified_externally=result.cpf_verified_externally,
-        message=t("signup.created_api", name=client.first_name, cpf=format_cpf(client.cpf)),
+        message=t("signup.created_api", name=client.first_name, cpf=format_document(client.cpf)),
     )

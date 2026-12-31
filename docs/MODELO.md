@@ -18,7 +18,7 @@ contexto e regras (src/nlu/rules.py)       sem rede, e dizem quais palavras deci
    |-- entenderam --> segue
    |-- não entenderam, e a frase tem número --> menu
    v
-modelo (src/llm/gateway.py)                até 2 s por chamada, 3 s por mensagem
+modelo (src/llm/gateway.py)                até 3 s por leitura, 4 s por mensagem
    |-- rótulo válido e com confiança --> segue
    v
 menu
@@ -39,8 +39,9 @@ pelo mesmo cartão. "Tchau" lido por ele não encerra a conversa, porque sair ap
 
 ## O que sai para o provedor
 
-[`redaction.py`](../src/llm/redaction.py) troca CPF, data, CEP, e-mail, telefone, cartão, senha e nome por
-etiquetas com o tipo, como `[CPF_1]`. Nenhum algarismo sai: para saber a intenção não é preciso saber quanto.
+[`redaction.py`](../src/llm/redaction.py) troca CPF, ID do cliente, número de Social Security, data, CEP, e-mail,
+telefone, cartão, senha e nome por etiquetas com o tipo, como `[CPF_1]`. Nenhum algarismo sai: para saber a
+intenção não é preciso saber quanto.
 
 Isso diminui o risco e não o zera. Um valor por extenso ("quinze mil") passa, e um nome incomum, em minúsculas e
 fora de contexto, também. É por isso que os turnos de login e cadastro não chamam o modelo nem com os dados
@@ -70,7 +71,7 @@ porque o modelo não reescreve respostas.
 
 | Situação | O que acontece |
 |---|---|
-| Uma chamada passa de 2 s, ou a mensagem soma 3 s | Segue sem o modelo |
+| Uma leitura passa de 3 s, uma abertura passa de 2 s, ou a mensagem soma 4 s | Segue sem o modelo |
 | Três falhas seguidas | O disjuntor abre por 30 s. Depois, uma chamada de teste |
 | O preferido caiu e há chave do outro | O outro responde na mesma mensagem |
 | Resposta fora do formato, ou rótulo fora da lista | Conta como "não entendi" |

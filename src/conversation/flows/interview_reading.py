@@ -11,19 +11,14 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
 from src.conversation.flow import Turn
+from src.country import get_country
+from src.nlu import lexicon
 from src.nlu.amounts import find_amounts
-from src.nlu.profile import MIN_PLAUSIBLE, FieldName, ProfileDraft, read_answer
+from src.nlu.fields import only_names_a_debt
+from src.nlu.profile import MIN_PLAUSIBLE, FieldName, ProfileDraft, monthly_value, read_answer
 from src.nlu.rules import is_question
 from src.nlu.text import clauses, clean
 
-# A ordem das perguntas.
-FIELDS: tuple[FieldName, ...] = (
-    "renda_mensal",
-    "tipo_emprego",
-    "despesas",
-    "num_dependentes",
-    "tem_dividas",
-)
 MONEY_FIELDS: tuple[FieldName, ...] = ("renda_mensal", "despesas")
 # O sufixo de cada campo nas chaves dos catálogos.
 TOPIC: dict[FieldName, str] = {
@@ -164,7 +159,7 @@ def question_about(text: str, asked: FieldName | None, intent: str | None) -> st
     said = clean(text)
     if _REFUSES_TO_SAY.search(said):
         return "skip"
-    if asked == "tem_dividas" and _A_CARD.fullmatch(said):
+    if asked == "tem_dividas" and (_A_CARD.fullmatch(said) or only_names_a_debt(text)):
         return TOPIC[asked]
     if "?" not in text and not is_question(text):
         return None
@@ -210,12 +205,17 @@ _BARE_DOLLAR_SIGN = re.compile(r"(?<![A-Za-z])\$ ?\d|\d ?\$(?!\w)")
 
 
 def reads_dollars_as_reais(text: str) -> bool:
-    return _BARE_DOLLAR_SIGN.search(text) is not None
+    return lexicon.dialect().bare_dollar is None and _BARE_DOLLAR_SIGN.search(text) is not None
+
+
+def questions() -> tuple[FieldName, ...]:
+    """As perguntas desta conta, na ordem. A americana não tem a dos dependentes."""
+    return get_country().interview_fields
 
 
 def fields_named(text: str) -> tuple[FieldName, ...]:
     said = clean(text)
-    return tuple(name for name, pattern in _NAMED.items() if pattern.search(said))
+    return tuple(name for name in questions() if _NAMED[name].search(said))
 
 
 def wants_to_fix(text: str) -> bool:
@@ -258,6 +258,28 @@ class Guess:
     value: Decimal
     yearly: bool = False
     refused: bool = False
+    # O valor da pergunta, quando não é o que foi escrito: "62" vira "62 mil por ano".
+    shown: Decimal | None = None
+    # O que um "não" quer dizer, quando ele também responde: 62 mil são de um ano ou de um mês.
+    otherwise: Decimal | None = None
+
+
+_PER_MONTH = _words(r"(?:per|a|each|every|by the) month|monthly|(?:por|ao) mes|mensa(?:l|is)")
+_PER_YEAR = _words(r"(?:per|a|each|every|by the) year|yearly|annual(?:ly)?|(?:por|ao) ano|anua(?:l|is)")
+
+
+def settle_guess(guess: Guess, turn: Turn) -> Decimal | None:
+    """O valor que a mensagem confirma, se ela responde à dúvida em aberto."""
+    if guess.refused:
+        return None
+    if turn.control == "yes":
+        return guess.value
+    if guess.otherwise is None or find_amounts(turn.text):
+        return None
+    said = clean(turn.text)
+    if turn.control == "no" or _PER_MONTH.search(said):
+        return guess.otherwise
+    return guess.value if _PER_YEAR.search(said) else None
 
 
 def is_about_something_else(turn: Turn, asked: FieldName, answer: ProfileDraft) -> bool:
@@ -301,17 +323,26 @@ def read_fix(text: str) -> ProfileDraft:
     return read_answer(named[0], text)
 
 
+def _a_twelfth(value: Decimal) -> Decimal:
+    return (value / 12).quantize(Decimal("0.01"), ROUND_HALF_UP)
+
+
 def find_doubt(heard: ProfileDraft, text: str, pending: Guess | None) -> Guess | None:
     """Tira do rascunho o valor que precisa ser conferido com o cliente."""
     amounts = [item for item in find_amounts(text) if item.kind == "absolute" and item.value > 0]
+    says_by_year = lexicon.dialect().yearly_from
     for name in MONEY_FIELDS:
         value = getattr(heard, name)
+        yearly_from = says_by_year if name == "renda_mensal" else None
         for item in amounts:
-            monthly = (item.value / 12).quantize(Decimal("0.01"), ROUND_HALF_UP)
-            if item.period == "year" and value == monthly:
+            monthly = _a_twelfth(item.value)
+            if says_by_year is None and item.period == "year" and value == monthly:
                 # Dividir por 12 ignora férias e 13º. É o cliente quem sabe se dá isso por mês.
                 setattr(heard, name, None)
                 return Guess(name, item.value, monthly, yearly=True)
+            if yearly_from and item.period is None and value == item.value >= yearly_from:
+                setattr(heard, name, None)
+                return Guess(name, item.value, monthly, yearly=True, otherwise=item.value)
         if heard.problems.get(name) == "too_low":
             low = {item.value for item in amounts if item.value < MIN_PLAUSIBLE}
             if len(low) != 1:
@@ -321,8 +352,25 @@ def find_doubt(heard: ProfileDraft, text: str, pending: Guess | None) -> Guess |
             if pending and pending.refused and (pending.field, pending.said) == (name, said):
                 setattr(heard, name, said)
                 continue
-            return Guess(name, said, said * 1000)
+            thousands = said * 1000
+            if yearly_from and thousands >= yearly_from:
+                return Guess(name, said, _a_twelfth(thousands), yearly=True, shown=thousands)
+            return Guess(name, said, thousands)
     return None
+
+
+def summed_up(heard: ProfileDraft, text: str) -> Decimal | None:
+    """A renda por mês de quem a disse em outro período. A conta foi nossa, então ela é mostrada."""
+    periods = [item for item in find_amounts(text) if item.period not in (None, "month")]
+    income = heard.renda_mensal
+    return income if income and income in map(monthly_value, periods) else None
+
+
+def settle_work(data: dict) -> None:
+    """ "Não trabalho" tem dois códigos, e é a renda declarada que diz qual vale: com ou sem outra renda."""
+    income = data.get("renda_mensal")
+    if income is not None and data.get("tipo_emprego") in ("OTHER_INCOME", "NO_INCOME"):
+        data["tipo_emprego"] = "OTHER_INCOME" if income else "NO_INCOME"
 
 
 def approves(turn: Turn) -> bool:
@@ -344,4 +392,4 @@ def refuses_to_save(text: str) -> bool:
 
 
 def missing(data: dict) -> list[FieldName]:
-    return [name for name in FIELDS if data.get(name) is None]
+    return [name for name in questions() if data.get(name) is None]

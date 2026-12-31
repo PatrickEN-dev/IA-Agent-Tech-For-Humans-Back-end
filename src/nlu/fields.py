@@ -11,19 +11,19 @@ import re
 from dataclasses import dataclass
 from decimal import Decimal
 
+from src.country import get_country
+from src.country.document import find_document, find_documents
 from src.nlu import lexicon
 from src.nlu.amounts import LocatedAmount, scan
 from src.nlu.control import control
 from src.nlu.dates import DateMatch, extract_date, find_dates
-from src.nlu.lexicon import EmploymentType
 from src.nlu.text import clauses, clean, compose, fold
-from src.utils.cpf import is_valid_cpf, strip_cpf
+from src.policy.credit_policy import EmploymentCode
 
 __all__ = [
     "CpfMatch",
     "CurrencyRequest",
     "DateMatch",
-    "EmploymentType",
     "extract_boolean",
     "extract_cpf",
     "extract_currencies",
@@ -31,6 +31,7 @@ __all__ = [
     "extract_debts",
     "extract_dependents",
     "extract_employment",
+    "only_names_a_debt",
     "without_identity",
 ]
 
@@ -39,11 +40,8 @@ __all__ = [
 
 @dataclass(frozen=True)
 class CpfMatch:
-    value: str  # só dígitos
+    value: str  # como `document_key` o guarda
     valid: bool  # os dígitos verificadores batem
-
-
-_CPF = re.compile(r"(?<![\d])\d{3}[.\s-]{0,3}\d{3}[.\s-]{0,3}\d{3}[.\s-]{0,3}\d{2}(?![\d])")
 
 
 def _without_dates(text: str) -> str:
@@ -54,21 +52,18 @@ def _without_dates(text: str) -> str:
 
 
 def extract_cpf(text: str) -> CpfMatch | None:
-    """O CPF da mensagem, mesmo com uma data ou um valor na mesma frase.
+    """O documento da mensagem, mesmo com uma data ou um valor na mesma frase.
 
     Procura onze dígitos em forma de CPF, em vez de juntar todos os dígitos do texto:
-    "nasci em 15/05/1990 e meu cpf é ..." era lido como 15051990529. Doze dígitos não são
-    um CPF com um sobrando. Entre dois candidatos, fica o que passa na conta.
+    "nasci em 15/05/1990 e meu cpf é ..." era lido como 15051990529. Em uma conta americana, também
+    o Customer ID.
     """
-    candidates = [strip_cpf(match.group()) for match in _CPF.finditer(_without_dates(text))]
-    if not candidates:
-        return None
-    value = next((candidate for candidate in candidates if is_valid_cpf(candidate)), candidates[0])
-    return CpfMatch(value, is_valid_cpf(value))
+    found = find_document(_without_dates(text), get_country().code)
+    return CpfMatch(found.value, found.valid) if found else None
 
 
 def without_identity(text: str) -> str:
-    """A mensagem sem o CPF e sem a data completa: o que sobra é o pedido que veio junto.
+    """A mensagem sem o documento e sem a data completa: o que sobra é o pedido que veio junto.
 
     "Quero 12 mil de limite, meu cpf é ..." guarda o pedido para depois do login, e guardá-lo
     não pode significar guardar a credencial.
@@ -76,7 +71,8 @@ def without_identity(text: str) -> str:
     # `fold` tem o comprimento de `compose`, então as posições valem nos dois.
     kept = list(compose(text))
     spans = [(parts.start, parts.end) for parts in find_dates(text)]
-    spans.extend(match.span() for match in _CPF.finditer(_without_dates(text)))
+    documents = find_documents(_without_dates(text), get_country().code)
+    spans.extend((each.start, each.end) for each in documents)
     for start, end in spans:
         kept[start:end] = " " * (end - start)
     return " ".join("".join(kept).split())
@@ -92,7 +88,17 @@ def extract_boolean(text: str) -> bool | None:
 
 # ------------------------------------------------------------------ vínculo
 
-_EMPLOYMENT = [(kind, lexicon.alternatives(p)) for kind, p in lexicon.EMPLOYMENT_PATTERNS]
+_EMPLOYMENT = {
+    code: [
+        (kind, lexicon.alternatives(pattern))
+        for kind, pattern in (*words.employment, *lexicon.EMPLOYMENT_PATTERNS)
+    ]
+    for code, words in lexicon.DIALECTS.items()
+}
+_EMPLOYMENT_ANSWERS = {
+    code: [(kind, lexicon.alternatives(pattern)) for kind, pattern in words.employment_answers]
+    for code, words in lexicon.DIALECTS.items()
+}
 _SOMEONE_ELSE = re.compile(
     rf"(?<!\w)(?:(?:meu|minha|my|o|a|the|his|her) )?(?:{lexicon.OTHER_PEOPLE})(?!\w)"
 )
@@ -117,26 +123,41 @@ def about_someone_else(clause: str, position: int | None = None) -> bool:
     return other is not None and not _MYSELF.search(before[other.end() :])
 
 
-def stated_employment(text: str) -> EmploymentType | None:
-    """O vínculo que a frase declara, sem adivinhar por uma palavra solta."""
-    parts = clauses(text)
-    for kind, pattern in _EMPLOYMENT:
+def _of_this_country(kind: EmploymentCode) -> EmploymentCode:
+    """ "Autônomo" é `AUTONOMO` em uma conta brasileira e `SELF_EMPLOYED` em uma americana."""
+    return get_country().employment_from_words.get(kind, kind)
+
+
+def _employment_in(
+    parts: list[str], patterns: list[tuple[EmploymentCode, re.Pattern[str]]]
+) -> EmploymentCode | None:
+    for kind, pattern in patterns:
         for clause in parts:
             for match in pattern.finditer(clause):
                 negated = _NOT_ANYMORE.search(clause[: match.start()])
                 if not negated and not about_someone_else(clause, match.start()):
-                    return kind
+                    return _of_this_country(kind)
     return None
 
 
-def extract_employment(text: str) -> EmploymentType | None:
+def stated_employment(text: str) -> EmploymentCode | None:
+    """O vínculo que a frase declara, sem adivinhar por uma palavra solta."""
+    return _employment_in(clauses(text), _EMPLOYMENT[get_country().code])
+
+
+def extract_employment(text: str) -> EmploymentCode | None:
     """Resposta a "qual seu tipo de trabalho?", inclusive de uma palavra ("federal")."""
-    stated = stated_employment(text)
     parts = clauses(text)
+    stated = stated_employment(text) or _employment_in(
+        parts, _EMPLOYMENT_ANSWERS[get_country().code]
+    )
     if stated or len(parts) != 1:
         return stated
     answer = _ANSWER_LEAD.sub("", parts[0])
-    return lexicon.EMPLOYMENT_WHOLE_ANSWER.get(answer)
+    if own := lexicon.dialect().employment_whole.get(answer):
+        return own
+    common = lexicon.EMPLOYMENT_WHOLE_ANSWER.get(answer)
+    return _of_this_country(common) if common else None
 
 
 # ------------------------------------------------------------------ dependentes
@@ -292,9 +313,22 @@ def _has_money(text: str) -> bool:
 
 # ------------------------------------------------------------------ dívidas
 
-_HAS_DEBT = lexicon.alternatives(lexicon.HAS_DEBT)
-_NO_DEBT = lexicon.alternatives(lexicon.NO_DEBT)
-_NO_DEBT_ANSWER = re.compile(rf"(?:nao |no |mas |but )?(?:{lexicon.NO_DEBT_ANSWER})(?: (?:nao|graças))?")
+_HAS_DEBT = {
+    code: lexicon.alternatives(words.has_debt) for code, words in lexicon.DIALECTS.items()
+}
+_NO_DEBT = {
+    code: lexicon.alternatives(words.no_debt) for code, words in lexicon.DIALECTS.items()
+}
+_NO_DEBT_ANSWER = {
+    code: re.compile(rf"(?:nao |no |mas |but )?(?:{words.no_debt_answer})(?: (?:nao|graças))?")
+    for code, words in lexicon.DIALECTS.items()
+}
+_DEBT_NAMES = lexicon.alternatives(lexicon.DEBT_NAMES)
+# "Tenho dois filhos" e "I have a dog" contam outra coisa; "tenho duas" e "I have some" respondem.
+_HAS_SOMETHING_ELSE = re.compile(
+    r"(?:tenho|possuo|(?:i|we) (?:do )?have|i got) "
+    r"(?!(?:sim|yes|one|two|some|any|it|that|those|a few|a couple|several|uma?|duas?|algum\w*)$)"
+)
 _UNCERTAIN = lexicon.alternatives(lexicon.UNCERTAIN)
 _HAS_DEBT_ANSWER = re.compile(rf"(?:{lexicon.HAS_DEBT_ANSWER})")
 # "não estou no serasa", "I'm not in debt": a negação vale para a dívida que vem depois. Só
@@ -327,17 +361,33 @@ _EXCEPT = re.compile(
 
 def debts_statement(text: str) -> bool | None:
     """O que a frase afirma sobre dívidas, exigindo que ela fale de dívida."""
+    country = get_country().code
     answers = set()
     for clause in clauses(text):
         if about_someone_else(clause):
             continue
         # "não tenho nenhuma dívida" contém "tenho nenhuma dívida": a negação vem antes.
-        if _NO_DEBT.search(clause):
+        if _NO_DEBT[country].search(clause):
             answers.add(False)
-        elif match := _HAS_DEBT.search(clause):
+        elif match := _HAS_DEBT[country].search(clause):
             answers.add(_DENIED.search(clause[: match.start()]) is None)
     # "sem dívidas, só o financiamento do carro que ainda pago": as duas coisas, sem adivinhar.
     return answers.pop() if len(answers) == 1 else None
+
+
+def only_names_a_debt(text: str) -> bool:
+    """ "Tenho um financiamento", onde só conta a dívida atrasada: falta dizer se está em dia.
+
+    Onde qualquer dívida conta, a mesma frase já é um sim.
+    """
+    if not lexicon.dialect().only_late_debts or debts_statement(text) is not None:
+        return False
+    # "Não, só um financiamento" e "sim, um empréstimo" já responderam.
+    if control(text) in ("yes", "no") or _UNCERTAIN.search(clean(text)):
+        return False
+    return any(
+        _DEBT_NAMES.search(clause) for clause in clauses(text) if not about_someone_else(clause)
+    )
 
 
 def extract_debts(text: str) -> bool | None:
@@ -352,15 +402,19 @@ def extract_debts(text: str) -> bool | None:
 
     stated = debts_statement(text)
     first = parts[0]
-    if stated is not True and any(_EXCEPT.match(clause) for clause in parts[1:]):
+    only_late = lexicon.dialect().only_late_debts
+    # Onde só conta a dívida atrasada, o financiamento que sobrou não contradiz o "não".
+    if stated is not True and not only_late and any(_EXCEPT.match(clause) for clause in parts[1:]):
         return None
     if stated is not None:
         return stated
+    if only_names_a_debt(text) or (only_late and _HAS_SOMETHING_ELSE.match(first)):
+        return None
     if _UNCERTAIN.search(first):
         return extract_boolean(text)
     if _HAS_DEBT_ANSWER.fullmatch(first):
         return True
-    if any(_NO_DEBT_ANSWER.fullmatch(clause) for clause in parts):
+    if any(_NO_DEBT_ANSWER[get_country().code].fullmatch(clause) for clause in parts):
         return False
     if clean(text) in {"s", "ss", "y"} or _LEADING_YES.match(first):
         return True
@@ -410,10 +464,15 @@ _REAL_AFTER_DOLLAR = re.compile(
 )
 _REAL_BEFORE_DOLLAR = re.compile(rf"(?:r\$ ?[\d.,]+|reais|real|brl){_THOUSANDS} {_INTO} $")
 _HOW_MANY = re.compile(r"(?<!\w)(?:how many|quant[oa]s)\s+$")
+# "100$", como muita gente escreve.
+_DOLLAR_AFTER = re.compile(r"(?<=\d) ?\$(?! ?\d)")
 
 
 def _name_the_dollar(text: str) -> str:
     folded = fold(text)
+    if lexicon.dialect().bare_dollar:
+        # Aqui ele sempre nomeia: não é preciso procurar o outro lado da conversão.
+        return _BARE_DOLLAR.sub("US$", _DOLLAR_AFTER.sub(" usd", folded))
     for dollar in _BARE_DOLLAR.finditer(folded):
         before, after = folded[: dollar.start()], folded[dollar.end() :]
         converts_back = _REAL_BEFORE_DOLLAR.search(before) and not after.strip(" ?!.")
@@ -422,11 +481,16 @@ def _name_the_dollar(text: str) -> str:
     return text
 
 
+def _which_peso(name: str) -> str | None:
+    """ "Pesos", sem dizer de onde, são os mexicanos para um americano e uma dúvida para um brasileiro."""
+    return lexicon.dialect().bare_peso if name in lexicon.BARE_PESO else None
+
+
 def _currency_positions(text: str) -> tuple[list[tuple[int, int, str]], str | None]:
     # Hífen vira espaço ("canadian-dollar") sem mexer nos índices.
     folded = fold(text)
     hits = [
-        (match.start(), match.end(), match.lastgroup or "")
+        (match.start(), match.end(), _which_peso(match.group()) or match.lastgroup or "")
         for match in _CURRENCY.finditer(folded)
     ]
     if not _NOT_THE_CURRENCY.search(folded):

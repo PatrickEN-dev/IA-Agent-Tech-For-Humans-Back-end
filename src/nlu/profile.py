@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 
+from src.country import get_country
 from src.nlu import lexicon
 from src.nlu.amounts import CORRECTION, Amount, LocatedAmount, is_refused, scan
 from src.nlu.fields import (
@@ -27,15 +28,17 @@ from src.nlu.fields import (
     extract_employment,
     stated_employment,
 )
-from src.nlu.lexicon import EmploymentType
 from src.nlu.text import clauses, clean, fold
+from src.policy.credit_policy import EmploymentCode
 
 MAX_INCOME = Decimal(1_000_000)
 MAX_DEPENDENTS = 20
 # "Ganho 8" quase sempre é "8 mil". Abaixo disto, melhor perguntar.
 MIN_PLAUSIBLE = Decimal(100)
 
-Problem = Literal["too_low", "too_high", "negative", "currency", "period", "relative", "ambiguous"]
+Problem = Literal[
+    "too_low", "too_high", "negative", "currency", "period", "hourly", "relative", "ambiguous"
+]
 FieldName = Literal["renda_mensal", "tipo_emprego", "despesas", "num_dependentes", "tem_dividas"]
 
 
@@ -44,7 +47,7 @@ class ProfileDraft:
     """O que foi possível extrair, e o que ficou faltando."""
 
     renda_mensal: Decimal | None = None
-    tipo_emprego: EmploymentType | None = None
+    tipo_emprego: EmploymentCode | None = None
     despesas: Decimal | None = None
     num_dependentes: int | None = None
     tem_dividas: bool | None = None
@@ -80,10 +83,14 @@ class ProfileDraft:
 # ------------------------------------------------------------------ rótulos
 
 _Owner = Literal["income", "expense", "item"]
-_LABEL = re.compile(
-    rf"(?<!\w)(?:(?P<income>{lexicon.INCOME_LABELS})|(?P<expense>{lexicon.EXPENSE_LABELS})"
-    rf"|(?P<item>{lexicon.EXPENSE_ITEMS}|{lexicon.PAYING_VERBS}))(?!\w)"
-)
+_LABELS = {
+    code: re.compile(
+        rf"(?<!\w)(?:(?P<income>{lexicon.INCOME_LABELS}|{words.income_labels})"
+        rf"|(?P<expense>{lexicon.EXPENSE_LABELS})"
+        rf"|(?P<item>{lexicon.EXPENSE_ITEMS}|{lexicon.PAYING_VERBS}))(?!\w)"
+    )
+    for code, words in lexicon.DIALECTS.items()
+}
 _CLAUSE_BREAK = re.compile(r"[;!?\n]|,(?!\d)|\.(?!\d)|(?<!\w)(?:mas|but|porem|however)(?!\w)")
 # "8 mil de renda", "1200 com aluguel", "3k a month on rent"
 _ATTACHED = re.compile(
@@ -132,6 +139,7 @@ def _settle(folded: str, found: list[LocatedAmount]) -> list[tuple[LocatedAmount
     "de 4 mil para 6 mil", "5 mil, na verdade 7 mil" e "não é 5 mil, é 7 mil" valem o
     segundo, com o rótulo do primeiro. "5 ou 6 mil" fica em dúvida.
     """
+    label = _LABELS[get_country().code]
     settled: list[tuple[LocatedAmount, int, bool]] = []
     for item in found:
         if settled:
@@ -140,7 +148,7 @@ def _settle(folded: str, found: list[LocatedAmount]) -> list[tuple[LocatedAmount
             replaces = _ARROW.fullmatch(between) and _FROM.search(folded[: previous.start])
             corrects = (
                 CORRECTION.search(between) or is_refused(folded, previous)
-            ) and not _LABEL.search(between)
+            ) and not label.search(between)
             if replaces or corrects:
                 settled[-1] = (item, anchor, False)
                 continue
@@ -201,7 +209,7 @@ def _assign(text: str) -> tuple[list[_Owned], bool]:
     result = scan(text)
     labels = [
         _Label(match.lastgroup, *match.span())  # type: ignore[arg-type]
-        for match in _LABEL.finditer(folded)
+        for match in _LABELS[get_country().code].finditer(folded)
     ]
     settled = _settle(folded, list(result.found))
     owned: list[_Owned] = []
@@ -238,19 +246,23 @@ def _assign(text: str) -> tuple[list[_Owned], bool]:
 # ------------------------------------------------------------------ valores mensais
 
 
-def _monthly(amount: Amount) -> Decimal | Problem:
+def monthly_value(amount: Amount) -> Decimal | Problem:
+    """Quanto o valor dá por mês, ou por que não dá para saber."""
     if amount.kind != "absolute":
         return "relative"
-    if amount.currency not in (None, "BRL"):
+    if amount.currency not in (None, get_country().currency):
         return "currency"
     if amount.value < 0:
         return "negative"
-    if amount.period == "year":
-        return (amount.value / 12).quantize(Decimal("0.01"), ROUND_HALF_UP)
-    if amount.period in ("week", "day"):
+    if amount.period in (None, "month"):
+        return amount.value
+    if amount.period == "hour":
+        return "hourly"
+    payments = lexicon.dialect().payments_a_year.get(amount.period)
+    if payments is None:
         # Quantos dias por mês a pessoa trabalha não está na frase.
         return "period"
-    return amount.value
+    return (amount.value * payments / 12).quantize(Decimal("0.01"), ROUND_HALF_UP)
 
 
 def _single(amounts: list[_Owned], *, floor: Decimal) -> Decimal | Problem | None:
@@ -258,7 +270,7 @@ def _single(amounts: list[_Owned], *, floor: Decimal) -> Decimal | Problem | Non
         return None
     if any(item.unsettled for item in amounts):
         return "ambiguous"
-    values = {_monthly(item.amount) for item in amounts}
+    values = {monthly_value(item.amount) for item in amounts}
     if len(values) > 1:
         return "ambiguous"
     return _plausible(values.pop(), floor)
@@ -284,7 +296,7 @@ def _expenses(owned: list[_Owned]) -> Decimal | Problem | None:
         return None
     if any(item.unsettled for item in items):
         return "ambiguous"
-    monthly = [_monthly(item.amount) for item in items]
+    monthly = [monthly_value(item.amount) for item in items]
     values = [value for value in monthly if isinstance(value, Decimal)]
     if len(values) < len(monthly):
         return next(value for value in monthly if not isinstance(value, Decimal))
@@ -318,7 +330,9 @@ def _read(text: str) -> tuple[ProfileDraft, list[_Owned], bool]:
 
     draft.tipo_emprego = stated_employment(text)
     draft.tem_dividas = debts_statement(text)
-    dependents = count_dependents(text)
+    # Onde a pergunta não existe, "I have two kids" não é resposta de nada, e não fica anotado.
+    asks_dependents = "num_dependentes" in get_country().interview_fields
+    dependents = count_dependents(text) if asks_dependents else None
     if dependents is not None and 0 <= dependents <= MAX_DEPENDENTS:
         draft.num_dependentes = dependents
     elif dependents is not None:

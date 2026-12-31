@@ -11,7 +11,7 @@ import time
 from collections.abc import Callable
 
 from src.config import get_settings
-from src.utils.cpf import strip_cpf
+from src.country.document import document_key
 
 
 class ClosedAccounts:
@@ -21,10 +21,10 @@ class ClosedAccounts:
 
     def add(self, cpf: str) -> None:
         self._closed_at = {known: at for known, at in self._closed_at.items() if self._waits(at)}
-        self._closed_at[strip_cpf(cpf)] = self._now()
+        self._closed_at[document_key(cpf)] = self._now()
 
     def __contains__(self, cpf: str) -> bool:
-        closed_at = self._closed_at.get(strip_cpf(cpf))
+        closed_at = self._closed_at.get(document_key(cpf))
         return closed_at is not None and self._waits(closed_at)
 
     def _waits(self, closed_at: float) -> bool:

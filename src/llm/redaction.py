@@ -21,12 +21,14 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 
+from src.country import get_country
+from src.country.document import HIDDEN_RULES, is_valid_document
 from src.nlu.text import remove_accents
 from src.utils.cpf import is_valid_cpf
 
 # Tipos que apontam para uma pessoa. NUMBER fica de fora: "2 filhos" não identifica ninguém.
 IDENTITY_KINDS = frozenset(
-    {"CPF", "DATE", "CEP", "EMAIL", "PHONE", "CARD", "NAME", "ID", "SECRET"}
+    {"CPF", "SSN", "DATE", "CEP", "EMAIL", "PHONE", "CARD", "NAME", "ID", "SECRET"}
 )
 
 
@@ -114,6 +116,15 @@ _SHARED_RULES = (
     ),
 )
 
+# Antes das outras: 000-12-3456 sairia daqui como três números soltos, e o trace mostra números.
+_SSN_RULES = tuple(_Rule("SSN", rule.number, rule.lead) for rule in HIDDEN_RULES)
+
+# Só em uma conta americana: no Brasil, "ag 1234 5678" é uma agência e uma conta. Sem as letras, os
+# oito dígitos separados também podem ser dois valores, e quem desempata é o verificador (`_refine`).
+_CUSTOMER_ID_RULES = (
+    _Rule("ID", r"(?<!\w)ag[\s\-]{0,3}\d{4}[\s\-]{0,3}\d{4}(?!\d)|(?<![\d$.,])\d{4}\s\d{4}(?![.,]?\d)"),
+)
+
 _NUMBERED_RULES = (
     _Rule("ID", r"(?<!\d)\d{2}\.?\d{3}\.?\d{3}/\d{4}-?\d{2}(?!\d)"),  # CNPJ
     _Rule("CARD", r"(?<!\d)(?:\d{4}[\s.\-]?){3}\d{1,7}(?!\d)|(?<!\d)\d{4}[\s.\-]\d{6}[\s.\-]\d{5}(?!\d)"),
@@ -135,7 +146,9 @@ _NUMBERED_RULES = (
         r"|(?<!\d)0[3589]00[\s.\-]?\d{3,4}[\s.\-]?\d{3,4}(?!\d)"
         r"|(?:\(\d{2,3}\)\s?|(?<!\d)\d{2,3}[\s.\-])\d{4,5}[\s.\-]?\d{4}(?!\d)"
         r"|(?:\(\d{3}\)\s?|(?<!\d)\d{3}[\s.\-])\d{3}[\s.\-]\d{4}(?!\d)"
-        r"|(?<!\d)\d{5}[\s.\-]\d{4}(?!\d)|(?<!\d)\d{4}-\d{4}(?!\d)|(?<!\d)\d{10}(?!\d)",
+        # BA-2026-4382J3 é um protocolo nosso: o ano e quatro dígitos parecem um telefone.
+        r"|(?<!\d)\d{5}[\s.\-]\d{4}(?!\d)|(?<!\d)(?<!\bBA-)(?<!\bAT-)\d{4}-\d{4}(?!\d)"
+        r"|(?<!\d)\d{10}(?!\d)",
     ),
     _Rule("ID", r"(?<!\d)\d{1,2}\.\d{3}\.\d{3}-[\dxX](?!\w)|(?<!\d)\d{9,}(?!\d)"),
     _Rule("ID", rf"\b{_DICTATED}(?:[\s,\-]+(?:(?:e|and)\s+)?{_DICTATED}){{6,}}\b"),
@@ -230,21 +243,27 @@ def _compile(rules: Iterable[_Rule]) -> tuple[re.Pattern[str], list[_Rule]]:
     return re.compile(pattern, re.IGNORECASE), ordered
 
 
-_OUTBOUND = (*_SHARED_RULES, *_NAME_HINTS, *_NUMBERED_RULES)
+_OUTBOUND = (*_SHARED_RULES, *_SSN_RULES, *_NAME_HINTS, *_NUMBERED_RULES)
 # No trace, valor formatado precisa vencer CPF e telefone: "R$ 1.234.567,89" não é documento.
 _TRACE = (
     *_SHARED_RULES,
+    *_SSN_RULES,
     _Rule("NUMBER", r"(?:R\$|US\$|\$)\s?-?\d[\d.,]*"),
     *_NUMBERED_RULES,
 )
+_AMERICAN: dict[tuple[_Rule, ...], tuple[_Rule, ...]] = {
+    rules: (*_CUSTOMER_ID_RULES, *rules) for rules in (_OUTBOUND, _TRACE)
+}
 _COMPILED: dict[tuple[_Rule, ...], tuple[re.Pattern[str], list[_Rule]]] = {
-    rules: _compile(rules) for rules in (_OUTBOUND, _TRACE)
+    rules: _compile(rules) for rules in (*_AMERICAN, *_AMERICAN.values())
 }
 
 
 def _refine(kind: str, value: str) -> str:
     """Onze ou oito dígitos colados são ambíguos; o conteúdo costuma desempatar."""
     digits = re.sub(r"\D", "", value)
+    if kind == "ID" and re.fullmatch(r"\d{4}\s\d{4}", value) and not is_valid_document(f"AG{digits}"):
+        return "NUMBER"
     if kind == "CPF" and value.isdigit() and not is_valid_cpf(digits) and digits[2] == "9":
         return "PHONE"
     if kind == "CEP" and value.isdigit():
@@ -288,7 +307,8 @@ def _apply(text: str, rules: tuple[_Rule, ...], names: Iterable[str], keep: froz
     known = _known_names(names)
     if known:
         cleaned = known.sub(mark_name, cleaned)
-    pattern, ordered = _COMPILED[rules]
+    american = get_country().document_kind == "customer_id"
+    pattern, ordered = _COMPILED[_AMERICAN[rules] if american else rules]
     return Redaction(pattern.sub(replace, cleaned).translate(marks), tuple(kinds))
 
 

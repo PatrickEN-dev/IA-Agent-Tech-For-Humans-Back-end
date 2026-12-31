@@ -12,7 +12,7 @@ from src.policy import credit_policy
 from src.policy.explanation import Reason
 from src.utils import exceptions
 from src.utils.exceptions import DomainError
-from src.utils.formatting import format_date, format_datetime_brt
+from src.utils.formatting import format_date, format_datetime_here
 
 MESSAGES = Path(__file__).parents[1] / "src" / "i18n" / "messages"
 DOMAIN_SECTIONS = ("policy", "review", "insight", "error")
@@ -95,8 +95,8 @@ def test_date_cannot_be_read_as_another_one(day, pt, en) -> None:
 
 def test_the_time_of_a_rate_follows_the_language() -> None:
     moment = datetime(2026, 12, 30, 0, 5, tzinfo=UTC)
-    assert format_datetime_brt(moment, "pt-BR") == "29/12/2026 21:05"
-    assert format_datetime_brt(moment, "en") == "29 Dec 2026, 21:05"
+    assert format_datetime_here(moment, "pt-BR") == "29/12/2026 21:05"
+    assert format_datetime_here(moment, "en") == "29 Dec 2026, 21:05"
 
 
 def test_english_calls_the_number_of_a_request_a_reference() -> None:

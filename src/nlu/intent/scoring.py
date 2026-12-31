@@ -7,6 +7,7 @@ motivou cada um.
 
 import re
 
+from src.country import get_country
 from src.nlu import constructions, framing, lexicon
 from src.nlu.constructions import ALREADY_ASKED, OTHER_LIMIT, Said
 from src.nlu.fields import extract_currencies
@@ -18,7 +19,7 @@ from src.nlu.intent.change_requests import (
     is_just_talk,
 )
 from src.nlu.intent.cue import Mood
-from src.nlu.intent.cues_en import CUES_EN
+from src.nlu.intent.cues_en import CUES_EN, CUES_IN_DOLLARS
 from src.nlu.intent.cues_pt import CUES_PT
 from src.nlu.intent.evidence import CHANGES_SOMETHING, CHANGES_THE_LIMIT, REFUSABLE, Evidence
 from src.nlu.intent.ownership import is_someone_elses
@@ -27,7 +28,7 @@ from src.nlu.intent.refusals import refuses
 from src.nlu.intent.vocabulary import ANY_NEGATION, LIMIT_WORD, LOWER, PROFILE_STATEMENT, RAISE
 from src.nlu.text import clean, marked_clauses
 
-_CUES = [*CUES_PT, *CUES_EN]
+_CUES = {"BR": [*CUES_PT, *CUES_EN], "US": [*CUES_PT, *CUES_EN, *CUES_IN_DOLLARS]}
 
 # "Meu cartão não foi roubado" tranquiliza. Só a negação colada ao fato conta: "não sei se
 # perdi meu cartão" continua urgente, porque aqui o erro caro é não atender.
@@ -49,7 +50,7 @@ def score_clause(
     only_talk = (
         ONLY_TALKS_ABOUT.search(clause) is not None or ALREADY_ASKED.search(clause) is not None
     )
-    for cue in _CUES:
+    for cue in _CUES[get_country().code]:
         if cue.when not in (None, mood):
             continue
         match = cue.pattern.search(clause)
@@ -169,13 +170,19 @@ _ABOUT_A_RATE = lexicon.alternatives(
 # "Canadian dollars to brazilian reais".
 _LONGEST_PAIR = 6
 
+_ASKS_OWN_RATE = {
+    code: lexicon.alternatives(words.asks_own_rate) for code, words in lexicon.DIALECTS.items()
+}
+
 
 def score_currencies(text: str, evidence: Evidence) -> None:
-    request = extract_currencies(text)
-    foreign = [code for code in request.codes if code != "BRL"]
+    request, country = extract_currencies(text), get_country()
+    foreign = [code for code in request.codes if code != country.currency]
     # "ganho em dólar" conta uma renda; é a moeda sozinha que pergunta a cotação.
     whole = clean(text)
-    if not (foreign or request.unsupported) or _BODY_WEIGHT.search(whole):
+    names_its_own = _ASKS_OWN_RATE[country.code].search(whole) is not None
+    own_rate = names_its_own and (is_question(text) or _ABOUT_A_RATE.search(whole) is not None)
+    if not (foreign or request.unsupported or own_rate) or _BODY_WEIGHT.search(whole):
         return
     if PROFILE_STATEMENT.search(whole) and not is_question(text):
         return

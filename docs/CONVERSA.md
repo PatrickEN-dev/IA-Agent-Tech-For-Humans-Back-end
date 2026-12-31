@@ -35,6 +35,10 @@ A tela nunca lê a frase para saber o que mostrar. Ela usa os campos da resposta
 | Câmbio | `src/conversation/flows/exchange.py` | `exchange_from`, `exchange_to` |
 | Por que, andamento, revisão, atendente e dados do cliente | `decisions.py`, `support.py` e `my_data.py`, na mesma pasta | Respondem em uma mensagem só |
 
+Os estados têm o mesmo nome nos dois países, porque são passos e não textos. Em uma conta americana, `collecting_cpf`
+pede o ID do cliente, `signup_cpf` não acontece, porque o banco dá o ID, `signup_cep` pede o estado, e
+`interview_dependents` não acontece. O que a tela precisa saber vem em `expects`: `customer_id` ou `state`.
+
 Fora de um fluxo a sessão está em `authenticated`, ou em `goodbye` depois da despedida.
 
 ## Quem decide o quê
@@ -49,6 +53,20 @@ Fora de um fluxo a sessão está em `authenticated`, ou em `goodbye` depois da d
 
 O que sai para o provedor e o que o guarda confere está em
 [MODELO.md](MODELO.md).
+
+## O país da conta
+
+O idioma é da tela, e o país é da conta ([ADR 0009](adr/0009-country-and-currency.md)). `src/country/table.py` tem uma
+linha por país, e o motor abre o país da sessão em cada turno, como faz com o idioma. Um fluxo pergunta à linha o que
+precisa e nunca compara o código do país. Os textos que mudam estão em `src/i18n/messages/us`.
+
+- Uma sessão sem país é brasileira. O país vem do pedido que cria a sessão e, depois do login, da conta.
+- Mudar o idioma nunca muda o país.
+- A ordem da data é a da pergunta, e não a da resposta: `05/04/1990` não pode mudar de sentido porque a tela trocou de
+  idioma no meio.
+- Um valor na outra moeda é perguntado de novo. Nada é convertido.
+- Um número com o formato de um Social Security é recusado antes de tudo: antes do idioma, do histórico e do modelo.
+  O histórico guarda só que havia um número, nenhuma tentativa de login é gasta, e a mesma pergunta volta.
 
 ## Propor e confirmar
 
@@ -104,4 +122,5 @@ conversa segue com as regras e os textos prontos.
 - `tests/test_questions_in_the_middle.py`: perguntas feitas com uma oferta, um cartão ou a entrevista aberta
 - `tests/test_chat_contract.py`: o que as telas esperam em cada resposta
 - `tests/test_engine.py` e `tests/test_actions.py`: comandos, sessão, reenvio, propostas
+- `tests/test_country_session.py` e `tests/test_us_contract.py`: o país da sessão, da conta e de cada resposta
 - um arquivo `test_*_flow.py` por fluxo

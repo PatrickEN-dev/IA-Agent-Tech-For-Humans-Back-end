@@ -42,8 +42,9 @@ _ALREADY_ANSWERS = {
     "interview": {"score_info"},
     "request_status": {"request_increase"},
 }
+# Ponto ou vírgula no meio de um número não separa nada: "US$ 5.000 em reais" virava uma cotação de US$ 5.
 _SEAM = re.compile(
-    r"[.;,!?\n]+|\s(?=(?:e|and|mas|but|tambem|also|depois|then|alem disso|plus)\s)"
+    r"(?:[;!?\n]|[.,](?!\d))+|\s(?=(?:e|and|mas|but|tambem|also|depois|then|alem disso|plus)\s)"
 )
 _JOINER = re.compile(
     r"^(?:(?:e|and|mas|but|tambem|also|depois|then|ai|alem disso|plus|ainda|as well)\s+)+"

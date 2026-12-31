@@ -12,7 +12,7 @@ design ([ADR 0004](adr/0004-sqlite-with-reset.md)).
 | Can it serve a visitor? | `GET /health/ready` answers 200, or 503 with the reason in `database` |
 | Is the model on? | `mode` in `/health/ready`: `full`, or `rules_only` with a `reason` |
 | Which version is this? | `commit` in `/health/ready` |
-| Does each visitor have an own quota? | `visitor_address` in `/health/ready`: `connection` means that `PROXY_SECRET` is missing. `proxy` only means that the API has one: step 5 below shows whether it matches the front end's |
+| Does each visitor have their own quota? | `visitor_address` in `/health/ready`: `connection` means that `PROXY_SECRET` is missing. `proxy` only means that the API has one: step 5 below shows whether it matches the front end's |
 | What happened in one request? | Filter the logs by `request_id`. Every answer has it in `X-Request-ID` |
 
 For a full check, run `python scripts/smoke_http.py https://the-api-address`, or start the

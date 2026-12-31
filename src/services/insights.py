@@ -12,9 +12,10 @@ cliente.
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from src.country import policy_for
 from src.i18n import t
 from src.models.domain import Decision
-from src.policy.credit_policy import CREDIT_POLICY, CreditPolicy, FinancialProfile
+from src.policy.credit_policy import FinancialProfile
 from src.services.decision_service import (
     CreditStanding,
     DecisionService,
@@ -22,7 +23,7 @@ from src.services.decision_service import (
     requested_amount,
 )
 from src.utils import clock
-from src.utils.formatting import format_brl
+from src.utils.formatting import format_money
 
 # Por quanto tempo a resposta de uma pessoa continua sendo novidade.
 _RECENT = timedelta(days=7)
@@ -44,10 +45,7 @@ def is_stretched(profile: FinancialProfile | None) -> bool:
 
 
 def pick_insight(
-    standing: CreditStanding,
-    decisions: list[Decision],
-    now: datetime,
-    policy: CreditPolicy = CREDIT_POLICY,
+    standing: CreditStanding, decisions: list[Decision], now: datetime
 ) -> Insight | None:
     """O aviso mais importante para este cliente agora, ou nenhum.
 
@@ -61,7 +59,7 @@ def pick_insight(
             t(
                 f"insight.review_{'approved' if answered.outcome == 'approved' else 'rejected'}",
                 protocol=answered.protocol,
-                requested=format_brl(requested_amount(answered)),
+                requested=format_money(requested_amount(answered)),
             ),
             "explain_decision",
         )
@@ -71,16 +69,16 @@ def pick_insight(
         message = t(
             "insight.review_open",
             protocol=waiting.protocol,
-            requested=format_brl(requested_amount(waiting)),
+            requested=format_money(requested_amount(waiting)),
         )
         return Insight("REVIEW_OPEN", message, "request_status")
 
-    client = standing.client
+    client, policy = standing.client, policy_for(standing.client.country)
     if standing.standing == "above_ceiling":
         message = t(
             "insight.limit_above_ceiling",
-            limit=format_brl(client.limite_atual),
-            ceiling=format_brl(standing.ceiling),
+            limit=format_money(client.limite_atual),
+            ceiling=format_money(standing.ceiling),
         )
         return Insight("LIMIT_ABOVE_CEILING", message, "score_info")
 
@@ -99,8 +97,8 @@ def pick_insight(
     if standing.best_offer is not None:
         message = t(
             "insight.room_to_grow",
-            offer=format_brl(standing.best_offer),
-            limit=format_brl(client.limite_atual),
+            offer=format_money(standing.best_offer),
+            limit=format_money(client.limite_atual),
         )
         return Insight("ROOM_TO_GROW", message, "request_increase")
 
@@ -108,8 +106,8 @@ def pick_insight(
         best = policy.best_interview_score(base_score_of(client))
         message = t(
             "insight.interview_may_help",
-            ceiling=format_brl(standing.ceiling),
-            best_ceiling=format_brl(policy.ceiling_for(best)),
+            ceiling=format_money(standing.ceiling),
+            best_ceiling=format_money(policy.ceiling_for(best)),
         )
         return Insight("INTERVIEW_MAY_HELP", message, "interview")
     return None

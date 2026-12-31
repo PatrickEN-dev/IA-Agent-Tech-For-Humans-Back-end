@@ -84,6 +84,12 @@ jobs:
           python scripts/eval_agent.py --show --report evals/report_conversations.json
           git diff --exit-code evals/report_conversations.json
 
+      # Outro conjunto, com outro relatório: o de cima é só de clientes brasileiros, e não pode mudar.
+      - name: As mesmas réguas, com contas americanas
+        run: |
+          python scripts/eval_agent.py --country us --show --report evals/report_us.json
+          git diff --exit-code evals/report_us.json
+
   postgres:
     name: Banco em Postgres
     runs-on: ubuntu-24.04

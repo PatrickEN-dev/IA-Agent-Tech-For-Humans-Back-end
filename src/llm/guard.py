@@ -17,6 +17,7 @@ Comparar um texto inteiro com o original é outra pergunta, em `rewrite_guard`.
 import re
 from collections.abc import Iterable
 
+from src.country import get_country
 from src.i18n import Locale
 from src.llm.facts import NUMBER_WORDS
 from src.llm.guard_rules import Findings, Reading, judge
@@ -51,6 +52,9 @@ MAX_OPENING_SENTENCES = 2
 
 # Resposta que pede ou devolve um destes faz parte de um turno de identidade.
 _REGISTRATION = word_set("cpf cep nome sobrenome nascimento cadastro name birth birthdate postcode")
+# O que entra no lugar do CPF e do CEP, por tipo de documento. Em um texto brasileiro, "estado" não
+# pede nada.
+_ASKED_INSTEAD = {"cpf": frozenset[str](), "customer_id": word_set("id state estado zip")}
 # A abertura é uma frase falada: "Obrigado :)" e "- Oi" não são.
 _NOT_SPOKEN = re.compile(r"[^\w\s.,!'\-]|(?<!\w)-|-(?!\w)")
 
@@ -89,12 +93,13 @@ def check_opening(opening: str, locale: Locale) -> GuardVerdict:
 def states_facts(reply: str, locale: Locale) -> bool:
     """O texto do código traz valor, decisão, recusa ou pede cadastro? O modelo fica de fora."""
     reading = Reading(reply, locale)
+    asks_for = _REGISTRATION | _ASKED_INSTEAD[get_country().document_kind]
     return bool(
         reading.facts
         or reading.currencies
         or reading.decisions
         or reading.free_negations
-        or not reading.words.isdisjoint(_REGISTRATION)
+        or not reading.words.isdisjoint(asks_for)
     )
 
 

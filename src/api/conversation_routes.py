@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, Header, Request, status
 from src.api.dependencies import require_demo_mode
 from src.api.services import demo_service, engine
 from src.conversation.session import Session, session_store
+from src.country import set_country
 from src.i18n import Locale, negotiate_locale
 from src.models.chat_schemas import (
     ActionRequest,
@@ -47,6 +48,8 @@ async def current_session(
     session = session_store.get(x_session_id or await _session_id_in_body(request))
     if session is None:
         raise SessionNotFound()
+    # O da conta, depois do login: o dinheiro e os textos das rotas do cliente saem dele.
+    set_country(session.country)
     if request.method != "GET":
         # Pedir uma revisão é atividade; a consulta automática da tela a cada 5 s não é.
         session_store.touch(session)
@@ -57,7 +60,7 @@ CurrentSession = Annotated[Session, Depends(current_session)]
 
 
 def current_customer(session: CurrentSession) -> str:
-    """O CPF do cliente desta sessão. 401 se ninguém se identificou nela."""
+    """O documento do cliente desta sessão. 401 se ninguém se identificou nela."""
     if session.cpf is None:
         raise SignInRequired()
     return session.cpf
@@ -80,7 +83,8 @@ def _ui_locale(request: Request, locale: Locale | None) -> Locale | None:
 @router.post("/init", response_model=ChatResponse)
 @limit("init")
 async def init_conversation(request: Request, payload: InitRequest | None = None) -> ChatResponse:
-    return await engine.start(_ui_locale(request, payload.locale if payload else None))
+    asked = payload or InitRequest()
+    return await engine.start(_ui_locale(request, asked.locale), country=asked.country)
 
 
 @router.post("/chat", response_model=ChatResponse)
@@ -90,6 +94,7 @@ async def chat(request: Request, payload: ChatRequest) -> ChatResponse:
         payload.session_id,
         payload.message,
         ui_locale=_ui_locale(request, payload.locale),
+        country=payload.country,
         client_message_id=payload.client_message_id,
     )
 
@@ -102,6 +107,7 @@ async def settle_action(request: Request, action_id: str, payload: ActionRequest
         action_id,
         confirm=payload.decision == "confirm",
         ui_locale=_ui_locale(request, payload.locale),
+        country=payload.country,
     )
 
 
@@ -131,7 +137,10 @@ async def demo_login(request: Request, payload: DemoLoginRequest) -> ChatRespons
     if persona is None:
         raise PersonaNotFound()
     return await engine.demo_login(
-        payload.session_id, persona, ui_locale=_ui_locale(request, payload.locale)
+        payload.session_id,
+        persona,
+        ui_locale=_ui_locale(request, payload.locale),
+        country=payload.country,
     )
 
 

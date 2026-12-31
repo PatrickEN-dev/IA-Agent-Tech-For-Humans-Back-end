@@ -51,6 +51,13 @@ class InvalidProfile(DomainError):
     status_code = 422
 
 
+class SsnNotAccepted(DomainError):
+    """O texto parece trazer um Social Security. A resposta não diz se o número é válido."""
+
+    code = "ssn_not_accepted"
+    status_code = 422
+
+
 class RateUnavailable(DomainError):
     """Nenhum provedor respondeu e não há cotação real nem de referência para o par."""
 

@@ -11,13 +11,13 @@ from src.conversation.flow import OneTurnFlow, Reply, Turn
 from src.conversation.flows.auth import AuthFlow
 from src.conversation.session import Offer, Session, State
 from src.conversation.sign_in import SignIn
+from src.country.document import mask_document
 from src.i18n import t
 from src.models.domain import AccountData, Client
 from src.nlu import lexicon
 from src.nlu.text import clauses, clean
 from src.services.account_service import AccountService
-from src.utils.cpf import mask_cpf
-from src.utils.formatting import format_brl
+from src.utils.formatting import format_money
 
 _ERASE = lexicon.alternatives(
     r"apagar|apaga|apague|apaguem|excluir|exclui|exclua|deletar|deleta|delete|remover|remove|remova"
@@ -102,21 +102,22 @@ class MyDataFlow(OneTurnFlow):
 
     def _summary(self, account: AccountData) -> str:
         client, decisions = account.client, account.decisions
-        interviews = sum(decision.kind == "interview" for decision in decisions)
+        requests = sum(decision.kind != "interview" for decision in decisions)
         place = " - ".join(part for part in (client.cidade, client.uf, client.cep) if part)
         lines = [
             t("my_data.line_name", name=client.nome),
             # Mascarado, porque a resposta fica na conversa. Na cópia de uma persona, o CPF que o
             # cliente reconhece é o que ele digitou.
-            t("my_data.line_cpf", cpf=mask_cpf(client.persona_cpf or client.cpf)),
+            t("my_data.line_cpf", cpf=mask_document(client.persona_cpf or client.cpf)),
             t("my_data.line_birthdate"),
             t("my_data.line_email", email=client.email) if client.email else "",
             t("my_data.line_place", place=place) if place else "",
-            t("my_data.line_credit", score=client.score, limit=format_brl(client.limite_atual)),
+            t("my_data.line_credit", score=client.score, limit=format_money(client.limite_atual)),
             t(
                 "my_data.line_history",
-                requests=len(decisions) - interviews,
-                interviews=interviews,
+                requests=requests,
+                # A entrevista que veio com um cliente de demonstração não tem decisão, e nós a guardamos.
+                interviews=len(account.interviews),
             ),
             t("my_data.line_cases", count=len(account.support_cases))
             if account.support_cases

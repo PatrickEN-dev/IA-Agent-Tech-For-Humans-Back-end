@@ -11,8 +11,8 @@ lembra disso. Por isso as duas proteções moram no formatador, por onde tudo pa
 
 - da exceção saem só o tipo e a pilha. O texto dela repete valores (um cadastro duplicado
   escrevia nome, nascimento e e-mail), e nome de pessoa não tem formato que se possa mascarar;
-- na mensagem e nos campos extras, CPF, e-mail e data de nascimento são mascarados pelo formato. É
-  a rede de baixo: quem loga um CPF continua devendo chamar `mask_cpf`.
+- na mensagem e nos campos extras, CPF, Customer ID, Social Security, e-mail e data de nascimento são
+  mascarados pelo formato. É a rede de baixo: quem loga um CPF continua devendo chamar `mask_document`.
 
 A máscara olha campo por campo, e não a linha pronta. Na linha pronta ela trocava onze dígitos
 seguidos em qualquer lugar: um id de requisição em cada 240 virava "[cpf]", e procurar por ele não
@@ -26,6 +26,8 @@ import sys
 import traceback
 from contextvars import ContextVar
 from types import TracebackType
+
+from src.country.document import hide_ssn
 
 # Preenchido pelo middleware em src/main.py; vazio em tarefas de fundo e scripts.
 request_id_var: ContextVar[str] = ContextVar("request_id", default="-")
@@ -49,6 +51,7 @@ class RequestIdFilter(logging.Filter):
 _PERSONAL_DATA = (
     (re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), "[email]"),
     (re.compile(r"(?<!\d)\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?!\d)"), "[cpf]"),
+    (re.compile(r"(?<!\w)AG-?\d{4}-?\d{4}(?!\d)", re.IGNORECASE), "[customer id]"),
     # Só anos em que nasce um cliente adulto: a data de uma cotação ou de um deploy fica legível.
     (re.compile(r"(?<!\d)(?:19\d\d|200\d|201[0-2])-\d{2}-\d{2}(?!\d)"), "[date]"),
     (re.compile(r"(?<!\d)\d{1,2}[/.-]\d{1,2}[/.-](?:19\d\d|200\d|201[0-2])(?!\d)"), "[date]"),
@@ -56,6 +59,7 @@ _PERSONAL_DATA = (
 
 
 def mask_personal_data(text: str) -> str:
+    text = hide_ssn(text, "[ssn]")
     for pattern, replacement in _PERSONAL_DATA:
         text = pattern.sub(replacement, text)
     return text

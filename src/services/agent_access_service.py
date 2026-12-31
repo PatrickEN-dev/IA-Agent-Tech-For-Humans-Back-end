@@ -23,15 +23,15 @@ from src.conversation.actions import ActionDesk, ProposedAction, describe_action
 from src.conversation.flow import Reply
 from src.conversation.responses import Responder
 from src.conversation.session import Session, SessionStore
+from src.country import policy_for
 from src.db.agent_repository import AgentAccessRepository
 from src.i18n import t, use_locale
 from src.models.domain import AgentAccess, AgentCall, AgentCallOutcome
 from src.observability.trace import add_step, start_trace
-from src.policy.credit_policy import CREDIT_POLICY
 from src.services.decision_service import DecisionService, IncreasePreview
 from src.utils import clock
 from src.utils.exceptions import DomainError
-from src.utils.formatting import format_brl
+from src.utils.formatting import format_money
 from src.utils.logging_config import request_id_var
 from src.utils.rate_window import RateWindow, parse_rule
 
@@ -86,6 +86,13 @@ class NothingToRaise(AgentRefusal):
 
 class WouldBeDenied(AgentRefusal):
     code = "would_be_denied"
+
+
+class DependentsNotAsked(AgentRefusal):
+    """A conta é de um país em que o banco não pergunta por dependentes."""
+
+    code = "dependents_not_asked"
+    status_code = 422
 
 
 @dataclass(frozen=True)
@@ -166,7 +173,7 @@ class AgentAccessService:
         standing = await self._decisions.standing(cpf)
         if standing.best_offer is not None:
             return standing.best_offer
-        review_limit = CREDIT_POLICY.review_limit(standing.client.score)
+        review_limit = policy_for(standing.client.country).review_limit(standing.client.score)
         # Um limite que um analista já levou ao fim da faixa de análise não tem mais para onde subir.
         if review_limit is None or review_limit <= standing.client.limite_atual:
             return None
@@ -235,7 +242,7 @@ class AgentAccessService:
         """
         access, session = caller.access, caller.session
         if amount > access.max_amount:
-            raise AboveMaximum(maximum=format_brl(access.max_amount))
+            raise AboveMaximum(maximum=format_money(access.max_amount))
         async with session.lock:
             if await self._caller(access.token_hash) is None:
                 raise InvalidAccess()
@@ -264,10 +271,10 @@ class AgentAccessService:
         preview = await self._decisions.preview_increase(cpf, amount)
         evaluation = preview.evaluation
         if evaluation.outcome == "already_covered":
-            raise NothingToRaise(current=format_brl(preview.limit_before))
+            raise NothingToRaise(current=format_money(preview.limit_before))
         if evaluation.outcome == "denied":
             raise WouldBeDenied(
-                requested=format_brl(amount), ceiling=format_brl(evaluation.ceiling)
+                requested=format_money(amount), ceiling=format_money(evaluation.ceiling)
             )
         if evaluation.outcome == "pending_review":
             waiting = (await self._decisions.standing(cpf)).open_review

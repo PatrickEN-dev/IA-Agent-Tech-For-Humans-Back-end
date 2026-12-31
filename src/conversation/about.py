@@ -1,4 +1,4 @@
-"""Perguntas sobre o próprio assistente: quem é, o que faz, para que pede o CPF, se é seguro.
+"""Perguntas sobre o próprio assistente: quem é, o que faz, para que pede o documento, se é seguro.
 
 São as primeiras coisas que uma pessoa desconfiada pergunta, e antes do login a resposta era sempre
 "não encontrei um CPF na sua mensagem". Valem em qualquer ponto da conversa: quem responde volta
@@ -10,10 +10,10 @@ from typing import Literal
 
 from src.config import get_settings
 from src.conversation.session import State
+from src.country import get_country
 from src.i18n import t
 from src.nlu.rules import is_question
 from src.nlu.text import clauses, clean
-from src.policy.credit_policy import CREDIT_POLICY
 
 Topic = Literal[
     "who", "can", "safe", "built", "decide", "data",
@@ -146,6 +146,26 @@ _WITHOUT_CPF = _words(
     r"|(?:esqueci|perdi)(?: \w+){0,3} cpf"
     r"|(?:do not|can not|will not|am not|forgot|lost|rather not|not comfortable)(?: \w+){0,5} cpf"
 )
+# O mesmo em uma conta americana. Lá também se pergunta do número que o banco nunca pede, e "social
+# security" sozinho fica de fora: é uma renda.
+_ID = (
+    r"(?:(?:customer|client) )?id(?: (?:number|do cliente))?|cpf|ssn|itin|tax(?:payer)? id"
+    r"|social security number|my social(?! security| media)"
+)
+_WITHOUT_ID = _words(
+    rf"(?:nao|nem) (?:sei|lembro|me lembro|quero|vou|posso|encontro|acho)(?: \w+){{0,5}} (?:{_ID})"
+    rf"|(?:esqueci|perdi)(?: \w+){{0,3}} (?:{_ID})"
+    r"|(?:do not|can not|will not|am not|forgot|lost|rather not|not comfortable)(?: \w+){0,5}"
+    rf" (?:{_ID})"
+)
+_ABOUT_THE_ID = _words(
+    rf"(?:o )?que (?:e|significa)(?: (?:o|um|esse|meu))? (?:{_ID})|(?:what|where) is (?:a |my |the )?(?:{_ID})"
+    rf"|(?:why|por que|para que|pra que)(?: \w+){{0,5}} (?:{_ID})"
+    r"|(?:where|how) (?:do|can|would|will) i (?:find|get|see|know)(?: \w+){0,3} id"
+    r"|(?:onde|como) (?:eu )?(?:acho|encontro|vejo|descubro|consigo)(?: \w+){0,3} id"
+    r"|(?:do|does|will|are|is|should|must)(?: \w+){1,6} (?:ssn|itin|social security number)"
+    r"|voces? (?:precisam?|querem?|pedem?)(?: \w+){0,4} (?:ssn|itin|social security)"
+)
 # "Não sei", quando a pergunta é o CPF.
 _DOES_NOT_KNOW = re.compile(
     r"(?:eu )?nao (?:sei|lembro|me lembro)(?: (?:de cabeca|agora|nao|qual e))?|esqueci|nem ideia"
@@ -171,9 +191,14 @@ def only_asks_if_safe(text: str) -> bool:
     return _SAFE_HERE.fullmatch(said) is not None or _SAFE_TO_TELL.search(said) is not None
 
 
+def _signs_in_with_an_id() -> bool:
+    return get_country().document_kind == "customer_id"
+
+
 def refuses_the_cpf(text: str) -> bool:
     """ "Não quero passar meu CPF": tem um "não" e não recusa oferta nenhuma."""
-    return _WITHOUT_CPF.search(clean(text)) is not None
+    refusal = _WITHOUT_ID if _signs_in_with_an_id() else _WITHOUT_CPF
+    return refusal.search(clean(text)) is not None
 
 
 def glossary(text: str) -> Topic | None:
@@ -195,7 +220,9 @@ def topic_of(text: str, state: State) -> Topic | None:
     said = clean(text)
     if only_asks_if_safe(text):
         return "safe"
-    if _WHAT_IS_A_CPF.search(said) or _WITHOUT_CPF.search(said):
+    if _WHAT_IS_A_CPF.search(said) or refuses_the_cpf(text):
+        return "cpf"
+    if _signs_in_with_an_id() and _ABOUT_THE_ID.search(said):
         return "cpf"
     if state is State.COLLECTING_CPF and _DOES_NOT_KNOW.fullmatch(said):
         return "cpf"
@@ -231,7 +258,8 @@ def topic_of(text: str, state: State) -> Topic | None:
 def describe(topic: Topic, state: State, *, model: str | None = None) -> str:
     """`model` é o que está ligado agora, e só entra na resposta sobre como isto foi feito."""
     settings = get_settings()
-    text = t(f"about.{topic}", menu=t("menu.list"), score=CREDIT_POLICY.review_min_score)
+    score = get_country().policy.review_min_score
+    text = t(f"about.{topic}", menu=t("menu.list"), score=score)
     if topic == "built":
         return f"{text} {t('about.model_on', model=model) if model else t('about.model_off')}"
     if topic in ("safe", "data"):

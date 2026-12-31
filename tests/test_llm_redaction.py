@@ -223,3 +223,11 @@ def test_entrada_hostil_nao_trava_as_expressoes(evil: str) -> None:
     started = time.perf_counter()
     redact(evil, ["Maria"])
     assert time.perf_counter() - started < 1.0
+
+
+def test_a_reference_of_the_bank_is_not_a_phone_in_the_details_of_an_answer() -> None:
+    """O ano e quatro dígitos pareciam um telefone, e o protocolo saía "BA-[PHONE_1]J3"."""
+    said = "Pedido BA-2026-4382J3, atendimento AT-2026-0001"
+    assert mask_identity(said) == said
+    # Sem o prefixo do banco, continua sendo o número de alguém.
+    assert mask_identity("me liga no 2026-4382") == "me liga no [PHONE_1]"

@@ -31,7 +31,12 @@ from src.nlu.subjects import Subject, subjects_in
 from src.nlu.text import clean, has_digits
 from src.observability.trace import add_step, decided_by
 from src.services.llm_service import LLMService
-from src.utils.exceptions import ClientNotFoundError, DomainError, LimitChanged
+from src.utils.exceptions import (
+    ClientNotFoundError,
+    DomainError,
+    LimitChanged,
+    SsnNotAccepted,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -127,6 +132,18 @@ class Dispatcher:
         if session.signed_in and not turn.began_signed_in:
             return await self.after_sign_in(turn, reply)
         return reply
+
+    def refuse_ssn(self, session: Session) -> Reply:
+        """A mensagem trazia um Social Security: diz que ele não ficou e volta à pergunta em aberto.
+
+        Não gasta tentativa de login. Também não diz se o número é válido, o que seria conferi-lo.
+        """
+        if session.locked:
+            return Reply(t("session.locked"))
+        decided_by("rule")
+        return self._and_back(
+            session, SsnNotAccepted().message, otherwise=t("menu.anything_else")
+        )
 
     async def after_sign_in(self, turn: Turn, greeting: Reply) -> Reply:
         """Completa a saudação com o que o cliente pediu antes de entrar, ou com o menu."""

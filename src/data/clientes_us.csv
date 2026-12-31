@@ -1,0 +1,5 @@
+cpf,nome,data_nascimento,score,limite_atual,base_score,renda_mensal,tipo_emprego,despesas,tem_dividas
+AG31607427,Denise Walker,1991-06-23,316,300.00,314,2350.00,SELF_EMPLOYED,2150.00,true
+AG50511773,Luis Ortega,1986-10-17,552,1500.00,376,4100.00,PART_TIME,2600.00,false
+AG72084312,Grace Okafor,1983-03-28,722,6000.00,630,7400.00,FULL_TIME,4100.00,false
+AG92035864,Helen Kowalski,1957-11-15,920,25000.00,866,6200.00,RETIRED,2300.00,false

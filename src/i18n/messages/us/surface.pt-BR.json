@@ -1,0 +1,18 @@
+{
+  "demo": {
+    "notice": "Demonstração com dados fictícios. Nunca digite o seu número de Social Security aqui. Escolha um cliente de demonstração ou crie uma conta de teste."
+  },
+  "error": {
+    "invalid_credentials": "O ID do cliente e a data de nascimento não correspondem a nenhuma conta.",
+    "invalid_profile": "Alguma resposta não faz sentido para mim. Confira a renda, as despesas e o tipo de trabalho.",
+    "unsupported_currency": "Ainda não trabalho com a moeda {code}. Posso cotar USD, EUR, GBP, MXN, CAD, JPY, BRL, ARS, AUD, CHF e CNY."
+  },
+  "agent_access": {
+    "refused": {
+      "would_be_denied": "Um pedido de {requested} seria recusado hoje. O teto deste cliente agora é {ceiling}. Nada foi enviado ao cliente."
+    }
+  },
+  "about": {
+    "built": "Fui feito por Patrick Almeida como projeto de portfólio, e o código é aberto. Regras escritas em código leem a sua mensagem primeiro. Um modelo de linguagem só entra quando elas não a reconhecem, ou para escrever uma frase de abertura gentil, e ele nunca decide nada."
+  }
+}

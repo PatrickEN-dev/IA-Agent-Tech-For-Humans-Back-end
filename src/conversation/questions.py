@@ -10,6 +10,8 @@ Cada leitura compara a oração inteira. Um pedaço solto pegaria "por que preci
 
 import re
 
+from src.country import get_country
+from src.nlu.lexicon import DIALECTS
 from src.nlu.rules import is_question
 from src.nlu.text import clauses, clean
 
@@ -28,21 +30,28 @@ def _asks(pattern: re.Pattern[str], text: str) -> bool:
     return any(pattern.fullmatch(said) for said in (clean(text), *clauses(text)))
 
 
-_A_LOW_AMOUNT = r"(?:only |just |so |apenas )?\d[\d ]*(?:k|mil|thousand)?(?: (?:reais|conto))?"
 _MORE_OF_IT = r"(?: (?:limit|credit|money|than (?:that|this|it)|now|today|right now))?"
 _MAIS_DISSO = r"(?: (?:limite|credito|dinheiro|(?:do )?que isso|para mim|agora|hoje))?"
-_WHY_NOT_MORE = _whole(
-    # "Why do you need more?" não reclama do valor: por isso o verbo precisa ser o de dar ou o de ter.
-    r"(?:why|how come)(?: \w+){0,3} not(?: \w+){0,3} (?:give|gave|get|got|offer|offered|approve|approved|have|raise|lend|go|let)"
-    rf"(?: \w+){{0,3}} (?:more|higher|bigger|a (?:higher|bigger) (?:limit|amount)){_MORE_OF_IT}",
-    r"(?:why|how come) (?:not|no) (?:any )?(?:more|higher|bigger)(?: than (?:that|this))?",
-    rf"(?:why|how come) (?:is it |did you (?:only |just )?give me )?(?:only|just) (?:that|this|that much|{_A_LOW_AMOUNT})",
-    r"(?:why|how come)(?: (?:is|was|are))? (?:(?:it|that|this|my|the|your|credit|limit|offer|amount) )*(?:is )?so (?:low|little|small)",
-    r"(?:por ?que|pq|como assim)(?: \w+){0,3} nao(?: \w+){0,3} (?:d(?:a|ao|ar|eu|eram)|liber\w+|aprov\w+|oferec\w+|ter|tenho|consigo|aument\w+)"
-    rf"(?: \w+){{0,2}} (?:mais|maior){_MAIS_DISSO}",
-    rf"(?:por ?que|pq) (?:nao )?(?:mais|maior)(?: (?:do )?que isso)?|(?:por ?que|pq) (?:so|apenas) (?:isso|isto|esse valor|{_A_LOW_AMOUNT})",
-    r"(?:por ?que|pq)(?: (?:o|e|esta|foi|ficou|meu|esse|este|limite|valor|voces?|me|deram|deu|libera\w*))* tao (?:pouco|baixo)",
-)
+
+
+def _why_not_more(money_names: str) -> re.Pattern[str]:
+    low = rf"(?:only |just |so |apenas )?\d[\d ]*(?:k|mil|thousand)?(?: (?:{money_names}))?"
+    return _whole(
+        # "Why do you need more?" não reclama do valor: por isso o verbo precisa ser o de dar ou o de ter.
+        r"(?:why|how come)(?: \w+){0,3} not(?: \w+){0,3} (?:give|gave|get|got|offer|offered|approve|approved|have|raise|lend|go|let)"
+        rf"(?: \w+){{0,3}} (?:more|higher|bigger|a (?:higher|bigger) (?:limit|amount)){_MORE_OF_IT}",
+        r"(?:why|how come) (?:not|no) (?:any )?(?:more|higher|bigger)(?: than (?:that|this))?",
+        rf"(?:why|how come) (?:is it |did you (?:only |just )?give me )?(?:only|just) (?:that|this|that much|{low})",
+        r"(?:why|how come)(?: (?:is|was|are))? (?:(?:it|that|this|my|the|your|credit|limit|offer|amount) )*(?:is )?so (?:low|little|small)",
+        r"(?:por ?que|pq|como assim)(?: \w+){0,3} nao(?: \w+){0,3} (?:d(?:a|ao|ar|eu|eram)|liber\w+|aprov\w+|oferec\w+|ter|tenho|consigo|aument\w+)"
+        rf"(?: \w+){{0,2}} (?:mais|maior){_MAIS_DISSO}",
+        rf"(?:por ?que|pq) (?:nao )?(?:mais|maior)(?: (?:do )?que isso)?|(?:por ?que|pq) (?:so|apenas) (?:isso|isto|esse valor|{low})",
+        r"(?:por ?que|pq)(?: (?:o|e|esta|foi|ficou|meu|esse|este|limite|valor|voces?|me|deram|deu|libera\w*))* tao (?:pouco|baixo)",
+    )
+
+
+_WHY_NOT_MORE = {code: _why_not_more(words.money_names) for code, words in DIALECTS.items()}
+
 # Com a interrogação a pessoa estranha o valor. Sem ela, "só isso" e "that's all" encerram a conversa.
 _IS_THAT_ALL = _whole(
     r"(?:e )?so isso(?: (?:tudo|mesmo))?|(?:e )?so (?:da|deu) isso", r"is (?:that|it) (?:it|all)", r"that is (?:it|all)", r"only that",
@@ -131,7 +140,7 @@ def asks_why_not_more(text: str, *, shows_an_amount: bool = True) -> bool:
 
     "Só isso?" não diz do que fala: só é sobre o valor com um na tela.
     """
-    if _asks(_WHY_NOT_MORE, text):
+    if _asks(_WHY_NOT_MORE[get_country().code], text):
         return True
     return shows_an_amount and "?" in text and _asks(_IS_THAT_ALL, text)
 

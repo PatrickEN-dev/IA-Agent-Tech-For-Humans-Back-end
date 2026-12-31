@@ -24,6 +24,7 @@ DECISION_KEYS = {
     "protocol", "kind", "outcome", "requested", "limit_before", "limit_after", "score_before",
     "score_after", "ceiling", "review_limit", "policy_version", "rule_id", "decided_by",
     "analyst_reason", "origin", "created_at", "reasons", "factors", "counterfactuals", "can_request_review",
+    "country", "currency", "principal_reasons",
 }  # fmt: skip
 
 
@@ -100,7 +101,7 @@ async def test_simulation_json() -> None:
     body = as_json(SimulationView.of(result))
     assert body.keys() == {
         "score_now", "score_after", "ceiling_now", "ceiling_after", "review_limit", "outcome",
-        "factors", "next_band", "best_case", "counterfactuals",
+        "factors", "next_band", "best_case", "counterfactuals", "country", "currency",
     }  # fmt: skip
     assert (body["score_now"], body["ceiling_now"]) == (315, 1000)
     assert body["next_band"].keys() == {"score", "limit", "points_missing"}

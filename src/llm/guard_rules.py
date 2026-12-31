@@ -10,6 +10,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable
 from functools import cached_property
 
+from src.country import get_country
 from src.i18n import Locale, detect_language
 from src.llm.facts import CURRENCY_WORDS, Fact, FoldedText, Token, extract_facts, fold, tokenize
 from src.llm.guard_words import (
@@ -237,7 +238,7 @@ def _check_channels(technical: Reading, candidate: Reading, found: Findings) -> 
 
 def _check_currencies(technical: Reading, candidate: Reading, found: Findings) -> None:
     quotes_rate = not technical.words.isdisjoint({"cotacao", "cambio", "rate", "exchange"})
-    foreign = technical.currencies - {"BRL"}
+    foreign = technical.currencies - {get_country().currency}
     for token in candidate.tokens:
         code = CURRENCY_WORDS.get(token.text)
         if code is None or code in technical.currencies or token.text in technical.words:

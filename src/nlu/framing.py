@@ -121,7 +121,8 @@ def could_be_the_subject(order: str) -> bool:
 
 
 def is_a_fragment(before: str, after: str) -> bool:
-    return _is_made_of(before, _OPENS_AN_ORDER) and _is_made_of(after, _CLOSES_A_FRAGMENT)
+    closes = _CLOSES_A_FRAGMENT | lexicon.dialect().money_in_an_order
+    return _is_made_of(before, _OPENS_AN_ORDER) and _is_made_of(after, closes)
 
 
 # ------------------------------------------------------------------ relato

@@ -29,7 +29,7 @@ class Visitor:
 
 
 def sign_in(client: Client, locale: Locale = "pt-BR") -> Visitor:
-    session = session_store.create(locale)
+    session = session_store.create(locale, country=client.country)
     session.identify(client.cpf, client.nome, (client.data_nascimento,))
     session_store.mark_signed_in(session)
     return Visitor(client, session)

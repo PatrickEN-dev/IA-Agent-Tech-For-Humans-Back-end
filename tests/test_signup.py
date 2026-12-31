@@ -213,6 +213,24 @@ async def test_cadastro_segue_sem_endereco_quando_cep_falha() -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("extra", "status"),
+    [({"email": "000-12-3456@example.com"}, 422), ({"cep": "000123456"}, 201)],
+)
+async def test_a_social_security_number_does_not_enter_by_the_email_or_the_cep(
+    client: AsyncClient, extra: dict[str, str], status: int
+) -> None:
+    """O e-mail é recusado. No CEP, nove dígitos não são um endereço, e nada fica guardado."""
+    body = {"nome": "Ana Souza", "data_nascimento": "1990-05-15", **extra}
+    response = await client.post("/signup", json=body)
+
+    assert response.status_code == status, response.text
+    if status == 201:
+        account = await client_repository.get_by_cpf(response.json()["cpf"])
+        assert account is not None and account.cep is None
+
+
+@pytest.mark.asyncio
 async def test_provedor_que_recusa_o_cpf_impede_o_cadastro() -> None:
     """Situação cadastral irregular na Receita bloqueia a abertura de conta."""
 

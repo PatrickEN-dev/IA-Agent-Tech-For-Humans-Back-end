@@ -8,6 +8,8 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
+from src.country import CountryCode, Currency, country_of
+from src.country.document import mask_document
 from src.models.credit_schemas import DecisionView, ReasonView
 from src.models.domain import (
     AccountData,
@@ -22,12 +24,14 @@ from src.models.domain import (
 from src.models.money import MoneyOut
 from src.policy.explanation import Reason
 from src.utils import clock
-from src.utils.cpf import mask_cpf
 
 
 class ProfileView(BaseModel):
     # "sandbox" é a cópia privada de uma persona; "signup", a conta que o visitante abriu.
     kind: str
+    # Todo valor desta cópia está na moeda da conta.
+    country: CountryCode
+    currency: Currency
     # Mascarado: com a data de nascimento ao lado, o CPF inteiro abriria a conta de novo depois
     # que a sessão acabasse, e quem levou a cópia pode não ser quem é dono dela.
     cpf: str
@@ -46,7 +50,9 @@ class ProfileView(BaseModel):
     def of(cls, client: Client) -> "ProfileView":
         return cls(
             kind=client.origem,
-            cpf=mask_cpf(client.cpf),
+            country=client.country,
+            currency=country_of(client.country).currency,
+            cpf=mask_document(client.cpf),
             name=client.nome,
             birth_date=client.data_nascimento,
             email=client.email,
@@ -65,7 +71,8 @@ class InterviewView(BaseModel):
     monthly_income: MoneyOut
     monthly_expenses: MoneyOut
     employment: str
-    dependents: int
+    # Nulo em uma conta americana, onde a pergunta não é feita.
+    dependents: int | None
     has_debts: bool
     interview_points: int
     # Falso quando a entrevista ficou registrada, mas não contou para o score.
